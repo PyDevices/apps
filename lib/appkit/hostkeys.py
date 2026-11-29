@@ -34,6 +34,12 @@ from . import keys
 #: How often an open keyboard is read, in ms.
 READ_MS = 20
 
+_CAPS_LOCK = 0x39
+_LETTERS = (0x04, 0x1D)   # HID usages a to z
+_SHIFT_LEFT = 0x02        # in a report's modifier byte
+_SHIFT_BITS = 0x22        # left and right Shift
+_LED_CAPS = 0x02          # in an LED output report
+
 _ENODEV = getattr(errno, "ENODEV", 19)
 
 
@@ -63,6 +69,8 @@ class HostKeys:
         self._gone = {}
         self._timer = None
         self._look = None
+        #: Caps Lock is on: letters type capitals, and a held Shift gives lowercase.
+        self.caps = False
         # Kept: endpointkit unsubscribes by identity.
         self._listening = registry.subscribe("keys", self._changed)
         if look_ms:
@@ -134,12 +142,27 @@ class HostKeys:
                     if ev is None:
                         break
                     if ev[0] == hid.KEY_DOWN:
-                        keys.hid_key(ev[1], ev[2])
+                        if ev[1] == _CAPS_LOCK:
+                            self._toggle_caps()
+                            continue
+                        mod = ev[2]
+                        if self.caps and _LETTERS[0] <= ev[1] <= _LETTERS[1]:
+                            mod = (mod & ~_SHIFT_BITS) | (0 if mod & _SHIFT_BITS else _SHIFT_LEFT)
+                        keys.hid_key(ev[1], mod)
             except usb.core.USBError as e:
                 self._gone[ep_id] = dev.dev
                 self._close(ep_id)
                 if e.errno != _ENODEV:
                     raise
+
+    def _toggle_caps(self):
+        """Caps Lock was pressed: flip it and light every open keyboard's LED."""
+        self.caps = not self.caps
+        for dev in self.open.values():
+            try:
+                dev.set_leds(_LED_CAPS if self.caps else 0)
+            except usb.core.USBError:
+                pass   # a keyboard that won't take an LED still types; a pulled one is found by read
 
     def _close(self, ep_id):
         dev = self.open.pop(ep_id)
