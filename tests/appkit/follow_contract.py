@@ -102,6 +102,7 @@ PLANTS = (
     "medialink_hands_free_deaf",  # Hands free ignores a new audio.out and audio.in
     "medialink_surveillance_camera_deaf",  # the surveillance camera ignores a new audio.out and audio.in
     "medialink_video_doorbell_deaf",  # the video doorbell ignores a new audio.out and audio.in
+    "medialink_videophone_deaf",  # the videophone ignores a new audio.out and audio.in
     "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
     "spotify_deaf",  # Spotify's speaker ignores a new audio.out
     "spotify_leaks",  # Spotify leaves the output it moved from open
@@ -1025,6 +1026,22 @@ if lv is not None:
         talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (door)",
               DOOR=True, PICTURES=pictures)
         talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", DOOR=False)
+
+        from apps import medialink_videophone as videophone
+
+        pictures = _mkdir(_join(TEST_DIR, "pictures"))
+        _touch(_join(pictures, "a.jpg"))
+
+        class PhoneConfig:  # board_config, whose display_drv the videophone draws the other side's pictures on
+            display_drv = object()
+
+        real_config = sys.modules.get("board_config")
+        sys.modules["board_config"] = PhoneConfig
+        talks("medialink_videophone", videophone, True, True, "the videophone", PICTURES=pictures)
+        if real_config is None:
+            del sys.modules["board_config"]
+        else:
+            sys.modules["board_config"] = real_config
         medialink.Intercom = real_intercom
         medialink.MDNS = real_mdns
         boarddev.pcm_in, boarddev.pcm_out = real_pcm

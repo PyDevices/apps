@@ -19,10 +19,14 @@ or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
 network with mdns. On a computer, hold the space bar or a mouse button in
 the window that opens.
 
+On a computer it uses the sound input and output chosen in the picker, and
+moves to another when you choose one while it runs.
+
 What is missing is named on screen, and the rest of the call keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
+from appkit import connections
 from touchkit import ui
 
 # Change these to match your setup.
@@ -45,7 +49,6 @@ def main(scope):
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
-        import boarddev
         import events
         import medialink
         import multimer
@@ -130,20 +133,22 @@ def main(scope):
     # The sound: the microphone the button talks into, the speaker the other
     # side's voice comes out of. Either may be missing.
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio, on_error=status.set_text)
     mic = speaker = None
     try:
-        mic = boarddev.pcm_in(audio)
+        mic = sound.open_mic()
     except Exception as e:
         notes_text.append("no microphone: can't talk (%s)" % (e,))
         print("videophone: microphone:", e)
     try:
-        speaker = boarddev.pcm_out(audio, latency="low")
+        speaker = sound.open_speaker()
     except Exception as e:
         notes_text.append("no speaker: can't hear (%s)" % (e,))
         print("videophone: speaker:", e)
     intercom = None
     if mic is not None or speaker is not None:
         intercom = medialink.Intercom(link, mic, speaker)
+        sound.attach(intercom)
     video = medialink.Video(link)
 
     # Announce this side by name, and look for the peer by name.

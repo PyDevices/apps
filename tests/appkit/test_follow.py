@@ -37,6 +37,7 @@ PLANTS = (
     "medialink_hands_free_deaf",
     "medialink_surveillance_camera_deaf",
     "medialink_video_doorbell_deaf",
+    "medialink_videophone_deaf",
     "sound_keeps_old",
     "sound_cuts_turn",
 )
