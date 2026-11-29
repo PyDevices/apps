@@ -29,10 +29,12 @@ PLANTS = (
     "cast_finds_once",
     "cast_drops_desktop",
     "stompbox_deaf",
+    "spotify_deaf",
+    "spotify_leaks",
 )
 #: The plants whose checks need LVGL and icons, which skip without them.
 SCREEN_PLANTS = ("mp3_deaf", "midiengine_deaf", "midiengine_midi_deaf", "cast_deaf", "cast_finds_nothing",
-                 "cast_keeps_searching", "cast_finds_once", "cast_drops_desktop")
+                 "cast_keeps_searching", "cast_finds_once", "cast_drops_desktop", "spotify_deaf", "spotify_leaks")
 
 
 def _run(case, interpreter, plant=None):

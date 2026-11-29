@@ -27,6 +27,10 @@ Its data folder (``/data/spotify`` on the board) holds:
     ``{"name": "Kitchen", "volume": 60}``: the speaker's name, and its
     volume when it starts.
 
+On a computer the speaker plays on the sound output chosen in the picker
+(``audio.out``), and moves to another when it's chosen while the app runs.
+A board's output follows that choice itself.
+
 On close it stops the speaker (its threads, the pairing server and mDNS),
 the audio pump stream and say-so's sockets; the worker drops what it had
 queued. Wi-Fi stays joined: it's shared, like the display.
@@ -35,6 +39,7 @@ queued. Wi-Fi stays joined: it's shared, like the display.
 import sys
 
 import lvgl as lv
+from appkit import connections
 from appkit import data as appdata
 from appkit import net as appnet
 from multimer import ticks_diff, ticks_ms
@@ -102,11 +107,13 @@ class _PumpPCM:
         self._stream.deinit()
 
 
-def _pump_pcm(fmt):
+def _pump_pcm(fmt, device=None):
+    """The speaker's PCM output. A computer names *device*, the sound output
+    chosen in the picker; a board's follows that choice itself and takes none."""
     from audiodev import pump
     from boarddev import pcm_out
 
-    out = transport = pcm_out(fmt)
+    out = transport = pcm_out(fmt, **({} if device is None else {"device": device}))
     while transport is not None and getattr(transport, "wire", None) is None:
         transport = getattr(transport, "_inner", None)
     if transport is None:
@@ -119,6 +126,20 @@ def _pump_pcm(fmt):
     frames = 256
     stream = pump.attach_stream(fmt, driver=driver, frames=frames, capacity=max(2, fmt.rate * RING_SECONDS // frames))
     return _PumpPCM(stream, transport)
+
+
+def _move_pcm(dev, old, fmt, device):
+    """A computer's speaker moves to *device*: earful plays on a new output
+    from here, and the one it left is closed. Raises, leaving *old* in
+    place, if the device can't be opened."""
+    new = _pump_pcm(fmt, device)
+    try:
+        dev.attach(new)
+    except Exception:
+        new.close()
+        raise
+    old.close()
+    return new
 
 
 def _read(path):
@@ -170,6 +191,9 @@ def _speaker_available():
 
 def main(scope):
     global state
+    from audiodev import AudioFormat
+
+    FORMAT = AudioFormat(44100, 2, 16)
     conf = settings.config(scope, DEFAULTS)
     NAME = conf["name"]
     folder = scope.data_dir
@@ -184,7 +208,7 @@ def main(scope):
         "events": None, "active": False,
         # what Spotify last said: playing, and (progress_ms, ticks_ms) to count on from
         "playing": False, "base": None, "art_url": None, "meter": None, "speaker": speaker,
-        "host_audio": False,
+        "host_audio": False, "device": None,
     }  # fmt: skip
     keep = {}  # the cover's pixels, while LVGL shows them
     w = scope.worker
@@ -213,11 +237,23 @@ def main(scope):
 
     # -- the speaker (earful) ----------------------------------------------------
 
+    def moved(endpoints):
+        # Another sound output was chosen. A computer's speaker plays on it
+        # from here; a board's pump follows the choice itself.
+        st["device"] = connections.device(endpoints)
+        if st["dev"] is None or not st["host_audio"]:
+            return
+        try:
+            st["pcm"] = _move_pcm(st["dev"], st["pcm"], FORMAT, st["device"])
+        except (OSError, ImportError, ValueError, TypeError) as e:
+            status.set_text("Can't play on that output: %s" % (e,))
+
+    st["device"] = connections.device(scope.follow("audio.out", moved))
+
     def start_speaker():
         import earful
-        from audiodev import AudioFormat
 
-        pcm = _pump_pcm(AudioFormat(44100, 2, 16))
+        pcm = _pump_pcm(FORMAT, st["device"])
         st["pcm"] = pcm
         st["host_audio"] = not isinstance(pcm, _PumpPCM)
         if st["saved"]:
