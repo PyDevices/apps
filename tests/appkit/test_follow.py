@@ -32,6 +32,7 @@ PLANTS = (
     "spotify_deaf",
     "spotify_leaks",
     "medialink_walkie_talkie_deaf",
+    "medialink_baby_monitor_deaf",
     "sound_keeps_old",
     "sound_cuts_turn",
 )
