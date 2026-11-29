@@ -21,12 +21,16 @@ boarddev reaches, and a network with mdns. On a computer, hold the space
 bar or a mouse button in the window that opens. Whatever is missing shows
 on the screen, and the app keeps running with the rest.
 
+On a computer it uses the sound input and output chosen in the picker, and
+moves to another when you choose one while it runs.
+
 Open it from the appkit launcher: choose "Video doorbell" on its home
 screen.
 """
 
 import events
 import lvgl as lv
+from appkit import connections
 from touchkit import ui
 from multimer import sleep_ms, ticks_diff, ticks_ms
 
@@ -50,7 +54,6 @@ TICK_MS = 10  # how often the control checks the button and the link
 def main(scope):
     # Pictures and sound need medialink; without it there is nothing to run.
     try:
-        import boarddev
         import medialink
         from audiodev import AudioFormat
     except ImportError as e:
@@ -121,11 +124,13 @@ def main(scope):
         say("No network for the link: %s" % (e,))
 
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio, on_error=say)
     try:
-        mic = boarddev.pcm_in(audio)
-        speaker = boarddev.pcm_out(audio, latency="low")
+        mic = sound.open_mic()
+        speaker = sound.open_speaker()
         if link is not None:
             intercom = medialink.Intercom(link, mic, speaker)
+            sound.attach(intercom)
     except Exception as e:
         for dev in (mic, speaker):
             if dev is not None:
