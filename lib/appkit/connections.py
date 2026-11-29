@@ -380,3 +380,83 @@ def device(endpoints):
     for ep in endpoints:
         return ep.caps.get("device")
     return None
+
+
+class Sound:
+    """A talking app's speaker and microphone, moving with the picker's choice.
+
+    An app that talks through a medialink ``Intercom`` opens its output and
+    input here, hands the intercom over with `attach`, and from then on a
+    sound output or input chosen in the picker is opened and swapped in while
+    the app runs::
+
+        sound = connections.Sound(scope, audio)
+        intercom = medialink.Intercom(link, sound.open_mic(), sound.open_speaker())
+        sound.attach(intercom)
+
+    A side that only listens passes ``mic=False``, and one that only talks
+    ``speaker=False``. The speaker is swapped at once: the intercom opens it
+    again on its next write, and what waits to play goes there. A microphone
+    that's open (mid-turn, or listening hands-free) opens its replacement
+    first, so no turn is cut. *on_error* hears why a device can't be opened,
+    and the old one stays.
+    """
+
+    def __init__(self, scope, audio, mic=True, speaker=True, latency="low", on_error=None):
+        self.audio = audio
+        self.latency = latency
+        self.on_error = on_error
+        self.intercom = None
+        self.out_device = device(scope.follow("audio.out", self._out_moved)) if speaker else None
+        self.in_device = device(scope.follow("audio.in", self._in_moved)) if mic else None
+
+    def open_speaker(self):
+        """The speaker on the chosen output (not yet open: it opens on its first write)."""
+        import boarddev
+
+        kwargs = {} if self.out_device is None else {"device": self.out_device}
+        return boarddev.pcm_out(self.audio, latency=self.latency, **kwargs)
+
+    def open_mic(self):
+        """The microphone on the chosen input."""
+        import boarddev
+
+        kwargs = {} if self.in_device is None else {"device": self.in_device}
+        return boarddev.pcm_in(self.audio, **kwargs)
+
+    def attach(self, intercom):
+        """Swap *intercom*'s sound devices from now on when the choice moves."""
+        self.intercom = intercom
+
+    def _fail(self, what, error):
+        if self.on_error is not None:
+            self.on_error("Can't use that %s: %s" % (what, error))
+
+    def _out_moved(self, endpoints):
+        self.out_device = device(endpoints)
+        intercom = self.intercom
+        if intercom is None or intercom.speaker is None:
+            return
+        try:
+            new = self.open_speaker()
+        except (OSError, ImportError, ValueError, TypeError) as e:
+            self._fail("output", e)
+            return
+        old, intercom.speaker = intercom.speaker, new
+        old.close()
+
+    def _in_moved(self, endpoints):
+        self.in_device = device(endpoints)
+        intercom = self.intercom
+        if intercom is None or intercom.mic is None:
+            return
+        old = intercom.mic
+        try:
+            new = self.open_mic()
+            if getattr(old, "is_open", False):
+                new.open()
+        except (OSError, ImportError, ValueError, TypeError) as e:
+            self._fail("input", e)
+            return
+        intercom.mic = new
+        old.close()
