@@ -13,7 +13,7 @@ The panel on the right says how many pictures went and came, how late they
 were, and how the sound went. The same lines go to the console.
 
 Needs: on each side, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a folder of JPEG files named by
+ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
 PICTURES; a display in board_config with jpegio (built into the firmware,
 or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
 network with mdns. On a computer, hold the space bar or a mouse button in
@@ -70,14 +70,18 @@ def main(scope):
         if PICTURES:
             camera = medialink.FileCamera(PICTURES)
         else:
-            import board_peripherals
-            import cameraif
-
-            camera = board_peripherals.camera()
-            # Have the chip scale each picture down and encode it, so it is
-            # quick to send and the other side decodes it in hardware.
-            camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
-            camera.quality = QUALITY
+            try:
+                import board_peripherals
+                import cameraif
+            except ImportError:
+                # A computer: the camera chosen in the picker, moving when it changes.
+                camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=status.set_text)
+            else:
+                camera = board_peripherals.camera()
+                # Have the chip scale each picture down and encode it, so it is
+                # quick to send and the other side decodes it in hardware.
+                camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                camera.quality = QUALITY
     except Exception as e:
         if camera is not None:
             camera.deinit()

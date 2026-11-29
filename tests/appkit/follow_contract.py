@@ -109,6 +109,7 @@ PLANTS = (
     "hostcamera_deaf",  # HostCamera ignores a new camera
     "medialink_surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
     "medialink_video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
+    "medialink_videophone_camera_deaf",  # the videophone keeps its first camera
     "camera_keeps_old",  # HostCamera leaves the camera it moved from open
 )
 
@@ -1158,9 +1159,15 @@ if lv is not None:
         else:
             sys.modules["board_config"] = real_config
 
+        sys.modules["board_config"] = PhoneConfig
+        looks("medialink_videophone", videophone, "the videophone", PICTURES=None)
+        if real_config is None:
+            del sys.modules["board_config"]
+        else:
+            sys.modules["board_config"] = real_config
+
         looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
               CAMERA=True, PICTURES=None)
-
         medialink.Intercom = real_intercom
         medialink.MDNS = real_mdns
         boarddev.pcm_in, boarddev.pcm_out = real_pcm

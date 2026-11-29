@@ -42,6 +42,7 @@ PLANTS = (
     "hostcamera_deaf",
     "medialink_surveillance_camera_camera_deaf",
     "medialink_video_doorbell_camera_deaf",
+    "medialink_videophone_camera_deaf",
     "camera_keeps_old",
     "sound_cuts_turn",
 )
