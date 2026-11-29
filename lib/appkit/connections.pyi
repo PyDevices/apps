@@ -33,3 +33,56 @@ def usb_host(registry: Any = None) -> bool:
 
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""
+
+class Sound:
+    """A talking app's speaker and microphone, moving with the picker's choice."""
+
+    audio: Any
+    latency: str
+    on_error: Callable[[str], None] | None
+    intercom: Any
+    out_device: str | None
+    in_device: str | None
+
+    def __init__(
+        self,
+        scope: Any,
+        audio: Any,
+        mic: bool = True,
+        speaker: bool = True,
+        latency: str = "low",
+        on_error: Callable[[str], None] | None = None,
+    ) -> None: ...
+    def open_speaker(self) -> Any:
+        """The speaker on the chosen output."""
+
+    def open_mic(self) -> Any:
+        """The microphone on the chosen input."""
+
+    def attach(self, intercom: Any) -> None:
+        """Swap `intercom`'s sound devices from now on when the choice moves."""
+
+FRAME_SIZES: dict[str, tuple[int, int]]
+
+class HostCamera:
+    """A computer's camera, the one chosen under ``camera``, moving when the choice does."""
+
+    size: tuple[int, int]
+    fps: int
+    quality: int
+    on_error: Callable[[str], None] | None
+    spec: str | None
+    camera: Any
+    def __init__(
+        self,
+        scope: Any,
+        size: str | tuple[int, int] = "VGA",
+        fps: int = 15,
+        quality: int = 60,
+        on_error: Callable[[str], None] | None = None,
+    ) -> None: ...
+    def take(self) -> bytes | None:
+        """The next picture as JPEG bytes, or None when the camera hasn't made one yet."""
+    def capture_jpeg(self) -> bytes | None: ...
+    def deinit(self) -> None:
+        """Let go of the camera."""

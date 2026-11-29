@@ -16,6 +16,7 @@ except ImportError:
     from multimer import ticks_diff, ticks_ms
 
 import hmilink
+from appkit import connections
 from hmilink import local, tcp
 from touchkit import ui
 
@@ -235,15 +236,59 @@ def start(scope):
     global state
     status = ui.status(scope)
     W, H = scope.size
-    try:
+    # The sound output chosen in the picker: a computer names its device, and
+    # a board's audio_out follows the choice itself.
+    sound = {"device": None, "playing": None}
+
+    def open_out():
         from audiodev import AudioFormat
+
+        live = {"latency": "low"} if sys.platform in DESKTOPS else {}
+        if sound["device"] is not None:
+            live["device"] = sound["device"]
+        return bp.audio_out(AudioFormat(kits.RATE, kits.CHANNELS, 16), **live)
+
+    def moved(endpoints):
+        # Another output was chosen: the box's bus plays on it from here. The
+        # old output is let go first, since a board has one I2S port; one
+        # that won't open leaves the old device playing again.
+        before = sound["device"]
+        sound["device"] = connections.device(endpoints)
+        play = sound["playing"]
+        if play is None:
+            return
+        old = play["out"]
+        try:
+            old.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        old.detach()
+        old.close()
+        new = None
+        for device in (sound["device"], before):
+            sound["device"] = device
+            try:
+                new = open_out()
+                break
+            except Exception as e:  # noqa: BLE001 - said on the screen
+                status.set_text("Can't play on that output: %s" % (e,))
+        if new is None:
+            sound["playing"] = None
+            return
+        new.attach(scope)
+        new.play(play["bus"], loop=True)
+        play["out"] = new
+        if state is not None:
+            state["out"] = new
+
+    sound["device"] = connections.device(scope.follow("audio.out", moved))
+    try:
         import board_peripherals as bp
 
         power = getattr(bp, "audio_power", None)
         if power is not None:
             power(True, volume=CODEC_VOLUME)
-        live = {"latency": "low"} if sys.platform in DESKTOPS else {}
-        out = bp.audio_out(AudioFormat(kits.RATE, kits.CHANNELS, 16), **live)
+        out = open_out()
     except Exception as e:  # noqa: BLE001 - said on the screen
         ui.missing(scope, "no audio", "Backline needs an audio output: %s" % (e,))
         return
@@ -269,6 +314,7 @@ def start(scope):
         return
     out.attach(scope)
     out.play(box.bus.output, loop=True)
+    sound["playing"] = {"out": out, "bus": box.bus.output}
     listener = box.device.add(local.serve())
     port = remote.listen_port(prefs)
     if port:
@@ -400,12 +446,15 @@ def start(scope):
         global state
         state = None
         stop_redraws()
-        try:
-            out.stop()
-        except Exception:  # noqa: BLE001
-            pass
-        out.detach()
-        out.close()
+        play, sound["playing"] = sound["playing"], None
+        if play is not None:  # None when a move found no output to reopen
+            out = play["out"]
+            try:
+                out.stop()
+            except Exception:  # noqa: BLE001
+                pass
+            out.detach()
+            out.close()
         panel.close()
         if caster is not None:
             caster.close()

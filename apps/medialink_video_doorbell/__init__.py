@@ -14,12 +14,15 @@ The inside side says when the visitor starts talking, and every few
 seconds how many pictures it has shown and how late they were.
 
 Needs: at the door, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a folder of JPEG files named by
+ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
 PICTURES. Inside, a display and a JPEG decoder (jpegio, built into the
 firmware, or Pillow on CPython). On both, a microphone and a speaker
 boarddev reaches, and a network with mdns. On a computer, hold the space
 bar or a mouse button in the window that opens. Whatever is missing shows
 on the screen, and the app keeps running with the rest.
+
+On a computer it uses the sound input and output chosen in the picker, and
+moves to another when you choose one while it runs.
 
 Open it from the appkit launcher: choose "Video doorbell" on its home
 screen.
@@ -27,6 +30,7 @@ screen.
 
 import events
 import lvgl as lv
+from appkit import connections
 from touchkit import ui
 from multimer import sleep_ms, ticks_diff, ticks_ms
 
@@ -50,7 +54,6 @@ TICK_MS = 10  # how often the control checks the button and the link
 def main(scope):
     # Pictures and sound need medialink; without it there is nothing to run.
     try:
-        import boarddev
         import medialink
         from audiodev import AudioFormat
     except ImportError as e:
@@ -98,14 +101,18 @@ def main(scope):
             if PICTURES:
                 camera = medialink.FileCamera(PICTURES)
             else:
-                import board_peripherals
-                import cameraif
-
-                # Have the chip scale each picture down and encode it, so it is
-                # quick to send and the other side decodes it in hardware.
-                camera = board_peripherals.camera()
-                camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
-                camera.quality = QUALITY
+                try:
+                    import board_peripherals
+                    import cameraif
+                except ImportError:
+                    # A computer: the camera chosen in the picker, moving when it changes.
+                    camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=say)
+                else:
+                    # Have the chip scale each picture down and encode it, so it is
+                    # quick to send and the other side decodes it in hardware.
+                    camera = board_peripherals.camera()
+                    camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                    camera.quality = QUALITY
         except Exception as e:
             print("video doorbell: camera:", e)
             say("No camera here, so the door can't send pictures.")
@@ -121,11 +128,13 @@ def main(scope):
         say("No network for the link: %s" % (e,))
 
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio, on_error=say)
     try:
-        mic = boarddev.pcm_in(audio)
-        speaker = boarddev.pcm_out(audio, latency="low")
+        mic = sound.open_mic()
+        speaker = sound.open_speaker()
         if link is not None:
             intercom = medialink.Intercom(link, mic, speaker)
+            sound.attach(intercom)
     except Exception as e:
         for dev in (mic, speaker):
             if dev is not None:

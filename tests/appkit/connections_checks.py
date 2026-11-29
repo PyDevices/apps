@@ -56,6 +56,8 @@ if PLANT == "no_wifi":
     connections._wifi = lambda: False
 elif PLANT == "board_finds_rokus":
     connections.BOARD_PROVIDERS = (("castdisplay", connections._castdisplay),)
+elif PLANT == "no_host_camera":
+    connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
 elif PLANT == "board_skips_audio":
     connections.BOARD_PROVIDERS = ()
 elif PLANT == "starts_usb_host":
@@ -103,8 +105,26 @@ def ids(reg):
 
 
 # A computer: the operating system's link, reported.
+class Cameras:
+    """hostcamera, with a camera to list and no ffmpeg to run."""
+
+    subprocess = object()
+    registered = []
+
+    @staticmethod
+    def register(registry):
+        Cameras.registered.append(registry)
+        registry.register(endpointkit.fake.FakeProvider("camera", "host-camera", [("cam", "Desk camera")]))
+
+
+import endpointkit.fake  # noqa: E402
+
+sys.modules["hostcamera"] = Cameras
 reg = endpointkit.Registry()
 names = connections.register(reg)
+check("hostcamera" in names and Cameras.registered == [reg], "a computer registers hostcamera: %r" % (names,))
+check([ep.id for ep in reg.endpoints("camera")] == ["host-camera:cam"], "its cameras are listed under camera")
+del sys.modules["hostcamera"]
 host_names = [name for name, _ in connections.HOST_PROVIDERS]
 check(names[:1] == ["hostnet"], "a computer registers hostnet first: %r" % (names,))
 check(all(name in host_names for name in names), "and only a computer's own libraries: %r" % (names,))

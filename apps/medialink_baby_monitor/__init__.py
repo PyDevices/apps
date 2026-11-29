@@ -13,6 +13,9 @@ The monitor decides what is worth sending with medialink.VoiceActivity:
 audiodsp's speech detector where the firmware has it, and a level gate
 over the room's own noise elsewhere.
 
+On a computer it uses the sound input (the monitor) or output (the listener)
+chosen in the picker, and moves to another when you choose one while it runs.
+
 Needs: on the monitor, a microphone that boarddev.pcm_in() reaches; on the
 listener, a speaker that boarddev.pcm_out() reaches. A PyDevices board
 package or omnipython-desktop provides both. Both need a network: a board
@@ -24,6 +27,7 @@ Open it from the appkit launcher: pick "Baby monitor" on the home screen.
 Set ROLE on each device first, since the same app runs on both.
 """
 
+from appkit import connections
 from touchkit import ui
 
 # Change these to match your setup.
@@ -37,7 +41,6 @@ HOLD_MS = 1500  # how long the monitor keeps sending after the last sound
 
 def main(scope):
     try:
-        import boarddev
         import medialink
         import multimer
         from audiodev import AudioFormat
@@ -87,14 +90,16 @@ def main(scope):
     # The sound: a microphone on the monitor, a speaker on the listener.
     # Without one, the screen says so and nothing else runs.
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio, mic=ROLE == "monitor", speaker=ROLE != "monitor", on_error=status.set_text)
     intercom = None
     try:
         if ROLE == "monitor":
             voice = medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
-            intercom = medialink.Intercom(link, boarddev.pcm_in(audio), None, voice=voice)
+            intercom = medialink.Intercom(link, sound.open_mic(), None, voice=voice)
             role.set_text("Monitor %r, deciding by %s" % (NAME, voice.detector))
         else:
-            intercom = medialink.Intercom(link, None, boarddev.pcm_out(audio, latency="low"))
+            intercom = medialink.Intercom(link, None, sound.open_speaker())
+        sound.attach(intercom)
     except Exception as e:
         what = "microphone" if ROLE == "monitor" else "speaker"
         sound_line.set_text("No " + what)

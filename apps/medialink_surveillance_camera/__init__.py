@@ -14,16 +14,21 @@ pictures went or came, how fast, how late they were and, on the watching
 side, how often the speaker ran dry. The same lines go to the console.
 
 Needs: on the camera side, a camera that board_peripherals.camera() opens
-(an ESP32-P4 with cameraif), or on a computer a folder of JPEG files named
+(an ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named
 by PICTURES, and a microphone boarddev.pcm_in() reaches. On the watching
 side, a display in board_config with jpegio (built into the firmware, or
 Pillow on CPython) and a speaker. Both on one network, with mdns: a board
 already on Wi-Fi, or a computer with python-zeroconf.
 
+On a computer the camera side's microphone and the watching side's speaker are
+the sound input and output chosen in the picker, and move when you choose
+another while the app runs.
+
 What is missing is named on screen, and the rest of the app keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
+from appkit import connections
 from touchkit import ui
 
 # Change these to match your setup.
@@ -45,7 +50,6 @@ def main(scope):
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
-        import boarddev
         import medialink
         import multimer
         from audiodev import AudioFormat
@@ -67,19 +71,23 @@ def main(scope):
             # A board can have cameraif and a board_peripherals with no camera
             # in it; that is "no camera" too.
             try:
-                import board_peripherals
-                import cameraif
-
-                # Have the chip scale each picture down and encode it, so it is
-                # quick to send and the other side decodes it in hardware.
-                camera = board_peripherals.camera()
-                camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
-                camera.quality = QUALITY
+                try:
+                    import board_peripherals
+                    import cameraif
+                except ImportError:
+                    # A computer: the camera chosen in the picker, moving when it changes.
+                    camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=status.set_text)
+                else:
+                    # Have the chip scale each picture down and encode it, so it is
+                    # quick to send and the other side decodes it in hardware.
+                    camera = board_peripherals.camera()
+                    camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                    camera.quality = QUALITY
             except Exception as e:
                 print("surveillance camera: camera:", e)
                 if camera is not None:
                     camera.deinit()
-                ui.missing(scope, "no camera", "No camera here. The camera side needs an ESP32-P4 board with a camera, or a folder of JPEG files set as PICTURES.")
+                ui.missing(scope, "no camera", "No camera here. The camera side needs an ESP32-P4 board with a camera, a computer with ffmpeg and a camera, or a folder of JPEG files set as PICTURES.")
                 return
     else:
         try:
@@ -115,10 +123,12 @@ def main(scope):
     intercom = None
     try:
         audio = AudioFormat(RATE, 1, 16)
+        sound = connections.Sound(scope, audio, mic=CAMERA, speaker=not CAMERA, on_error=status.set_text)
         if CAMERA:
-            intercom = medialink.Intercom(link, boarddev.pcm_in(audio), None)
+            intercom = medialink.Intercom(link, sound.open_mic(), None)
         else:
-            intercom = medialink.Intercom(link, None, boarddev.pcm_out(audio, latency="low"))
+            intercom = medialink.Intercom(link, None, sound.open_speaker())
+        sound.attach(intercom)
     except Exception as e:
         notes_text.append("no sound: %s" % (e,))
         print("surveillance camera: sound:", e)

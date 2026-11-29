@@ -13,16 +13,20 @@ The panel on the right says how many pictures went and came, how late they
 were, and how the sound went. The same lines go to the console.
 
 Needs: on each side, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a folder of JPEG files named by
+ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
 PICTURES; a display in board_config with jpegio (built into the firmware,
 or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
 network with mdns. On a computer, hold the space bar or a mouse button in
 the window that opens.
 
+On a computer it uses the sound input and output chosen in the picker, and
+moves to another when you choose one while it runs.
+
 What is missing is named on screen, and the rest of the call keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
+from appkit import connections
 from touchkit import ui
 
 # Change these to match your setup.
@@ -45,7 +49,6 @@ def main(scope):
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
-        import boarddev
         import events
         import medialink
         import multimer
@@ -67,14 +70,18 @@ def main(scope):
         if PICTURES:
             camera = medialink.FileCamera(PICTURES)
         else:
-            import board_peripherals
-            import cameraif
-
-            camera = board_peripherals.camera()
-            # Have the chip scale each picture down and encode it, so it is
-            # quick to send and the other side decodes it in hardware.
-            camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
-            camera.quality = QUALITY
+            try:
+                import board_peripherals
+                import cameraif
+            except ImportError:
+                # A computer: the camera chosen in the picker, moving when it changes.
+                camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=status.set_text)
+            else:
+                camera = board_peripherals.camera()
+                # Have the chip scale each picture down and encode it, so it is
+                # quick to send and the other side decodes it in hardware.
+                camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                camera.quality = QUALITY
     except Exception as e:
         if camera is not None:
             camera.deinit()
@@ -130,20 +137,22 @@ def main(scope):
     # The sound: the microphone the button talks into, the speaker the other
     # side's voice comes out of. Either may be missing.
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio, on_error=status.set_text)
     mic = speaker = None
     try:
-        mic = boarddev.pcm_in(audio)
+        mic = sound.open_mic()
     except Exception as e:
         notes_text.append("no microphone: can't talk (%s)" % (e,))
         print("videophone: microphone:", e)
     try:
-        speaker = boarddev.pcm_out(audio, latency="low")
+        speaker = sound.open_speaker()
     except Exception as e:
         notes_text.append("no speaker: can't hear (%s)" % (e,))
         print("videophone: speaker:", e)
     intercom = None
     if mic is not None or speaker is not None:
         intercom = medialink.Intercom(link, mic, speaker)
+        sound.attach(intercom)
     video = medialink.Video(link)
 
     # Announce this side by name, and look for the peer by name.

@@ -17,6 +17,12 @@ calls `up` from a timer until it says True. The hostname comes from
 Once the board is on a network its clock gets set (`keep_time`), and
 again each day, so no app has to ask for it. That works on CircuitPython
 too, through ``appkit.net``.
+
+The board also shows in computers' Network folder (Windows' File Explorer)
+under its name, with OmniPython's ``ssdp`` module, where a double click
+opens its WebREPL page (`network_folder`). Settings has the switch, saved
+as ``"network_folder"`` in ``settings.json``. CircuitPython can't do that:
+its sockets can't join the multicast group SSDP listens on.
 """
 
 import sys
@@ -27,6 +33,7 @@ from . import settings
 _CP = sys.implementation.name == "circuitpython"
 _started = False
 _webrepl_on = False
+_folder_entry = None
 _clock_timer = None
 _clock_asked = False
 _CLOCK_CHECK_MS = 60_000
@@ -120,6 +127,7 @@ def up():
     if joined:
         _joined()
         start_webrepl()
+        network_folder()
         keep_time()  # outside the try: a missing deskkit must be seen
         return True
     if _CP:
@@ -213,6 +221,40 @@ def webrepl_on():
     return w is not None and getattr(w, "listen_s", None) is not None
 
 
+def network_folder(on=None):
+    """List the board in computers' Network folder, once, while ``settings.json`` allows it.
+
+    With *on*, save that choice first and start or stop the entry to match.
+    Returns True while the board is listed. Without ``ssdp`` (firmware older
+    than the module) or on CircuitPython it stays off, with the reason
+    printed once.
+    """
+    global _folder_entry
+    if on is not None:
+        settings.put("network_folder", bool(on))
+    if not settings.get("network_folder", True):
+        if _folder_entry:
+            _folder_entry.withdraw()
+            _folder_entry = None
+        return False
+    if _folder_entry is False:
+        return False  # it couldn't start; said why already
+    if _folder_entry is not None:
+        return True
+    try:
+        import ssdp
+
+        model = getattr(sys.implementation, "_machine", None) or sys.platform
+        # WebREPL's own page, on whatever address the board has then.
+        url = ":8266/" if webrepl_on() else None
+        _folder_entry = ssdp.advertise(hostname(), url=url, kind="board", model=model)
+    except (ImportError, OSError) as e:
+        print("touchkit: network folder:", e)
+        _folder_entry = False
+        return False
+    return True
+
+
 def boot():
     """Join a known network quietly (``secrets.py``'s or one wifi_manager
     remembered), then start WebREPL. With none in range, carry on offline
@@ -236,6 +278,7 @@ def boot():
             joined = False
     if joined:
         start_webrepl()
+        network_folder()
         keep_time()  # outside the try: a missing deskkit must be seen
         if not _needs_polling():
             return
@@ -305,6 +348,7 @@ def setup_job():
         joined = False
     if joined:
         start_webrepl()
+        network_folder()
         keep_time()  # outside the try: a missing deskkit must be seen
 
 

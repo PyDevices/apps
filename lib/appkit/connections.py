@@ -32,7 +32,8 @@ devices are listed only once a program has started it.
 On a computer it's everything the computer's own libraries can list, each
 one only where it's installed: `hostnet` for the operating system's network
 link (reported only), audiodev's sound outputs and inputs, midiports' MIDI
-ports, displaydev's keyboard, mouse and gamepads, and castdisplay's Rokus.
+ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and, on
+CPython with ffmpeg, hostcamera's cameras.
 
 In a browser page it's what the browser lets a page reach: its speakers and
 microphones, through audiodev, Web MIDI's ports and the page's other tabs,
@@ -96,6 +97,14 @@ def _hostnet(registry):
     import hostnet
 
     hostnet.register(registry)
+
+
+def _hostcamera(registry):
+    import hostcamera
+
+    if hostcamera.subprocess is None:
+        return False  # MicroPython has no way to run ffmpeg
+    hostcamera.register(registry)
 
 
 def _audiodev(registry):
@@ -205,6 +214,7 @@ HOST_PROVIDERS = (
     ("midiports", _midiports),
     ("displaydev", _displaydev),
     ("castdisplay", _castdisplay),
+    ("hostcamera", _hostcamera),
 )
 
 
@@ -460,3 +470,155 @@ def device(endpoints):
     for ep in endpoints:
         return ep.caps.get("device")
     return None
+
+
+class Sound:
+    """A talking app's speaker and microphone, moving with the picker's choice.
+
+    An app that talks through a medialink ``Intercom`` opens its output and
+    input here, hands the intercom over with `attach`, and from then on a
+    sound output or input chosen in the picker is opened and swapped in while
+    the app runs::
+
+        sound = connections.Sound(scope, audio)
+        intercom = medialink.Intercom(link, sound.open_mic(), sound.open_speaker())
+        sound.attach(intercom)
+
+    A side that only listens passes ``mic=False``, and one that only talks
+    ``speaker=False``. The speaker is swapped at once: the intercom opens it
+    again on its next write, and what waits to play goes there. A microphone
+    that's open (mid-turn, or listening hands-free) opens its replacement
+    first, so no turn is cut. *on_error* hears why a device can't be opened,
+    and the old one stays.
+    """
+
+    def __init__(self, scope, audio, mic=True, speaker=True, latency="low", on_error=None):
+        self.audio = audio
+        self.latency = latency
+        self.on_error = on_error
+        self.intercom = None
+        self.out_device = device(scope.follow("audio.out", self._out_moved)) if speaker else None
+        self.in_device = device(scope.follow("audio.in", self._in_moved)) if mic else None
+
+    def open_speaker(self):
+        """The speaker on the chosen output (not yet open: it opens on its first write)."""
+        import boarddev
+
+        kwargs = {} if self.out_device is None else {"device": self.out_device}
+        return boarddev.pcm_out(self.audio, latency=self.latency, **kwargs)
+
+    def open_mic(self):
+        """The microphone on the chosen input."""
+        import boarddev
+
+        kwargs = {} if self.in_device is None else {"device": self.in_device}
+        return boarddev.pcm_in(self.audio, **kwargs)
+
+    def attach(self, intercom):
+        """Swap *intercom*'s sound devices from now on when the choice moves."""
+        self.intercom = intercom
+
+    def _fail(self, what, error):
+        if self.on_error is not None:
+            self.on_error("Can't use that %s: %s" % (what, error))
+
+    def _out_moved(self, endpoints):
+        self.out_device = device(endpoints)
+        intercom = self.intercom
+        if intercom is None or intercom.speaker is None:
+            return
+        try:
+            new = self.open_speaker()
+        except (OSError, ImportError, ValueError, TypeError) as e:
+            self._fail("output", e)
+            return
+        old, intercom.speaker = intercom.speaker, new
+        old.close()
+
+    def _in_moved(self, endpoints):
+        self.in_device = device(endpoints)
+        intercom = self.intercom
+        if intercom is None or intercom.mic is None:
+            return
+        old = intercom.mic
+        try:
+            new = self.open_mic()
+            if getattr(old, "is_open", False):
+                new.open()
+        except (OSError, ImportError, ValueError, TypeError) as e:
+            self._fail("input", e)
+            return
+        intercom.mic = new
+        old.close()
+
+
+#: What a picture size is called in an app's settings, in pixels.
+FRAME_SIZES = {"QQVGA": (160, 120), "QVGA": (320, 240), "VGA": (640, 480), "SVGA": (800, 600), "HD": (1280, 720)}
+
+
+class HostCamera:
+    """A computer's camera, the one chosen under ``camera``, moving when the choice does.
+
+    An app that sends or saves pictures from a camera uses it as it would a
+    board's: `take` gives one JPEG, `deinit` lets go of it. Opening a camera
+    needs hostcamera (CPython and ffmpeg), which raises ``ImportError`` or
+    ``OSError`` where there's none, for the app to say::
+
+        camera = connections.HostCamera(scope, size="VGA", quality=60, on_error=say)
+        jpeg = camera.take()
+
+    When another camera is chosen while the app runs, the new one opens
+    first, so one that won't open leaves the old camera running, and *on_error*
+    hears why.
+
+    Args:
+        scope: the app's scope, whose close ends the camera.
+        size (str): a name from `FRAME_SIZES`, or a ``(width, height)``.
+        fps (int): pictures a second.
+        quality (int): 1 (smallest) to 100 (best).
+        on_error (callable): told, in words, why a chosen camera can't be opened.
+    """
+
+    def __init__(self, scope, size="VGA", fps=15, quality=60, on_error=None):
+        import hostcamera
+
+        self._hostcamera = hostcamera
+        self.size = FRAME_SIZES[size] if isinstance(size, str) else size
+        self.fps = fps
+        # ffmpeg's JPEG quality runs 2 (best) to 31.
+        self.quality = 2 + (100 - max(1, min(100, quality))) * 29 // 100
+        self.on_error = on_error
+        self.spec = device(scope.follow("camera", self._moved))
+        self.camera = self._open(self.spec)
+        scope.on_close(self.deinit)
+
+    def _open(self, spec):
+        return self._hostcamera.open_camera(spec, size=self.size, fps=self.fps, quality=self.quality)
+
+    def _moved(self, endpoints):
+        spec = device(endpoints)
+        if self.camera is None or spec == self.spec:
+            return
+        try:
+            new = self._open(spec)
+        except (OSError, ImportError, ValueError) as e:
+            if self.on_error is not None:
+                self.on_error("Can't use that camera: %s" % (e,))
+            return
+        old, self.camera, self.spec = self.camera, new, spec
+        old.deinit()
+
+    def take(self):
+        """The next picture as JPEG bytes, or None when the camera hasn't made one yet."""
+        try:
+            return self.camera.take(timeout=0.5)
+        except self._hostcamera.NoPicture:
+            return None
+
+    capture_jpeg = take
+
+    def deinit(self):
+        """Let go of the camera."""
+        camera, self.camera = self.camera, None
+        if camera is not None:
+            camera.deinit()

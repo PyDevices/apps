@@ -19,6 +19,9 @@ folder, as the Wake app does: ``/sd/models`` on the SD card (mounted just
 while it loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
 https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
+On a computer it uses the sound input and output chosen in the picker, and moves
+to another when you choose one while it runs.
+
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out()
 reach, which a PyDevices board package or omnipython-desktop provides, and a
 network: a board already on Wi-Fi with mdns in its firmware, or
@@ -30,10 +33,9 @@ To open it, put this app in the apps folder of an app set, run appkit.run()
 from its main.py, and choose "Hands free" on the home screen.
 """
 
-import boarddev
 import medialink
 import multimer
-from appkit import places
+from appkit import connections, places
 from audiodev import AudioFormat
 from touchkit import ui
 
@@ -72,13 +74,13 @@ def main(scope):
     intercom = link = finder = None
     try:
         audio = AudioFormat(RATE, 1, 16)
+        sound = connections.Sound(scope, audio, on_error=status.set_text)
         voice = medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
         if WAKE_WORD:
             voice = _wake_word(voice)
         link = medialink.Link(medialink.UDPTransport(PORT), retries=2)
-        intercom = medialink.Intercom(
-            link, boarddev.pcm_in(audio), boarddev.pcm_out(audio, latency="low"), voice=voice
-        )
+        intercom = medialink.Intercom(link, sound.open_mic(), sound.open_speaker(), voice=voice)
+        sound.attach(intercom)
     except Exception as e:
         ui.missing(
             scope,

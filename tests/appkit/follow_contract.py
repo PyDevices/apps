@@ -95,6 +95,22 @@ PLANTS = (
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
     "stompbox_deaf",  # Stompbox ignores a new audio.out
+    "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
+    "sound_keeps_old",  # a talking app leaves the sound device it moved from open
+    "medialink_baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
+    "medialink_doorbell_deaf",  # Doorbell ignores a new audio.out and audio.in
+    "medialink_hands_free_deaf",  # Hands free ignores a new audio.out and audio.in
+    "medialink_surveillance_camera_deaf",  # the surveillance camera ignores a new audio.out and audio.in
+    "medialink_video_doorbell_deaf",  # the video doorbell ignores a new audio.out and audio.in
+    "medialink_videophone_deaf",  # the videophone ignores a new audio.out and audio.in
+    "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
+    "spotify_deaf",  # Spotify's speaker ignores a new audio.out
+    "spotify_leaks",  # Spotify leaves the output it moved from open
+    "hostcamera_deaf",  # HostCamera ignores a new camera
+    "medialink_surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
+    "medialink_video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
+    "medialink_videophone_camera_deaf",  # the videophone keeps its first camera
+    "camera_keeps_old",  # HostCamera leaves the camera it moved from open
 )
 
 failures = []
@@ -488,13 +504,80 @@ check(R.selection("audio.out") == ["host-out:usb"], "Bit World's pick reaches th
 check(device == "USB Headset", "and its music opens there: %r" % (device,))
 R.select("audio.out", None)
 
+# A computer's camera: `connections.HostCamera` opens the chosen one and moves when the choice does.
+class Cam:
+    """What hostcamera's ``open_camera`` gives: records its device and whether it was let go."""
+
+    made = []
+
+    def __init__(self, spec):
+        if spec == "Broken":
+            raise OSError("that camera won't open")
+        self.spec = spec
+        self.closed = False
+        Cam.made.append(self)
+
+    def take(self, timeout=None):
+        return b"\xff\xd8picture\xff\xd9"
+
+    def deinit(self):
+        if PLANT != "camera_keeps_old":
+            self.closed = True
+
+
+class FakeHostCamera:
+    NoPicture = OSError
+
+    @staticmethod
+    def open_camera(spec=None, **kwargs):
+        return Cam(spec)
+
+
+real_hostcamera = sys.modules.get("hostcamera")
+sys.modules["hostcamera"] = FakeHostCamera
+cameras = Devices("camera", "host-cam", [
+    ("default", "System default", {"device": None}),
+    ("front", "Front camera", {"device": "Front"}),
+    ("back", "Back camera", {"device": "Back"}),
+    ("broken", "Broken camera", {"device": "Broken"}),
+])
+R.register(cameras)
+R.select("camera", "host-cam:front")
+told = []
+camera_scope = app_scope("hostcamera")
+del Cam.made[:]
+watching = connections.HostCamera(camera_scope, size="QVGA", on_error=told.append)
+check(len(Cam.made) == 1 and Cam.made[0].spec == "Front", "HostCamera opens the camera chosen before it started")
+check(watching.take() == b"\xff\xd8picture\xff\xd9", "and gives its pictures")
+first = Cam.made[-1]
+R.select("camera", "host-cam:back")
+check(Cam.made[-1].spec == "Back" and Cam.made[-1] is not first, "HostCamera moves to the camera chosen while it runs")
+check(first.closed, "HostCamera lets go of the camera it left")
+second = Cam.made[-1]
+R.select("camera", "host-cam:broken")
+check(len(told) == 1 and "won't open" in told[0], "a camera that won't open is told in words: %r" % (told,))
+check(Cam.made[-1] is second and not second.closed, "and the working camera keeps running")
+R.select("camera", "host-cam:back")
+check(Cam.made[-1] is second, "choosing the camera already open opens nothing")
+camera_scope.close()
+check(second.closed, "closing the app lets go of its camera")
+made = len(Cam.made)
+R.select("camera", "host-cam:front")
+check(len(Cam.made) == made, "a closed app doesn't follow the camera")
+R.select("camera", None)
+if real_hostcamera is None:
+    del sys.modules["hostcamera"]
+else:
+    sys.modules["hostcamera"] = real_hostcamera
+R.unregister(cameras)
+
 # -- the apps on a screen ----------------------------------------------------------
 
 lv = None
 if NO_ICONS is None:
     try:
-        import lvgl as lv
         import _headless
+        import lvgl as lv
     except ImportError as e:
         print("SKIPPED: the MP3 player, midiEngine and Cast need LVGL here:", e)
 
@@ -542,6 +625,129 @@ if lv is not None:
     check(now_out is not None and now_out.sample is not None and mp3.state["playing"], "the song plays on there")
     mp3_scope.close()
     R.select("audio.out", None)
+
+    # Spotify: a computer's speaker moves to the chosen device, earful is
+    # handed the new output and the one it left is closed.
+    class Earful:
+        """earful's Device: what the app starts and hands an output to."""
+
+        def __init__(self, name=None, bitrate=None):
+            self.attached = []
+            self.stopped = False
+            self.playing = False
+            self.track = None
+            self.volume = 0
+            self.events = None
+
+        def start(self):
+            pass
+
+        def attach(self, pcm):
+            self.attached.append(pcm)
+
+        def service(self):
+            pass
+
+        def stop(self):
+            self.stopped = True
+
+    class Earfuls:
+        Device = Earful
+        devices = []
+
+        @staticmethod
+        def available():
+            return True
+
+        @staticmethod
+        def has_credentials():
+            return False
+
+        @staticmethod
+        def set_credentials(blob):
+            pass
+
+    class Sink:
+        """A computer's PCM output, recording where it plays."""
+
+        opened = []
+
+        def __init__(self, fmt, kwargs):
+            self.device = kwargs.get("device")
+            self.closed = False
+            Sink.opened.append(self)
+
+        def open(self):
+            pass
+
+        def close(self):
+            self.closed = True
+
+        def write(self, data):
+            pass
+
+        def service(self):
+            pass
+
+        def queued_size(self):
+            return 0
+
+    class SinkWorker:
+        def submit(self, work, done=None, key=None, release=None):
+            pass
+
+        def cancel(self):
+            pass
+
+        def pending(self, key):
+            return False
+
+        busy = False
+
+    sys.modules["earful"] = Earfuls
+    real_pcm_out = boarddev.pcm_out
+    boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
+    try:
+        from apps import spotify
+    except ImportError as e:
+        print("SKIPPED: Spotify's output, since it won't import here:", e)
+        spotify = None
+    if spotify is not None:
+        spotify.net.up = lambda: True
+        if PLANT == "spotify_leaks":
+            spotify._move_pcm = lambda dev, old, fmt, device: (dev.attach(spotify._pump_pcm(fmt, device)) or dev.attached[-1])
+        sp_scope = screen_scope("spotify")
+        timers = []
+        sp_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
+        sp_scope.worker = SinkWorker()
+        R.select("audio.out", "host-out:spk")
+        spotify.main(sp_scope)
+        timer = type("Timer", (), {"deinit": lambda self: None})()
+        for _ in range(2):  # Wi-Fi is up, then the speaker starts
+            for tick in list(timers):
+                if tick.__name__ == "setup":
+                    tick(timer)
+        sp = spotify.state
+        check(sp["dev"] is not None and sp["pcm"] is Sink.opened[-1], "Spotify's speaker starts")
+        check(sp["pcm"].device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (sp["pcm"].device,))
+        first = sp["pcm"]
+        R.select("audio.out", "host-out:usb")
+        now_pcm = sp["pcm"]
+        check(now_pcm is not first and now_pcm.device == "USB Headset",
+              "Spotify's speaker reopens on the chosen device: %r" % (now_pcm.device,))
+        check(sp["dev"].attached == [first, now_pcm], "earful is handed the new output")
+        check(first.closed and not now_pcm.closed, "Spotify closes the output it left")
+        R.select("audio.out", None)
+        check(sp["pcm"].device is None, "the system default again: %r" % (sp["pcm"].device,))
+        sp_dev = sp["dev"]
+        sp_scope.close()
+        check(sp_dev.stopped and Sink.opened[-1].closed, "closing stops the speaker and its output")
+        n = len(Sink.opened)
+        R.select("audio.out", "host-out:spk")
+        check(len(Sink.opened) == n, "a closed Spotify doesn't follow")
+        R.select("audio.out", None)
+    boarddev.pcm_out = real_pcm_out
+    del sys.modules["earful"]
 
     # midiEngine: the sound module plays on through the chosen device.
     class Part:
@@ -727,6 +933,245 @@ if lv is not None:
         del sys.modules["castdisplay"]
     else:
         sys.modules["castdisplay"] = real_castdisplay
+
+    # The medialink apps hold a microphone and a speaker in an Intercom: the
+    # sound chosen in the picker is opened and swapped in while they run.
+    try:
+        import medialink
+    except ImportError as e:
+        print("SKIPPED: the medialink apps, since medialink won't import here:", e)
+        medialink = None
+    if medialink is not None:
+        class Voice:
+            """A computer's PCM input or output, recording where it opens."""
+
+            made = []
+
+            def __init__(self, fmt, kwargs):
+                self.format = fmt
+                self.device = kwargs.get("device")
+                self.is_open = False
+                self.closed = False
+                Voice.made.append(self)
+
+            def open(self):
+                self.is_open = True
+
+            def close(self):
+                self.is_open = False
+                self.closed = True
+
+            def readinto(self, buf):
+                return 0
+
+            def try_write(self, data):
+                return len(data)
+
+            def queued_size(self):
+                return 0
+
+        real_pcm = boarddev.pcm_in, boarddev.pcm_out
+        boarddev.pcm_in = lambda fmt=None, **kwargs: Voice(fmt, kwargs)
+        boarddev.pcm_out = lambda fmt=None, **kwargs: Voice(fmt, kwargs)
+        mics = Devices("audio.in", "host-in", [
+            ("default", "System default", {"device": None}),
+            ("desk", "Desk mic", {"device": "Desk mic"}),
+            ("headset", "Headset mic", {"device": "Headset mic"}),
+        ])
+        R.register(mics)
+        Intercoms = []
+
+        real_intercom = medialink.Intercom
+
+        class Recorded(real_intercom):
+            def __init__(self, *args, **kwargs):
+                real_intercom.__init__(self, *args, **kwargs)
+                Intercoms.append(self)
+
+        medialink.Intercom = Recorded
+        real_mdns = medialink.MDNS
+
+        def no_mdns(*args, **kwargs):
+            raise OSError("no mDNS in this check: it would announce on the real network")
+
+        medialink.MDNS = no_mdns
+        if PLANT == "sound_keeps_old":
+            _old_close = Voice.close
+            Voice.close = lambda self: None
+        if PLANT == "sound_cuts_turn":
+            AppSound = connections.Sound
+            connections.Sound._in_moved = lambda self, eps: setattr(self.intercom, "mic", self.open_mic())
+
+        def talks(name, module, mic, speaker, label=None, **settings):
+            """Open *module*'s app with its *settings* (a role, say), choose another
+            output and input while it runs."""
+            kept = {key: getattr(module, key) for key in settings}
+            for key, value in settings.items():
+                setattr(module, key, value)
+            try:
+                _talks(label or name, name, module, mic, speaker)
+            finally:
+                for key, value in kept.items():
+                    setattr(module, key, value)
+
+        def _talks(label, name, module, mic, speaker):
+            del Intercoms[:]
+            R.select("audio.out", "host-out:spk")
+            R.select("audio.in", "host-in:desk")
+            scope = screen_scope(name)
+            scope.foreground = lambda fn, steps=True: True
+            module.main(scope)
+            if not Intercoms:
+                check(False, "%s starts an intercom" % label)
+                scope.close()
+                return
+            talk = Intercoms[-1]
+            if speaker:
+                check(talk.speaker is not None and talk.speaker.device == "Speakers",
+                      "%s opens the speaker chosen before it started: %r" % (label, talk.speaker and talk.speaker.device))
+                first = talk.speaker
+                R.select("audio.out", "host-out:usb")
+                check(talk.speaker is not first and talk.speaker.device == "USB Headset",
+                      "%s plays on the output chosen while it runs: %r" % (label, talk.speaker.device))
+                check(first.closed, "%s closes the speaker it left" % label)
+            else:
+                check(talk.speaker is None, "%s has no speaker to move" % label)
+            if mic:
+                check(talk.mic is not None and talk.mic.device == "Desk mic",
+                      "%s opens the microphone chosen before it started: %r" % (label, talk.mic and talk.mic.device))
+                first = talk.mic
+                first.is_open = True  # mid-turn: the new one is open before the old is let go
+                R.select("audio.in", "host-in:headset")
+                check(talk.mic is not first and talk.mic.device == "Headset mic",
+                      "%s records from the input chosen while it runs: %r" % (label, talk.mic.device))
+                check(talk.mic.is_open and first.closed, "%s keeps the turn going on the new microphone" % label)
+            else:
+                check(talk.mic is None, "%s has no microphone to move" % label)
+            scope.close()
+            made = len(Voice.made)
+            R.select("audio.out", "host-out:spk")
+            R.select("audio.in", "host-in:desk")
+            check(len(Voice.made) == made, "a closed %s doesn't follow" % label)
+            R.select("audio.out", None)
+            R.select("audio.in", None)
+
+        def looks(name, module, label=None, **settings):
+            """Open *module*'s app on a computer (no board_peripherals) with its *settings*, and choose
+            another camera while it runs."""
+            kept = {key: getattr(module, key) for key in settings}
+            for key, value in settings.items():
+                setattr(module, key, value)
+            try:
+                _looks(label or name, name, module)
+            finally:
+                for key, value in kept.items():
+                    setattr(module, key, value)
+
+        def _looks(label, name, module):
+            sys.modules["hostcamera"] = FakeHostCamera
+            R.register(cameras)
+            R.select("camera", "host-cam:front")
+            del Cam.made[:]
+            scope = screen_scope(name)
+            scope.foreground = lambda fn, steps=True: True
+            if PLANT == name + "_camera_deaf":
+                follow = scope.follow
+                scope.follow = lambda kind, callback, registry=None: [] if kind == "camera" else follow(kind, callback, registry)
+            module.main(scope)
+            check(len(Cam.made) == 1 and Cam.made[0].spec == "Front",
+                  "%s opens the camera chosen before it started: %r" % (label, [c.spec for c in Cam.made]))
+            if Cam.made:
+                first = Cam.made[-1]
+                R.select("camera", "host-cam:back")
+                check(Cam.made[-1] is not first and Cam.made[-1].spec == "Back",
+                      "%s sends from the camera chosen while it runs: %r" % (label, Cam.made[-1].spec))
+                check(first.closed, "%s lets go of the camera it left" % label)
+                last = Cam.made[-1]
+                scope.close()
+                check(last.closed, "closing %s lets go of its camera" % label)
+            else:
+                scope.close()
+            R.select("camera", None)
+            R.unregister(cameras)
+            if real_hostcamera is None:
+                del sys.modules["hostcamera"]
+            else:
+                sys.modules["hostcamera"] = real_hostcamera
+
+        from apps import medialink_walkie_talkie as walkie
+
+        talks("medialink_walkie_talkie", walkie, True, True)
+
+        from apps import medialink_baby_monitor as baby
+
+        talks("medialink_baby_monitor", baby, True, False, "the baby monitor (monitor)", ROLE="monitor")
+        talks("medialink_baby_monitor", baby, False, True, "the baby monitor (listener)", ROLE="listener")
+
+        from apps import medialink_doorbell as doorbell
+
+        talks("medialink_doorbell", doorbell, True, True)
+
+        from apps import medialink_hands_free as handsfree
+
+        talks("medialink_hands_free", handsfree, True, True)
+
+        from apps import medialink_surveillance_camera as surveillance
+
+        pictures = _mkdir(_join(TEST_DIR, "pictures"))
+        _touch(_join(pictures, "a.jpg"))
+        talks("medialink_surveillance_camera", surveillance, True, False, "the surveillance camera (camera side)",
+              CAMERA=True, PICTURES=pictures)
+
+        class Config:  # board_config, whose display_drv the watching side draws pictures on
+            display_drv = object()
+
+        real_config = sys.modules.get("board_config")
+        sys.modules["board_config"] = Config
+        talks("medialink_surveillance_camera", surveillance, False, True, "the surveillance camera (watching side)",
+              CAMERA=False)
+        if real_config is None:
+            del sys.modules["board_config"]
+        else:
+            sys.modules["board_config"] = real_config
+
+        from apps import medialink_video_doorbell as videodoorbell
+
+        pictures = _mkdir(_join(TEST_DIR, "pictures"))
+        _touch(_join(pictures, "a.jpg"))
+        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (door)",
+              DOOR=True, PICTURES=pictures)
+        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", DOOR=False)
+        looks("medialink_video_doorbell", videodoorbell, "the video doorbell (door)", DOOR=True, PICTURES=None)
+
+        from apps import medialink_videophone as videophone
+
+        pictures = _mkdir(_join(TEST_DIR, "pictures"))
+        _touch(_join(pictures, "a.jpg"))
+
+        class PhoneConfig:  # board_config, whose display_drv the videophone draws the other side's pictures on
+            display_drv = object()
+
+        real_config = sys.modules.get("board_config")
+        sys.modules["board_config"] = PhoneConfig
+        talks("medialink_videophone", videophone, True, True, "the videophone", PICTURES=pictures)
+        if real_config is None:
+            del sys.modules["board_config"]
+        else:
+            sys.modules["board_config"] = real_config
+
+        sys.modules["board_config"] = PhoneConfig
+        looks("medialink_videophone", videophone, "the videophone", PICTURES=None)
+        if real_config is None:
+            del sys.modules["board_config"]
+        else:
+            sys.modules["board_config"] = real_config
+
+        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
+              CAMERA=True, PICTURES=None)
+        medialink.Intercom = real_intercom
+        medialink.MDNS = real_mdns
+        boarddev.pcm_in, boarddev.pcm_out = real_pcm
+        R.unregister(mics)
 
 # Stompbox: a computer's speaker moves to the chosen device and the engine plays on there.
 try:
