@@ -24,8 +24,8 @@ to another when you choose one while it runs.
 
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out()
 reach, which an OmniPython board package or omnipython-desktop provides, and a
-network: a board already on Wi-Fi with mdns in its firmware, or
-python-zeroconf on CPython. Headphones on a computer keep its speaker out of
+network: a board already on Wi-Fi, or a computer on the same one. Headphones
+on a computer keep its speaker out of
 its microphone. A piece that is missing is named on the screen, and the rest
 of the app keeps running.
 
@@ -106,15 +106,15 @@ def main(scope):
     note.set_width(scope.size[0] - 80)
 
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
         finder.advertise(NAME, PORT)
         finder_note = ""
     except Exception as e:
         if finder is not None:
             finder.deinit()
         finder = None
-        finder_note = "No mDNS here (%s), so the peer is found only at PEER_ADDRESS." % (e,)
-        print("hands free: mdns:", e)
+        finder_note = "No peer search here (%s), so the peer is found only at PEER_ADDRESS." % (e,)
+        print("hands free: peer search:", e)
 
     who.set_text("This is %r, deciding by %s" % (NAME, voice.detector))
     note.set_text(finder_note)

@@ -989,12 +989,12 @@ if lv is not None:
                 Intercoms.append(self)
 
         medialink.Intercom = Recorded
-        real_mdns = medialink.MDNS
+        real_finders = medialink.MDNS, medialink.Network
 
-        def no_mdns(*args, **kwargs):
-            raise OSError("no mDNS in this check: it would announce on the real network")
+        def no_search(*args, **kwargs):
+            raise OSError("no peer search in this check: it would announce on the real network")
 
-        medialink.MDNS = no_mdns
+        medialink.MDNS = medialink.Network = no_search
         if PLANT == "sound_keeps_old":
             _old_close = Voice.close
             Voice.close = lambda self: None
@@ -1169,7 +1169,7 @@ if lv is not None:
         looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
               CAMERA=True, PICTURES=None)
         medialink.Intercom = real_intercom
-        medialink.MDNS = real_mdns
+        medialink.MDNS, medialink.Network = real_finders
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
         R.unregister(mics)
 
