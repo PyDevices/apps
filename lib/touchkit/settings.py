@@ -26,6 +26,7 @@ from appkit import data
 #: The set's defaults; ``settings.json`` overrides any of them.
 DEFAULTS = {
     "webrepl": True,  # start WebREPL once Wi-Fi is up (its password is /webrepl_cfg.py's)
+    "network_folder": True,  # list the board in computers' Network folder (touchkit.net)
 }
 
 _settings = None
@@ -48,6 +49,21 @@ def get(key, default=None):
         s.update(_read(data.join(data.root(), "settings.json")))
         _settings = s
     return _settings.get(key, default)
+
+
+def put(key, value):
+    """Save a set-wide setting in ``settings.json``; a value equal to the default is left out."""
+    global _settings
+    path = data.join(data.root(), "settings.json")
+    saved = _read(path)
+    if key in DEFAULTS and DEFAULTS[key] == value:
+        saved.pop(key, None)
+    else:
+        saved[key] = value
+    data.makedirs(data.root())
+    with open(path, "wb") as f:
+        f.write(json.dumps(saved).encode("utf-8"))
+    _settings = None
 
 
 def move_hostname():
