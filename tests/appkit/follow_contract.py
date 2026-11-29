@@ -501,8 +501,8 @@ R.select("audio.out", None)
 lv = None
 if NO_ICONS is None:
     try:
-        import lvgl as lv
         import _headless
+        import lvgl as lv
     except ImportError as e:
         print("SKIPPED: the MP3 player, midiEngine and Cast need LVGL here:", e)
 
