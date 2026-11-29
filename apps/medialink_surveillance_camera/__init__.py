@@ -20,10 +20,15 @@ side, a display in board_config with jpegio (built into the firmware, or
 Pillow on CPython) and a speaker. Both on one network, with mdns: a board
 already on Wi-Fi, or a computer with python-zeroconf.
 
+On a computer the camera side's microphone and the watching side's speaker are
+the sound input and output chosen in the picker, and move when you choose
+another while the app runs.
+
 What is missing is named on screen, and the rest of the app keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
+from appkit import connections
 from touchkit import ui
 
 # Change these to match your setup.
@@ -45,7 +50,6 @@ def main(scope):
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
-        import boarddev
         import medialink
         import multimer
         from audiodev import AudioFormat
@@ -115,10 +119,12 @@ def main(scope):
     intercom = None
     try:
         audio = AudioFormat(RATE, 1, 16)
+        sound = connections.Sound(scope, audio, mic=CAMERA, speaker=not CAMERA, on_error=status.set_text)
         if CAMERA:
-            intercom = medialink.Intercom(link, boarddev.pcm_in(audio), None)
+            intercom = medialink.Intercom(link, sound.open_mic(), None)
         else:
-            intercom = medialink.Intercom(link, None, boarddev.pcm_out(audio, latency="low"))
+            intercom = medialink.Intercom(link, None, sound.open_speaker())
+        sound.attach(intercom)
     except Exception as e:
         notes_text.append("no sound: %s" % (e,))
         print("surveillance camera: sound:", e)
