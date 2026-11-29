@@ -9,7 +9,7 @@ an app closes. The TV must have "Control by mobile apps" on (it is by
 default).
 """
 
-from multimer import ticks_add, ticks_diff, ticks_ms
+import ssdp
 
 from appkit import net
 
@@ -77,32 +77,12 @@ def device_info(host):
 
 def discover(seconds=2.5):
     """``[{host, name, model, power}]`` for every Roku that answers SSDP."""
-    msg = (
-        b"M-SEARCH * HTTP/1.1\r\nHost: 239.255.255.250:1900\r\nMan: \"ssdp:discover\"\r\n"
-        b"ST: roku:ecp\r\nMX: 2\r\n\r\n"
-    )
-    pool = net.sockets()
-    s = pool.socket(pool.AF_INET, pool.SOCK_DGRAM)
     hosts = []
-    try:
-        s.settimeout(0.3)
-        dest = pool.getaddrinfo("239.255.255.250", 1900)[0][-1]
-        for _ in range(2):
-            s.sendto(msg, dest)
-        end = ticks_add(ticks_ms(), int(seconds * 1000))
-        while ticks_diff(end, ticks_ms()) > 0:
-            try:
-                data = net.recv(s, 1024)
-            except OSError:
-                continue
-            for line in data.split(b"\r\n"):
-                if line[:9].lower() == b"location:":
-                    url = line[9:].strip().decode()
-                    host = url.split("//", 1)[-1].split("/", 1)[0].split(":")[0]
-                    if host not in hosts:
-                        hosts.append(host)
-    finally:
-        s.close()
+    for answer in ssdp.search("roku:ecp", seconds=seconds):
+        url = answer.get("location", "")
+        host = url.split("//", 1)[-1].split("/", 1)[0].split(":")[0]
+        if host and host not in hosts:
+            hosts.append(host)
     found = []
     for h in hosts:
         try:
