@@ -39,6 +39,8 @@ PLANTS = (
     "medialink_video_doorbell_deaf",
     "medialink_videophone_deaf",
     "sound_keeps_old",
+    "hostcamera_deaf",
+    "camera_keeps_old",
     "sound_cuts_turn",
 )
 #: The plants whose checks need no LVGL: every other one skips without it.
