@@ -108,6 +108,7 @@ PLANTS = (
     "spotify_leaks",  # Spotify leaves the output it moved from open
     "hostcamera_deaf",  # HostCamera ignores a new camera
     "medialink_surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
+    "medialink_video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
     "camera_keeps_old",  # HostCamera leaves the camera it moved from open
 )
 
@@ -1139,6 +1140,7 @@ if lv is not None:
         talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (door)",
               DOOR=True, PICTURES=pictures)
         talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", DOOR=False)
+        looks("medialink_video_doorbell", videodoorbell, "the video doorbell (door)", DOOR=True, PICTURES=None)
 
         from apps import medialink_videophone as videophone
 
@@ -1156,7 +1158,9 @@ if lv is not None:
         else:
             sys.modules["board_config"] = real_config
 
-        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)", CAMERA=True, PICTURES=None)
+        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
+              CAMERA=True, PICTURES=None)
+
         medialink.Intercom = real_intercom
         medialink.MDNS = real_mdns
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
