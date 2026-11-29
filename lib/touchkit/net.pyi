@@ -13,6 +13,8 @@ def start_webrepl() -> None:
     """Start WebREPL, once, when `settings.json` doesn't turn it off."""
 def webrepl_on() -> bool:
     """True when WebREPL is listening, whoever started it."""
+def network_folder(on: bool | None = None) -> bool:
+    """List the board in computers' Network folder while `settings.json` allows it; True while listed."""
 def boot() -> None:
     """Join a known network quietly, then start WebREPL."""
 def keep_time() -> None:

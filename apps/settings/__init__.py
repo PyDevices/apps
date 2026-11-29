@@ -16,14 +16,21 @@ needs the radio to sleep to share its antenna; otherwise it's off. A choice
 made here is remembered by ``wifi_manager``, and Default forgets it. The card
 says which it is. A board without ``wifi_manager`` has no such card.
 
+Network folder lists the board in computers' Network folder (Windows' File
+Explorer) under its name, where a double click opens its WebREPL page. It's on
+by default. The card is left out where the board can't be listed: firmware
+without OmniPython's ``ssdp`` module, and CircuitPython.
+
 Each card is built by one function in `CARDS`, so another setting is
 another function there.
 """
 
+import sys
+
 import lvgl as lv
 
 from appkit import keys
-from touchkit import ui
+from touchkit import net, settings, ui
 
 try:
     import boarddev
@@ -34,6 +41,11 @@ try:
     import wifi_manager
 except ImportError:
     wifi_manager = None  # no Wi-Fi here: no power saving card
+
+try:
+    import ssdp
+except ImportError:
+    ssdp = None  # firmware older than the module: no Network folder card
 
 GAP = 12
 CARD = 0x121826  # Home's card colour
@@ -158,8 +170,31 @@ def power_saving(scope, parent):
     return card
 
 
+def network_folder(scope, parent):
+    """The Network folder card: a switch, and what it does."""
+    card = _card(parent, "Network folder")
+    row = ui.plain(lv.obj(card))
+    row.set_size(lv.pct(100), lv.SIZE_CONTENT)
+    row.set_flex_flow(lv.FLEX_FLOW.ROW)
+    row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    row.set_style_pad_column(GAP, 0)
+    sw = lv.switch(row)
+    sw.set_ext_click_area(8)
+    if settings.get("network_folder", True):
+        sw.add_state(lv.STATE.CHECKED)
+    why = ui.label(row, "Show this board in computers' Network folder, where a double click opens its WebREPL page.", ui.small, ui.MUTED)
+    why.set_flex_grow(1)
+    why.set_long_mode(lv.label.LONG_MODE.WRAP)
+
+    def flipped(e):
+        net.network_folder(sw.has_state(lv.STATE.CHECKED))
+
+    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+    return card
+
+
 #: The cards, top to bottom: each a function of (scope, parent) that adds one.
-CARDS = [device_name, power_saving]
+CARDS = [device_name, power_saving, network_folder]
 
 
 def main(scope):
@@ -180,5 +215,7 @@ def main(scope):
     cards.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     for card in CARDS:
         if card is power_saving and not hasattr(wifi_manager, "set_power_save"):
+            continue
+        if card is network_folder and (ssdp is None or sys.implementation.name == "circuitpython"):
             continue
         card(scope, cards)
