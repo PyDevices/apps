@@ -12,6 +12,9 @@ button to answer, like a walkie-talkie. One side talks at a time.
 The ring travels as a medialink event, which the link sends again until the
 house says it arrived, so a lost packet doesn't lose a visitor.
 
+On a computer it uses the sound input and output chosen in the picker, and moves
+to another when you choose one while it runs.
+
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
 which a PyDevices board package or omnipython-desktop provides, and a network:
 a board on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
@@ -22,11 +25,11 @@ missing and the app stays open.
 
 import math
 
-import boarddev
 import events
 import lvgl as lv
 import medialink
 import multimer
+from appkit import connections
 from audiodev import AudioFormat
 from touchkit import ui
 
@@ -68,13 +71,14 @@ def _close(thing):
 def main(scope):
     # Open the microphone and the speaker at one format: mono, 16-bit.
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio)
     try:
-        mic = boarddev.pcm_in(audio)
+        mic = sound.open_mic()
     except Exception as e:
         ui.missing(scope, "no microphone", "Doorbell needs a microphone: %s." % (e,))
         return
     try:
-        speaker = boarddev.pcm_out(audio, latency="low")
+        speaker = sound.open_speaker()
     except Exception as e:
         _close(mic)
         ui.missing(scope, "no speaker", "Doorbell needs a speaker: %s." % (e,))
@@ -120,6 +124,7 @@ def main(scope):
 
     voice = medialink.VoiceActivity(RATE) if ROLE == "door" else None
     intercom = medialink.Intercom(link, mic, speaker)
+    sound.attach(intercom)
     ding_dong = None
     if ROLE == "house":
         if finder is not None:
@@ -130,6 +135,7 @@ def main(scope):
     # happened in the middle.
     scr = scope.root
     status = ui.status(scope)
+    sound.on_error = status.set_text
     status.set_text("This is the %s" % ROLE)
     ui.label(scr, "Doorbell: %s" % ROLE, ui.big, ui.WHITE).align(lv.ALIGN.TOP_LEFT, 24, 80)
     if ROLE == "door":
