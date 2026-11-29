@@ -95,6 +95,8 @@ PLANTS = (
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
     "stompbox_deaf",  # Stompbox ignores a new audio.out
+    "spotify_deaf",  # Spotify's speaker ignores a new audio.out
+    "spotify_leaks",  # Spotify leaves the output it moved from open
 )
 
 failures = []
@@ -542,6 +544,129 @@ if lv is not None:
     check(now_out is not None and now_out.sample is not None and mp3.state["playing"], "the song plays on there")
     mp3_scope.close()
     R.select("audio.out", None)
+
+    # Spotify: a computer's speaker moves to the chosen device, earful is
+    # handed the new output and the one it left is closed.
+    class Earful:
+        """earful's Device: what the app starts and hands an output to."""
+
+        def __init__(self, name=None, bitrate=None):
+            self.attached = []
+            self.stopped = False
+            self.playing = False
+            self.track = None
+            self.volume = 0
+            self.events = None
+
+        def start(self):
+            pass
+
+        def attach(self, pcm):
+            self.attached.append(pcm)
+
+        def service(self):
+            pass
+
+        def stop(self):
+            self.stopped = True
+
+    class Earfuls:
+        Device = Earful
+        devices = []
+
+        @staticmethod
+        def available():
+            return True
+
+        @staticmethod
+        def has_credentials():
+            return False
+
+        @staticmethod
+        def set_credentials(blob):
+            pass
+
+    class Sink:
+        """A computer's PCM output, recording where it plays."""
+
+        opened = []
+
+        def __init__(self, fmt, kwargs):
+            self.device = kwargs.get("device")
+            self.closed = False
+            Sink.opened.append(self)
+
+        def open(self):
+            pass
+
+        def close(self):
+            self.closed = True
+
+        def write(self, data):
+            pass
+
+        def service(self):
+            pass
+
+        def queued_size(self):
+            return 0
+
+    class SinkWorker:
+        def submit(self, work, done=None, key=None, release=None):
+            pass
+
+        def cancel(self):
+            pass
+
+        def pending(self, key):
+            return False
+
+        busy = False
+
+    sys.modules["earful"] = Earfuls
+    real_pcm_out = boarddev.pcm_out
+    boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
+    try:
+        from apps import spotify
+    except ImportError as e:
+        print("SKIPPED: Spotify's output, since it won't import here:", e)
+        spotify = None
+    if spotify is not None:
+        spotify.net.up = lambda: True
+        if PLANT == "spotify_leaks":
+            spotify._move_pcm = lambda dev, old, fmt, device: (dev.attach(spotify._pump_pcm(fmt, device)) or dev.attached[-1])
+        sp_scope = screen_scope("spotify")
+        timers = []
+        sp_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
+        sp_scope.worker = SinkWorker()
+        R.select("audio.out", "host-out:spk")
+        spotify.main(sp_scope)
+        timer = type("Timer", (), {"deinit": lambda self: None})()
+        for _ in range(2):  # Wi-Fi is up, then the speaker starts
+            for tick in list(timers):
+                if tick.__name__ == "setup":
+                    tick(timer)
+        sp = spotify.state
+        check(sp["dev"] is not None and sp["pcm"] is Sink.opened[-1], "Spotify's speaker starts")
+        check(sp["pcm"].device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (sp["pcm"].device,))
+        first = sp["pcm"]
+        R.select("audio.out", "host-out:usb")
+        now_pcm = sp["pcm"]
+        check(now_pcm is not first and now_pcm.device == "USB Headset",
+              "Spotify's speaker reopens on the chosen device: %r" % (now_pcm.device,))
+        check(sp["dev"].attached == [first, now_pcm], "earful is handed the new output")
+        check(first.closed and not now_pcm.closed, "Spotify closes the output it left")
+        R.select("audio.out", None)
+        check(sp["pcm"].device is None, "the system default again: %r" % (sp["pcm"].device,))
+        sp_dev = sp["dev"]
+        sp_scope.close()
+        check(sp_dev.stopped and Sink.opened[-1].closed, "closing stops the speaker and its output")
+        n = len(Sink.opened)
+        R.select("audio.out", "host-out:spk")
+        check(len(Sink.opened) == n, "a closed Spotify doesn't follow")
+        R.select("audio.out", None)
+    boarddev.pcm_out = real_pcm_out
+    del sys.modules["earful"]
 
     # midiEngine: the sound module plays on through the chosen device.
     class Part:
