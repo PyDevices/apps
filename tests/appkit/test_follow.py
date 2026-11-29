@@ -31,10 +31,14 @@ PLANTS = (
     "stompbox_deaf",
     "spotify_deaf",
     "spotify_leaks",
+    "medialink_walkie_talkie_deaf",
+    "sound_keeps_old",
+    "sound_cuts_turn",
 )
-#: The plants whose checks need LVGL and icons, which skip without them.
-SCREEN_PLANTS = ("mp3_deaf", "midiengine_deaf", "midiengine_midi_deaf", "cast_deaf", "cast_finds_nothing",
-                 "cast_keeps_searching", "cast_finds_once", "cast_drops_desktop", "spotify_deaf", "spotify_leaks")
+#: The plants whose checks need no LVGL: every other one skips without it.
+PLAIN_PLANTS = ("forgets_to_unfollow", "every_event", "synth_deaf", "midi_deaf", "weather_deaf", "pick_ignored",
+                "stompbox_deaf")
+SCREEN_PLANTS = tuple(p for p in PLANTS if p not in PLAIN_PLANTS)
 
 
 def _run(case, interpreter, plant=None):

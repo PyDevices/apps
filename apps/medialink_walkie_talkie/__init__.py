@@ -18,6 +18,9 @@ They find each other on the network they are on. Where the Wi-Fi is weak, set
 HOTSPOT_PASSWORD on both: one board starts an access point, the other joins
 it, and both go back to their own network when the app closes.
 
+On a computer it uses the sound input and output chosen in the picker, and moves
+to another when you choose one while it runs.
+
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
 which a PyDevices board package or omnipython-desktop provides, and a network:
 a board already on Wi-Fi, with mdns in its firmware. On a computer, hold any
@@ -26,11 +29,11 @@ mdns. Without a microphone, speaker, network port or mDNS, the screen says
 which one is missing and the app stays open.
 """
 
-import boarddev
 import events
 import lvgl as lv
 import medialink
 import multimer
+from appkit import connections
 from audiodev import AudioFormat
 from touchkit import ui
 
@@ -61,13 +64,14 @@ def _close(thing):
 def main(scope):
     # Open the microphone and the speaker at one format: mono, 16-bit.
     audio = AudioFormat(RATE, 1, 16)
+    sound = connections.Sound(scope, audio)
     try:
-        mic = boarddev.pcm_in(audio)
+        mic = sound.open_mic()
     except Exception as e:
         ui.missing(scope, "no microphone", "Walkie-talkie needs a microphone: %s." % (e,))
         return
     try:
-        speaker = boarddev.pcm_out(audio, latency="low")
+        speaker = sound.open_speaker()
     except Exception as e:
         _close(mic)
         ui.missing(scope, "no speaker", "Walkie-talkie needs a speaker: %s." % (e,))
@@ -115,11 +119,13 @@ def main(scope):
         finder.advertise(NAME, PORT)
 
     intercom = medialink.Intercom(link, mic, speaker)
+    sound.attach(intercom)
 
     # The screen: the peer's state on the status line, and each turn in the
     # middle.
     scr = scope.root
     status = ui.status(scope)
+    sound.on_error = status.set_text
     status.set_text("Looking for %r" % (PEER,))
     ui.label(scr, "Walkie-talkie: %s" % NAME, ui.big, ui.WHITE).align(lv.ALIGN.TOP_LEFT, 24, 80)
     if finder is None and PEER_ADDRESS is None:
