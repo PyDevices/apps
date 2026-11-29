@@ -21,6 +21,7 @@ holds plus the device engine's period on each side, four times a second.
 
 import os
 
+from appkit import connections
 from appkit import data as appdata
 from appkit import places
 from multimer import ticks_diff, ticks_ms
@@ -110,10 +111,7 @@ class App:
         self.speaker = _env("STOMPBOX_OUT")
         # A live input wants the pump-driven speaker: through audiodev's
         # player it would sit behind two Python-fed queues.
-        if outputs.WasapiOutput.available():
-            self.output = outputs.WasapiOutput(self.speaker)
-        else:
-            self.output = outputs.DefaultOutput()
+        self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
         self.engine = engine.Engine(self.output)
         self.screen = None
         self._clip = None       # the clip Live took over from
@@ -133,6 +131,30 @@ class App:
         self.clip = False
         self._meter_t = None
         self._clip_t = None
+
+    def make_output(self, device=None):
+        """The speaker: the pump's own WASAPI one where there is one, else
+        the board's output or the computer's *device*. WASAPI is opened by an
+        endpoint ID, which the picker doesn't list, so only STOMPBOX_OUT
+        picks one there."""
+        if outputs.WasapiOutput.available():
+            return outputs.WasapiOutput(self.speaker)
+        return outputs.DefaultOutput(device=device)
+
+    def _moved(self, endpoints):
+        """Another sound output was chosen: play on it from here."""
+        device = connections.device(endpoints)
+        if outputs.WasapiOutput.available() and device is not None:
+            self.status("WASAPI speakers are picked with STOMPBOX_OUT here")
+            return
+        try:
+            self.output = self.make_output(device)
+        except (OSError, ImportError, ValueError) as e:
+            self.status("Can't play on that output: %s" % e)
+            return
+        self.engine.set_output(self.output)
+        if self.screen is not None:
+            self.screen.out_label.set_text(self.output.describe())
 
     # -- names for the screen ------------------------------------------------
 

@@ -28,6 +28,7 @@ PLANTS = (
     "cast_keeps_searching",
     "cast_finds_once",
     "cast_drops_desktop",
+    "stompbox_deaf",
 )
 #: The plants whose checks need LVGL and icons, which skip without them.
 SCREEN_PLANTS = ("mp3_deaf", "midiengine_deaf", "midiengine_midi_deaf", "cast_deaf", "cast_finds_nothing",
@@ -49,9 +50,13 @@ class FollowCPython(unittest.TestCase):
         self.assertIn(" 0 failed", r.stdout)
 
     def test_each_plant_fails_it(self):
-        screens = "SKIPPED: the" not in _run(self, [sys.executable]).stdout
+        out = _run(self, [sys.executable]).stdout
+        screens = "SKIPPED: the" not in out
+        stompbox = "SKIPPED: Stompbox" not in out  # needs audiodsp's audiocore
         for plant in PLANTS:
             if plant in SCREEN_PLANTS and not screens:
+                continue
+            if plant == "stompbox_deaf" and not stompbox:
                 continue
             with self.subTest(plant=plant):
                 r = _run(self, [sys.executable], plant)
