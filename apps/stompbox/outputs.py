@@ -18,16 +18,19 @@ VOLUME = 80  # the codec's, where the board has one: on an ES8311, -10 dB
 class DefaultOutput:
     kind = "default"
 
-    def __init__(self, latency=None):
+    def __init__(self, latency=None, device=None):
         from audiodev import AudioFormat, auto
 
         fmt = AudioFormat(SAMPLE_RATE, CHANNELS, 16)
+        # A computer names the device the picker chose; a board's audio_out
+        # follows that choice itself and takes no such argument.
+        kwargs = {} if device is None else {"device": device}
         try:
             import board_peripherals as bp
 
-            self.player = bp.audio_out(fmt, latency=latency)
+            self.player = bp.audio_out(fmt, latency=latency, **kwargs)
         except (ImportError, AttributeError):
-            self.player = auto.audio_out(fmt, latency=latency)
+            self.player = auto.audio_out(fmt, latency=latency, **kwargs)
         if hasattr(self.player, "set_volume"):
             self.player.set_volume(VOLUME)
         self.sample_rate = SAMPLE_RATE

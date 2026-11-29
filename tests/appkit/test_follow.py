@@ -28,6 +28,7 @@ PLANTS = (
     "cast_keeps_searching",
     "cast_finds_once",
     "cast_drops_desktop",
+    "stompbox_deaf",
 )
 #: The plants whose checks need LVGL and icons, which skip without them.
 SCREEN_PLANTS = ("mp3_deaf", "midiengine_deaf", "midiengine_midi_deaf", "cast_deaf", "cast_finds_nothing",

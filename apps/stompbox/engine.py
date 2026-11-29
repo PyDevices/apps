@@ -100,6 +100,16 @@ class Engine:
         self._start_output()
         return new
 
+    def set_output(self, output):
+        """Play through *output* from now on: the old one is closed, and what
+        was playing carries on there."""
+        old, self.output = self.output, output
+        started, self._started = self._started, False
+        if old is not output:
+            old.close()
+        if started:
+            self._start_output()
+
     def _start_output(self):
         if not self._started:
             self.output.play(self._tail)

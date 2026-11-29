@@ -94,6 +94,7 @@ PLANTS = (
     "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
+    "stompbox_deaf",  # Stompbox ignores a new audio.out
 )
 
 failures = []
@@ -726,6 +727,47 @@ if lv is not None:
         del sys.modules["castdisplay"]
     else:
         sys.modules["castdisplay"] = real_castdisplay
+
+# Stompbox: a computer's speaker moves to the chosen device and the engine plays on there.
+try:
+    from apps.stompbox import app as stomp_app
+except ImportError as e:
+    print("SKIPPED: Stompbox's output, since it won't import here:", e)
+    stomp_app = None
+if stomp_app is not None:
+
+    class Engine:
+        def __init__(self):
+            self.outputs = []
+
+        def set_output(self, output):
+            self.outputs.append(output)
+
+    class Probe(stomp_app.App):
+        """Stompbox's output handling, without its clips, effects and screen."""
+
+        def __init__(self, scope):
+            self.speaker = None
+            self.screen = None
+            self.engine = Engine()
+            self.said = []
+            self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
+
+        def status(self, text, good=False):
+            self.said.append(text)
+
+    R.select("audio.out", None)
+    stomp_scope = app_scope("stompbox")
+    opened = len(bp.opened)
+    probe = Probe(stomp_scope)
+    check(len(bp.opened) == opened + 1 and bp.opened[-1].device is None, "Stompbox opens the default speaker first")
+    R.select("audio.out", "host-out:usb")
+    check(bp.opened[-1].device == "USB Headset", "Stompbox opens the chosen device: %r" % (bp.opened[-1].device,))
+    check(probe.engine.outputs and probe.engine.outputs[-1].player is bp.opened[-1], "the engine is handed the new speaker")
+    stomp_scope.close()
+    R.select("audio.out", "host-out:spk")
+    check(len(probe.engine.outputs) == 1, "a closed Stompbox doesn't follow")
+    R.select("audio.out", None)
 
 if PLANT and PLANT not in PLANTS:
     print("unknown plant:", PLANT)

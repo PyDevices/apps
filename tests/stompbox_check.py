@@ -35,6 +35,8 @@ PLANTS = (
     "nomaster",  # the meter reads the level after the master, not before it
     "sparse",    # the meter looks at one sample in forty
     "mono",      # the meter reads the two channels' sum
+    "stays",     # a new output is never handed the graph
+    "keeps_old", # the old output is left open
 )
 
 plant = None
@@ -79,6 +81,7 @@ class Out:
     """An output that keeps the graph, for the script to pull."""
 
     sample = None
+    closed = False
 
     def play(self, sample):
         self.sample = sample
@@ -87,7 +90,7 @@ class Out:
         pass
 
     def close(self):
-        pass
+        self.closed = True
 
 
 class Through(effects.Effect):
@@ -276,6 +279,19 @@ def main():
     os.remove(path)
     print("ok  a late tick, a recording beside the meter, and a block arriving during a read")
 
+    # Another speaker is chosen while it plays: the graph moves there and the
+    # one it left is closed.
+    if plant == "stays":
+        engine.Engine._start_output = lambda self: None
+    if plant == "keeps_old":
+        Out.close = lambda self: None
+    first, second = eng.output, Out()
+    eng.set_output(second)
+    check(second.sample is first.sample and second.sample is not None,
+          "the graph plays on the new output")
+    check(first.closed, "the output it left is closed")
+    check(eng.output is second, "the engine's output is the new one")
+    print("ok  a new output takes the graph")
     eng.close()
     check(audiopump.tap() is None, "close lets go of the pump's tap")
 
