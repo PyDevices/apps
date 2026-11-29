@@ -95,6 +95,11 @@ PLANTS = (
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
     "stompbox_deaf",  # Stompbox ignores a new audio.out
+    "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
+    "sound_keeps_old",  # a talking app leaves the sound device it moved from open
+    "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
+    "spotify_deaf",  # Spotify's speaker ignores a new audio.out
+    "spotify_leaks",  # Spotify leaves the output it moved from open
 )
 
 failures = []
@@ -543,6 +548,129 @@ if lv is not None:
     mp3_scope.close()
     R.select("audio.out", None)
 
+    # Spotify: a computer's speaker moves to the chosen device, earful is
+    # handed the new output and the one it left is closed.
+    class Earful:
+        """earful's Device: what the app starts and hands an output to."""
+
+        def __init__(self, name=None, bitrate=None):
+            self.attached = []
+            self.stopped = False
+            self.playing = False
+            self.track = None
+            self.volume = 0
+            self.events = None
+
+        def start(self):
+            pass
+
+        def attach(self, pcm):
+            self.attached.append(pcm)
+
+        def service(self):
+            pass
+
+        def stop(self):
+            self.stopped = True
+
+    class Earfuls:
+        Device = Earful
+        devices = []
+
+        @staticmethod
+        def available():
+            return True
+
+        @staticmethod
+        def has_credentials():
+            return False
+
+        @staticmethod
+        def set_credentials(blob):
+            pass
+
+    class Sink:
+        """A computer's PCM output, recording where it plays."""
+
+        opened = []
+
+        def __init__(self, fmt, kwargs):
+            self.device = kwargs.get("device")
+            self.closed = False
+            Sink.opened.append(self)
+
+        def open(self):
+            pass
+
+        def close(self):
+            self.closed = True
+
+        def write(self, data):
+            pass
+
+        def service(self):
+            pass
+
+        def queued_size(self):
+            return 0
+
+    class SinkWorker:
+        def submit(self, work, done=None, key=None, release=None):
+            pass
+
+        def cancel(self):
+            pass
+
+        def pending(self, key):
+            return False
+
+        busy = False
+
+    sys.modules["earful"] = Earfuls
+    real_pcm_out = boarddev.pcm_out
+    boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
+    try:
+        from apps import spotify
+    except ImportError as e:
+        print("SKIPPED: Spotify's output, since it won't import here:", e)
+        spotify = None
+    if spotify is not None:
+        spotify.net.up = lambda: True
+        if PLANT == "spotify_leaks":
+            spotify._move_pcm = lambda dev, old, fmt, device: (dev.attach(spotify._pump_pcm(fmt, device)) or dev.attached[-1])
+        sp_scope = screen_scope("spotify")
+        timers = []
+        sp_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
+        sp_scope.worker = SinkWorker()
+        R.select("audio.out", "host-out:spk")
+        spotify.main(sp_scope)
+        timer = type("Timer", (), {"deinit": lambda self: None})()
+        for _ in range(2):  # Wi-Fi is up, then the speaker starts
+            for tick in list(timers):
+                if tick.__name__ == "setup":
+                    tick(timer)
+        sp = spotify.state
+        check(sp["dev"] is not None and sp["pcm"] is Sink.opened[-1], "Spotify's speaker starts")
+        check(sp["pcm"].device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (sp["pcm"].device,))
+        first = sp["pcm"]
+        R.select("audio.out", "host-out:usb")
+        now_pcm = sp["pcm"]
+        check(now_pcm is not first and now_pcm.device == "USB Headset",
+              "Spotify's speaker reopens on the chosen device: %r" % (now_pcm.device,))
+        check(sp["dev"].attached == [first, now_pcm], "earful is handed the new output")
+        check(first.closed and not now_pcm.closed, "Spotify closes the output it left")
+        R.select("audio.out", None)
+        check(sp["pcm"].device is None, "the system default again: %r" % (sp["pcm"].device,))
+        sp_dev = sp["dev"]
+        sp_scope.close()
+        check(sp_dev.stopped and Sink.opened[-1].closed, "closing stops the speaker and its output")
+        n = len(Sink.opened)
+        R.select("audio.out", "host-out:spk")
+        check(len(Sink.opened) == n, "a closed Spotify doesn't follow")
+        R.select("audio.out", None)
+    boarddev.pcm_out = real_pcm_out
+    del sys.modules["earful"]
+
     # midiEngine: the sound module plays on through the chosen device.
     class Part:
         inst = None
@@ -727,6 +855,127 @@ if lv is not None:
         del sys.modules["castdisplay"]
     else:
         sys.modules["castdisplay"] = real_castdisplay
+
+    # The medialink apps hold a microphone and a speaker in an Intercom: the
+    # sound chosen in the picker is opened and swapped in while they run.
+    try:
+        import medialink
+    except ImportError as e:
+        print("SKIPPED: the medialink apps, since medialink won't import here:", e)
+        medialink = None
+    if medialink is not None:
+        class Voice:
+            """A computer's PCM input or output, recording where it opens."""
+
+            made = []
+
+            def __init__(self, fmt, kwargs):
+                self.format = fmt
+                self.device = kwargs.get("device")
+                self.is_open = False
+                self.closed = False
+                Voice.made.append(self)
+
+            def open(self):
+                self.is_open = True
+
+            def close(self):
+                self.is_open = False
+                self.closed = True
+
+            def readinto(self, buf):
+                return 0
+
+            def try_write(self, data):
+                return len(data)
+
+            def queued_size(self):
+                return 0
+
+        real_pcm = boarddev.pcm_in, boarddev.pcm_out
+        boarddev.pcm_in = lambda fmt=None, **kwargs: Voice(fmt, kwargs)
+        boarddev.pcm_out = lambda fmt=None, **kwargs: Voice(fmt, kwargs)
+        mics = Devices("audio.in", "host-in", [
+            ("default", "System default", {"device": None}),
+            ("desk", "Desk mic", {"device": "Desk mic"}),
+            ("headset", "Headset mic", {"device": "Headset mic"}),
+        ])
+        R.register(mics)
+        Intercoms = []
+
+        real_intercom = medialink.Intercom
+
+        class Recorded(real_intercom):
+            def __init__(self, *args, **kwargs):
+                real_intercom.__init__(self, *args, **kwargs)
+                Intercoms.append(self)
+
+        medialink.Intercom = Recorded
+        real_mdns = medialink.MDNS
+
+        def no_mdns(*args, **kwargs):
+            raise OSError("no mDNS in this check: it would announce on the real network")
+
+        medialink.MDNS = no_mdns
+        if PLANT == "sound_keeps_old":
+            _old_close = Voice.close
+            Voice.close = lambda self: None
+        if PLANT == "sound_cuts_turn":
+            AppSound = connections.Sound
+            connections.Sound._in_moved = lambda self, eps: setattr(self.intercom, "mic", self.open_mic())
+
+        def talks(name, module, mic, speaker, setup=None):
+            """Open *module*'s app, choose another output and input while it runs."""
+            del Intercoms[:]
+            R.select("audio.out", "host-out:spk")
+            R.select("audio.in", "host-in:desk")
+            scope = screen_scope(name)
+            scope.foreground = lambda fn, steps=True: True
+            made = len(Voice.made)
+            if setup is not None:
+                setup()
+            module.main(scope)
+            if not Intercoms:
+                check(False, "%s starts an intercom" % name)
+                scope.close()
+                return
+            talk = Intercoms[-1]
+            if speaker:
+                check(talk.speaker is not None and talk.speaker.device == "Speakers",
+                      "%s opens the speaker chosen before it started: %r" % (name, talk.speaker and talk.speaker.device))
+                first = talk.speaker
+                R.select("audio.out", "host-out:usb")
+                check(talk.speaker is not first and talk.speaker.device == "USB Headset",
+                      "%s plays on the output chosen while it runs: %r" % (name, talk.speaker.device))
+                check(first.closed, "%s closes the speaker it left" % name)
+            else:
+                check(talk.speaker is None, "%s has no speaker to move" % name)
+            if mic:
+                check(talk.mic is not None and talk.mic.device == "Desk mic",
+                      "%s opens the microphone chosen before it started: %r" % (name, talk.mic and talk.mic.device))
+                first = talk.mic
+                first.is_open = True  # mid-turn: the new one is open before the old is let go
+                R.select("audio.in", "host-in:headset")
+                check(talk.mic is not first and talk.mic.device == "Headset mic",
+                      "%s records from the input chosen while it runs: %r" % (name, talk.mic.device))
+                check(talk.mic.is_open and first.closed, "%s keeps the turn going on the new microphone" % name)
+            else:
+                check(talk.mic is None, "%s has no microphone to move" % name)
+            scope.close()
+            made = len(Voice.made)
+            R.select("audio.out", "host-out:spk")
+            R.select("audio.in", "host-in:desk")
+            check(len(Voice.made) == made, "a closed %s doesn't follow" % name)
+            R.select("audio.out", None)
+            R.select("audio.in", None)
+
+        from apps import medialink_walkie_talkie as walkie
+
+        talks("medialink_walkie_talkie", walkie, True, True)
+        medialink.Intercom = real_intercom
+        medialink.MDNS = real_mdns
+        boarddev.pcm_in, boarddev.pcm_out = real_pcm
+        R.unregister(mics)
 
 # Stompbox: a computer's speaker moves to the chosen device and the engine plays on there.
 try:

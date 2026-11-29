@@ -29,3 +29,31 @@ def usb_host(registry: Any = None) -> bool:
 
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""
+
+class Sound:
+    """A talking app's speaker and microphone, moving with the picker's choice."""
+
+    audio: Any
+    latency: str
+    on_error: Callable[[str], None] | None
+    intercom: Any
+    out_device: str | None
+    in_device: str | None
+
+    def __init__(
+        self,
+        scope: Any,
+        audio: Any,
+        mic: bool = True,
+        speaker: bool = True,
+        latency: str = "low",
+        on_error: Callable[[str], None] | None = None,
+    ) -> None: ...
+    def open_speaker(self) -> Any:
+        """The speaker on the chosen output."""
+
+    def open_mic(self) -> Any:
+        """The microphone on the chosen input."""
+
+    def attach(self, intercom: Any) -> None:
+        """Swap `intercom`'s sound devices from now on when the choice moves."""
