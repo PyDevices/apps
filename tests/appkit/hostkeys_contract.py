@@ -354,6 +354,26 @@ settle()
 check(field.get_text() == "Hi!", "the USB keyboard types into the focused field: %r" % (field.get_text(),))
 check(not keys.is_shown(), "and the on-screen keyboard closes when it does")
 
+# Caps Lock: letters type capitals until it's pressed again, and Shift gives lowercase.
+def press(kb, usage, mods=0):
+    kb.reports.append(bytes([mods, 0, usage, 0, 0, 0, 0, 0]))
+    kb.reports.append(bytes(8))
+
+
+field.set_text("")
+press(hp, 0x39)
+type_on(hp, "ab")
+press(hp, USAGE["c"], SHIFT)
+settle()
+check(field.get_text() == "ABc", "Caps Lock on: capitals, and Shift gives lowercase: %r" % (field.get_text(),))
+check(hk.caps, "and HostKeys says it is on")
+field.set_text("")
+press(hp, 0x39)
+type_on(hp, "ab")
+settle()
+check(field.get_text() == "ab" and not hk.caps, "Caps Lock pressed again: lowercase: %r" % (field.get_text(),))
+field.set_text("")
+
 # -- the choice: the chosen keyboard only, every one while none is chosen ----------------
 
 other = Keyboard(0x0942, "Other Keyboard")
