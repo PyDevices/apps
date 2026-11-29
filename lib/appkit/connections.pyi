@@ -18,6 +18,10 @@ def name_page(name_of: Callable[[], str]) -> None:
 
 PAGE_KEY: str
 
+DATA_FILE: str
+NOT_KEPT: tuple[str, ...]
+
+def remember_in_data(registry: Any, path: str | None = None) -> bool: ...
 def remember_in_page(registry: Any, storage: Any = None) -> bool:
     """Keep *registry*'s choices in the browser page's storage, and bring back the ones kept before."""
 
