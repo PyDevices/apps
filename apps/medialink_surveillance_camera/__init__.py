@@ -17,8 +17,8 @@ Needs: on the camera side, a camera that board_peripherals.camera() opens
 (an ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named
 by PICTURES, and a microphone boarddev.pcm_in() reaches. On the watching
 side, a display in board_config with jpegio (built into the firmware, or
-Pillow on CPython) and a speaker. Both on one network, with mdns: a board
-already on Wi-Fi, or a computer with python-zeroconf.
+Pillow on CPython) and a speaker. Both on one network: a board
+already on Wi-Fi, or a computer.
 
 On a computer the camera side's microphone and the watching side's speaker are
 the sound input and output chosen in the picker, and move when you choose
@@ -113,13 +113,13 @@ def main(scope):
     # Each thing that's missing is named in the notes; the rest still runs.
     notes_text = []
 
-    # Find and be found by name. Without mdns, CAMERA_ADDRESS still works.
+    # Find and be found by name. Without a search, CAMERA_ADDRESS still works.
     finder = None
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
     except Exception as e:
-        notes_text.append("no mdns, so no search: %s" % (e,))
-        print("surveillance camera: mdns:", e)
+        notes_text.append("no peer search: %s" % (e,))
+        print("surveillance camera: peer search:", e)
 
     # The sound: the camera side's microphone, or the watching side's speaker.
     intercom = None
