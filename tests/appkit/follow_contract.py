@@ -106,6 +106,8 @@ PLANTS = (
     "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
     "spotify_deaf",  # Spotify's speaker ignores a new audio.out
     "spotify_leaks",  # Spotify leaves the output it moved from open
+    "hostcamera_deaf",  # HostCamera ignores a new camera
+    "camera_keeps_old",  # HostCamera leaves the camera it moved from open
 )
 
 failures = []
@@ -1046,6 +1048,73 @@ if lv is not None:
         medialink.MDNS = real_mdns
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
         R.unregister(mics)
+
+# A computer's camera: `connections.HostCamera` opens the chosen one and moves when the choice does.
+class Cam:
+    """What hostcamera's ``open_camera`` gives: records its device and whether it was let go."""
+
+    made = []
+
+    def __init__(self, spec):
+        if spec == "Broken":
+            raise OSError("that camera won't open")
+        self.spec = spec
+        self.closed = False
+        Cam.made.append(self)
+
+    def take(self, timeout=None):
+        return b"\xff\xd8picture\xff\xd9"
+
+    def deinit(self):
+        if PLANT != "camera_keeps_old":
+            self.closed = True
+
+
+class FakeHostCamera:
+    NoPicture = OSError
+
+    @staticmethod
+    def open_camera(spec=None, **kwargs):
+        return Cam(spec)
+
+
+real_hostcamera = sys.modules.get("hostcamera")
+sys.modules["hostcamera"] = FakeHostCamera
+cameras = Devices("camera", "host-cam", [
+    ("default", "System default", {"device": None}),
+    ("front", "Front camera", {"device": "Front"}),
+    ("back", "Back camera", {"device": "Back"}),
+    ("broken", "Broken camera", {"device": "Broken"}),
+])
+R.register(cameras)
+R.select("camera", "host-cam:front")
+told = []
+camera_scope = app_scope("hostcamera")
+del Cam.made[:]
+watching = connections.HostCamera(camera_scope, size="QVGA", on_error=told.append)
+check(len(Cam.made) == 1 and Cam.made[0].spec == "Front", "HostCamera opens the camera chosen before it started")
+check(watching.take() == b"\xff\xd8picture\xff\xd9", "and gives its pictures")
+first = Cam.made[-1]
+R.select("camera", "host-cam:back")
+check(Cam.made[-1].spec == "Back" and Cam.made[-1] is not first, "HostCamera moves to the camera chosen while it runs")
+check(first.closed, "HostCamera lets go of the camera it left")
+second = Cam.made[-1]
+R.select("camera", "host-cam:broken")
+check(len(told) == 1 and "won't open" in told[0], "a camera that won't open is told in words: %r" % (told,))
+check(Cam.made[-1] is second and not second.closed, "and the working camera keeps running")
+R.select("camera", "host-cam:back")
+check(Cam.made[-1] is second, "choosing the camera already open opens nothing")
+camera_scope.close()
+check(second.closed, "closing the app lets go of its camera")
+made = len(Cam.made)
+R.select("camera", "host-cam:front")
+check(len(Cam.made) == made, "a closed app doesn't follow the camera")
+R.select("camera", None)
+if real_hostcamera is None:
+    del sys.modules["hostcamera"]
+else:
+    sys.modules["hostcamera"] = real_hostcamera
+R.unregister(cameras)
 
 # Stompbox: a computer's speaker moves to the chosen device and the engine plays on there.
 try:

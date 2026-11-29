@@ -57,3 +57,28 @@ class Sound:
 
     def attach(self, intercom: Any) -> None:
         """Swap `intercom`'s sound devices from now on when the choice moves."""
+
+FRAME_SIZES: dict[str, tuple[int, int]]
+
+class HostCamera:
+    """A computer's camera, the one chosen under ``camera``, moving when the choice does."""
+
+    size: tuple[int, int]
+    fps: int
+    quality: int
+    on_error: Callable[[str], None] | None
+    spec: str | None
+    camera: Any
+    def __init__(
+        self,
+        scope: Any,
+        size: str | tuple[int, int] = "VGA",
+        fps: int = 15,
+        quality: int = 60,
+        on_error: Callable[[str], None] | None = None,
+    ) -> None: ...
+    def take(self) -> bytes | None:
+        """The next picture as JPEG bytes, or None when the camera hasn't made one yet."""
+    def capture_jpeg(self) -> bytes | None: ...
+    def deinit(self) -> None:
+        """Let go of the camera."""

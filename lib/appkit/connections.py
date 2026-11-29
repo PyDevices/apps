@@ -470,3 +470,75 @@ class Sound:
             return
         intercom.mic = new
         old.close()
+
+
+#: What a picture size is called in an app's settings, in pixels.
+FRAME_SIZES = {"QQVGA": (160, 120), "QVGA": (320, 240), "VGA": (640, 480), "SVGA": (800, 600), "HD": (1280, 720)}
+
+
+class HostCamera:
+    """A computer's camera, the one chosen under ``camera``, moving when the choice does.
+
+    An app that sends or saves pictures from a camera uses it as it would a
+    board's: `take` gives one JPEG, `deinit` lets go of it. Opening a camera
+    needs hostcamera (CPython and ffmpeg), which raises ``ImportError`` or
+    ``OSError`` where there's none, for the app to say::
+
+        camera = connections.HostCamera(scope, size="VGA", quality=60, on_error=say)
+        jpeg = camera.take()
+
+    When another camera is chosen while the app runs, the new one opens
+    first, so one that won't open leaves the old camera running, and *on_error*
+    hears why.
+
+    Args:
+        scope: the app's scope, whose close ends the camera.
+        size (str): a name from `FRAME_SIZES`, or a ``(width, height)``.
+        fps (int): pictures a second.
+        quality (int): 1 (smallest) to 100 (best).
+        on_error (callable): told, in words, why a chosen camera can't be opened.
+    """
+
+    def __init__(self, scope, size="VGA", fps=15, quality=60, on_error=None):
+        import hostcamera
+
+        self._hostcamera = hostcamera
+        self.size = FRAME_SIZES[size] if isinstance(size, str) else size
+        self.fps = fps
+        # ffmpeg's JPEG quality runs 2 (best) to 31.
+        self.quality = 2 + (100 - max(1, min(100, quality))) * 29 // 100
+        self.on_error = on_error
+        self.spec = device(scope.follow("camera", self._moved))
+        self.camera = self._open(self.spec)
+        scope.on_close(self.deinit)
+
+    def _open(self, spec):
+        return self._hostcamera.open_camera(spec, size=self.size, fps=self.fps, quality=self.quality)
+
+    def _moved(self, endpoints):
+        spec = device(endpoints)
+        if self.camera is None or spec == self.spec:
+            return
+        try:
+            new = self._open(spec)
+        except (OSError, ImportError, ValueError) as e:
+            if self.on_error is not None:
+                self.on_error("Can't use that camera: %s" % (e,))
+            return
+        old, self.camera, self.spec = self.camera, new, spec
+        old.deinit()
+
+    def take(self):
+        """The next picture as JPEG bytes, or None when the camera hasn't made one yet."""
+        try:
+            return self.camera.take(timeout=0.5)
+        except self._hostcamera.NoPicture:
+            return None
+
+    capture_jpeg = take
+
+    def deinit(self):
+        """Let go of the camera."""
+        camera, self.camera = self.camera, None
+        if camera is not None:
+            camera.deinit()
