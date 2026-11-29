@@ -39,6 +39,7 @@ ASK = str(TESTS / "backline_ask_contract.py")
 MEMORY = str(TESTS / "backline_memory_contract.py")
 TEXT = str(TESTS / "backline_text_contract.py")
 SWITCH = str(TESTS / "backline_switch_contract.py")
+OUTPUT = str(TESTS / "backline_output_contract.py")
 PAGE = str(TESTS.parent / "tools" / "backline" / "desk_page.py")
 sys.path.insert(0, str(TESTS))
 
@@ -66,6 +67,7 @@ MEMORY_PLANTS = ("keep-floor", "keep-face", "alpha-panel", "whole-panel", "all-d
 TEXT_PLANTS = ("rewrite-every-show", "stale-meter", "one-size", "keep-pixels", "keep-every-meter")
 SWITCH_PLANTS = ("poll-mid-switch", "tele-mid-draw", "rebuild-same-kit", "build-beside-old", "lose-kit",
                  "rewrite-digits")
+OUTPUT_PLANTS = ("deaf", "keeps-old", "drops-bus", "no-fallback")
 REQUIRE = os.environ.get("BACKLINE_REQUIRE") == "1"
 
 
@@ -404,6 +406,33 @@ class ViewSwitch(unittest.TestCase):
             with self.subTest(plant=plant):
                 result = _run(cmd, env, "--plant=" + plant)
                 self.assertIn("PLANTED " + plant, result.stdout, result.stdout + result.stderr)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("FAIL ", result.stdout, result.stdout + result.stderr)
+
+    def test_output(self):
+        cmd, env = _cmd("cpython", OUTPUT)
+        result = _run(cmd, env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(" 0 failed", result.stdout)
+
+    def test_output_micropython(self):
+        cmd, env = _cmd("micropython", OUTPUT)
+        if cmd is None:
+            self.skipTest("no micropython")
+        result = _run(cmd, env)
+        said = result.stdout + result.stderr
+        if any("no module named '%s'" % m in said for m in ("lvgl", "svgio", "icons", "audiocore", "endpointkit")):
+            if REQUIRE:
+                self.fail("this micropython has no LVGL, svgio, icons, endpointkit or audiodsp")
+            self.skipTest("this micropython has no LVGL, svgio, icons, endpointkit or audiodsp")
+        self.assertEqual(result.returncode, 0, said)
+        self.assertIn(" 0 failed", result.stdout)
+
+    def test_output_plants(self):
+        cmd, env = _cmd("cpython", OUTPUT)
+        for plant in OUTPUT_PLANTS:
+            with self.subTest(plant=plant):
+                result = _run(cmd, env, "--plant=" + plant)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("FAIL ", result.stdout, result.stdout + result.stderr)
 
