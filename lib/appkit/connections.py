@@ -43,6 +43,9 @@ A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
 
+On a board or a computer the device's choices are kept in the data root
+(`remember_in_data`), except the network's, which is whatever is up.
+
 A browser page starts again for every app opened from Home, so there the
 choices are kept in the page's storage (`remember_in_page`) and come back
 when it does.
@@ -159,6 +162,17 @@ def _bt_audio(registry):
     return True
 
 
+def _ethernet(registry):
+    import ethnet
+
+    import board_peripherals
+
+    if getattr(board_peripherals, "ethernet", None) is None:
+        return False  # no Ethernet port on this board
+    ethnet.register(registry)
+    return True
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -180,6 +194,7 @@ def _mirror(registry):
 BOARD_PROVIDERS = (
     ("audiodev", _board_audio),
     ("usb.host", _usb_host),
+    ("ethernet", _ethernet),
     ("btclassic", _bt_audio),
     ("mirror", _mirror),
 )
@@ -231,6 +246,7 @@ def register(registry=None):
         return _done[0]
     if endpointkit is None:
         return []  # the picker and the bar have nothing to show either
+    own = registry is None
     registry = registry if registry is not None else endpointkit.registry
     names = []
     providers = BOARD_PROVIDERS
@@ -255,6 +271,8 @@ def register(registry=None):
         names.append(name)
     if sys.platform in BROWSERS:
         remember_in_page(registry)
+    elif own:
+        remember_in_data(registry)
     _done.append(names)
     return names
 
@@ -309,6 +327,68 @@ def remember_in_page(registry, storage=None):
             storage.setItem(PAGE_KEY, json.dumps(out))
         except Exception as exc:  # noqa: BLE001 - storage full or refused: choices last this page only
             print("appkit.connections: the page's choices can't be kept: %s" % exc)
+
+    registry.subscribe(None, save)
+    return True
+
+
+#: Where the device's choices are kept: this file in the data root.
+DATA_FILE = ".connections.json"
+
+#: Kinds whose choice isn't kept across a restart. The network is what is up
+#: when the device starts (a link nobody here brought up stays the default),
+#: so a saved choice of it would fight that.
+NOT_KEPT = ("net",)
+
+
+def remember_in_data(registry, path=None):
+    """Keep *registry*'s choices in the data root (``.connections.json``,
+    beside the hidden-apps list) and bring back the ones kept before, so
+    the audio output, MIDI inputs and the rest are where you left them after
+    a restart. A choice whose endpoint isn't found yet stays chosen and
+    starts when it shows up (a USB speaker the host finds a second after
+    boot). Returns True when the choices are kept."""
+    import json
+
+    from appkit import data
+
+    if path is None:
+        root = data.root()
+        try:
+            data.makedirs(root)
+        except OSError as exc:
+            print("appkit.connections: no place to keep choices: %s" % exc)
+            return False
+        path = data.join(root, DATA_FILE)
+    try:
+        with open(path) as f:
+            kept = json.load(f)
+    except OSError:
+        kept = {}
+    except ValueError:
+        print("appkit.connections: %s isn't JSON; starting with no kept choices" % path)
+        kept = {}
+    for kind, ids in kept.items():
+        if kind in endpointkit.KINDS and kind not in NOT_KEPT and ids and not registry.chosen(kind):
+            try:
+                registry.select(kind, ids)
+            except Exception as exc:  # noqa: BLE001 - a choice that no longer fits is left behind
+                print("appkit.connections: kept %s choice dropped: %s" % (kind, exc))
+
+    def save(event, kind):
+        if event != endpointkit.SELECTION or kind in NOT_KEPT:
+            return
+        forget = [p.name + ":" for p in registry.providers() if not getattr(p, "remember", True)]
+        out = {}
+        for k in endpointkit.KINDS:
+            ids = [i for i in registry.chosen(k) if not any(i.startswith(f) for f in forget)]
+            if ids and k not in NOT_KEPT:
+                out[k] = ids
+        try:
+            with open(path, "w") as f:
+                json.dump(out, f)
+        except OSError as exc:  # no room or a read-only root: choices last until the restart
+            print("appkit.connections: the choices can't be kept: %s" % exc)
 
     registry.subscribe(None, save)
     return True

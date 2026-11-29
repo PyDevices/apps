@@ -83,6 +83,10 @@ elif PLANT == "browser_without_serial":
     connections.WEB_PROVIDERS = tuple(p for p in connections.WEB_PROVIDERS if p[0] != "webserial")
 elif PLANT == "page_forgets":
     connections.remember_in_page = lambda registry, storage=None: True
+elif PLANT == "data_forgets":
+    connections.remember_in_data = lambda registry, path=None: True
+elif PLANT == "net_kept":
+    connections.NOT_KEPT = ()
 elif PLANT == "unnamed_tabs":
     connections.name_page = lambda name_of: None
 elif PLANT == "noisy_absence":
@@ -502,6 +506,32 @@ third = endpointkit.Registry()
 connections.remember_in_page(third, store)
 check(third.chosen("camera") == [], "letting it go is kept too: %r" % (third.chosen("camera"),))
 check(not connections.remember_in_page(endpointkit.Registry()) or sys.platform in connections.BROWSERS, "away from a page there's no storage")
+
+# The device's choices in the data root, for a board or a computer.
+import json  # noqa: E402
+import os  # noqa: E402
+
+kept_path = (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp") + "/appkit-connections-check.json"
+d1 = endpointkit.Registry()
+d1.register(FakeProvider("camera", "cam", [("usb", "USB Camera")]))
+d1.register(FakeProvider("net", "wifi", [("home", "home")]))
+check(connections.remember_in_data(d1, kept_path), "the data root keeps choices")
+d1.select("camera", "cam:usb")
+d1.select("net", "wifi:home")
+with open(kept_path) as f:
+    on_disk = json.load(f)
+check(on_disk.get("camera") == ["cam:usb"], "a choice is written: %r" % (on_disk,))
+check("net" not in on_disk, "the network isn't: %r" % (on_disk,))
+d2 = endpointkit.Registry()
+connections.remember_in_data(d2, kept_path)   # before its providers are found
+d2.register(FakeProvider("camera", "cam", [("usb", "USB Camera")]))
+check(d2.chosen("camera") == ["cam:usb"], "and is back after a restart, found or not yet: %r" % (d2.chosen("camera"),))
+with open(kept_path, "w") as f:
+    json.dump({"net": ["wifi:home"]}, f)
+d3 = endpointkit.Registry()
+connections.remember_in_data(d3, kept_path)
+check(d3.chosen("net") == [], "a kept network choice is ignored: %r" % (d3.chosen("net"),))
+os.remove(kept_path)
 
 if FAILS:
     print("%d checks failed" % len(FAILS))
