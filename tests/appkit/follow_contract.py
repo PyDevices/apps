@@ -97,6 +97,7 @@ PLANTS = (
     "stompbox_deaf",  # Stompbox ignores a new audio.out
     "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
+    "medialink_baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
     "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
     "spotify_deaf",  # Spotify's speaker ignores a new audio.out
     "spotify_leaks",  # Spotify leaves the output it moved from open
@@ -924,54 +925,67 @@ if lv is not None:
             AppSound = connections.Sound
             connections.Sound._in_moved = lambda self, eps: setattr(self.intercom, "mic", self.open_mic())
 
-        def talks(name, module, mic, speaker, setup=None):
-            """Open *module*'s app, choose another output and input while it runs."""
+        def talks(name, module, mic, speaker, label=None, **settings):
+            """Open *module*'s app with its *settings* (a role, say), choose another
+            output and input while it runs."""
+            kept = {key: getattr(module, key) for key in settings}
+            for key, value in settings.items():
+                setattr(module, key, value)
+            try:
+                _talks(label or name, name, module, mic, speaker)
+            finally:
+                for key, value in kept.items():
+                    setattr(module, key, value)
+
+        def _talks(label, name, module, mic, speaker):
             del Intercoms[:]
             R.select("audio.out", "host-out:spk")
             R.select("audio.in", "host-in:desk")
             scope = screen_scope(name)
             scope.foreground = lambda fn, steps=True: True
-            made = len(Voice.made)
-            if setup is not None:
-                setup()
             module.main(scope)
             if not Intercoms:
-                check(False, "%s starts an intercom" % name)
+                check(False, "%s starts an intercom" % label)
                 scope.close()
                 return
             talk = Intercoms[-1]
             if speaker:
                 check(talk.speaker is not None and talk.speaker.device == "Speakers",
-                      "%s opens the speaker chosen before it started: %r" % (name, talk.speaker and talk.speaker.device))
+                      "%s opens the speaker chosen before it started: %r" % (label, talk.speaker and talk.speaker.device))
                 first = talk.speaker
                 R.select("audio.out", "host-out:usb")
                 check(talk.speaker is not first and talk.speaker.device == "USB Headset",
-                      "%s plays on the output chosen while it runs: %r" % (name, talk.speaker.device))
-                check(first.closed, "%s closes the speaker it left" % name)
+                      "%s plays on the output chosen while it runs: %r" % (label, talk.speaker.device))
+                check(first.closed, "%s closes the speaker it left" % label)
             else:
-                check(talk.speaker is None, "%s has no speaker to move" % name)
+                check(talk.speaker is None, "%s has no speaker to move" % label)
             if mic:
                 check(talk.mic is not None and talk.mic.device == "Desk mic",
-                      "%s opens the microphone chosen before it started: %r" % (name, talk.mic and talk.mic.device))
+                      "%s opens the microphone chosen before it started: %r" % (label, talk.mic and talk.mic.device))
                 first = talk.mic
                 first.is_open = True  # mid-turn: the new one is open before the old is let go
                 R.select("audio.in", "host-in:headset")
                 check(talk.mic is not first and talk.mic.device == "Headset mic",
-                      "%s records from the input chosen while it runs: %r" % (name, talk.mic.device))
-                check(talk.mic.is_open and first.closed, "%s keeps the turn going on the new microphone" % name)
+                      "%s records from the input chosen while it runs: %r" % (label, talk.mic.device))
+                check(talk.mic.is_open and first.closed, "%s keeps the turn going on the new microphone" % label)
             else:
-                check(talk.mic is None, "%s has no microphone to move" % name)
+                check(talk.mic is None, "%s has no microphone to move" % label)
             scope.close()
             made = len(Voice.made)
             R.select("audio.out", "host-out:spk")
             R.select("audio.in", "host-in:desk")
-            check(len(Voice.made) == made, "a closed %s doesn't follow" % name)
+            check(len(Voice.made) == made, "a closed %s doesn't follow" % label)
             R.select("audio.out", None)
             R.select("audio.in", None)
 
         from apps import medialink_walkie_talkie as walkie
 
         talks("medialink_walkie_talkie", walkie, True, True)
+
+        from apps import medialink_baby_monitor as baby
+
+        talks("medialink_baby_monitor", baby, True, False, "the baby monitor (monitor)", ROLE="monitor")
+        talks("medialink_baby_monitor", baby, False, True, "the baby monitor (listener)", ROLE="listener")
         medialink.Intercom = real_intercom
         medialink.MDNS = real_mdns
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
