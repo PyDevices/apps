@@ -32,7 +32,8 @@ devices are listed only once a program has started it.
 On a computer it's everything the computer's own libraries can list, each
 one only where it's installed: `hostnet` for the operating system's network
 link (reported only), audiodev's sound outputs and inputs, midiports' MIDI
-ports, displaydev's keyboard, mouse and gamepads, and castdisplay's Rokus.
+ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and, on
+CPython with ffmpeg, hostcamera's cameras.
 
 In a browser page it's what the browser lets a page reach: its speakers and
 microphones, through audiodev, Web MIDI's ports and the page's other tabs,
@@ -93,6 +94,14 @@ def _hostnet(registry):
     import hostnet
 
     hostnet.register(registry)
+
+
+def _hostcamera(registry):
+    import hostcamera
+
+    if hostcamera.subprocess is None:
+        return False  # MicroPython has no way to run ffmpeg
+    hostcamera.register(registry)
 
 
 def _audiodev(registry):
@@ -190,6 +199,7 @@ HOST_PROVIDERS = (
     ("midiports", _midiports),
     ("displaydev", _displaydev),
     ("castdisplay", _castdisplay),
+    ("hostcamera", _hostcamera),
 )
 
 
