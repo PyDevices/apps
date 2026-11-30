@@ -20,8 +20,8 @@ in `secrets.py` as `WIFI_SSID` and `WIFI_PASSWORD`. Then, from the apps repo's
 root:
 
 ```bash
-mpftp put lib/programkit /lib/programkit
-mpftp put programs/internet-radio/internet_radio.py /internet_radio.py
+mcuctl put -r lib/programkit /lib/programkit
+mcuctl put programs/internet-radio/internet_radio.py /internet_radio.py
 ```
 
 and make `main.py` say `import internet_radio`.

@@ -19,8 +19,8 @@ The firmware needs `btclassic`. Install your board's package from
 later, for `boarddev.name()`), then, from the apps repo's root:
 
 ```bash
-mpftp put lib/programkit /lib/programkit
-mpftp put programs/bt-speaker/bt_speaker.py /bt_speaker.py
+mcuctl put -r lib/programkit /lib/programkit
+mcuctl put programs/bt-speaker/bt_speaker.py /bt_speaker.py
 ```
 
 and make `main.py` say `import bt_speaker`. Reset the board, pair with its

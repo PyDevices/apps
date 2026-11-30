@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Puts Vamp on a board through mpftp: vamp and songmodel in /lib, hmilink
+"""Puts Vamp on a board through mcuctl: vamp and songmodel in /lib, hmilink
 beside them, and a song to start with.
 
     python tools/vamp_files.py DEVICE [--hmilink DIR] [--song FILE]
     python tools/vamp_files.py DEVICE --panel [--hmilink DIR]
 
-DEVICE is what mpftp takes (COM4, ws://<board-address>). Then, on the board::
+DEVICE is what mcuctl takes (COM4, ws://<board-address>). Then, on the board::
 
     import vamp; vamp.run()
 
@@ -53,8 +53,8 @@ def _hmilink():
     return os.path.join(OSTINATO, "vendor", "lib", "hmilink")
 
 
-def mpftp(*args):
-    cmd = [os.environ.get("MPFTP", "mpftp")] + list(args)
+def mcuctl(*args):
+    cmd = [os.environ.get("MCUCTL", "mcuctl")] + list(args)
     print(" ".join(cmd), flush=True)
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode:
@@ -68,19 +68,19 @@ def main(argv):
     song = argv[argv.index("--song") + 1] if "--song" in argv else SONG
     for d in ("/lib", "/lib/vamp", "/lib/songmodel", "/lib/hmilink"):
         try:
-            mpftp("mkdir", "-d", device, d)
+            mcuctl("mkdir", "-d", device, d)
         except SystemExit:
             pass                    # there already; a put into a missing one fails below
     panel = "--panel" in argv
     for package, (names, source) in (PANEL if panel else PACKAGES).items():
         for name in names:
-            mpftp("put", "-d", device, os.path.join(ROOT, source, package, name), "/lib/%s/%s" % (package, name))
+            mcuctl("put", "-d", device, os.path.join(ROOT, source, package, name), "/lib/%s/%s" % (package, name))
     for name in HMILINK:
-        mpftp("put", "-d", device, os.path.join(hmi, name), "/lib/hmilink/" + name)
+        mcuctl("put", "-d", device, os.path.join(hmi, name), "/lib/hmilink/" + name)
     if panel:
         print("Vamp's front panel is on %s: import vamp; vamp.run_panel(\"<the box's address>\")" % device)
         return
-    mpftp("put", "-d", device, song, "/vamp_song.json")
+    mcuctl("put", "-d", device, song, "/vamp_song.json")
     print("Vamp is on %s: import vamp; vamp.run()" % device)
 
 

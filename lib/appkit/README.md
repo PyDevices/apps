@@ -15,8 +15,8 @@ several apps on one device and a way to move between them.
 
 omnipython is frozen into the firmware, and appkit needs it for `appdev`,
 `events` and `multimer`. appkit itself comes from this repository: copy the
-files of [`lib/appkit`](lib/appkit) to `/lib/appkit` on a board, with
-[mpftp](https://github.com/PyDevices/mcuctl), `mpremote` or any file tool. On a
+files of [`lib/appkit`](.) to `/lib/appkit` on a board, with
+[mcuctl](https://github.com/PyDevices/mcuctl), `mpremote` or any file tool. On a
 CPython or CircuitPython desktop, put this repository's `lib` on `PYTHONPATH`.
 
 appkit's Home and its apps draw Material Symbols with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons), a package of the omnipython repository, which draws each icon at any size with the `ttfio` C module. On a computer, `pip install omnipython-desktop` brings both. On a board, the firmware needs `ttfio` and `icons` built in: omnipython-builds' `build_mp.py` does that with `--modules ttfio,icons`. Including appkit's `manifest.py` in a firmware build freezes appkit alone; with `apps=` it checks each app's icon against the `icons` it finds in `$OMNIPYTHON_LIBRARY` or on the build's import path, and stops when there is none.
@@ -447,9 +447,9 @@ python -m appkit.launcher -- micropython main.py
 
 | Path | What it is |
 |---|---|
-| [`lib/appkit/`](lib/appkit) | The package: `AppScope`, `Launcher`, `Shell`, `run()`, the worker, the foreground loop, the data folders and the index generator |
+| [`lib/appkit/`](.) | The package: `AppScope`, `Launcher`, `Shell`, `run()`, the worker, the foreground loop, the data folders and the index generator |
 | [`manifest.py`](manifest.py) | appkit's MicroPython manifest, for a frozen build |
-| [`tests/`](tests) | The scope's leak test, the launcher's switch and restart runs, the services on `scope`, and a round trip through a script on a sample app set, on CPython and MicroPython, each with planted faults that must fail |
+| [`tests/`](../../tests) | The scope's leak test, the launcher's switch and restart runs, the services on `scope`, and a round trip through a script on a sample app set, on CPython and MicroPython, each with planted faults that must fail |
 
 ## Tests
 

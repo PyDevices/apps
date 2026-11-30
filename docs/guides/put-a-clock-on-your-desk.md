@@ -10,11 +10,11 @@ the layouts were only checked at 480x480.
 From a clone of this repository, with the board on USB as `PORT`:
 
 ```bash
-for d in /lib/appkit /lib/deskkit /apps /apps/clock /apps/weather; do mpftp mkdir -d PORT $d; done
-for f in lib/appkit/*.py; do mpftp put -d PORT $f /lib/appkit/$(basename $f); done
-for f in lib/deskkit/*.py; do mpftp put -d PORT $f /lib/deskkit/$(basename $f); done
-for f in apps/clock/* apps/weather/*; do mpftp put -d PORT $f /$f; done
-touch empty.py && mpftp put -d PORT empty.py /apps/__init__.py
+for d in /lib/appkit /lib/deskkit /apps /apps/clock /apps/weather; do mcuctl mkdir -d PORT $d; done
+for f in lib/appkit/*.py; do mcuctl put -d PORT $f /lib/appkit/$(basename $f); done
+for f in lib/deskkit/*.py; do mcuctl put -d PORT $f /lib/deskkit/$(basename $f); done
+for f in apps/clock/* apps/weather/*; do mcuctl put -d PORT $f /$f; done
+touch empty.py && mcuctl put -d PORT empty.py /apps/__init__.py
 ```
 
 Then make this the board's `main.py`:
@@ -78,7 +78,7 @@ deskkit.run(awake=None)                     # always on
 ## Change the clock's face
 
 Set `FACE` in [`apps/clock/__init__.py`](../../apps/clock/__init__.py) to any
-name in `BUILTIN_SKINS` in [`apps/clock/face.py`](../../apps/clock/face.py), or
+name in `BUILTIN_SKINS` in [`lib/deskkit/clockface.py`](../../lib/deskkit/clockface.py), or
 add a new entry there.
 
 ## Weather data

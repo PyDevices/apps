@@ -9,7 +9,7 @@ MicroPython-compatible boards and on CPython.
 
 ## On a board
 
-Copy the app and the libraries it imports to the board, with mpftp, mpremote
+Copy the app and the libraries it imports to the board, with mcuctl, mpremote
 or any file tool:
 
 - `apps/synthstation/` to `/apps/synthstation/`
@@ -27,7 +27,7 @@ It needs a display and an audio out, and a USB MIDI keyboard to play.
   at once, including one plugged in while the app runs.
 - **On Windows or Linux**, every MIDI input port the computer has is heard:
   a USB keyboard, a loopback from a DAW or a sequencer. It needs
-  [midiports](../midiports).
+  [midiports](https://github.com/PyDevices/omnipython/tree/main/packages/midiports).
 - **Over Bluetooth**, on a board whose firmware has Bluetooth LE, pick
   Bluetooth off at the end of the channel list (BT off on a small screen)
   to turn it on. The board then shows up as a Bluetooth MIDI instrument
