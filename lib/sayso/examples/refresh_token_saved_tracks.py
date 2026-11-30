@@ -7,8 +7,9 @@ Prints five saved tracks with the date you saved each, then the next five, to sh
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/refresh_token_saved_tracks.py
 
 Tested on: CPython 3.12.3 on Linux (WSL2).

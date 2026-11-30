@@ -7,8 +7,9 @@ Reads the JPEG named by ``playlist_cover_jpeg`` in ``write_examples.json``, uplo
 
 Needs: CPython, a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI, and write examples turned on: copy ``examples/write_examples.json.example`` to ``examples/write_examples.json`` and set ``allow_write_examples`` to true. This example changes your Spotify account.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/write_refresh_token_set_playlist_cover.py
 """
 

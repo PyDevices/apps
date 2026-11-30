@@ -7,8 +7,9 @@ Searches for artists by name with Client Credentials and prints the first five m
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/custom_transport.py
 """
 

@@ -8,7 +8,7 @@ runs through the stages and waits on the held level, the stage it is in is
 lit, and every few seconds the view changes to the next shape in the mock's
 list. The name of each shape is printed as it appears.
 
-Needs: LVGL and a board_config with a display, which a PyDevices board
+Needs: LVGL and a board_config with a display, which an OmniPython board
 package or omnipython-desktop provides.
 
 Run it:

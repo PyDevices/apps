@@ -6,6 +6,13 @@
 The examples import this first. It adds the project's ``lib`` folder to ``sys.path``, so they run from a clone without installing the package. If you installed sayso, you can delete the two lines that use it.
 
 Needs: CPython.
+
+Run it: the examples import it first.
+
+    from _bootstrap import bootstrap
+    bootstrap()
+
+Tested on: CPython 3.12 on Linux, imported by the sayso examples.
 """
 
 import os

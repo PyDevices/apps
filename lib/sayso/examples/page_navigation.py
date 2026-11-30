@@ -7,8 +7,9 @@ Fetches two tracks of an album with ``limit=2``, prints them, then follows ``nex
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/page_navigation.py
 
 Tested on: CPython 3.12.3 on Linux (WSL2).
