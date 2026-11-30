@@ -12,6 +12,8 @@ A computer can set these in its environment; a board needs none of them:
     STOMPBOX_LIVE     set to anything: open on Live
     STOMPBOX_CLOCK    auto, same or two: whether input and speaker share a clock
     STOMPBOX_TARGET   the frames a drift resampler holds between two clocks
+    STOMPBOX_MIDI     the MIDI input the foot controller is on, such as
+                      windows:FootCtrl (see `footswitch.open_input`)
 
 A live input and a speaker on one device share a clock and pass straight
 through. On different devices a drift resampler holds a ring between them.
@@ -26,7 +28,7 @@ from appkit import data as appdata
 from appkit import places
 from multimer import ticks_diff, ticks_ms
 
-from . import SAMPLE_RATE, effects, engine, inputs, meter, outputs, presets, ui
+from . import SAMPLE_RATE, effects, engine, footswitch, inputs, meter, outputs, presets, ui
 
 try:
     import audiopump
@@ -137,6 +139,12 @@ class App:
         self.clip = False
         self._meter_t = None
         self._clip_t = None
+        #: The foot controller: one learned switch per pedal.
+        self.switches = footswitch.Switches(
+            on_press=self._switch_pressed, on_learn=self._switch_learned,
+            path=appdata.join(appdata.app_dir("stompbox"), "midi.json"))
+        self.midi_ports = []
+        self.midi_names = ""
 
     def make_output(self, device=None):
         """The speaker: the pump's own WASAPI one where there is one, else
@@ -355,6 +363,46 @@ class App:
                 self.screen.show_knobs(p)
                 self.screen.show_pedal_state(self.sel)
 
+    # -- the foot controller -------------------------------------------------------
+
+    def open_midi(self):
+        try:
+            self.midi_ports, self.midi_names = footswitch.open_input()
+        except (OSError, ImportError, ValueError, IndexError) as e:
+            self.midi_ports, self.midi_names = [], ""
+            print("stompbox: no MIDI in:", e)
+        if self.midi_names:
+            print("stompbox: MIDI in from", self.midi_names)
+        if self.screen is not None:
+            self.screen.show_midi(self.midi_names, self.switches.learned(), False)
+
+    def learn_switches(self, on):
+        """Learn the controller's switches, pedal 1 to 4, or stop."""
+        if not on:
+            self.switches.learn(None)
+            self.status("MIDI learn stopped")
+        elif not self.midi_ports:
+            self.status("No MIDI input to learn from: plug the controller in and reopen the app")
+            on = False
+        else:
+            self.switches.learn(0)
+        if self.screen is not None:
+            self.screen.show_midi(self.midi_names, self.switches.learned(), on)
+
+    def _switch_learned(self, slot, msg):
+        if msg is None:
+            self.status("Press the switch for pedal %d" % (slot + 1), good=True)
+            return
+        print("stompbox: pedal %d's switch is %s" % (slot + 1, footswitch.describe(msg)))
+        if self.switches.learning is None:
+            self.status("Learned all four switches", good=True)
+            if self.screen is not None:
+                self.screen.show_midi(self.midi_names, self.switches.learned(), False)
+
+    def _switch_pressed(self, slot):
+        if slot < len(self.engine.pedals):
+            self.toggle(slot)
+
     # -- boards ------------------------------------------------------------------
 
     def boards(self):
@@ -444,6 +492,8 @@ class App:
                 print("tick failed:", repr(e))
 
     def _tick(self):
+        for port in self.midi_ports:
+            self.switches.read_port(port)
         self.engine.service()
         self._meter()
         if self._watching:
@@ -546,6 +596,12 @@ class App:
     def close(self):
         global current
         current = None
+        for port in self.midi_ports:
+            try:
+                port.close()
+            except (OSError, AttributeError):
+                pass
+        self.midi_ports = []
         self.engine.close()
 
     def begin(self):
@@ -554,6 +610,7 @@ class App:
         names = [n for _, n in self.guitar] or self.all_effects
         first = FIRST_PEDAL if FIRST_PEDAL in names else (names[0] if names else None)
         self.boards()
+        self.open_midi()
         if first is not None:
             self.add_pedal(first)
         else:

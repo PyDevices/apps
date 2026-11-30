@@ -488,6 +488,10 @@ class Screen:
         self.board_dd.set_flex_grow(0)
         self.board_dd.set_width(150)
         self.save_btn, _ = button(p, lv.SYMBOL.SAVE, self.btn_h, self._ask_name)
+        self.midi_btn, self.midi_text = button(
+            p, "MIDI", self.btn_h,
+            lambda: self.app.learn_switches(self.midi_btn.has_state(lv.STATE.CHECKED)),
+            checkable=True)
         # The name a board is saved under, typed on any keyboard.
         self.name_row = panel(self.scr)
         self.name_row.set_style_pad_all(6, 0)
@@ -507,6 +511,16 @@ class Screen:
         button(self.name_row, "Save", self.btn_h, self._save_named)
         button(self.name_row, "Cancel", self.btn_h, lambda: show(self.name_row, False))
         show(self.name_row, False)
+
+    def show_midi(self, names, learned, learning):
+        """The MIDI button: lit while it learns, and what the controller is."""
+        set_checked(self.midi_btn, learning)
+        if learning:
+            self.midi_text.set_text("Learning")
+        elif names:
+            self.midi_text.set_text("MIDI %d/4" % learned)
+        else:
+            self.midi_text.set_text("No MIDI")
 
     def show_boards(self, names):
         """The boards menu: its title, then *names*."""

@@ -32,7 +32,7 @@ import audiopump
 # appkit that Stompbox reads its guitar set through.
 sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/lib")
 
-from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, meter, presets, wavfile
+from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, meter, presets, wavfile
 
 #: Each fault a check here has to catch.
 PLANTS = (
@@ -47,6 +47,10 @@ PLANTS = (
     "fifth",     # the board takes a fifth pedal
     "leaks",     # a replaced pedal's effect is never let go
     "nosave",    # a saved board comes back without its knob values
+    "nolatch",   # a latching switch's second press is taken for a release
+    "doubles",   # a momentary switch's release is taken for a second press
+    "nolearn",   # learning keeps the first switch for every pedal
+    "nodefault", # no switch works until one is learned
 )
 
 plant = None
@@ -111,6 +115,23 @@ elif plant == "leaks":
 elif plant == "nosave":
     _state = effects.Pedal.state
     effects.Pedal.state = lambda self: dict(_state(self), macros=None)
+elif plant == "nolatch":
+    footswitch.RELEASE_MS = 10 ** 9
+elif plant == "doubles":
+    footswitch.RELEASE_MS = -1
+elif plant == "nolearn":
+    _learn = footswitch.Switches._learn
+
+    def learn(self, msg, now):
+        i = self.learning
+        got = _learn(self, msg, now)
+        if i:
+            self.slots[i] = self.slots[0]
+        return got
+
+    footswitch.Switches._learn = learn
+elif plant == "nodefault":
+    footswitch.DEFAULT = [None] * footswitch.SLOTS
 
 
 # ---- stand-ins --------------------------------------------------------------
@@ -430,8 +451,77 @@ def chain():
     print("ok  bypass, order, knobs, four pedals and saved boards")
 
 
+def switches():
+    """A foot controller: learned switches, each kind of message, both ways
+    a controller switch can be set."""
+    pressed = []
+    sw = footswitch.Switches(on_press=pressed.append)
+    sw.feed(b"\xc0\x00\xc0\x03\xc1\x00", 0)
+    check(pressed == [0, 3], "unlearned, program changes 0-3 on channel 1 are the switches (%r)" % pressed)
+    del pressed[:]
+    sw.learn(0)
+    t = 1000
+    # Switch A momentary CC 20, B latching CC 21, C program change 3, D note 60.
+    sw.feed(b"\xb0\x14\x7f", t)
+    sw.feed(b"\xb0\x14\x00", t + 80)
+    sw.feed(b"\xb0\x15\x7f", t + 500)
+    sw.feed(b"\xc0\x03", t + 1000)
+    sw.feed(b"\x90\x3c\x64", t + 1500)
+    sw.feed(b"\x80\x3c\x00", t + 1600)
+    check(sw.learning is None, "learning stops after the fourth switch")
+    check(sw.slots == [["cc", 0, 20], ["cc", 0, 21], ["pc", 0, 3], ["note", 0, 60]],
+          "each pedal learned its own switch (%r)" % (sw.slots,))
+    check(pressed == [], "learning presses no pedal (%r)" % pressed)
+
+    t = 10000
+    sw.feed(b"\xb0\x14\x7f", t)          # A: down
+    sw.feed(b"\xb0\x14\x00", t + 120)    # A: up, soon after
+    check(pressed == [0], "a momentary switch is one press, down and up (%r)" % pressed)
+    sw.feed(b"\xb0\x15\x00", t + 3000)   # B latching: its next press sends 0
+    sw.feed(b"\xb0\x15\x7f", t + 6000)   # and the one after, 127
+    check(pressed == [0, 1, 1], "a latching switch is a press each way (%r)" % pressed)
+    sw.feed(b"\xc0\x03", t + 7000)
+    sw.feed(b"\x90\x3c\x64\x80\x3c\x00", t + 8000)
+    check(pressed == [0, 1, 1, 2, 3], "a program change and a note are one press each (%r)" % pressed)
+    sw.feed(b"\xf8\xb0\x50\x7f\xfe", t + 9000)
+    check(pressed == [0, 1, 1, 2, 3], "clock and other controllers press nothing")
+
+    # Through the engine: switch 1 takes pedal 1 out, and back.
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_board([effects.Pedal("Overdrive"), effects.Pedal("Chorus")])
+
+    def press(i):  # as the app does: a switch with no pedal under it does nothing
+        if i < len(eng.pedals):
+            eng.set_on(i, not eng.pedals[i].on)
+
+    sw.on_press = press
+    sw.feed(b"\xc0\x03", t + 10000)
+    sw.feed(b"\xb0\x14\x7f\xb0\x14\x00", t + 11000)
+    check(not eng.pedals[0].on and eng.pedals[0].effect is None, "switch 1 takes pedal 1 off the chain")
+    check(eng.pedals[1].on, "switch 3 has no pedal under it and does nothing")
+    sw.feed(b"\xb0\x14\x7f\xb0\x14\x00", t + 12000)
+    check(eng.pedals[0].on and eng.pedals[0].effect is not None, "and back on")
+    eng.close()
+
+    # The map is kept.
+    path = "stompbox_check_midi.json"
+    a = footswitch.Switches(path=path)
+    a.learn(0, 1)
+    a.feed(b"\xb0\x14\x7f", 0)
+    a.feed(b"\xb0\x15\x7f", 50)
+    b = footswitch.Switches(path=path)
+    check(b.slots == [["cc", 0, 20], ["cc", 0, 21], ["pc", 0, 2], ["pc", 0, 3]],
+          "learned switches come back next time, the rest as they were (%r)" % (b.slots,))
+    import os
+
+    os.remove(path)
+    print("ok  learned switches: momentary, latching, program change, note, kept")
+
+
 main()
 chain()
+switches()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)
