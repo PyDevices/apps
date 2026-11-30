@@ -436,6 +436,7 @@ class Screen:
         self.app = app
         self.status_label = kit.status(scope)   # first: on a narrow screen its row takes room from scope.size
         W, H = scope.size
+        self.W = W
         narrow = W < NARROW
         self.knob_size = 56 if narrow else 72
         self.btn_h = 34 if narrow else 38
@@ -478,6 +479,9 @@ class Screen:
         self.pos_label = label(p, "", MUTED)
         self.live_box = lv.obj(p)
         self.live_box.set_flex_grow(1)
+        # Never narrower than a line of text: on a small screen it wraps to
+        # a row of its own instead.
+        self.live_box.set_style_min_width(min(220, self.W - 24), 0)
         self.live_box.set_height(lv.SIZE_CONTENT)
         self.live_box.set_style_bg_opa(0, 0)
         self.live_box.set_style_border_width(0, 0)
@@ -490,6 +494,8 @@ class Screen:
         self.lat_value = label(self.live_box, "", ACCENT)
         for lb in (self.live_route, self.live_clock, self.lat_value):
             lb.set_width(lv.pct(100))
+            # One line each, ending in dots, so the pedals keep their room.
+            lb.set_height(lb.get_style_text_font(0).line_height)
             lb.set_long_mode(lv.label.LONG_MODE.DOTS)
         show(self.live_box, False)
         self.board_dd = dropdown(p, ["Boards"], self._board_picked, self.list_h)
