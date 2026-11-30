@@ -221,7 +221,7 @@ def main(scope):
     scr = st["screen"] = Screen(root, (W, H), on, speaker=speaker, round_=round_)
     scr.show_volume(st["vol"])
     # A cover is decoded at the size it shows, or to the next half of it.
-    art_px = max(ART, scr.full[2] * 3 // 2)
+    art_px = max(ART, scr.lay.cover[2] * 3 // 2)
 
     # -- the speaker (earful) ----------------------------------------------------
 
@@ -458,7 +458,7 @@ def main(scope):
             title = None
             where = None
         # The spectrum shows while this board plays and has a tap on its audio.
-        scr.set_speaker(here and st["levels"] is not None)
+        scr.set_bars(here and st["levels"] is not None)
         if title is None:
             scr.show_nothing("Play something in Spotify." + ("" if st["dev"] is None else " Or tap Play here."))
         else:
@@ -656,7 +656,7 @@ def main(scope):
 
     def bars(t):
         src = st["levels"]
-        if src is not None and scr.speaking:
+        if src is not None and scr.bars_on:
             scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))
 
     scope.every(BARS_MS, bars)
