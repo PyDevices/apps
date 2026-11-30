@@ -5,12 +5,14 @@
 
 ``SpotifyClient`` starts a small server on your redirect URI, opens the Spotify login page, catches the redirect itself, and then prints your user ID and display name. Success is your name printing. On first run it opens a browser to log in to Spotify and saves the tokens in ``tokens.json``, which later runs reuse.
 
-Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
+Needs: CPython or MicroPython, and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
 Run it:
 
     cd lib/sayso
     python examples/authorization_code_local_server.py
+
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board over Wi-Fi, with the files in /data/spotify as the working folder. It reused the saved login, so the local server and the browser were not started.
 """
 
 from _bootstrap import bootstrap
