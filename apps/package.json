@@ -129,6 +129,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/rokucam",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/security",
       "main"
     ],

@@ -64,6 +64,7 @@ packages = [
     "apps.perch",
     "apps.repl",
     "apps.roku",
+    "apps.rokucam",
     "apps.security",
     "apps.settings",
     "apps.shell",
@@ -111,6 +112,7 @@ packages = [
 "apps.perch" = ["app.json"]
 "apps.repl" = ["app.json"]
 "apps.roku" = ["app.json"]
+"apps.rokucam" = ["app.json"]
 "apps.security" = ["app.json"]
 "apps.settings" = ["app.json"]
 "apps.shell" = ["app.json"]
