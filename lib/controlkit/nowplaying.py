@@ -173,7 +173,8 @@ class Layout:
     *round_* keeps everything inside a round screen's circle.
 
     The spectrum takes its room from the cover: `small` is the cover made
-    smaller and `bars` the band under it, as wide as it, where the bars go.
+    smaller and `bars` the band under it where the bars go: as wide as the
+    smaller cover, or the cover's whole room when the cover is small.
     Both are None when the cover is too small to give up that room.
     """
 
@@ -218,15 +219,20 @@ class Layout:
             self.modes = (vx - margin, vx + vw - 8 - MODE_ICON - margin)
 
     def _split(self):
-        # The cover, smaller, with the bars under it as wide as it is,
-        # centred where it was.
+        # The cover, smaller and centred where it was, with the bars under
+        # it. A small cover gives up a larger share, so the bars stay tall
+        # enough to read, and they take the whole width of the room it had
+        # rather than leave a gap either side of a narrow row.
         x, y, s = self.cover
-        bh = max(24, s // 4)
+        bh = max(24, s // 4, min(s * 2 // 5, 56))
         c = s - bh - (self.m // 2 + 4)
         if c >= MIN_COVER:
             cx = x + (s - c) // 2
             self.small = (cx, y, c)
-            self.bars = (cx, y + s - bh, c, bh)
+            if c < s * 2 // 3:
+                self.bars = (x, y + s - bh, s, bh)
+            else:
+                self.bars = (cx, y + s - bh, c, bh)
         else:
             self.small = self.bars = None
 

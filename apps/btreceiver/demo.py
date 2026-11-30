@@ -14,8 +14,9 @@ way it decodes a phone's. `DemoHandsFree` answers like
 ``BTRECEIVER_DEMO`` holds it in one state, for screenshots: ``pairing``,
 ``idle``, ``playing``, ``paused``, ``nocover`` (a podcast with no cover, from
 a sender with no hands-free link), ``long`` (a long title, with every line
-filled in, and a low battery), ``incoming`` (a call ringing), ``call`` (a
-call answered on the board) or ``text`` (playing, and a text arrives). Without
+filled in, and a low battery), ``untitled`` (a computer streaming with no
+track details), ``incoming`` (a call ringing), ``call`` (a call answered on
+the board) or ``text`` (playing, and a text arrives). Without
 it the demo runs through pairing, connecting and playing on its own, and a
 text arrives a few seconds in. `DemoMessages` answers like
 ``btclassic.Messages``, for those texts.
@@ -146,7 +147,8 @@ class DemoSink:
         self._pos_at = self._t0
         self._rate = 1  # how fast the position moves: 8 or -8 while seeking
         # The phone's battery, as AVRCP reports it; the states show each one.
-        self.battery = {"idle": "external", "paused": "full", "long": "warning", "nocover": None}.get(self.state, "normal")
+        self.battery = {"idle": "external", "paused": "full", "long": "warning", "nocover": None,
+                        "untitled": None}.get(self.state, "normal")
         # The player's modes; the long title's phone doesn't report them.
         self.repeat, self.shuffle = {"playing": ("off", "all"), "paused": ("single", "off"),
                                      "long": (None, None)}.get(self.state, ("off", "off"))
@@ -159,6 +161,13 @@ class DemoSink:
                 self._pos = 1385000 if st == "nocover" else 102000
                 self._set_playing(st != "paused")
                 self.sample_rate = 44100  # it streamed before it paused
+        elif st == "untitled":
+            # A computer: audio flows, but it sends no title and no play
+            # status.
+            self._connect()
+            self.peer_name = "Desktop PC"
+            self.streaming = True
+            self.sample_rate = 48000
 
     # -- the properties btclassic has -----------------------------------
 
