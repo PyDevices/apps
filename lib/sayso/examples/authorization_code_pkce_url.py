@@ -7,8 +7,9 @@ This is the first step of logging in by hand with PKCE. It makes a code verifier
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/authorization_code_pkce_url.py
 
 Next, put the redirect URL and the code verifier in ``sayso.local.json`` and run ``authorization_code_pkce_exchange.py``.

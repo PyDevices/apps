@@ -1,7 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""An app with a button that says hello."""
+"""An app with a button that says hello.
+
+Needs: appkit and LVGL, as main.py in the example's folder says.
+
+Run it: main.py in the example's folder opens it from the home screen.
+
+Tested on: CPython 3.12 and the unix port of MicroPython 1.30 preview on
+Linux, through main.py.
+"""
 
 import lvgl as lv
 

@@ -9,7 +9,7 @@ joined to one output, and the feedback loop in its own colour. The diagram
 changes every two seconds and prints the algorithm's number. Tap an
 operator to light it, and its number is printed.
 
-Needs: LVGL and a board_config with a display, which a PyDevices board
+Needs: LVGL and a board_config with a display, which an OmniPython board
 package or omnipython-desktop provides, and routing_algorithms.py beside
 this file.
 

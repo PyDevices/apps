@@ -5,6 +5,14 @@
 
 appkit calls ``main(scope)``. It needs audioinstruments on the
 path, which lays out the panel from the shared controls.
+
+Needs: appkit, controlkit, audioinstruments and LVGL, as main.py in the
+example's folder says.
+
+Run it: main.py in the example's folder runs it.
+
+Tested on: CPython 3.12 and the unix port of MicroPython 1.30 preview on
+Linux, through main.py.
 """
 
 from audioinstruments import panel_view

@@ -7,8 +7,9 @@ This is the second step of logging in by hand. It reads ``callback_url`` from ``
 
 Needs: CPython, a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI, and the ``callback_url`` Spotify redirected to after ``authorization_code_url.py``, also in that file. Set ``auth_state`` there too if you passed a state.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/authorization_code_exchange.py
 """
 

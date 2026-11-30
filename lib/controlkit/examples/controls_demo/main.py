@@ -12,8 +12,9 @@ on a board the panel fills the board's own screen.
 Needs: appkit, controls, audioinstruments's panel_view, omnipython's appdev, and LVGL with a
 board_config that has a display.
 
-Run it from this folder:
+Run it:
 
+    cd lib/controlkit/examples/controls_demo
     micropython main.py
 
 Tested on: the unix port of MicroPython and CPython 3.12 on Linux, each in

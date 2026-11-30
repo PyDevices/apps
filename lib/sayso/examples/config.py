@@ -7,6 +7,10 @@ Reads ``write_examples.json`` from this folder and checks that write examples ar
 
 Needs: CPython, and ``examples/write_examples.json``, copied from ``examples/write_examples.json.example``.
 
+Run it: the write examples import it.
+
+    from config import load_write_examples_config, require_write_examples
+
 Tested on: CPython 3.12.3 on Linux (WSL2).
 """
 
