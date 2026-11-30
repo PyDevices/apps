@@ -35,7 +35,7 @@ lite-assistant users add my-board   # prints the board's key, once
 Save the key on one line in a file, and put it on the board:
 
 ```bash
-mpftp put lite-assistant.key /lite-assistant.key
+mcuctl put lite-assistant.key /lite-assistant.key
 ```
 
 Then put the server's address in `/data/huey/settings.json` on the board.
@@ -85,8 +85,8 @@ To ask [DeepInfra](https://deepinfra.com) instead, copy
 `/data/huey/settings.json` and put your DeepInfra key in `/deepinfra.key`:
 
 ```bash
-mpftp put settings.example.json /data/huey/settings.json
-mpftp put deepinfra.key /deepinfra.key
+mcuctl put settings.example.json /data/huey/settings.json
+mcuctl put deepinfra.key /deepinfra.key
 ```
 
 On an ESP32-P4 board a turn through DeepInfra takes about 3 to 4 s from letting go

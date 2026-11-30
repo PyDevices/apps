@@ -35,7 +35,7 @@ Install your board's package from
 `board_config` and `board_peripherals`), and `midiports`:
 
 ```bash
-mpftp mip install --index https://lib.omnipython.org midiports
+mcuctl mip --index https://lib.omnipython.org midiports
 ```
 
 The engine needs audioinstruments' SoundFont player:
@@ -45,9 +45,9 @@ under `_rack`, `__init__`, `_component`, `_gm`, `_lazy`, `_sf2`, `adapter`,
 apps repo's root:
 
 ```bash
-mpftp put lib/programkit /lib/programkit
-mpftp put lib/soundmodule /lib/soundmodule
-mpftp put programs/midi-module/midi_module.py /midi_module.py
+mcuctl put -r lib/programkit /lib/programkit
+mcuctl put -r lib/soundmodule /lib/soundmodule
+mcuctl put programs/midi-module/midi_module.py /midi_module.py
 ```
 
 Put a General MIDI SoundFont (`.sf2`) in `/sd/soundfonts` on the SD card, or
