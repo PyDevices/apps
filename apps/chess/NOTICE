@@ -1,0 +1,24 @@
+Chess
+
+engine.py is a port to Python of p4wn's engine (src/engine.js), by Douglas
+Bagnall and the p4wn contributors: https://github.com/douglasbagnall/p4wn,
+at commit fcdda9f5d7ae34bbbacc4caacdc78507b6a20394.
+
+p4wn is in the public domain. Its README dedicates every contribution to it
+to the public domain (CC0), and engine.js's header, kept at the top of
+engine.py, reads:
+
+    /* p4wn, AKA 5k chess - by Douglas Bagnall <douglas@paradise.net.nz>
+     *
+     * This code is in the public domain, or as close to it as various
+     * laws allow. No warranty; no restrictions.
+     *
+     * lives at http://p4wn.sf.net/
+     */
+
+The port keeps p4wn's board, move scoring and search, and adds a deadline,
+deepening one ply at a time, noise for the low levels and perft counting.
+It is released under this repository's MIT licence.
+
+The pieces, boards and every other picture are original, drawn for this app
+as SVG in art.py.
