@@ -19,7 +19,7 @@ chosen in the picker, and moves to another when you choose one while it runs.
 Needs: on the monitor, a microphone that boarddev.pcm_in() reaches; on the
 listener, a speaker that boarddev.pcm_out() reaches. A PyDevices board
 package or omnipython-desktop provides both. Both need a network: a board
-already on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
+already on Wi-Fi, or a computer on the same one.
 Set PEER_ADDRESS on the listener to skip the search. A device that lacks
 any of these says so on screen and the app stays open.
 
@@ -80,7 +80,7 @@ def main(scope):
 
     finder = None
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
         if ROLE == "monitor":
             finder.advertise(NAME, PORT)
     except Exception as e:
