@@ -32,7 +32,7 @@ import audiopump
 # appkit that Stompbox reads its guitar set through.
 sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/lib")
 
-from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, meter, presets, wavfile
+from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, inputs, meter, presets, wavfile
 
 #: Each fault a check here has to catch.
 PLANTS = (
@@ -51,6 +51,7 @@ PLANTS = (
     "doubles",   # a momentary switch's release is taken for a second press
     "nolearn",   # learning keeps the first switch for every pedal
     "nodefault", # no switch works until one is learned
+    "nomic",     # a browser's microphone is never moved into the graph
 )
 
 plant = None
@@ -130,6 +131,8 @@ elif plant == "nolearn":
         return got
 
     footswitch.Switches._learn = learn
+elif plant == "nomic":
+    inputs.BrowserInput.service = lambda self: 0
 elif plant == "nodefault":
     footswitch.DEFAULT = [None] * footswitch.SLOTS
 
@@ -519,9 +522,77 @@ def switches():
     print("ok  learned switches: momentary, latching, program change, note, kept")
 
 
+class PageMic:
+    """The page's microphone as boarddev hands it over: silent until the
+    browser lets the page record, then 1024-frame blocks of a tone as the
+    browser's clock delivers them."""
+
+    def __init__(self, gain):
+        self.pcm = array("h", bytes(4 * 1024))
+        for i in range(1024):
+            v = int(gain * 32767 * math.sin(2 * math.pi * 375 * i / SAMPLE_RATE))
+            self.pcm[2 * i] = v
+            self.pcm[2 * i + 1] = v
+        self.pending = bytearray()
+        self.closed = False
+
+    def open(self):
+        return self
+
+    def deliver(self):
+        self.pending += bytes(self.pcm)
+
+    def readinto(self, buf):
+        n = min(len(buf), len(self.pending)) // 4 * 4
+        buf[:n] = self.pending[:n]
+        self.pending = self.pending[n:]
+        return n
+
+    def close(self):
+        self.closed = True
+
+
+def browser():
+    """The page's microphone through the board: silent until the browser lets
+    the page record, then heard at its level, held by the resampler."""
+    import boarddev
+
+    mic = PageMic(10 ** (-12 / 20))
+    boarddev.pcm_in = lambda fmt: mic
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_board([])
+    inp = inputs.BrowserInput()
+    eng.set_input(inp)
+    eng.play()
+    for _ in range(40):
+        audiopump.pull(out.sample, 1, status)
+        eng.service()
+    check(not inp.listening and eng.level()[0] == 0, "before the browser lets the page record, nothing is heard")
+    pulled = 0
+    for i in range(48000 * 2 // BLOCK_FRAMES):
+        audiopump.pull(out.sample, 1, status)
+        pulled += BLOCK_FRAMES
+        if pulled >= 1024:  # the browser's clock: a block per 1024 frames
+            pulled -= 1024
+            mic.deliver()
+        eng.service()
+        if i == 48000 // BLOCK_FRAMES:
+            eng.level()
+    level, clipped = eng.level()
+    check(inp.listening, "the input knows the page is recording")
+    check(near(level, -12, 1.0) and not clipped,
+          "the microphone is heard at its own level (%.1f dB)" % db(level))
+    check(inp.drift.underruns == 0, "the resampler never runs dry (%d underruns)" % inp.drift.underruns)
+    eng.close()
+    check(mic.closed, "closing lets the microphone go")
+    print("ok  a browser's microphone: silent until allowed, then heard, no underruns")
+
+
 main()
 chain()
 switches()
+browser()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

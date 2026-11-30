@@ -26,7 +26,7 @@ from test_engine import _find, audio_libs  # noqa: E402
 
 PLANTS = ("noclip", "nomaster", "sparse", "mono", "stays", "keeps_old",
           "nobypass", "forgets", "fifth", "leaks", "nosave", "nolatch", "doubles", "nolearn",
-          "nodefault")
+          "nodefault", "nomic")
 
 
 class StompboxMeterTest(unittest.TestCase):

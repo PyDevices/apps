@@ -464,7 +464,8 @@ class Screen:
             p, "Live", self.btn_h,
             lambda: self.app.set_live(self.live_btn.has_state(lv.STATE.CHECKED)),
             checkable=True)
-        show(self.live_btn, self.app.can_go_live)
+        # In a browser Live is the only input, so there's nothing to switch.
+        show(self.live_btn, self.app.can_go_live and not self.app.browser)
         names = self.app.clip_names() or ["(no clips found)"]
         self.clip_dd = dropdown(p, names, self.app.pick_clip, self.list_h)
         # It takes what the row has left over, so a long clip name doesn't push

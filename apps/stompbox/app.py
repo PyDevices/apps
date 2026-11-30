@@ -103,10 +103,13 @@ def find_clips(folder):
 class App:
     def __init__(self, scope):
         self.scope = scope
-        self.folders = clips_folders()
+        #: In a browser the page's microphone is the only input: no clips.
+        self.browser = inputs.in_browser()
+        self.folders = [] if self.browser else clips_folders()
         self.clips = []
         for folder in self.folders:
             self.clips.extend(find_clips(folder))
+        self._heard_mic = False
         self.all_effects = effects.names()
         self.guitar = effects.guitar_set()
         self.show_all = not self.guitar
@@ -496,6 +499,11 @@ class App:
             self.switches.read_port(port)
         self.engine.service()
         self._meter()
+        if self.browser and not self._heard_mic:
+            inp = self.engine.input
+            if inp is not None and getattr(inp, "listening", False):
+                self._heard_mic = True
+                self.status("Live, %d Hz" % inp.sample_rate, good=True)
         if self._watching:
             self._watch()
         try:
@@ -615,14 +623,21 @@ class App:
             self.add_pedal(first)
         else:
             self._redraw()
-        if self.clips:
+        if self.browser:
+            pass
+        elif self.clips:
             self.screen.clip_dd.set_selected(0)
             self.pick_clip(0)
         else:
             self.status("No WAV files in %s" % " or ".join(self.folders))
         self.set_loop(True)
         self.set_master(self.engine.master)
-        if self.can_go_live and _env("STOMPBOX_LIVE"):
+        if self.browser:
+            self.go_live()
+            inp = self.engine.input
+            if inp is not None and inp.kind == "live":
+                self.status("Tap the page to let Stompbox hear your microphone")
+        elif self.can_go_live and _env("STOMPBOX_LIVE"):
             self.screen.show_live_button(True)
             self.go_live()
         self.scope.every(10, lambda t: self.tick())

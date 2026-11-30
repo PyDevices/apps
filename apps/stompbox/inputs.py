@@ -7,10 +7,13 @@ the engine an audiocore source at the engine's rate and channel count.
 
 ClipInput is a WAV clip. LiveInput is the board's microphone or line input, or
 a Windows capture device, read by the pump's own thread (audioif's `Input`), so
-a guitar goes through the effect with no Python in the path.
+a guitar goes through the effect with no Python in the path. In a browser,
+BrowserInput is the page's microphone, which the app's loop moves into the
+graph.
 """
 
 import array
+import sys
 
 import audiocore
 
@@ -22,9 +25,20 @@ except ImportError:  # a build without it plays clips at their own rate only
     audiospeed = None
 
 
+#: The platforms that are a browser page.
+BROWSERS = ("webassembly", "emscripten")
+
+
+def in_browser():
+    return sys.platform in BROWSERS
+
+
 def live_available():
-    """True where there is an input to open: Windows' capture devices, or a
-    board whose microphone shares its speaker's I2S clocks."""
+    """True where there is an input to open: the page's microphone, Windows'
+    capture devices, or a board whose microphone shares its speaker's I2S
+    clocks."""
+    if in_browser():
+        return True
     try:
         import _audioif
     except ImportError:
@@ -119,6 +133,8 @@ class BoardInput:
 
 
 def open_live(device=None, speaker=None, clock="auto", target=None):
+    if in_browser():
+        return BrowserInput(target=target)
     import _audioif
 
     if hasattr(_audioif, "same_clock"):
@@ -215,6 +231,87 @@ class LiveInput:
 
     def close(self):
         self._mic.deinit()
+
+
+class BrowserInput:
+    """The page's microphone, the one the browser lets the page record from.
+
+    The browser hands the page its microphone in blocks of its own size, on
+    its own clock, so `service` moves what has arrived into an
+    `audiopump.Ring` from the app's loop, and an `audiopump.DriftResampler`
+    plays the ring at the output's pace, holding `target` frames. Until the
+    browser lets the page record, which it asks at the next tap or key,
+    `listening` is False and the input is silent.
+    """
+
+    kind = "live"
+    clock = "device"
+    clocks = 2
+    name_in = "the browser's microphone"
+
+    # The browser delivers 1024 frames (21 ms) a block and the app's loop
+    # runs every few milliseconds to every few tens, so the ring holds four
+    # blocks' worth and keeps two.
+    RING_BLOCK = 128
+    RING_BLOCKS = 64
+    TARGET = 2048
+
+    def __init__(self, target=None):
+        import audiopump
+        import boarddev
+        from audiodev import AudioFormat
+
+        self.sample_rate = SAMPLE_RATE
+        self.channel_count = CHANNELS
+        self.seconds = 0
+        self.file_rate = SAMPLE_RATE
+        self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16))
+        self._mic.open()
+        self.ring = audiopump.Ring(sample_rate=SAMPLE_RATE,
+                                   channel_count=CHANNELS,
+                                   frames=self.RING_BLOCK,
+                                   capacity=self.RING_BLOCKS)
+        self.target = target or self.TARGET
+        self.drift = audiopump.DriftResampler(self.ring, target=self.target)
+        self._buf = bytearray(4096)
+        self.received = 0
+
+    @property
+    def listening(self):
+        """True once the browser has let the page record."""
+        return self.received > 0
+
+    def service(self):
+        """Move what the microphone has delivered into the ring; how many
+        bytes."""
+        moved = 0
+        buf = self._buf
+        while True:
+            room = min(len(buf), self.ring.space())
+            if room < 4:
+                break
+            n = self._mic.readinto(memoryview(buf)[:room])
+            if not n:
+                break
+            self.ring.write(memoryview(buf)[:n])
+            moved += n
+        self.received += moved
+        return moved
+
+    def source(self):
+        return self.drift
+
+    def name(self):
+        return "live input"
+
+    def held_frames(self):
+        return self.drift.fill
+
+    def period_frames(self):
+        return 1024
+
+    def close(self):
+        self._mic.close()
 
 
 def _endpoint_name(audioif, device, capture):
