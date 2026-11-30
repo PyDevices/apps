@@ -49,12 +49,32 @@ def _dist_name(dist):
     return dist.metadata["Name"]
 
 
+def recorded_versions():
+    """``{name: version}`` from omip: what the firmware froze in and what omip installed.
+
+    Empty where omip isn't there, or is a copy from before it kept a record.
+    A package whose version wasn't known when it was installed is left out.
+    """
+    try:
+        import omip
+
+        found = omip.versions()
+    except (ImportError, AttributeError):
+        return {}
+    return {name: version for name, version in found.items() if version}
+
+
 def omnipython_version():
     """OmniPython's version, or None when this copy doesn't carry one.
 
-    A pip install says it in its metadata. A board's copy has it stamped on
-    its core modules, so ``boarddev`` (which every board imports) tells.
+    omip's record says it on a board, whether the firmware froze it in or omip
+    installed it. A pip install says it in its metadata. Failing both, a copy
+    may have it stamped on its core modules, so ``boarddev`` (which every board
+    imports) tells.
     """
+    recorded = recorded_versions().get("omnipython")
+    if recorded:
+        return recorded
     for name in ("omnipython", "omnipython-desktop", "omnipython-lvgl"):
         if metadata is not None:
             try:
@@ -123,12 +143,12 @@ def _version_of(module):
 
 
 def _board_packages():
-    """``{name: version}`` for what a board has: every module already loaded
-    that says a version, and each package folder on the library path, which is imported
-    (and forgotten again) to read it."""
-    found = {}
+    """``{name: version}`` for what a board has: omip's record first, then every
+    module already loaded that says a version, and each package folder on the
+    library path, which is imported (and forgotten again) to read it."""
+    found = recorded_versions()
     for name, module in list(sys.modules.items()):
-        if "." not in name and not name.startswith("_"):
+        if "." not in name and not name.startswith("_") and name not in found:
             v = _version_of(module)
             if v:
                 found[name] = v
@@ -156,7 +176,8 @@ def packages():
     """``[(name, version), ...]`` for the PyDevices packages installed here, sorted.
 
     On a computer these are the pip distributions that name PyDevices as their
-    home. On a board they are the packages that stamp a version on themselves.
+    home. On a board they are what omip's record lists, frozen in or installed,
+    and the packages that stamp a version on themselves.
     """
     if metadata is not None and sys.implementation.name == "cpython":
         return sorted({(_dist_name(d), d.version) for d in _each_dist() if _is_ours(d)}, key=lambda r: r[0].lower())
@@ -298,6 +319,18 @@ def installed_licences():
 def notices():
     """``[(package, text)]``: the licence or credits file each package folder on a board carries, if it has one."""
     return _board_notices()
+
+
+def firmware_notices():
+    """``[(title, text)]``: the third-party notices the firmware carries for what it was built from.
+
+    Empty on a firmware that carries none, and on a computer.
+    """
+    try:
+        import firmware_info
+    except ImportError:
+        return []
+    return firmware_info.notices()
 
 
 def reflow(text):
