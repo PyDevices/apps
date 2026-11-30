@@ -27,6 +27,7 @@ COLUMN: int
 SMALL: tuple[int, int]
 ROUND_MARGIN: int
 CAP: int
+MIN_COVER: int
 SWITCH_ROOM: tuple[int, int]
 METRICS: dict[str, tuple[int, int, int, int, int]]
 
@@ -52,7 +53,6 @@ class Layout:
     h: int
     round: bool
     switch: bool
-    column_bars: bool
     kind: str
     size: str
     m: int
@@ -73,14 +73,15 @@ class Layout:
     times: bool
     home: tuple[int, int, int]
     cover: tuple[int, int, int]
+    small: tuple[int, int, int] | None
+    bars: tuple[int, int, int, int] | None
     source: tuple[int, int, int] | None
     text: tuple[int, int, int, int]
-    spectrum: tuple[int, int, int, int] | None
     progress: tuple[int, int, int]
     transport: tuple[int, int]
     volume: tuple[int, int, int, int, int]
     modes: tuple[int, int]
-    def __init__(self, w: int, h: int, switch: bool = False, round_: bool = False, column_bars: bool = True) -> None: ...
+    def __init__(self, w: int, h: int, switch: bool = False, round_: bool = False) -> None: ...
 
 class NowPlaying:
     """The now-playing screen in `root`, laid out by `lay` (a `Layout`)."""
@@ -118,15 +119,14 @@ class NowPlaying:
     vol_mark: Any
     vol: Any
     bars: SpectrumBars
-    has_bars: bool
+    bars_on: bool
     def __init__(
         self,
         root: Any,
         lay: Layout,
         on: dict[str, Callable[..., Any]],
         mark: str = 'bluetooth',
-        bands: int = 24,
-        bars: tuple[int, int, int, int] | None = None,
+        bands: int = 12,
         volume_max: int = 127,
     ) -> None: ...
     def move_cover(self, x: int, y: int, s: int) -> None:
@@ -143,5 +143,7 @@ class NowPlaying:
         """The slider at `v`, unless a finger is on it."""
     def show_cover(self, pixels: Any, w: int, h: int) -> None:
         """Show the cover, RGB565 `pixels` of `w` x `h`, or None for none."""
+    def set_bars(self, on: bool) -> None:
+        """Give the spectrum room under a smaller cover while `on` and a track shows."""
     def show_levels(self, levels: Sequence[float]) -> None:
         """Move the spectrum's bars toward `levels`, 0 to 1."""

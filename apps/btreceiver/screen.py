@@ -5,7 +5,8 @@
 
 `Screen` is controlkit's now-playing screen with the receiver's own parts
 added: the pairing steps, the sender's battery and signal, shuffle and
-repeat, and a call's card. It builds every widget once and then only
+repeat, and a call's card. While a stream plays, twelve spectrum bars sit
+under a smaller cover; before one starts, the cover takes their room. It builds every widget once and then only
 changes them: a new track sets some labels, a new cover sets one image, and
 the spectrum moves a few bars. A call shows a card over the player until it
 ends. Nothing here talks to Bluetooth; the app hands it what the sink and
@@ -29,7 +30,7 @@ AMBER = 0xFFB74D  # a warning about the sender: its battery, its signal
 GREEN = 0x66BB6A  # answer
 RED = 0xEF5350  # decline and hang up
 
-BANDS = 24
+BANDS = 12  # the spectrum under the cover, while there's a stream to show
 WEAK_DB = -10  # a link this far below the radio's ideal range is weak
 # The phone's battery as its hands-free link reports it, 0 to 5, and the icon
 # for each. At LOW_BATTERY or under it turns amber. A sender with no

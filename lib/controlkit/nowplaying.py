@@ -6,8 +6,9 @@
 `Layout` says where everything goes for an app area of a given size, and
 `NowPlaying` builds it: the cover with a glow in its own colour, the line
 naming where the sound comes from, the track's lines, a progress line with
-the two times, round transport buttons, a volume slider and a row of
-spectrum bars. It builds every widget once and then only changes them. A
+the two times, round transport buttons, a volume slider, and twelve tall
+spectrum bars under the cover that take their room from it while there's
+audio to show. It builds every widget once and then only changes them. A
 player app subclasses it to add what's its own: Bluetooth Receiver's
 pairing and calls, Spotify's speaker.
 
@@ -146,6 +147,7 @@ COLUMN = 360  # that column's width
 SMALL = (400, 220)  # under this width or height, the smallest controls and fonts
 ROUND_MARGIN = 6  # how far everything keeps in from a round screen's edge
 CAP = 30  # the top of a round screen the compact status bar covers
+MIN_COVER = 40  # a cover that would shrink under this keeps its room: no spectrum under it
 SWITCH_ROOM = (250, 160)  # a setting's width at the top right of the app's area, and on a small one
 # What each size of screen uses: the margin, the transport's small ring, play
 # ring and gap, and the gap between the two rows of modes and volume.
@@ -168,17 +170,17 @@ class Layout:
 
     *switch* is True when a setting (a labelled switch) sits in the app's
     area, not in the shell's header: room is kept for it at the top.
-    *round_* keeps everything inside a round screen's circle. With
-    *column_bars* the spectrum goes in the column, over the progress line,
-    where there's room for it; without, `spectrum` is None and the player
-    places its own.
+    *round_* keeps everything inside a round screen's circle.
+
+    The spectrum takes its room from the cover: `small` is the cover made
+    smaller and `bars` the band under it, as wide as it, where the bars go.
+    Both are None when the cover is too small to give up that room.
     """
 
-    def __init__(self, w, h, switch=False, round_=False, column_bars=True):
+    def __init__(self, w, h, switch=False, round_=False):
         self.w, self.h = w, h
         self.round = round_
         self.switch = switch
-        self.column_bars = column_bars
         small = w < SMALL[0] or h < SMALL[1]
         if w >= WIDE[0] and h >= WIDE[1]:
             self.kind, size = "wide", "large"
@@ -208,11 +210,25 @@ class Layout:
         self.codec = True  # the stream's details between the two times
         self.times = True  # the two times under the progress bar
         getattr(self, "_" + self.kind)()
+        self._split()
         if not hasattr(self, "modes"):
             # Shuffle over the volume's mark, repeat over the slider's end.
             vx, vw = self.volume[0], self.volume[1]
             margin = (MODE_HIT - MODE_ICON) // 2
             self.modes = (vx - margin, vx + vw - 8 - MODE_ICON - margin)
+
+    def _split(self):
+        # The cover, smaller, with the bars under it as wide as it is,
+        # centred where it was.
+        x, y, s = self.cover
+        bh = max(24, s // 4)
+        c = s - bh - (self.m // 2 + 4)
+        if c >= MIN_COVER:
+            cx = x + (s - c) // 2
+            self.small = (cx, y, c)
+            self.bars = (cx, y + s - bh, c, bh)
+        else:
+            self.small = self.bars = None
 
     def _text_need(self):
         """How tall the lines about the track are, with what's shown."""
@@ -242,12 +258,7 @@ class Layout:
         ty = self.source[1] + 36
         trans_y = h - m - self.play + 6
         py = trans_y - 34
-        if self.column_bars:
-            self.spectrum = (cx, py - 46, cw, 30)
-            self.text = (cx, ty, cw, py - 46 - 6 - ty)
-        else:
-            self.spectrum = None
-            self.text = (cx, ty, cw, py - 12 - ty)
+        self.text = (cx, ty, cw, py - 12 - ty)
         self.progress = (cx, py, cw)
         self.transport = (cx, trans_y)
         end = cx + 2 * self.ring + self.play + 2 * self.gap
@@ -273,10 +284,6 @@ class Layout:
         need = self._text_need()
         if text_h < need:
             self.extras = False
-        self.spectrum = None
-        if self.column_bars and text_h >= self._text_need() + 28:
-            self.spectrum = (cx, py - 14 - 22, cw, 22)
-            text_h = py - 14 - 22 - 6 - top + 4
         self.text = (cx, top - 4, cw, text_h)
         self.progress = (m, py, w - 2 * m)
         self.transport = (m, trans_y)
@@ -375,7 +382,6 @@ class Layout:
         need = self._text_need()
         x, bw = self._band(y, y + need)
         self.text = (x, y, bw, need)
-        self.spectrum = None
         y += need + g
         th = rows["times"]
         x, bw = self._band(y, y + th)
@@ -403,15 +409,14 @@ class NowPlaying:
     transport's buttons do, ``"volume"`` to what the slider does (it's given
     the new value), and optionally ``"seek"``, which a held skip button
     calls with -1 or 1 and then 0 when it's let go. *mark* names the glyph
-    beside the source's name. *bands* is how many spectrum bars there are,
-    in *bars* (``(x, y, width, height)``) or, without it, where *lay* puts
-    them; with neither there are none. The slider runs from 0 to
+    beside the source's name. *bands* is how many spectrum bars go under
+    the cover while `set_bars` has them on. The slider runs from 0 to
     *volume_max*.
 
     A subclass builds what's its own after this, then calls `set_accent`.
     """
 
-    def __init__(self, root, lay, on, mark="bluetooth", bands=24, bars=None, volume_max=127):
+    def __init__(self, root, lay, on, mark="bluetooth", bands=12, volume_max=127):
         self.root = root
         self.lay = lay
         self.on = on
@@ -421,6 +426,9 @@ class NowPlaying:
         self._title_text = None
         self._pos_text = None
         self._playing = False
+        self.bars_on = False  # the spectrum under a smaller cover
+        self._track_on = False
+        self._bars_shown = False
         root.remove_flag(lv.obj.FLAG.SCROLLABLE)
         root.set_style_bg_opa(lv.OPA.COVER, 0)
         root.set_style_bg_grad_dir(lv.GRAD_DIR.VER, 0)
@@ -434,10 +442,9 @@ class NowPlaying:
         self._build_progress()
         self._build_transport()
         self._build_volume(volume_max)
-        rect = bars or lay.spectrum
-        x, y, w, h = rect or (0, 0, bands * 2, 4)
+        x, y, w, h = lay.bars or (0, 0, bands * 2, 4)
         self.bars = SpectrumBars(root, x, y, w, h, BLACK, bands=bands, gap=w // bands * 3 // 5, color=TEAL)
-        self.has_bars = rect is not None
+        show(self.bars.obj, False)
 
     # -- building -------------------------------------------------------
 
@@ -674,6 +681,23 @@ class NowPlaying:
         self.cover_box.set_style_shadow_color(lv.color_hex(self.accent), 0)
         self.cover_box.set_style_shadow_opa(90, 0)
 
+    def set_bars(self, on):
+        """With *on*, the spectrum under a smaller cover, while a track shows;
+        without, or where the cover has no room to give, the cover takes the
+        whole space. For when there's audio to show and when there isn't."""
+        self.bars_on = bool(on) and self.lay.small is not None
+        self._place_bars()
+
+    def _place_bars(self):
+        on = self.bars_on and self._track_on
+        if on == self._bars_shown:
+            return
+        self._bars_shown = on
+        self.move_cover(*(self.lay.small if on else self.lay.cover))
+        show(self.bars.obj, on)
+        if not on:
+            self.bars.clear()
+
     def show_levels(self, levels):
         """Move the spectrum's bars toward *levels*, 0 to 1."""
         self.bars.set_levels(levels)
@@ -715,7 +739,8 @@ class NowPlaying:
         for o in (self.t_pos, self.t_len):
             show(o, on and lay.times)
         show(self.codec, on and lay.codec)
-        show(self.bars.obj, on and self.has_bars)
+        self._track_on = on
+        self._place_bars()
         if not on:
             show(self.head, False)
             self._pos_text = None

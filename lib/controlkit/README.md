@@ -83,8 +83,10 @@ bars.set_levels(levels)  # one 0.0 to 1.0 per band, each frame
 ```
 
 Put together, they make a player's now-playing screen: the cover, the
-track's lines, a progress line, the transport, the volume and the spectrum,
-laid out for 320 x 240 up to 800 x 480, and square and round screens.
+track's lines, a progress line, the transport, the volume and twelve
+spectrum bars under the cover, laid out for 320 x 240 up to 800 x 480, and
+square and round screens. `set_bars(True)` gives the bars their room from
+the cover while there's audio to show; until then the cover keeps it.
 `controlkit.nowplaying` has it, as `Layout` and `NowPlaying`; Bluetooth
 Receiver and Spotify build on it, and each adds what's its own. It draws its
 icons (`controlkit.glyphs`) with svgio, so `controlkit` doesn't import it

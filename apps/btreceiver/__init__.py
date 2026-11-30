@@ -10,7 +10,8 @@ where it's up to) and about the link (the sender's name, the codec and the
 rate). The buttons drive the sender's player (hold a skip button to fast
 forward or rewind), and the volume slider is the one on the phone. Shuffle
 and repeat show the player's modes and change them, when the sender reports
-them. A spectrum of what plays runs under the title.
+them. While the phone streams, a spectrum of what plays runs under a
+smaller cover; before it does, the cover takes that room.
 
 With the "Phone calls and battery" switch in the header on (it's off until
 you turn it on, and kept in ``config.json``), the board is also the phone's
@@ -628,6 +629,8 @@ def main(scope):
 
     def bars(t):
         src = st["levels"]
+        # The spectrum takes room from the cover only while there's a stream.
+        scr.set_bars(src is not None)
         if scr.call_state is not None:
             return  # under the card
         if src is None or not sink.playing:
