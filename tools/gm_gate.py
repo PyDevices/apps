@@ -4,7 +4,8 @@
 """Project 5's gate: General MIDI song files played start to finish through
 the module, offline, on each interpreter, and measured.
 
-    python tools/gm_gate.py [--only cpython ...] [--songs FOLDER] [--plants]
+    python tools/gm_gate.py --stage DIR --venv-python PYTHON.EXE --micropython-exe MICROPYTHON.EXE
+        [--only cpython ...] [--songs FOLDER] [--plants]
 
 Run it under WSL, with numpy installed. Two
 kinds of song:
@@ -229,13 +230,13 @@ def measure_file(wav, stats):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="+", choices=INTERPRETERS)
-    ap.add_argument("--stage", default="/mnt/c/temp/soundmodule-p5/stage")
+    ap.add_argument("--stage", required=True, help="a folder Windows can run from, as WSL sees it; the gate stages what it runs here")
     ap.add_argument("--songs", default=os.path.join(REPO, "tests", "midi"), help="a folder of ordinary GM files")
     ap.add_argument("--bank", default=None)
     ap.add_argument("--audioinstruments", default=None)
     ap.add_argument("--audioeffects", default=None)
-    ap.add_argument("--venv-python", default="/mnt/c/temp/soundmodule-p5/venv/Scripts/python.exe")
-    ap.add_argument("--micropython-exe", default="/mnt/c/Users/bradb/.local/bin/micropython.exe")
+    ap.add_argument("--venv-python", required=True, help="Windows CPython with numpy, as WSL sees the .exe")
+    ap.add_argument("--micropython-exe", required=True, help="the Windows MicroPython build, as WSL sees the .exe")
     ap.add_argument("--micropython", default=None)
     ap.add_argument("--circuitpython", default=None)
     ap.add_argument("--heap", default="64M")
