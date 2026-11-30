@@ -45,6 +45,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/fmsynth",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/gamepad",
       "main"
     ],
