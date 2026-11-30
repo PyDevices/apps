@@ -115,6 +115,17 @@ class HybridWatch:
         self.digital_time.align(lv.ALIGN.TOP_MID, 0, 4)
         self.digital_date = _label(window, "", DIM_INK, 10)
         self.digital_date.align(lv.ALIGN.BOTTOM_MID, 0, -4)
+        # On a small face the window is too short for both lines or too narrow for the date: grow it to hold them.
+        self.digital_date.set_text("Wed  Sep 30")
+        window.update_layout()
+        need_w = max(self.digital_time.get_width(), self.digital_date.get_width()) + 12
+        need_h = self.digital_time.get_height() + self.digital_date.get_height() + 12
+        if need_w > pw or need_h > ph:
+            pw, ph = max(pw, need_w), max(ph, need_h)
+            window.set_size(pw, ph)
+            window.align(lv.ALIGN.BOTTOM_MID, 0, -int(dial * 0.18))
+            window.set_style_radius(max(4, int(ph * 0.18)), 0)
+        self.digital_date.set_text("")
 
         # 60 ticks over 354 degrees: 6 apart, and no 61st on top of 12.
         ticks = lv.scale(face)
