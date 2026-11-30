@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev1
+
+- programkit's press timing works on a computer too, so a desktop board with touch or keys no longer fails on its first press.
+- Simple tests for eight libraries, and the examples share one way to run them.
+
 ## 0.1.4.dev0
 
 - Home opens Watch on a round screen or one smaller than 320 by 240, a 240 by 320 portrait screen included.
