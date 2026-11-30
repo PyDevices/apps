@@ -6,7 +6,8 @@
 "A slow 12-bar blues groove at 72, 4 times through, slowing in the outro"
 goes to any OpenAI-compatible ``chat/completions`` server (`chatclient`),
 which must answer with a song spec: one JSON object, never code. `SCHEMA`
-says what it holds, and `check` holds the answer to it strictly. An answer
+says what it holds, and `check` holds the answer to it strictly, once
+`fold` has written a form listed over again as ``play.repeat``. An answer
 that doesn't fit is sent back once with what was wrong; a second one that
 doesn't fit fails with what was wrong, and so does a server that is off or
 refuses. A song named in the prompt is a style, a tempo and a feel to
@@ -209,6 +210,10 @@ def system_prompt(kits):
     ) % (", ".join(n for n, _p in VOICES), kit_lines, json.dumps(EXAMPLE, separators=(",", ":")))
 
 
+TWICE = ("each part goes in form once, and the song going round again is play.repeat "
+         "(\"4 times through\" is play.repeat 4)")
+
+
 def _grid(text):
     return text.replace("|", "").replace(" ", "")
 
@@ -280,6 +285,8 @@ def check(spec, kits):
             continue
         if entry["part"] in bars:
             errors.append("%s: %s is in form twice" % (where, entry["part"]))
+            if TWICE not in errors:
+                errors.append(TWICE)
             continue
         if number(where + ".bars", entry["bars"], 1, 16, True):
             bars[entry["part"]] = int(entry["bars"])
@@ -342,6 +349,114 @@ def check(spec, kits):
         if number("play.outro_tempo", play["outro_tempo"], 0, 240) and 0 < play["outro_tempo"] < 30:
             errors.append("play.outro_tempo should be 0 or 30 to 240, not %r" % play["outro_tempo"])
     return errors
+
+
+def fold(spec):
+    """*spec* with the parts its form lists over again folded into ``play.repeat``.
+
+    A model asked for "four times through" sometimes writes the song's parts
+    out again in ``form``. The player only takes each part's length from the
+    form: it plays the intro, the mains in order ``play.repeat`` times, then
+    the outro, and a fill where the player taps it. So a part listed again
+    at the same length can go, and what's left is how many times through:
+
+    - a ``play.repeat`` of 2 or more already says it, and stays;
+    - otherwise, a form that is an intro, the same run of parts some number
+      of times and an outro (fills aside) goes through that number of times.
+
+    A part listed at two lengths, or a form listed over again with nothing
+    to say how many times, is left as it is for `check` to say what's wrong.
+
+    Args:
+        spec: The parsed answer.
+
+    Returns:
+        A new spec when there was a form to fold, else *spec* itself.
+    """
+    if not isinstance(spec, dict):
+        return spec
+    form, play = spec.get("form"), spec.get("play")
+    if not isinstance(form, list) or not isinstance(play, dict):
+        return spec
+    if not all(isinstance(e, dict) and sorted(e) == ["bars", "part"] and isinstance(e["part"], str) for e in form):
+        return spec
+    names = [e["part"] for e in form]
+    if len(set(names)) == len(names):
+        return spec
+    first = {}
+    for e in form:
+        if first.setdefault(e["part"], e["bars"]) != e["bars"]:
+            return spec
+    repeat = play.get("repeat")
+    if isinstance(repeat, bool) or not isinstance(repeat, int):
+        return spec
+    if repeat < 2:
+        lo, hi = 0, len(names)
+        if names[0] == "intro":
+            lo = 1
+        if hi > lo and names[-1] == "outro":
+            hi -= 1
+        run = [n for n in names[lo:hi] if n not in ("fill1", "fill2")]
+        repeat = 0
+        for size in range(1, len(run) // 2 + 1):
+            if (len(run) % size == 0 and run[:size] * (len(run) // size) == run and len(set(run[:size])) == size
+                    and "intro" not in run and "outro" not in run):
+                repeat = len(run) // size
+                break
+        if repeat < 2:
+            return spec
+    seen = set()
+    folded = []
+    for e in form:
+        if e["part"] not in seen:
+            seen.add(e["part"])
+            folded.append(e)
+    out = dict(spec)
+    out["form"] = folded
+    out["play"] = dict(play)
+    out["play"]["repeat"] = repeat
+    return out
+
+
+COUNTS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+          "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16}
+
+
+def times_asked(prompt):
+    """How many times through *prompt* asks for: "four times", "4 times", "twice"; None when it doesn't say.
+
+    Args:
+        prompt (str): The request, in words.
+    """
+    words = "".join(c if c.isalpha() or c.isdigit() else " " for c in prompt.lower()).split()
+    for i, w in enumerate(words):
+        if w == "twice" and words[i + 1:i + 2] != ["as"]:
+            return 2
+        if w == "once" and words[i + 1:i + 2] == ["through"]:
+            return 1
+        if w in ("times", "time") and i:
+            n = words[i - 1]
+            n = int(n) if n.isdigit() else COUNTS.get(n)
+            if n and 1 <= n <= 16:
+                return n
+    return None
+
+
+def told(spec, prompt):
+    """*spec* going through as many times as *prompt* asks, when it names a count.
+
+    Models write "four times through" as a ``play.repeat`` of 3 often enough
+    (three more after the first) that the count in the request wins.
+    """
+    n = times_asked(prompt)
+    if n is None or not isinstance(spec, dict) or not isinstance(spec.get("play"), dict):
+        return spec
+    if spec["play"].get("repeat") == n:
+        return spec
+    out = dict(spec)
+    out["play"] = dict(spec["play"])
+    out["play"]["repeat"] = n
+    return out
 
 
 def parse(text):
@@ -652,6 +767,7 @@ class Asker:
                 spec = None
                 errors = ["the answer isn't JSON (%s)" % (e,)]
             else:
+                spec = told(fold(spec), prompt)
                 errors = check(spec, self.kits)
             self.log.append({"text": text, "errors": errors})
             if not errors:

@@ -34,7 +34,8 @@ from backline import engine as eng  # noqa: E402
 from songmodel import model  # noqa: E402
 
 PLANTS = ("no-retry", "lax", "no-fallback", "no-borrow", "copy-told", "grid-shift", "lost-plan", "quiet-failure",
-          "keep-nowhere", "whole-reply", "old-song-shown", "ble-refused", "lower-style", "form-bars")
+          "keep-nowhere", "whole-reply", "old-song-shown", "ble-refused", "lower-style", "form-bars",
+          "no-fold", "count-ignored")
 NEEDS_BOX = ("quiet-failure", "keep-nowhere", "old-song-shown")
 RESULTS = [0, 0]
 SKIPS = []
@@ -170,6 +171,40 @@ def blues(**over):
     return spec
 
 
+def funk(form, repeat):
+    """An answer for "a busy funk groove at 104, four times through", with the form a model wrote."""
+    one = "x.x.x.x.x.x.x.x."
+    return {
+        "name": "Busy Funk", "style": "funk", "tempo": 104, "meter": "4/4", "feel": "straight", "swing": 0,
+        "kit": "rhythm909", "steps": 16,
+        "form": [{"part": p, "bars": b} for p, b in form],
+        "patterns": dict((p, {"closed_hat": one, "kick": "X..x..X...X..x..", "snare": "....X..g.g..X..."})
+                         for p, _b in form),
+        "play": {"repeat": repeat, "outro_tempo": 0},
+    }
+
+
+# Forms a model wrote for "four times through". The first two are the
+# answers that failed, rebuilt from where their errors said the repeats
+# were: main2 again at form[5] and [7] with fill2 at [6], and main1 and
+# fill1 again from form[3].
+WROTE_OUT = [("intro", 1), ("main1", 8), ("fill1", 1), ("main2", 8), ("fill2", 1), ("main2", 8), ("fill2", 1),
+             ("main2", 8), ("outro", 2)]
+MAIN1_AGAIN = [("intro", 1), ("main1", 4), ("fill1", 1), ("main1", 4), ("fill1", 1), ("transition", 1),
+               ("main2", 4), ("fill2", 1), ("main1", 4), ("fill1", 1), ("main1", 4), ("fill1", 1),
+               ("transition", 1), ("main2", 4), ("fill2", 1), ("outro", 2)]
+RUN = [("main1", 4), ("fill1", 1), ("transition", 1), ("main2", 4), ("fill2", 1)]
+FOUR_RUNS = [("intro", 1)] + RUN * 4 + [("outro", 2)]
+
+
+def once(names):
+    out = []
+    for n in names:
+        if n not in out:
+            out.append(n)
+    return out
+
+
 def asker(server, **settings):
     s = {"base_url": "http://stand-in/v1", "key_file": "", "chat_model": "song-model"}
     s.update(settings)
@@ -246,6 +281,10 @@ def plant(name):
             p["form"] = [[e["part"], int(e["bars"])] for e in spec["form"]]
             return p, filled
         ask.build = build
+    elif name == "count-ignored":
+        ask.told = lambda spec, prompt: spec
+    elif name == "no-fold":
+        ask.fold = lambda spec: spec
     elif name == "ble-refused":
         ask.OTHERS = ()
     elif name == "whole-reply":
@@ -275,6 +314,26 @@ def check_spec():
     rule = ask.system_prompt(KITS)
     check("the model is told a named song is a style to borrow, never a drum part to copy",
           "take only its style, tempo and feel" in rule and "Never transcribe or reproduce" in rule)
+    said = ask.check(funk(WROTE_OUT, 4), KITS)
+    check("a form listing parts again is wrong, and says where", "form[5]: main2 is in form twice" in said
+          and "form[7]: main2 is in form twice" in said and ask.TWICE in said[:3], repr(said))
+    for what, form, repeat, want in (
+            ("main2 three times, repeat 4", WROTE_OUT, 4, 4),
+            ("main1 again, repeat 4", MAIN1_AGAIN, 4, 4),
+            ("the same run four times, repeat 0", FOUR_RUNS, 0, 4),
+            ("the same run four times, repeat 1", FOUR_RUNS, 1, 4),
+            ("the same run four times, repeat 4", FOUR_RUNS, 4, 4)):
+        folded = ask.fold(funk(form, repeat))
+        said = ask.check(folded, KITS)
+        check("a form written out again folds into play.repeat (%s)" % what,
+              said == [] and folded["play"]["repeat"] == want
+              and [e["part"] for e in folded["form"]] == once([p for p, _b in form]),
+              "%r %r" % (said, folded["play"]))
+    for what, form, repeat in (
+            ("a part at two lengths", [("main1", 8), ("fill1", 1), ("main1", 4)], 4),
+            ("no count to go by", WROTE_OUT, 0)):
+        said = ask.check(ask.fold(funk(form, repeat)), KITS)
+        check("a form listed again with %s is still wrong" % what, any("in form twice" in e for e in said), repr(said))
     check("the fenced answer a chat model likes to give is read", ask.parse("```json\n{\"a\": 1}\n```") == {"a": 1})
 
 
@@ -388,6 +447,28 @@ def check_asking():
     check("two bad answers fail, saying what was wrong with the last",
           said is not None and "isn't JSON" in said and len(server.requests) == 2, repr(said))
     check("and every try is kept for whoever wants to see it", len(a.log) == 2 and a.log[0]["errors"])
+
+    server = Server([json.dumps(funk(WROTE_OUT, 4))])
+    a = asker(server)
+    try:
+        project, view = a.ask("a busy funk groove at 104, four times through")
+        got = (view["tries"], project["repeat"])
+    except ask.AskError as e:
+        got = str(e)
+    check("an answer listing its parts again is a song at once, four times through", got == (1, 4), repr(got))
+
+    asked = [(p, ask.times_asked(p)) for p in ("a busy funk groove at 104, four times through", "rock, 3 times",
+                                                 "play it twice", "once through, then stop", "a slow blues",
+                                                 "a groove for the times we had", "twice as fast")]
+    check("the count in a request is read from its words",
+          [n for _p, n in asked] == [4, 3, 2, 1, None, None, None], repr(asked))
+    server = Server([json.dumps(funk(RUN, 3))])
+    try:
+        project, view = asker(server).ask("a busy funk groove at 104, four times through")
+        got = project["repeat"]
+    except ask.AskError as e:
+        got = str(e)
+    check("a request for four times through goes through four times, whatever the model wrote", got == 4, repr(got))
 
     # A server that can't hold a reply to a schema is asked for any JSON object.
     server = Server([json.dumps(blues()), json.dumps(blues())], refuse_formats=("json_schema",))
