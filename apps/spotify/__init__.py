@@ -8,10 +8,13 @@ Where the firmware has earful, the board is a speaker as well as the
 remote; without it, the app is the remote alone, for whatever device
 Spotify is playing on. That's decided when the app opens.
 
-The screen shows what's playing (on this board or wherever Spotify is
-playing) with play/pause, previous, next and volume, and "Play here" moves
-playback to the board. Every Web API call runs on ``scope.worker``, so a
-slow answer never freezes the screen.
+The screen looks like Bluetooth Receiver's: the cover on the left, beside
+it the device Spotify plays on and the track, a progress line, round
+transport buttons and a volume slider. While the board is the speaker, a
+spectrum of what it plays sits under the cover; while Spotify plays
+somewhere else, the cover takes that space. "Play here" moves playback to
+the board. Every Web API call runs on ``scope.worker``, so a slow answer
+never freezes the screen.
 
 Its data folder (``/data/spotify`` on the board) holds:
 
@@ -38,15 +41,18 @@ queued. Wi-Fi stays joined: it's shared, like the display.
 
 import sys
 
-import lvgl as lv
 from appkit import connections
 from appkit import data as appdata
 from appkit import net as appnet
+from appkit.shell import is_round
 from multimer import ticks_diff, ticks_ms
 
 import spectrum
+from controlkit import glyphs
 from touchkit import net, settings, ui
 from touchkit.clock import sleep_ms
+
+from .screen import BANDS, Screen
 
 # A desktop's speaker has a name of its own, so it never takes the board's place in Spotify's devices.
 DEFAULTS = {"name": "PyDevices desktop" if appdata.desktop() else "PyDevices", "volume": 70}
@@ -59,13 +65,10 @@ POLL_MS = 5000
 # far less often: the worker's request and JSON parse share the interpreter
 # with the screen and the spectrum, and stalled them on every poll.
 POLL_HERE_MS = 20000
+BARS_MS = 66  # how often the spectrum moves
 RING_SECONDS = 4
 SILENCE = bytes(4 * 44100 * PUMP_MS // 1000)  # 10 ms of 44.1 kHz stereo 16-bit
-ART = 150  # the cover, decoded at half Spotify's 300 px one
-# The spectrum: under the buttons, centred.
-METER_BANDS = 8
-METER_W = 400
-METER_H = 120
+ART = 150  # the least a cover is decoded to: half Spotify's 300 px one
 
 state = None  # the open app's state, for the console
 
@@ -207,33 +210,18 @@ def main(scope):
         "saved": _read(cred_path) if speaker else None, "err": None, "vol": conf["volume"], "ticks": 0,
         "events": None, "active": False,
         # what Spotify last said: playing, and (progress_ms, ticks_ms) to count on from
-        "playing": False, "base": None, "art_url": None, "meter": None, "speaker": speaker,
-        "host_audio": False, "device": None,
+        "playing": False, "base": None, "art_url": None, "speaker": speaker,
+        "host_audio": False, "device": None, "levels": None, "t0": ticks_ms(),
     }  # fmt: skip
-    keep = {}  # the cover's pixels, while LVGL shows them
     w = scope.worker
-
-    TEXT_W = W - 48 - ART - 16  # beside the cover
-    art = lv.image(root)
-    art.set_pos(W - 24 - ART, 14)
-    art.set_size(ART, ART)
-    track = ui.label(root, "", ui.big, ui.WHITE)
-    track.set_pos(24, 20)
-    track.set_width(TEXT_W)
-    track.set_long_mode(lv.label.LONG_MODE.DOTS)
-    artist = ui.label(root, "", ui.font, ui.ACCENT)
-    artist.set_pos(24, 62)
-    artist.set_width(TEXT_W)
-    artist.set_long_mode(lv.label.LONG_MODE.DOTS)
-    where = ui.label(root, "", ui.small, ui.MUTED)
-    where.set_pos(24, 94)
-    where.set_width(TEXT_W)
-    bar = lv.bar(root)
-    bar.set_size(TEXT_W, 12)
-    bar.set_pos(24, 122)
-    bar.set_range(0, 1000)
-    times = ui.label(root, "", ui.small, ui.MUTED)
-    times.set_pos(24, 140)
+    on = {"play": lambda: toggle(), "next": lambda: skip(True), "previous": lambda: skip(False),
+          "volume": lambda v: volume(v), "here": lambda: play_here()}  # fmt: skip
+    rect = getattr(scope, "rect", None) or (0, 0, W, H)
+    round_ = W == H and tuple(rect[:2]) == (0, 0) and is_round()
+    scr = st["screen"] = Screen(root, (W, H), on, speaker=speaker, round_=round_)
+    scr.show_volume(st["vol"])
+    # A cover is decoded at the size it shows, or to the next half of it.
+    art_px = max(ART, scr.full[2] * 3 // 2)
 
     # -- the speaker (earful) ----------------------------------------------------
 
@@ -360,6 +348,10 @@ def main(scope):
                     st["here"] = False  # moved elsewhere (a phone, say)
                     status.set_text("")
                 st["playing"] = bool(pb is not None and pb.is_playing)
+                v = getattr(d, "volume_percent", None)
+                if v is not None and not playing_here() and ("vol_at" not in st or ticks_diff(ticks_ms(), st["vol_at"]) > POLL_MS):
+                    st["vol"] = v  # the other device's own volume
+                    scr.show_volume(v)
                 st["base"] = ((pb.progress_ms or 0) if pb is not None else 0, ticks_ms())
                 if my:
                     st["my_id"] = my
@@ -405,7 +397,7 @@ def main(scope):
             return
         st["art_url"] = url
         if not url:
-            art.add_flag(lv.obj.FLAG.HIDDEN)
+            scr.show_cover(None, 0, 0)
             return
 
         def work():
@@ -414,7 +406,7 @@ def main(scope):
                 data = r.content
             finally:
                 r.close()
-            return (url,) + ui.decode_jpeg(data, ART * 3 // 2, 10000)
+            return (url,) + ui.decode_jpeg(data, art_px, art_px)
 
         def done(value, error):
             if error is not None:
@@ -423,8 +415,7 @@ def main(scope):
             u, pixels, aw, ah = value
             if u != st["art_url"]:
                 return  # a later track's cover is on its way
-            ui.rgb565_image(art, pixels, aw, ah, keep)
-            art.remove_flag(lv.obj.FLAG.HIDDEN)
+            scr.show_cover(pixels, aw, ah)
 
         w.submit(work, done, key="art")
 
@@ -434,46 +425,47 @@ def main(scope):
         pb = st["pb"]
         dev = st["dev"]
         playing = st["playing"]
-        if playing_here() and dev.title:
+        here = playing_here()
+        album = meta = ""
+        if here and dev.title:
             # earful knows the track, the position and whether it plays the
             # moment they change; Spotify's answer comes a poll later.
-            track.set_text(dev.title or "")
-            artist.set_text(dev.artist or "")
+            title, artist = dev.title, dev.artist
+            album = getattr(dev, "album", "") or ""
             dur = dev.duration or 0
             pos = min(dev.position or 0, dur) if dur else (dev.position or 0)
             playing = st["playing"] = bool(dev.playing)
-            on = NAME + " (this board)"
+            where = NAME + " (this board)"
         elif pb is not None and getattr(pb, "item", None) is not None:
             item = pb.item
-            track.set_text(item.name or "")
-            artists = getattr(item, "artists", None) or ()
-            artist.set_text(", ".join(a.name for a in artists))
+            title = item.name
+            artist = ", ".join(a.name for a in (getattr(item, "artists", None) or ()))
+            album = getattr(getattr(item, "album", None), "name", None) or ""
+            number = getattr(item, "track_number", None)
+            meta = "TRACK %d" % number if number else ""
             dur = getattr(item, "duration_ms", 0) or 0
             pos = shown_ms(dur)
             d = getattr(pb, "device", None)
-            on = (d.name or "?") if d is not None else "?"
-            if speaker and on == NAME:
-                on += " (this board)"
+            where = (d.name or "?") if d is not None else "?"
+            if speaker and where == NAME:
+                where += " (this board)"
         elif dev is not None and dev.track:
-            track.set_text(dev.title or "")
-            artist.set_text(dev.artist or "")
+            title, artist = dev.title, dev.artist
             dur = dev.duration or 0
             pos = shown_ms(dur)
-            on = NAME + " (this board)"
+            where = NAME + " (this board)"
         else:
-            track.set_text("Nothing playing")
-            artist.set_text("")
-            pos = dur = 0
-            playing = False
-            on = None
-        where.set_text(("%s on %s" % ("Playing" if playing else "Paused", on)) if on else "")
-        bar.set_value(int(pos * 1000 // dur) if dur else 0, 0)
-        times.set_text(
-            "%d:%02d / %d:%02d" % (pos // 60000, pos // 1000 % 60, dur // 60000, dur // 1000 % 60) if dur else ""
-        )
-        play_lbl.set_text(lv.SYMBOL.PAUSE if playing else lv.SYMBOL.PLAY)
+            title = None
+            where = None
+        # The spectrum shows while this board plays and has a tap on its audio.
+        scr.set_speaker(here and st["levels"] is not None)
+        if title is None:
+            scr.show_nothing("Play something in Spotify." + ("" if st["dev"] is None else " Or tap Play here."))
+        else:
+            scr.show_track(title, artist, album, meta, playing)
+            scr.show_position(pos, dur)
+        scr.show_device(where or ("" if st["client"] is None else "No device playing"), speaker and not here)
         want_art()
-        vol_lbl.set_text("%d%%" % st["vol"])
 
     def playing_here():
         dev = st["dev"]
@@ -505,9 +497,11 @@ def main(scope):
                 key="skip",
             )
 
-    def volume(step):
-        st["vol"] = max(0, min(100, st["vol"] + step))
-        vol_lbl.set_text("%d%%" % st["vol"])
+    def volume(v):
+        # The slider, 0 to 100. While it moves, a newer value replaces one
+        # still waiting for the worker.
+        st["vol"] = v
+        st["vol_at"] = ticks_ms()
         c = st["client"]
         dev = st["dev"]
         if dev is not None and playing_here():
@@ -554,23 +548,6 @@ def main(scope):
 
         api(work, done, key="here")
 
-    y = 180
-    b, _ = ui.button(root, lv.SYMBOL.PREV, lambda: skip(False), w=96, h=72, font=ui.big)
-    b.set_pos(24, y)
-    b, play_lbl = ui.button(root, lv.SYMBOL.PLAY, toggle, w=120, h=72, font=ui.big, color=ui.GOOD)
-    b.set_pos(132, y)
-    b, _ = ui.button(root, lv.SYMBOL.NEXT, lambda: skip(True), w=96, h=72, font=ui.big)
-    b.set_pos(264, y)
-    b, _ = ui.button(root, lv.SYMBOL.VOLUME_MID, lambda: volume(-5), w=80, h=72, font=ui.big)
-    b.set_pos(392, y)
-    vol_lbl = ui.label(root, "%d%%" % st["vol"], ui.big, ui.WHITE)
-    vol_lbl.set_pos(484, y + 22)
-    b, _ = ui.button(root, lv.SYMBOL.VOLUME_MAX, lambda: volume(5), w=80, h=72, font=ui.big)
-    b.set_pos(566, y)
-    if speaker:
-        b, _ = ui.button(root, "Play\nhere", play_here, w=120, h=72, font=ui.font, color=ui.WARN)
-        b.set_pos(W - 24 - 120 + 4, y)
-
     # -- start up, one step per tick --------------------------------------------------
 
     def connect_client():
@@ -616,15 +593,13 @@ def main(scope):
                 return
             status.set_text("speaker %s up" % NAME)
             scope.every(PUMP_MS, pump)
-            try:
-                m = spectrum.meter(
-                    scope, spectrum.pump_tap(44100, 2), 264, x=(W - METER_W) // 2,
-                    width=METER_W, height=METER_H, bands=METER_BANDS,
-                )  # fmt: skip
-                spectrum.start(m, scope)
-                st["meter"] = m
-            except Exception as e:
-                print("spotify: no spectrum:", e)
+            if not st["host_audio"]:
+                # The spectrum reads what the pump plays; a computer's own
+                # audio out has no tap, and so no spectrum.
+                try:
+                    st["levels"] = spectrum.pump_tap(44100, 2)(BANDS)
+                except (ImportError, ValueError, AttributeError, OSError) as e:
+                    print("spotify: no spectrum:", e)
             connect_client()
             return
         if phase in ("ready", "failed"):
@@ -632,8 +607,10 @@ def main(scope):
         # "ntp" and "client" wait for the worker
 
     def close():
-        spectrum.stop(st["meter"])
-        st["meter"] = None
+        src = st["levels"]
+        st["levels"] = None
+        if src is not None:
+            src.close()
         dev = st["dev"]
         st["dev"] = None
         if dev is not None:
@@ -658,6 +635,7 @@ def main(scope):
                 transport.close_connections()
         except Exception as e:
             print("spotify: sockets:", e)
+        glyphs.forget()
 
     scope.on_close(close)
     show()
@@ -675,3 +653,10 @@ def main(scope):
             show()
 
     scope.every(500, clock)
+
+    def bars(t):
+        src = st["levels"]
+        if src is not None and scr.speaking:
+            scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))
+
+    scope.every(BARS_MS, bars)

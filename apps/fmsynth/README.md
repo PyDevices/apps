@@ -8,6 +8,9 @@ load and save. It reads banks in the classic 32-voice bulk-dump format, so
 the patch libraries you already have play here. The sound is audiodsp's
 `audiofm`.
 
+It needs a screen of at least 800 x 480. On a smaller one Home leaves it
+out, and opening it some other way shows what it needs instead of the panel.
+
 Runs on: Windows with CPython, desktop MicroPython under Home, and an
 ESP32-P4 board with an 800 x 480 screen and a firmware that has `audiofm`
 (the Waveshare ESP32-P4-WIFI6-DEV-KIT).

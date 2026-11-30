@@ -378,10 +378,32 @@ def scan_leaves_out_an_app_this_python_lacks():
     expect(L.lacks(["os.no_such_function|sys"]) is None, "one of two that will do was refused")
     expect(L.lacks(["os.no_such_function|no_such_module_anywhere"]) == "os.no_such_function|no_such_module_anywhere",
            "neither of two went unseen")
+    expect(L.too_small([800, 480], (800, 480)) is None, "a screen just big enough was refused")
+    expect(L.too_small([800, 480], (1024, 600)) is None, "a bigger screen was refused")
+    expect(L.too_small(None, (64, 64)) is None, "an app with no screen size was refused")
+    tall = L.too_small([800, 480], (480, 800))
+    expect(tall == "a screen of at least 800 x 480; this one is 480 x 800", "a portrait screen gave %r" % (tall,))
+    _lvgl()
+    lv = shared.lvgl_ready()
+    disp = lv.display_get_default() if lv is not None else None
     la = L.Launcher(_app())
     found = la.scan(_dir + _sep + "sample_needs" + _sep + "apps")
-    expect(sorted(found) == ["here"], "scan found %r" % (sorted(found),))
-    expect(la.names == ("here",), "the launcher offers %r" % (la.names,))
+    # With no display open, an app's screen size can't be judged, so it stays.
+    want = ["here", "small"] if disp is not None else ["here", "small", "wide"]
+    expect(sorted(found) == want, "scan found %r" % (sorted(found),))
+    expect(sorted(la.names) == want, "the launcher offers %r" % (la.names,))
+    gone = la.left_out.get("gone")
+    expect(gone == "os.no_such_function, which %s doesn't have" % sys.implementation.name, "gone was left out for %r" % (gone,))
+    if disp is not None:
+        size = (disp.get_horizontal_resolution(), disp.get_vertical_resolution())
+        why = "a screen of at least 800 x 480; this one is %d x %d" % size
+        expect(la.left_out.get("wide") == why, "wide was left out for %r" % (la.left_out.get("wide"),))
+        said = None
+        try:
+            la.switch("wide")
+        except ValueError as exc:
+            said = str(exc)
+        expect(said == "wide can't open here: it needs " + why, "opening wide said %r" % (said,))
 
 
 @check

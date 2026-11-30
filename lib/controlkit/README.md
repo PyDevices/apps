@@ -33,6 +33,7 @@ control surface never needs this package.
 | `PadGrid` | `pad_grid` | A grid of illuminated pads, each lit in any colour, with an optional legend; reports a tap, or each finger landing and lifting |
 | `RingButton` | `ring_button` | A round button drawn as a thin ring with an icon or text, unfilled; reports a tap, and a hold when asked |
 | `SpectrumBars` | `bars` | A row of thin bars, one per band, that jump to a louder level and fall back; a small spectrum or a set of levels |
+| `NowPlaying` | `nowplaying` | A player's screen: the cover, the track, a progress line, round transport buttons, a volume slider and spectrum bars, laid out by `Layout` for the display |
 | `EnvelopeView` | `envelope_view` | A rate and level envelope of any number of stages, drawn as a curve, with the edited stage lit and a moving playhead |
 | `RoutingDiagram` | `routing_diagram` | Boxes and arrows for a small modulation graph given as data: modulators stacked over their targets, carriers along the bottom, and a feedback loop |
 | `Lamp` | `_draw` | An indicator LED, the lamp the encoder and the buttons use |
@@ -79,6 +80,24 @@ skip = RingButton(screen, 110, 28, 56, BLACK, icon=lv.SYMBOL.NEXT, hit=84,
 
 bars = SpectrumBars(screen, 20, 120, 360, 30, BLACK, bands=24, color=0x4DB6AC)
 bars.set_levels(levels)  # one 0.0 to 1.0 per band, each frame
+```
+
+Put together, they make a player's now-playing screen: the cover, the
+track's lines, a progress line, the transport, the volume and the spectrum,
+laid out for 320 x 240 up to 800 x 480, and square and round screens.
+`controlkit.nowplaying` has it, as `Layout` and `NowPlaying`; Bluetooth
+Receiver and Spotify build on it, and each adds what's its own. It draws its
+icons (`controlkit.glyphs`) with svgio, so `controlkit` doesn't import it
+for you.
+
+```python
+from controlkit.nowplaying import Layout, NowPlaying
+
+on = {"play": toggle, "next": skip, "previous": back, "volume": set_volume}
+player = NowPlaying(screen, Layout(800, 440), on, volume_max=100)
+player.set_accent(0x4DB6AC)
+player.show_eyebrow("NOW PLAYING")
+player.show_position(83000, 231000)
 ```
 
 ## Envelopes and routings

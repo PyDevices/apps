@@ -9,6 +9,10 @@
   ],
   "deps": [
     [
+      "github:PyDevices/apps/apps/about",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/backline",
       "main"
     ],
