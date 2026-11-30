@@ -7,3 +7,6 @@
 - The pieces and boards are drawn from SVG in `art.py`, once per square size. Keep to what svgio draws on a board (paths, circles, ellipses, rectangles, linear and radial gradients): no text, filters, clip paths or `<use>`. Draw new pieces yourself; never copy a chess site's or a set's.
 - `tools/screens.py OUT_DIR [W H]` saves the board in every theme; `tools/run_desktop.py` opens it in a window.
 - `package.json` is written by `tools/app_packages.py`; run it after adding a module.
+- On a board, a search runs at a few hundred positions a second (about 100 times slower than a desktop): time levels on a board, not here. `LEVELS` caps each level from Casual up in milliseconds so the top one answers within about five seconds on an ESP32-S3.
+- A board's sockets can't say which port they bound, so a board listens on `net.PORT`; a computer takes any free port. Firmware before OmniPython 0.8.2 has a frozen medialink without `Network`, and frozen modules come before `/lib` on `sys.path`.
+- A king in check keeps a pulse tween in `App.tweens` for as long as the check lasts: wait on slides and fades only (`kind != "pulse"`), or a driver waits for ever.
