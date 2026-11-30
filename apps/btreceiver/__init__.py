@@ -41,9 +41,9 @@ from multimer import ticks_diff, ticks_ms
 
 from appkit import data as appdata
 from appkit.shell import is_round
+from controlkit import glyphs
 from touchkit import settings, ui
 
-from . import glyphs
 from .chime import Chimes
 from .screen import BANDS, Screen, calls_switch, switch_header
 

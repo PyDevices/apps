@@ -1,7 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The receiver's icons, drawn once by svgio and kept as LVGL images.
+"""A player's icons, drawn once by svgio and kept as LVGL images.
+
+The transport (play, pause, next, previous), the volume, a music note for an
+empty cover, the Bluetooth mark, and a phone call's buttons (a handset, hang
+up, the microphone and the phone).
 
 Each icon is white on a 24-unit grid. `image(name, px)` draws it at *px*
 pixels the first time it's asked for and hands back the same descriptor
