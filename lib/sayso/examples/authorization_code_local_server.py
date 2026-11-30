@@ -11,6 +11,8 @@ Run it:
 
     cd lib/sayso
     python examples/authorization_code_local_server.py
+
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, run from its Wi-Fi with the files in /data/spotify and ``os.path`` supplied by a small stand-in, since MicroPython has none. It reused the saved login, so the local server and the browser were not started.
 """
 
 from _bootstrap import bootstrap

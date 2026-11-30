@@ -11,9 +11,11 @@ Run it:
 
     cd lib/sayso
     python examples/write_refresh_token_set_playlist_cover.py
+
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, run from its Wi-Fi with the files in /data/spotify and ``os.path`` supplied by a small stand-in, since MicroPython has none.
 """
 
-import base64
+import binascii
 
 from _bootstrap import bootstrap
 
@@ -38,7 +40,7 @@ def main():
 
     # The API takes the JPEG as base64 text.
     with open(image_path, "rb") as file:
-        base64_jpeg = base64.b64encode(file.read()).decode("ascii")
+        base64_jpeg = binascii.b2a_base64(file.read(), newline=False).decode("ascii")
 
     client = SpotifyClient()
     client.set_playlist_cover_image(playlist_id, base64_jpeg)

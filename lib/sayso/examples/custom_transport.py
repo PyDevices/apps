@@ -11,6 +11,8 @@ Run it:
 
     cd lib/sayso
     python examples/custom_transport.py
+
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, run from its Wi-Fi with the files in /data/spotify and ``os.path`` supplied by a small stand-in, since MicroPython has none.
 """
 
 from _bootstrap import bootstrap
