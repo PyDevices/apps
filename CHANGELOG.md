@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev2
+
+- Stompbox is a board of up to four pedals from audioeffects, each drawn in the style of the kind of pedal it models, with starter boards, saved boards and a MIDI foot controller that switches the first four.
+- In a browser, Stompbox plays the microphone live through the board, and its delay comes back to a quarter of a second after the page is held up.
+
 ## 0.1.4.dev1
 
 - programkit's press timing works on a computer too, so a desktop board with touch or keys no longer fails on its first press.
