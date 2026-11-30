@@ -73,7 +73,7 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-SW, SH = 480, 320
+SW, SH = (int(n) for n in os.getenv("HOME_SIZE", "480x320").split("x"))  # a size to look at; the checks are for 480x320
 SHOTS = os.getenv("HOME_SHOTS")
 
 
