@@ -70,7 +70,7 @@ def _host_ip():
         # CPython answers a tuple, MicroPython the packed sockaddr (the IPv4 address is bytes 4 to 8).
         ip = sa[0] if isinstance(sa, tuple) else ".".join(str(b) for b in sa[4:8])
         return None if ip.startswith("0.") else ip
-    except OSError:
+    except (OSError, AttributeError):  # unix MicroPython's sockets have no getsockname
         return None
     finally:
         s.close()

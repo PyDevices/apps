@@ -9,6 +9,10 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "screen.py",
+      "screen.py"
     ]
   ],
   "deps": [
@@ -31,6 +35,7 @@
   ],
   "applibs": [
     "appkit",
+    "controlkit",
     "deskkit",
     "sayso",
     "spectrum",

@@ -9,6 +9,10 @@
   ],
   "deps": [
     [
+      "github:PyDevices/apps/apps/about",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/backline",
       "main"
     ],
@@ -126,6 +130,10 @@
     ],
     [
       "github:PyDevices/apps/apps/roku",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/rokucam",
       "main"
     ],
     [

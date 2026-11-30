@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev3
+
+- FM Synth, a six-operator FM synthesizer played from a MIDI keyboard or over Bluetooth MIDI, with every parameter of a voice on its screen and 32-voice banks in the classic bulk-dump format.
+- An app can name the smallest screen it is made for (`"screen": [800, 480]` in its `app.json`), and Home leaves it out on a smaller one. FM Synth needs 800 x 480.
+
 ## 0.1.4.dev2
 
 - Stompbox is a board of up to four pedals from audioeffects, each drawn in the style of the kind of pedal it models, with starter boards, saved boards and a MIDI foot controller that switches the first four.

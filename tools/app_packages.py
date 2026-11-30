@@ -130,12 +130,17 @@ BOARD = {
     "usb_hid", "webserial", "wifi", "wifi_manager",
 }
 
+#: omnipython's modules for a computer, which omnipython-desktop brings: an app
+#: imports one only where it runs on CPython, and a board never needs it.
+#: hostcamera opens a computer's camera through ffmpeg.
+COMPUTER = {"hostcamera"}
+
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
     "audiofeatures", "audiomixer", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "earful",
-    "errno", "esp32", "espdl", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "jpegio", "js", "json", "lvgl", "machine",
+    "errno", "esp32", "espdl", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "os", "platform", "ppa", "random",
     "scipy", "select", "socket", "ssl", "struct", "svgio", "synthio", "sys", "tflite", "time", "uasyncio", "uctypes", "ulab",
     "usb",
@@ -268,7 +273,7 @@ def needs_and_libraries(folder):
     for module in imported(python_files(folder)):
         if module in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[module])
-        if module in local or module in BOARD or module in FIRMWARE:
+        if module in local or module in BOARD or module in FIRMWARE or module in COMPUTER:
             continue
         if module == "apps":
             continue  # another app, which Home brings up on its own
@@ -288,7 +293,7 @@ def needs_and_libraries(folder):
     if unknown:
         raise SystemExit(
             "%s imports %s, which tools/app_packages.py doesn't know: add each to INDEX, "
-            "ELSEWHERE, UPSTREAM, BOARD or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
+            "ELSEWHERE, UPSTREAM, BOARD, COMPUTER or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
         )
     closure = set()
     for package in sorted(index):

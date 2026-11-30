@@ -10,6 +10,11 @@ Run it from outside the folder, with fmsynth's folder and controlkit on the
 path. Each page is written to OUT_DIR as ``<page>-<width>x<height>.raw``
 (a ``width height`` line, then RGB565); ``raw_to_png.py`` turns those into
 PNGs. Prints a line per page and ``RESULT OK``.
+
+On a screen smaller than ``fmsynth.SCREEN`` the app must refuse: it opens no
+panel and says what it needs. Then the script saves that as
+``refused-<width>x<height>.raw``, prints ``page refused`` and ``RESULT OK``,
+or ``RESULT FAIL`` when the panel opened anyway.
 """
 
 import sys
@@ -26,6 +31,11 @@ import fmsynth  # noqa: E402
 scope = _headless.Scope(WIDTH, HEIGHT)
 app = fmsynth.main(scope)
 scope.run(10)
+if WIDTH < fmsynth.SCREEN[0] or HEIGHT < fmsynth.SCREEN[1]:
+    _headless.save_raw("%s/refused-%dx%d.raw" % (out_dir, WIDTH, HEIGHT))
+    print("page refused")
+    print("RESULT OK" if app is None else "RESULT FAIL: the panel opened on a %d x %d screen" % (WIDTH, HEIGHT))
+    sys.exit(0 if app is None else 1)
 panel = app.panel
 editor = app.editor
 
