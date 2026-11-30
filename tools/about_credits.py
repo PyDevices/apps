@@ -39,7 +39,11 @@ def sections():
     for name in sorted(os.listdir(APPS)):
         path = os.path.join(APPS, name, "NOTICE")
         if os.path.isfile(path):
-            out.append((_title(name), _read(path)))
+            title, text = _title(name), _read(path)
+            first, _, rest = text.partition("\n")
+            if first.strip() == title:  # the NOTICE opens with the app's name: the heading says it
+                text = rest.strip()
+            out.append((title, text))
     return out
 
 

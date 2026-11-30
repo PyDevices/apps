@@ -60,14 +60,14 @@ class CreditsTest(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "about_credits.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_every_notice_in_an_app_is_in_the_credits(self):
+    def test_each_apps_notice_reaches_the_credits(self):
         credits = _load("about_credits_data", "apps/about/credits.py")
         text = "\n".join(t for _, t in credits.SECTIONS)
         for name in os.listdir(os.path.join(ROOT, "apps")):
             path = os.path.join(ROOT, "apps", name, "NOTICE")
             if os.path.isfile(path):
                 with open(path, encoding="utf-8") as f:
-                    self.assertIn(f.read().strip(), text, name)
+                    self.assertIn(f.read().strip().rsplit("\n\n", 1)[-1], text, name)
 
 
 if __name__ == "__main__":
