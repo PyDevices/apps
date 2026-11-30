@@ -23,7 +23,7 @@ dependencies = [
     "omnipython-lvgl",
     "omnipython-palettes",
     "omnipython-pygraphics",
-    "omnipython>=0.8.1.dev10",
+    "omnipython>=0.8.2.dev1",
     "requests",
     "scipy",
     "omnipython-applibs==0.2.0",
