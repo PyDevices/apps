@@ -20,6 +20,9 @@ def largest_free_block(limit: int | None = None) -> int | None:
 def lacks(needs: list[str] | tuple[str, ...] | None) -> str | None:
     """The first of `needs` this interpreter doesn't have, or None."""
 
+def too_small(screen: list[int] | tuple[int, int] | None, size: tuple[int, int] | None = None) -> str | None:
+    """Why an app made for `screen` can't open on a display of `size`, or None."""
+
 INIT_TEXT: str
 
 def host() -> Literal['board', 'desktop', 'cpython', 'browser', 'circuitpython']:
@@ -45,6 +48,7 @@ class Launcher:
     home: str | None
     shell: Shell | None
     info: dict[str, dict[str, Any]]
+    left_out: dict[str, str]
     min_free: int | None
     min_block: int | None
     max_restarts: int
