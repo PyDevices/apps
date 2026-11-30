@@ -246,12 +246,13 @@ def main(scope):
             import usb.core
             from midiports import usb_host
 
-            start = usb.core.start  # PyUSB on a desktop has no host to start
+            running = usb.core.running  # PyUSB on a desktop has no host to start
         except (ImportError, AttributeError):
             return open_desktop_midi()
-        if not st["host"]:
-            start(full_speed=True)  # the board's keyboard sits behind its hub
-            st["host"] = True
+        # Take the host as it runs: a launcher that started it keeps its
+        # speed and its devices. Only a host this app started is its own to stop.
+        if st["host"] is None:
+            st["host"] = not running()
         st["port"], _out = usb_host.all_ports()
         st["merged"] = True
         return True

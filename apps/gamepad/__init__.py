@@ -434,17 +434,15 @@ def test_gamepad(scope, watch=None):
             return None
     status, row = _status_row(scope)
     if watch is None:
-        # A gamepad is a full-speed device, and full speed reaches one behind a
-        # hub too. A host that already ran at high speed since power-up can't
-        # change on a board whose hub can't be power-cycled, so it stays there.
-        try:
-            usb.core.start(full_speed=True, classes=("hid",))
-        except OSError as e:
-            if e.errno != 95:  # EOPNOTSUPP: an earlier app ran the host at high speed
-                raise
+        # Take the host as it runs: a launcher that started it keeps its
+        # speed, its devices and its audio. Only a host started here is this
+        # tester's to stop.
+        if usb.core.running():
+            stop = None
+        else:
             usb.core.start(classes=("hid",))
+            stop = usb.core.stop
         watch = Watch(usb.core, hid_generic)
-        stop = usb.core.stop
     else:
         stop = None
     st = {"watch": watch, "layout": None, "view": None, "shown": None}
