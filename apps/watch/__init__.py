@@ -121,10 +121,11 @@ def shows_glances():
     return running.host() != "browser"
 
 
-def glances():
-    """The line under the face: the date, then whatever the board can tell."""
+def glances(date=True):
+    """The line under the face: the date unless the face shows it, then
+    whatever the board can tell."""
     t = localtime.now()
-    parts = ["%s %d %s" % (_WEEKDAYS[t[6] % 7], t[2], _MONTHS[(t[1] - 1) % 12])]
+    parts = ["%s %d %s" % (_WEEKDAYS[t[6] % 7], t[2], _MONTHS[(t[1] - 1) % 12])] if date else []
     for text in (battery_text(_battery()), steps_text(_role("accelerometer")), network_text()):
         if text:
             parts.append(text)
@@ -190,14 +191,41 @@ def main(scope):
     line.set_style_radius(8, 0)
     line.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
     line.set_long_mode(lv.label.LONG_MODE.DOTS)
-    # Inside the circle on a round screen: the chord at that height.
-    y = H * 4 // 5 - ui.tiny.line_height // 2
-    if is_round():
-        half = int(((side / 2 - 8) ** 2 - (side / 2 - y - ui.tiny.line_height) ** 2) ** 0.5)
-        line.set_style_max_width(max(60, 2 * half), 0)
-    else:
-        line.set_style_max_width(W - 16, 0)
     catch = _catcher(face_view, W, H)
+
+    def place():
+        """Put the line where the current face leaves room for it, inside
+        the circle on a round screen: the lower fifth, or on the hybrid
+        face, which has the date in a window and VI near the bottom, one
+        line under its name."""
+        hybrid = state["name"] == faces.HYBRID
+        row = ui.tiny.line_height + (2 if hybrid else 4)
+        if hybrid:
+            top, bottom = faces.clear_band(side)
+            y = (H - side) // 2 + (top + bottom - row) // 2
+            line.set_style_pad_ver(1, 0)
+            line.set_height(row)  # one line: dots, never a second
+        else:
+            y = H * 4 // 5 - ui.tiny.line_height // 2
+            line.set_style_pad_ver(2, 0)
+            line.set_height(lv.SIZE_CONTENT)
+        if is_round():
+            far = max(abs(side / 2 - y), abs(side / 2 - y - row))
+            half = int(max(0, (side / 2 - 8) ** 2 - far ** 2) ** 0.5)
+            line.set_style_max_width(max(60, 2 * half), 0)
+        else:
+            line.set_style_max_width(W - 16, 0)
+        line.set_width(lv.SIZE_CONTENT)
+        line.update_layout()
+        line.align(lv.ALIGN.TOP_MID, 0, y)
+
+    def show_line(text):
+        line.set_text(text)
+        if text:
+            line.remove_flag(lv.obj.FLAG.HIDDEN)
+        else:
+            line.add_flag(lv.obj.FLAG.HIDDEN)
+        place()
 
     def show_face(name):
         dial.clean()
@@ -213,9 +241,7 @@ def main(scope):
             if not shows_glances():
                 line.add_flag(lv.obj.FLAG.HIDDEN)
                 return
-            line.set_text(glances())
-            line.update_layout()
-            line.align(lv.ALIGN.TOP_MID, 0, y)
+            show_line(glances(state["name"] != faces.HYBRID))
 
     def turn_face(step):
         names = faces.names()
@@ -223,11 +249,8 @@ def main(scope):
         name = names[(i + step) % len(names)]
         show_face(name)
         _save_face(scope, name)
-        line.remove_flag(lv.obj.FLAG.HIDDEN)
-        line.set_text(name)  # says which face it is until the next glance
+        show_line(name)  # says which face it is until the next glance
         state["glance_at"] = -GLANCE_MS // 2
-        line.update_layout()
-        line.align(lv.ALIGN.TOP_MID, 0, y)
 
     # -- the wheel --
     wheel_view = lv.obj(root)

@@ -392,6 +392,17 @@ def leak_is_reported_on_close():
         expect(any("still referenced" in p for p in problems), "leak not reported: %r" % (problems,))
 
 
+@check
+def weak_references_probe_cpython_only():
+    # MicroPython's collector is conservative: even where it has weakref (the
+    # all-apps browser page), a dropped object can stay alive, so a probe
+    # would call every app a leak and restart into the next one.
+    import appkit.scope as scope_module
+
+    expect((scope_module.weakref is not None) == (not MICROPYTHON),
+           "weak-reference probes on the wrong interpreter: %r" % (scope_module.weakref,))
+
+
 def _fgapp_closed_during_a_call(app, serving):
     """Start fgapp, then close it from a timer while its function is in
     a call; returns what close() reported, once the call has returned."""

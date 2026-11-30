@@ -73,7 +73,7 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-SW, SH = 480, 320
+SW, SH = (int(n) for n in os.getenv("HOME_SIZE", "480x320").split("x"))  # a size to look at; the checks are for 480x320
 SHOTS = os.getenv("HOME_SHOTS")
 
 
@@ -392,6 +392,12 @@ if tabs is not None:
         lx, ly, lw, lh = coords(c)
         if not (y <= ly and ly + lh <= y + h):
             check(False, "a tab's label is inside its tab: %r in %r" % ((ly, lh), (y, h)))
+            break
+    # Neighbouring labels clear each other, so no two tabs read as one word.
+    spans = sorted((coords(c)[0], coords(c)[0] + coords(c)[2]) for c in walk(tabs, lv.label_class))
+    for (_, right), (left, _) in zip(spans, spans[1:]):
+        if left - right < 4:
+            check(False, "tab labels keep 4 px apart: %r" % (spans,))
             break
 
 

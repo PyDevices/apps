@@ -62,6 +62,18 @@ def is_small():
     return max(disp.get_horizontal_resolution(), disp.get_vertical_resolution()) < SMALL
 
 
+def fits_home():
+    """Whether Home's grid of tiles suits the default display: at least 320
+    pixels wide and 240 tall, and not round. A narrower or shorter screen, a
+    240 by 320 portrait one included, is for Watch instead. With no display
+    it does."""
+    disp = lv.display_get_default()
+    if disp is None:
+        return True
+    w, h = disp.get_horizontal_resolution(), disp.get_vertical_resolution()
+    return w >= 320 and h >= 240 and not is_round()
+
+
 def round_corner(size, d, margin=ROUND_MARGIN):
     """Where a *d*-pixel circle goes at the top right of a round screen
     *size* pixels across: ``(x, y)`` of its top left, on the diagonal, as

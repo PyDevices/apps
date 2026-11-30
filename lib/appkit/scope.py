@@ -37,6 +37,12 @@ try:
     import weakref
 except ImportError:  # MicroPython: no weak references
     weakref = None
+if sys.implementation.name != "cpython":
+    # A MicroPython that has them (the all-apps browser page's) still can't
+    # tell a leak: its collector is conservative, so a stale pointer on the
+    # stack keeps any dropped object alive, and every app would report one.
+    # There the heap measure stands in for it.
+    weakref = None
 
 
 #: Every scope not yet closed, oldest first.

@@ -19,6 +19,8 @@ def is_round() -> bool:
     """Whether the default display is a round panel."""
 def is_small() -> bool:
     """Whether the default display is too small for a grid of app tiles."""
+def fits_home() -> bool:
+    """Whether Home's grid of tiles suits the default display: at least 320 by 240 and not round."""
 def round_corner(size: int, d: int, margin: int = ...) -> tuple[int, int]:
     """`(x, y)` of the top left of a `d`-pixel circle at the top right of a round screen `size` pixels across."""
 

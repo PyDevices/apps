@@ -28,3 +28,6 @@ class HybridWatch:
     layers: dict[str, Any]
     def __init__(self, parent: Any, size: int, read_now: Callable[[], Sequence[int]]) -> None: ...
     def update_time(self) -> None: ...
+    @staticmethod
+    def clear_band(size: int) -> tuple[int, int]:
+        """`(top, bottom)` down a face `size` pixels square where a line of text clears the numerals and the digital window."""

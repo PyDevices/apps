@@ -65,7 +65,8 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-W = 240
+W = int(os.getenv("WATCH_SIZE", "240"))  # 480 is the T-RGB's round screen
+K = W / 240  # the checks' coordinates are for 240
 SHOTS = os.getenv("WATCH_SHOTS")
 
 
@@ -81,7 +82,7 @@ class _Accel:
 
 class _Board:
     PERIPHERALS = frozenset({"battery", "accelerometer"})
-    display_drv = type("drv", (), {"round": True, "width": 240, "height": 240})()
+    display_drv = type("drv", (), {"round": True, "width": W, "height": W})()
     accelerometer = _Accel()
 
 
@@ -110,7 +111,8 @@ connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
 check(is_round(), "the screen is round")
-check(is_small(), "a 240 by 240 screen is small")
+if W == 240:
+    check(is_small(), "a 240 by 240 screen is small")
 
 la = L.Launcher(App.current() or App())
 la.scan(_join(_ROOT, "apps"))
@@ -160,6 +162,11 @@ def _plant_glance_in_browser():
     watch.shows_glances = lambda: True
 
 
+def _plant_glance_on_date():
+    # The line sits low, over the date window and the VI numeral.
+    faces.clear_band = lambda size: (int(size * 0.72), int(size * 0.9))
+
+
 def _plant_hidden_listed():
     # An app hidden from Home is on the wheel anyway.
     real = watch.in_order
@@ -175,6 +182,7 @@ PLANTS = {
     "hidden_listed": _plant_hidden_listed,
     "classic_first": _plant_classic_first,
     "glance_in_browser": _plant_glance_in_browser,
+    "glance_on_date": _plant_glance_on_date,
 }
 plant = os.getenv("WATCH_PLANT")
 if plant:
@@ -241,6 +249,12 @@ def glance_lines(face_view):
     return out
 
 
+def glance_labels(face_view):
+    return [face_view.get_child(i) for i in range(face_view.get_child_count())
+            if face_view.get_child(i).check_type(lv.label_class)
+            and not face_view.get_child(i).has_flag(lv.obj.FLAG.HIDDEN)]
+
+
 def shown(obj):
     while obj is not None:
         if obj.has_flag(lv.obj.FLAG.HIDDEN):
@@ -283,6 +297,13 @@ check(shown(face_view) and not shown(wheel_view), "Watch opens on its face")
 line = glance_lines(face_view)
 check(bool(line), "a line of glances under the face: %r" % (texts(face_view),))
 line = line[0] if line else ""
+dial = face_view.get_child(0)
+clear_of = [c for c in walk(dial, lv.label_class) if not c.has_flag(lv.obj.FLAG.HIDDEN)]
+box = coords(glance_labels(face_view)[0])
+for c in clear_of:
+    x, y, w, h = coords(c)
+    over = x < box[0] + box[2] and box[0] < x + w and y < box[1] + box[3] and box[1] < y + h
+    check(not over, "the line under the face is clear of %r: %r over %r" % (c.get_text(), box, (x, y, w, h)))
 check("82%" in line, "the battery is on it: %r" % (line,))
 check("1234 steps" in line, "today's steps are on it: %r" % (line,))
 check(("online" in line) or ("offline" in line), "the network is on it: %r" % (line,))
@@ -294,7 +315,7 @@ check(any(t[:3] in _DAYS for t in texts(dial)),
 
 # -- faces --------------------------------------------------------------------------
 
-drag(200, 120, 40, 120)
+drag(int(200 * K), W // 2, int(40 * K), W // 2)
 check(shown(face_view), "a swipe sideways stays on the face")
 try:
     with open(scope.data_dir + "/face.json") as f:
@@ -303,7 +324,7 @@ except OSError:
     saved = ""
 check("Grand Classic" in saved, "the next face, Grand Classic, is saved: %r" % (saved,))
 shot("face_next")
-drag(40, 120, 200, 120)
+drag(int(40 * K), W // 2, int(200 * K), W // 2)
 try:
     with open(scope.data_dir + "/face.json") as f:
         saved = f.read()
@@ -333,7 +354,7 @@ L.host = real_host
 
 # -- the wheel ----------------------------------------------------------------------
 
-tap_at(120, 120)
+tap_at(W // 2, W // 2)
 check(shown(wheel_view) and not shown(face_view), "a tap opens the wheel")
 wh = None
 for c in walk(wheel_view, lv.obj_class):
@@ -357,7 +378,7 @@ if wh is not None:
     check(ws[0] > ws[1], "the middle disc is the large one: %r" % (ws,))
     check(xs[1] != xs[0], "the discs follow an arc: %r" % (xs,))
     # A swipe up the wheel: the next app comes to the middle.
-    drag(70, 160, 70, 100)
+    drag(int(70 * K), int(160 * K), int(70 * K), int(100 * K))
     settle(1000)
     mid = None
     for t in home_order:
