@@ -182,3 +182,80 @@ class Match:
             self.finder.deinit()
         finally:
             self.link.close()
+
+
+class Matches:
+    """Several ways to reach a friend at once, such as the network and
+    Bluetooth, behind `Match`'s calls. The game is with whichever one an
+    answer or a hello last came through; the others wait meanwhile."""
+
+    def __init__(self, name, matches):
+        self.name = name
+        self.matches = list(matches)
+        self.current = None
+
+    def _of(self, kind):
+        for m in self.matches:
+            if getattr(m, kind, None) is not None:
+                return m
+        return None
+
+    @property
+    def can_find(self):
+        """True when one of them can list the others nearby."""
+        return self._of("find") is not None
+
+    @property
+    def can_pick(self):
+        """True when one of them asks the browser to pick a device."""
+        return self._of("pick") is not None
+
+    @property
+    def alive(self):
+        return self.current is not None and self.current.alive
+
+    @property
+    def waiting(self):
+        return 0 if self.current is None else self.current.waiting
+
+    def find(self, timeout=2):
+        found = []
+        for i, m in enumerate(self.matches):
+            if getattr(m, "find", None) is not None:
+                found += [(name, (i, address)) for name, address in m.find(timeout=timeout)]
+        return found
+
+    def invite(self, address):
+        i, address = address
+        self.current = self.matches[i]
+        self.current.invite(address)
+
+    def pick(self):
+        self.current = self._of("pick")
+        self.current.pick()
+
+    def send(self, kind, *args):
+        if self.current is not None:
+            self.current.send(kind, *args)
+
+    def poll(self):
+        got = []
+        for m in self.matches:
+            for msg in m.poll():
+                if self.current is None or (m is not self.current and not self.current.alive):
+                    self.current = m
+                if m is self.current:
+                    got.append(msg)
+        return got
+
+    def forget_peer(self):
+        if self.current is not None:
+            self.current.forget_peer()
+            self.current = None
+
+    def close(self):
+        for m in self.matches:
+            try:
+                m.close()
+            except Exception as e:
+                print("chess: closing: %r" % (e,))

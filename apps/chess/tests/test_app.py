@@ -159,8 +159,44 @@ class AppTests(unittest.TestCase):
         a.tap(65)  # e5
         self.assertEqual(match.sent[-1], ("move", (1, "e7e5")))
 
+    def test_a_browser_page_opens_its_chooser(self):
+        a = self.make()
+        match = _FakeMatch()
+        match.can_find = False
+        match.can_pick = True
+        match.alive = False
+        a.match = match
+        a.friend_button()
+        self.assertEqual(match.picked, 1)
+        self.assertIn("browser's list", a._list_label.get_text())
+        # The chooser closed without a pick: say so, and don't search a
+        # network the page can't reach.
+        match.inbox = [("unreachable", ["nothing picked"])]
+        a._tick()
+        self.assertEqual(a._list_label.get_text(), "No game: nothing picked")
+        a._search_t -= 10 ** 6
+        a._tick()
+        self.assertEqual(match.searched, 0)
+        self.assertEqual(a._list_label.get_text(), "No game: nothing picked")
+        # Picked the second time: the board answers and the game starts.
+        a.friend_button()
+        a.friend_button()
+        match.alive = True
+        match.inbox = [("accept", ["board"])]
+        a._tick()
+        self.assertEqual((a.mode, a.friend, a.my_colour), ("friend", "board", 0))
+
 
 class _FakeMatch:
+    picked = 0
+    searched = 0
+
+    def find(self, timeout=2):
+        self.searched += 1
+        return []
+
+    def pick(self):
+        self.picked += 1
     name = "me"
     alive = True
 

@@ -14,11 +14,6 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 - Reverb and chorus as true sends per channel, once the sampler can mix its
   voices into a send bus. Today CC91 and CC93 set one master level.
 
-## Chess
-
-- A friend game between a browser page and a board or computer over
-  Bluetooth LE, with the page as the central (Chrome and Edge only).
-
 ## Vamp
 
 - Undo in the window that knows about edits made on other panels.
