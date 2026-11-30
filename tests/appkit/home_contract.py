@@ -393,6 +393,12 @@ if tabs is not None:
         if not (y <= ly and ly + lh <= y + h):
             check(False, "a tab's label is inside its tab: %r in %r" % ((ly, lh), (y, h)))
             break
+    # Neighbouring labels clear each other, so no two tabs read as one word.
+    spans = sorted((coords(c)[0], coords(c)[0] + coords(c)[2]) for c in walk(tabs, lv.label_class))
+    for (_, right), (left, _) in zip(spans, spans[1:]):
+        if left - right < 4:
+            check(False, "tab labels keep 4 px apart: %r" % (spans,))
+            break
 
 
 def page_of(category):

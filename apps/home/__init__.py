@@ -315,6 +315,19 @@ def tab_height(scope):
     return height_for(disp.get_horizontal_resolution(), disp.get_vertical_resolution())
 
 
+def _labels_clear(tv, bar):
+    """Whether the tab labels leave a gap of at least 4 px between them."""
+    tv.update_layout()
+    spans = []
+    for i in range(bar.get_child_count()):
+        lbl = bar.get_child(i).get_child(0)
+        a = lv.area_t()
+        lbl.get_coords(a)
+        spans.append((a.x1, a.x2))
+    spans.sort()
+    return all(b[0] - a[1] > 4 for a, b in zip(spans, spans[1:]))
+
+
 def main(scope):
     scr = scope.root
     W, H = scope.size
@@ -406,6 +419,16 @@ def main(scope):
         t.set_style_border_side(lv.BORDER_SIDE.TOP, on)
         t.set_style_border_width(stripe, on)
         t.set_style_border_color(ui.ACCENT, on)
+    if not round_ and not _labels_clear(tv, bar):
+        # The labels touch at this width: a smaller font keeps them apart.
+        for font in (ui.small, ui.tiny):
+            if font.line_height >= tab_font.line_height:
+                continue
+            tab_font = font
+            for i in range(bar.get_child_count()):
+                bar.get_child(i).set_style_text_font(font, 0)
+            if _labels_clear(tv, bar):
+                break
 
     def line_up(active):
         # The tabs either side show the pages a swipe reaches next: the
