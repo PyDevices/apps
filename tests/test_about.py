@@ -55,6 +55,56 @@ class FactsTest(unittest.TestCase):
         self.assertEqual(facts.notices(), [])
 
 
+class _Module:
+    """A stand-in for a module, put in sys.modules for one test."""
+
+    def __init__(self, **attrs):
+        self.__dict__.update(attrs)
+
+
+class RecordTest(unittest.TestCase):
+    """About asks omip's record and the firmware first, as a board with both has them."""
+
+    def setUp(self):
+        self.saved = {name: sys.modules.get(name) for name in ("omip", "firmware_info")}
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        for name, module in self.saved.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+
+    def record(self, versions):
+        sys.modules["omip"] = _Module(versions=lambda: dict(versions))
+
+    def test_omnipython_comes_from_the_record_first(self):
+        self.record({"omnipython": "0.8.2", "bledev": ""})
+        self.assertEqual(facts.omnipython_version(), "0.8.2")
+
+    def test_an_unknown_version_in_the_record_is_left_out(self):
+        self.record({"omnipython": "0.8.2", "bledev": ""})
+        self.assertEqual(facts.recorded_versions(), {"omnipython": "0.8.2"})
+
+    def test_an_omip_without_a_record_gives_nothing(self):
+        sys.modules["omip"] = _Module()
+        self.assertEqual(facts.recorded_versions(), {})
+
+    def test_a_board_lists_the_record_before_any_import(self):
+        self.record({"omnipython": "0.8.2", "requests": "1.1.1"})
+        self.assertEqual(facts._board_packages()["requests"], "1.1.1")
+
+    def test_the_firmwares_notices(self):
+        notices = [("OmniPython firmware", "Ours"), ("MicroPython", "MIT")]
+        sys.modules["firmware_info"] = _Module(notices=lambda: list(notices))
+        self.assertEqual(facts.firmware_notices(), notices)
+
+    def test_no_firmware_notices_on_a_firmware_without_them(self):
+        sys.modules["firmware_info"] = None  # an import of it raises ImportError
+        self.assertEqual(facts.firmware_notices(), [])
+
+
 class CreditsTest(unittest.TestCase):
     def test_credits_follow_the_notices(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "about_credits.py"), "--check"], capture_output=True, text=True)
