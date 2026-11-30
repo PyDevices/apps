@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4.dev0
+
+- Home opens Watch on a round screen or one smaller than 320 by 240, a 240 by 320 portrait screen included.
+- Wake, Detect, Watch and the status labels fit small and round screens. The REPL app says it's starting, and the all-apps browser page opens and closes apps cleanly.
+- Apps that make sound or use a camera follow the picker: Backline, Stompbox, Spotify, Walkie-talkie, Baby monitor, Doorbell, Hands free, Surveillance camera, Video doorbell and Videophone play, listen and show video on the device chosen there, and move when the choice changes.
+- Connections keeps its choices across restarts, lists Ethernet and a computer's cameras, and reruns its checks.
+- touchkit lists the board in a computer's Network folder, with a switch in Settings. Home's launch stops trying to join Wi-Fi after 30 s and carries on.
+- Backline: a song asked for "four times through" comes back four times through.
+- USB keyboard: Caps Lock types capitals and lights its LED.
+
 ## 0.1.3
 
 - Watch, a home screen for round and small screens: a watch face first, then a wheel of apps. Watch and Clock open on the hybrid face, Weather fits a 240-pixel watch, and its words stay clear of the Home button on a round screen.
