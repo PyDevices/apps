@@ -137,9 +137,15 @@ def main(scope):
         show = pv.show  # the image redraws from the buffer
 
     if wide:
-        rx, ry, rw, font, step = x0 + pw + 24, 64, W - x0 - pw - 48, ui.font, 34
+        rx, rw, font, step = x0 + pw + 24, W - x0 - pw - 48, ui.font, 34
         title = ui.label(root, lv.SYMBOL.GPS + "  Seeing", ui.big, ui.ACCENT)
         title.set_pos(rx, 12)
+        # The status line goes under the header, not over it at the top right.
+        status.set_long_mode(lv.label.LONG_MODE.WRAP)  # two lines: the model's name, then its classes
+        status.set_size(rw, 2 * ui.small.line_height)
+        status.set_style_text_align(lv.TEXT_ALIGN.LEFT, 0)
+        status.align(lv.ALIGN.TOP_LEFT, rx, 12 + ui.big.line_height + 2)
+        ry = 12 + ui.big.line_height + 2 + 2 * ui.small.line_height + 8
         listed = LISTED
     else:
         # Under the picture: as many rows as fit, and the speed line.
