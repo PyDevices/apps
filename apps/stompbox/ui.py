@@ -2,17 +2,20 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The screen: an LVGL panel over the engine, laid out to whatever size the
-app is given. The panels flow, the knobs scroll when they don't fit, and on a
-small panel the whole screen does.
+"""The screen: a pedal board over the engine, laid out to whatever size the
+app is given.
 
-Knobs are built from the effect adapter's parameter descriptions, so any
-library's effect gets a panel without screen code of its own.
+Across the top, the source and the boards. Under it, up to four pedals, each
+drawn from its style (`styles`) with its first knobs, a light and a
+footswitch. Tap a pedal to edit it below: every knob, built from the pedal's
+own descriptions, and its patches. Tap an empty slot to add a pedal.
 """
 
 import lvgl as lv
 from touchkit import ui as kit
 
+from . import effects, styles
+from .engine import MAX_PEDALS
 from .meter import STEPS
 
 BG = 0x15171A
@@ -25,6 +28,42 @@ GOOD = 0x63C27A
 CLIP = 0xE5484D        # the clip light
 
 NARROW = 600           # below this width, the smaller knobs and buttons
+SWITCH = 0xC8CCD0      # a footswitch's chrome
+LED_OFF = 0x2A1A1A
+
+
+def bare(parent):
+    """An object with no look of its own that doesn't scroll."""
+    o = lv.obj(parent)
+    o.set_style_bg_opa(0, 0)
+    o.set_style_border_width(0, 0)
+    o.set_style_pad_all(0, 0)
+    o.set_style_radius(0, 0)
+    o.remove_flag(lv.obj.FLAG.SCROLLABLE)
+    return o
+
+
+def dot(parent, size, colour):
+    d = lv.obj(parent)
+    d.set_size(size, size)
+    d.set_style_radius(lv.RADIUS_CIRCLE, 0)
+    d.set_style_bg_color(c(colour), 0)
+    d.set_style_bg_opa(255, 0)
+    d.set_style_border_width(0, 0)
+    d.set_style_pad_all(0, 0)
+    d.remove_flag(lv.obj.FLAG.SCROLLABLE)
+    d.remove_flag(lv.obj.FLAG.CLICKABLE)
+    return d
+
+
+def _luma(rgb):
+    return (((rgb >> 16) & 255) * 3 + ((rgb >> 8) & 255) * 6 + (rgb & 255)) / 2550
+
+
+def accent_of(style):
+    """The colour a pedal's knobs light up in the editor: its body, unless
+    the body is too dark or too pale to read against the panel."""
+    return style["body"] if 0.2 < _luma(style["body"]) < 0.8 else style["led"]
 
 
 def c(hex_):
@@ -60,6 +99,7 @@ def panel(parent):
 
 
 def button(parent, text, h, on_click, checkable=False):
+    """A button of the strip's look; *on_click* takes no arguments."""
     b = lv.button(parent)
     b.set_size(lv.SIZE_CONTENT, h)
     b.set_style_bg_color(c(LINE), 0)
@@ -108,16 +148,16 @@ def show(obj, on):
 
 
 class Knob:
-    """Drag up or down to turn it; double-click puts it back to the effect's
-    default."""
+    """Drag up or down to turn it; double-click puts it back to the patch's
+    value. It turns on the 0 to 127 scale and shows what the step stands for
+    in the effect's own units."""
 
-    STEPS = 1000
-
-    def __init__(self, parent, desc, size, on_change):
+    def __init__(self, parent, desc, size, on_change, text, colour=ACCENT):
         self.desc = desc
         self.on_change = on_change
+        self.text = text
         self.root = lv.obj(parent)
-        self.root.set_size(size + 16, size + 26)
+        self.root.set_size(size + 24, size + 26)
         self.root.set_style_bg_opa(0, 0)
         self.root.set_style_border_width(0, 0)
         self.root.set_style_pad_all(0, 0)
@@ -128,20 +168,22 @@ class Knob:
         self.arc = lv.arc(self.root)
         self.arc.set_size(size, size)
         self.arc.align(lv.ALIGN.TOP_MID, 0, 0)
-        self.arc.set_range(0, self.STEPS)
+        self.arc.set_range(0, 127)
         self.arc.set_bg_angles(135, 45)
+        if desc["mode"] == "BIPOLAR":
+            self.arc.set_mode(lv.arc.MODE.SYMMETRICAL)
         self.arc.remove_flag(lv.obj.FLAG.CLICKABLE)
         self.arc.set_style_arc_width(7, lv.PART.MAIN)
         self.arc.set_style_arc_width(7, lv.PART.INDICATOR)
         self.arc.set_style_arc_color(c(LINE), lv.PART.MAIN)
-        self.arc.set_style_arc_color(c(ACCENT), lv.PART.INDICATOR)
+        self.arc.set_style_arc_color(c(colour), lv.PART.INDICATOR)
         self.arc.set_style_bg_color(c(TEXT), lv.PART.KNOB)
         self.arc.set_style_pad_all(3, lv.PART.KNOB)
         self.arc.set_style_pad_all(5, lv.PART.MAIN)
         self.value = label(self.arc, "", TEXT)
         self.value.center()
         self.name = label(self.root, desc["label"], MUTED)
-        self.name.set_width(size + 16)
+        self.name.set_width(size + 24)
         self.name.set_long_mode(lv.label.LONG_MODE.DOTS)
         self.name.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         self.name.align(lv.ALIGN.BOTTOM_MID, 0, 0)
@@ -163,36 +205,226 @@ class Knob:
         if self._drag is None:
             return
         y0, v0 = self._drag
-        v = max(0, min(self.STEPS, v0 + (y0 - self._y()) * 4))
+        v = max(0, min(127, v0 + (y0 - self._y()) // 2))
         if v != self.arc.get_value():
-            self._apply(v)
+            self.turn(v)
 
     def _released(self):
         self._drag = None
 
-    def _to_value(self, v):
-        d = self.desc
-        return d["min"] + (d["max"] - d["min"]) * v / self.STEPS
-
-    def _to_steps(self, value):
-        d = self.desc
-        span = (d["max"] - d["min"]) or 1.0
-        return int(round((value - d["min"]) * self.STEPS / span))
-
-    def _apply(self, steps):
-        self.show(self._to_value(steps))
-        self.on_change(self.desc["key"], self._to_value(steps))
-
     def show(self, value):
-        self.arc.set_value(self._to_steps(value))
-        self.value.set_text("%.2f" % value)
+        self.arc.set_value(int(round(value)))
+        self.value.set_text(self.text(self.desc["key"]))
 
     def turn(self, value):
-        """Turn it as a hand would: the screen and the effect both follow."""
-        self._apply(self._to_steps(value))
+        """Turn it as a hand would: the effect and the screen both follow."""
+        self.on_change(self.desc["key"], value)
+        self.show(value)
 
     def reset(self):
         self.turn(self.desc["default"])
+
+
+class Switch:
+    """A knob that is on or off, as a button."""
+
+    def __init__(self, parent, desc, h, on_change, colour):
+        self.desc = desc
+        self.on_change = on_change
+        self.btn, _ = button(parent, desc["label"], h, self._clicked, checkable=True)
+        self.btn.set_style_bg_color(c(colour), lv.STATE.CHECKED)
+
+    def _clicked(self):
+        self.on_change(self.desc["key"], 127 if self.btn.has_state(lv.STATE.CHECKED) else 0)
+
+    def show(self, value):
+        set_checked(self.btn, value >= 64)
+
+    def turn(self, value):
+        self.on_change(self.desc["key"], value)
+        self.show(value)
+
+    def reset(self):
+        self.turn(self.desc["default"])
+
+
+class PedalView:
+    """One slot on the board: a pedal drawn in its style, or an empty space
+    to add one. Tap it to select it; tap its footswitch to switch it."""
+
+    def __init__(self, parent, index, on_select, on_switch):
+        self.index = index
+        self.on_select = on_select
+        self.on_switch = on_switch
+        self.root = lv.obj(parent)
+        self.root.set_height(lv.pct(100))
+        self.root.set_width(0)
+        self.root.set_flex_grow(1)
+        self.root.set_style_pad_all(0, 0)
+        self.root.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        self.root.add_flag(lv.obj.FLAG.CLICKABLE)
+        self.root.add_event_cb(lambda e: self.on_select(self.index), lv.EVENT.CLICKED, None)
+        self.pedal = None
+        self.minis = []
+        self.selected = False
+
+    def _clear(self):
+        self.root.clean()
+        self.minis = []
+        self.led = None
+
+    def show_empty(self, live):
+        """An empty slot: *live* when it's the one a new pedal goes in."""
+        self._clear()
+        self.pedal = None
+        r = self.root
+        r.set_style_bg_color(c(PANEL), 0)
+        r.set_style_bg_opa(255, 0)
+        r.set_style_radius(10, 0)
+        r.set_style_border_width(2, 0)
+        r.set_style_border_color(c(ACCENT if self.selected else LINE), 0)
+        lb = label(r, (lv.SYMBOL.PLUS + "  Add") if live else "", MUTED)
+        lb.center()
+        r.set_style_opa(255 if live else 120, 0)
+
+    def show_pedal(self, pedal, size):
+        """Draw *pedal* in its style; *size* is the screen's knob size."""
+        self._clear()
+        self.pedal = pedal
+        st = styles.style(pedal.name, effects.category(pedal.name))
+        self.style = st
+        r = self.root
+        r.set_style_opa(255, 0)
+        shape = st["shape"]
+        r.set_style_bg_color(c(st["body"]), 0)
+        r.set_style_bg_opa(255, 0)
+        r.set_style_radius({"round": 40, "pedal": 10, "wide": 8, "sliders": 8,
+                            "panel": 4, "rack": 2}.get(shape, 10), 0)
+        r.set_style_border_width(3 if self.selected else 1, 0)
+        r.set_style_border_color(c(ACCENT if self.selected else st["trim"]), 0)
+        r.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        r.set_flex_align(lv.FLEX_ALIGN.SPACE_EVENLY, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+        r.set_style_pad_ver(6, 0)
+        r.set_style_pad_hor(4, 0)
+        r.set_style_pad_row(2, 0)
+        mini = max(16, min(28, size // 3))
+
+        # The knobs come first on a pedal, as on most floor boxes; a front
+        # panel puts its name on a band across the top instead.
+        title_on_band = shape in ("panel", "rack")
+        if title_on_band:
+            band = bare(r)
+            band.set_width(lv.pct(100))
+            band.set_height(lv.SIZE_CONTENT)
+            band.set_style_bg_color(c(st["trim"]), 0)
+            band.set_style_bg_opa(255, 0)
+            band.set_style_radius(3, 0)
+            band.set_style_pad_ver(2, 0)
+            if shape == "rack":
+                band.set_style_border_width(0, 0)
+            self._title(band, st, pedal, c_text=st["body"] if shape == "panel" else st["text"])
+
+        knobs = bare(r)
+        knobs.set_size(lv.pct(100), lv.SIZE_CONTENT)
+        knobs.set_flex_flow(lv.FLEX_FLOW.ROW)
+        knobs.set_flex_align(lv.FLEX_ALIGN.SPACE_EVENLY, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+        if shape == "sliders":
+            knobs.set_style_bg_color(c(st["trim"]), 0)
+            knobs.set_style_bg_opa(255, 0)
+            knobs.set_style_pad_ver(3, 0)
+            knobs.set_style_radius(3, 0)
+            for d in pedal.parameters()[:7]:
+                b = lv.bar(knobs)
+                b.set_size(4, mini + 8)
+                b.set_range(0, 127)
+                b.set_style_bg_color(c(LINE), lv.PART.MAIN)
+                b.set_style_bg_color(c(st["knob"]), lv.PART.INDICATOR)
+                b.remove_flag(lv.obj.FLAG.CLICKABLE)
+                self.minis.append((b, d["key"], True))
+        else:
+            heads = [d for d in pedal.parameters() if d["mode"] != "TOGGLE"][:3]
+            for d in heads:
+                a = lv.arc(knobs)
+                a.set_size(mini, mini)
+                a.set_range(0, 127)
+                a.set_bg_angles(135, 45)
+                a.remove_flag(lv.obj.FLAG.CLICKABLE)
+                a.set_style_bg_color(c(st["knob"]), 0)
+                a.set_style_bg_opa(255, 0)
+                a.set_style_radius(lv.RADIUS_CIRCLE, 0)
+                # The cap is the arc's background; its pointer is the arc's
+                # knob, a dot of the pointer colour riding the rim.
+                a.set_style_arc_width(3, lv.PART.MAIN)
+                a.set_style_arc_width(3, lv.PART.INDICATOR)
+                a.set_style_arc_opa(0, lv.PART.MAIN)
+                a.set_style_arc_opa(0, lv.PART.INDICATOR)
+                a.set_style_pad_all(2, lv.PART.MAIN)
+                a.set_style_bg_color(c(st["pointer"]), lv.PART.KNOB)
+                a.set_style_bg_opa(255, lv.PART.KNOB)
+                a.set_style_pad_all(1, lv.PART.KNOB)
+                a.set_style_border_width(1, 0)
+                a.set_style_border_color(c(st["trim"]), 0)
+                self.minis.append((a, d["key"], False))
+
+        if not title_on_band:
+            self._title(r, st, pedal)
+
+        foot = bare(r)
+        foot.set_size(lv.pct(100), lv.SIZE_CONTENT)
+        foot.set_flex_flow(lv.FLEX_FLOW.ROW)
+        foot.set_flex_align(lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+        foot.set_style_pad_column(8, 0)
+        self.led = dot(foot, 9, LED_OFF)
+        sw = lv.obj(foot)
+        sz = max(22, min(34, size // 2 - 6))
+        sw.set_size(sz, sz)
+        sw.set_style_radius(lv.RADIUS_CIRCLE, 0)
+        sw.set_style_bg_color(c(SWITCH), 0)
+        sw.set_style_bg_grad_color(c(0x70767C), 0)
+        sw.set_style_bg_grad_dir(lv.GRAD_DIR.VER, 0)
+        sw.set_style_border_width(2, 0)
+        sw.set_style_border_color(c(0x50565C), 0)
+        sw.set_style_bg_color(c(0x90969C), lv.STATE.PRESSED)
+        sw.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        sw.add_flag(lv.obj.FLAG.CLICKABLE)
+        sw.add_event_cb(lambda e: self.on_switch(self.index), lv.EVENT.CLICKED, None)
+        self.switch = sw
+        self.refresh()
+
+    def _title(self, parent, st, pedal, c_text=None):
+        t = label(parent, pedal.title.upper() if st["weight"] == "bold" else pedal.title,
+                  c_text if c_text is not None else st["text"],
+                  kit.small)
+        t.set_width(lv.pct(100))
+        t.set_long_mode(lv.label.LONG_MODE.DOTS)
+        t.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+        if st["weight"] == "bold":
+            t.set_style_text_letter_space(1, 0)
+        return t
+
+    def refresh(self):
+        """Show the pedal's knobs and whether it's on."""
+        p = self.pedal
+        if p is None:
+            return
+        for w, key, is_bar in self.minis:
+            v = int(round(p.get(key)))
+            if is_bar:
+                w.set_value(v, False)
+            else:
+                w.set_value(v)
+        if self.led is not None:
+            self.led.set_style_bg_color(c(self.style["led"] if p.on else LED_OFF), 0)
+            self.led.set_style_shadow_width(10 if p.on else 0, 0)
+            self.led.set_style_shadow_color(c(self.style["led"]), 0)
+
+    def select(self, on):
+        self.selected = on
+        if self.pedal is not None:
+            self.root.set_style_border_width(3 if on else 1, 0)
+            self.root.set_style_border_color(c(ACCENT if on else self.style["trim"]), 0)
+        else:
+            self.root.set_style_border_color(c(ACCENT if on else LINE), 0)
 
 
 class Screen:
@@ -201,25 +433,27 @@ class Screen:
         self.status_label = kit.status(scope)   # first: on a narrow screen its row takes room from scope.size
         W, H = scope.size
         narrow = W < NARROW
-        self.knob_size = 64 if narrow else 84
-        self.btn_h = 36 if narrow else 40
+        self.knob_size = 56 if narrow else 72
+        self.btn_h = 34 if narrow else 38
         self.list_h = H * 2 // 3
         self.knobs = {}
         scr = scope.root
         scr.set_style_bg_color(c(BG), 0)
         scr.set_style_bg_opa(255, 0)
-        scr.set_style_pad_all(8, 0)
-        scr.set_style_pad_row(8, 0)
+        scr.set_style_pad_all(6, 0)
+        scr.set_style_pad_row(6, 0)
         scr.set_flex_flow(lv.FLEX_FLOW.COLUMN)
         self.scr = scr
         self._source()
-        self._effect()
+        self._board(max(100, min(170, H * 27 // 100)))
+        self._editor()
         self._footer()
 
-    # -- the clip, or the live input ------------------------------------------
+    # -- the clip or the live input, and the boards ----------------------------
 
     def _source(self):
         p = panel(self.scr)
+        p.set_style_pad_all(6, 0)
         flow(p)
         self.live_btn, _ = button(
             p, "Live", self.btn_h,
@@ -230,7 +464,7 @@ class Screen:
         self.clip_dd = dropdown(p, names, self.app.pick_clip, self.list_h)
         self.play_btn, self.play_text = button(p, lv.SYMBOL.PLAY + "  Play", self.btn_h,
                                                self.app.toggle_play)
-        self.loop_btn, _ = button(p, lv.SYMBOL.LOOP + "  Loop", self.btn_h,
+        self.loop_btn, _ = button(p, lv.SYMBOL.LOOP, self.btn_h,
                                   lambda: self.app.set_loop(self.loop_btn.has_state(lv.STATE.CHECKED)),
                                   checkable=True)
         self.pos_label = label(p, "", MUTED)
@@ -240,17 +474,67 @@ class Screen:
         self.live_box.set_style_bg_opa(0, 0)
         self.live_box.set_style_border_width(0, 0)
         self.live_box.set_style_pad_all(0, 0)
-        self.live_box.set_style_pad_row(2, 0)
+        self.live_box.set_style_pad_row(0, 0)
         self.live_box.set_flex_flow(lv.FLEX_FLOW.COLUMN)
         self.live_box.remove_flag(lv.obj.FLAG.SCROLLABLE)
         self.live_route = label(self.live_box, "", TEXT)
         self.live_clock = label(self.live_box, "", MUTED)
-        self.lat_value = label(self.live_box, "", ACCENT, kit.font)
-        self.lat_note = label(self.live_box, "", MUTED)
-        for lb in (self.live_route, self.live_clock, self.lat_note):
+        self.lat_value = label(self.live_box, "", ACCENT)
+        for lb in (self.live_route, self.live_clock, self.lat_value):
             lb.set_width(lv.pct(100))
             lb.set_long_mode(lv.label.LONG_MODE.DOTS)
         show(self.live_box, False)
+        self.board_dd = dropdown(p, ["Boards"], self._board_picked, self.list_h)
+        self.board_dd.set_flex_grow(0)
+        self.board_dd.set_width(150)
+        self.save_btn, _ = button(p, lv.SYMBOL.SAVE, self.btn_h, self._ask_name)
+        # The name a board is saved under, typed on any keyboard.
+        self.name_row = panel(self.scr)
+        self.name_row.set_style_pad_all(6, 0)
+        flow(self.name_row, wrap=False)
+        label(self.name_row, "Save as", MUTED)
+        self.name_field = lv.textarea(self.name_row)
+        self.name_field.set_one_line(True)
+        self.name_field.set_flex_grow(1)
+        self.name_field.set_style_text_font(kit.small, 0)
+        self.name_field.add_event_cb(lambda e: self._save_named(), lv.EVENT.READY, None)
+        try:
+            from appkit import keys
+
+            keys.attach(self.name_field)
+        except ImportError:
+            pass
+        button(self.name_row, "Save", self.btn_h, self._save_named)
+        button(self.name_row, "Cancel", self.btn_h, lambda: show(self.name_row, False))
+        show(self.name_row, False)
+
+    def show_boards(self, names):
+        """The boards menu: its title, then *names*."""
+        self._board_names = names
+        self.board_dd.set_options("\n".join(["Boards"] + names))
+        self.board_dd.set_selected(0)
+
+    def _board_picked(self, index):
+        self.board_dd.set_selected(0)
+        if index > 0:
+            self.app.load_board(index - 1)
+
+    def _ask_name(self):
+        self.name_field.set_text(self.app.board_name or "")
+        show(self.name_row, True)
+
+    def _save_named(self):
+        name = self.name_field.get_text().strip()
+        if not name:
+            return
+        show(self.name_row, False)
+        try:
+            from appkit import keys
+
+            keys.hide()
+        except ImportError:
+            pass
+        self.app.save_board(name)
 
     def _clip_controls(self, on):
         for o in (self.clip_dd, self.play_btn, self.loop_btn, self.pos_label):
@@ -269,7 +553,6 @@ class Screen:
         self.live_clock.set_text(clock)
         self._clock_text = clock
         self.lat_value.set_text("")
-        self.lat_note.set_text("")
 
     def show_clips(self):
         self._clip_controls(True)
@@ -279,9 +562,8 @@ class Screen:
         """The latency figure: the software hold plus the device periods.
         What the system's engine and the converters add beyond that isn't in
         it, and the note says so."""
-        self.lat_value.set_text("%.0f ms" % total)
-        self.lat_note.set_text("held %.0f + device periods %.0f; the system adds more"
-                               % (held, periods))
+        self.lat_value.set_text("%.0f ms: held %.0f + device periods %.0f; the system adds more"
+                                % (total, held, periods))
         if extra:
             self.live_clock.set_text(self._clock_text + extra)
 
@@ -296,64 +578,145 @@ class Screen:
     def show_position(self, text):
         self.pos_label.set_text(text)
 
-    # -- the effect slot ----------------------------------------------------
+    # -- the board -------------------------------------------------------------
 
-    def _effect(self):
+    def _board(self, h):
+        row = bare(self.scr)
+        row.set_size(lv.pct(100), h)
+        row.set_flex_flow(lv.FLEX_FLOW.ROW)
+        row.set_style_pad_column(8, 0)
+        self.slots = [PedalView(row, i, self.app.select, self.app.toggle)
+                      for i in range(MAX_PEDALS)]
+
+    def show_board(self, pedals, selected):
+        """Draw the board: *pedals* in their slots, the rest empty, and
+        *selected* outlined."""
+        for i, v in enumerate(self.slots):
+            v.selected = i == selected
+            if i < len(pedals):
+                v.show_pedal(pedals[i], self.knob_size)
+            else:
+                v.show_empty(i == len(pedals))
+
+    def show_pedal_state(self, index):
+        """The pedal at *index* switched or turned: its light and knobs."""
+        if 0 <= index < len(self.slots):
+            self.slots[index].refresh()
+
+    # -- the editor ------------------------------------------------------------
+
+    def _editor(self):
         p = panel(self.scr)
         p.set_height(0)
         p.set_flex_grow(1)
-        # On a small panel the screen scrolls instead of closing this up.
-        p.set_style_min_height(self.btn_h + self.knob_size + 70, 0)
+        p.set_style_pad_all(8, 0)
+        p.set_style_min_height(self.btn_h + self.knob_size + 50, 0)
         p.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-        p.set_style_pad_row(8, 0)
-        head = lv.obj(p)
-        head.set_width(lv.pct(100))
-        head.set_height(lv.SIZE_CONTENT)
-        head.set_style_bg_opa(0, 0)
-        head.set_style_border_width(0, 0)
-        head.set_style_pad_all(0, 0)
-        head.remove_flag(lv.obj.FLAG.SCROLLABLE)
-        flow(head)
-        self.fx_dd = dropdown(head, self.app.effect_names(), self.app.pick_effect, self.list_h)
-        self.defaults_btn, _ = button(head, "Defaults", self.btn_h, self.reset_knobs)
+        p.set_style_pad_row(6, 0)
+        self.editor = p
+        head = bare(p)
+        head.set_size(lv.pct(100), lv.SIZE_CONTENT)
+        flow(head, wrap=False)
+        self.ed_title = label(head, "", TEXT, kit.font)
+        self.patch_dd = dropdown(head, [""], self.app.set_patch, self.list_h)
+        self.left_btn, _ = button(head, lv.SYMBOL.LEFT, self.btn_h, lambda: self.app.move_selected(-1))
+        self.right_btn, _ = button(head, lv.SYMBOL.RIGHT, self.btn_h, lambda: self.app.move_selected(1))
+        self.change_btn, _ = button(head, "Change", self.btn_h, self.app.change_selected)
+        self.remove_btn, _ = button(head, lv.SYMBOL.CLOSE, self.btn_h, self.app.remove_selected)
         self.all_btn, _ = button(
             head, "Show all", self.btn_h,
             lambda: self.app.set_show_all(self.all_btn.has_state(lv.STATE.CHECKED)),
             checkable=True)
-        grid = lv.obj(p)
+        self.load_label = label(head, "", MUTED)
+        self.ed_head = head
+        grid = bare(p)
         grid.set_width(lv.pct(100))
         grid.set_height(0)
         grid.set_flex_grow(1)
-        grid.set_style_bg_opa(0, 0)
-        grid.set_style_border_width(0, 0)
-        grid.set_style_pad_all(0, 0)
-        grid.set_style_pad_column(10, 0)
-        grid.set_style_pad_row(8, 0)
+        grid.add_flag(lv.obj.FLAG.SCROLLABLE)
+        grid.set_style_pad_column(8, 0)
+        grid.set_style_pad_row(6, 0)
         grid.set_flex_flow(lv.FLEX_FLOW.ROW_WRAP)
         self.grid = grid
 
-    def show_effect(self, effect, index):
-        self.fx_dd.set_selected(index)
+    def _pedal_controls(self, on):
+        for o in (self.patch_dd, self.left_btn, self.right_btn, self.change_btn,
+                  self.remove_btn, self.load_label):
+            show(o, on)
+        show(self.all_btn, not on)
+
+    def show_editor(self, pedal):
+        """Every knob of *pedal*, and its patches."""
+        st = styles.style(pedal.name, effects.category(pedal.name))
+        colour = accent_of(st)
+        self._pedal_controls(True)
+        self.ed_title.set_text(pedal.title)
+        self.ed_title.set_style_text_color(c(colour), 0)
+        if pedal.patch_names:
+            show(self.patch_dd, True)
+            self.patch_dd.set_options("\n".join(pedal.patch_names))
+            self.patch_dd.set_selected(pedal.patch or 0)
+        else:
+            show(self.patch_dd, False)
         self.grid.clean()
+        self.grid.scroll_to_y(0, False)
+        self.grid.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.START)
         self.knobs = {}
-        for d in effect.parameters():
-            k = Knob(self.grid, d, self.knob_size, self.app.turn)
-            k.show(effect.get(d["key"]))
-            self.knobs[d["key"]] = k
+        for d in pedal.parameters():
+            if d["mode"] == "TOGGLE":
+                k = Switch(self.grid, d, self.btn_h, self.app.turn, colour)
+            else:
+                k = Knob(self.grid, d, self.knob_size, self.app.turn, pedal.text, colour)
+            k.show(pedal.get(d["key"]))
+            self.knobs[d["label"]] = k
+        self.show_load(pedal)
 
-    def show_effect_list(self, names, index, show_all):
-        self.fx_dd.set_options("\n".join(names))
-        self.fx_dd.set_selected(index)
+    def show_knobs(self, pedal):
+        """Every knob of *pedal* where it now stands: after a patch."""
+        for d in pedal.parameters():
+            k = self.knobs.get(d["label"])
+            if k is not None:
+                k.show(pedal.get(d["key"]))
+        if pedal.patch is not None and pedal.patch_names:
+            self.patch_dd.set_selected(pedal.patch)
+
+    def show_load(self, pedal):
+        if pedal.load is None:
+            self.load_label.set_text("")
+        else:
+            self.load_label.set_text("%d%% of real time" % int(pedal.load * 100 + 0.5))
+
+    def show_picker(self, groups, show_all, replacing):
+        """The pedals to choose from: *groups* is (group, [names]) pairs."""
+        self._pedal_controls(False)
+        self.ed_title.set_text("Change the pedal" if replacing else "Add a pedal")
+        self.ed_title.set_style_text_color(c(TEXT), 0)
         set_checked(self.all_btn, show_all)
+        self.grid.clean()
+        self.grid.scroll_to_y(0, False)
+        self.grid.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.START)
+        self.knobs = {}
+        for group, names in groups:
+            head = label(self.grid, group.upper(), MUTED, kit.tiny)
+            head.set_width(lv.pct(100))
+            for name in names:
+                st = styles.style(name, effects.category(name))
+                b = lv.button(self.grid)
+                b.set_size(lv.SIZE_CONTENT, self.btn_h)
+                b.set_style_bg_color(c(st["body"]), 0)
+                b.set_style_border_width(1, 0)
+                b.set_style_border_color(c(st["trim"]), 0)
+                b.set_style_radius(6, 0)
+                b.set_style_shadow_width(0, 0)
+                lb = label(b, effects.display_name(name), st["text"])
+                lb.center()
+                b.add_event_cb(lambda e, n=name: self.app.add_pedal(n), lv.EVENT.CLICKED, None)
 
-    def reset_knobs(self):
-        for k in self.knobs.values():
-            k.reset()
-
-    # -- master -------------------------------------------------------------
+    # -- master ----------------------------------------------------------------
 
     def _footer(self):
         p = panel(self.scr)
+        p.set_style_pad_all(6, 0)
         flow(p)
         self._meter(p)
         label(p, "MASTER", MUTED)
@@ -368,6 +731,7 @@ class Screen:
         self.master_label = label(p, "", TEXT)
         s.add_event_cb(lambda e: self.app.set_master(s.get_value() / 100),
                        lv.EVENT.VALUE_CHANGED, None)
+        self.chain_label = label(p, "", MUTED)
         self.out_label = label(p, "", MUTED)
 
     def _meter(self, parent):
@@ -404,6 +768,18 @@ class Screen:
     def show_master(self, level):
         self.master.set_value(int(round(level * 100)), False)
         self.master_label.set_text("%d%%" % int(round(level * 100)))
+
+    def show_chain_load(self, load, behind=None):
+        """What the pedals that are on take together, and, when the pump has
+        measured it falling behind, how far."""
+        if behind is not None:
+            self.chain_label.set_text("Behind: %d%% of real time" % int(behind * 100))
+            self.chain_label.set_style_text_color(c(CLIP), 0)
+        elif load is None:
+            self.chain_label.set_text("")
+        else:
+            self.chain_label.set_text("Pedals %d%%" % int(load * 100 + 0.5))
+            self.chain_label.set_style_text_color(c(CLIP if load > 0.9 else MUTED), 0)
 
     def show_status(self, text, good=False):
         self.status_label.set_text(text)

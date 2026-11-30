@@ -2,14 +2,17 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The engine: input -> effect slot -> master -> output.
+"""The engine: input -> up to four pedals -> master -> output.
 
-    clip --> input mixer (loop, trim) --> effect --> master mixer
-        --> DC blocker --> output
+    clip or live --> input mixer (loop) --> pedal 1 --> ... --> pedal 4
+        --> master mixer --> DC blocker --> output
 
-Every node is an audiodsp node; Python builds the graph and moves knobs.
-The two mixers cut whatever a source hands over into 256-frame blocks and
-give the input its loop and the output its master level.
+Every node is an audiodsp node; Python builds the graph and moves knobs. A
+pedal that is off is left out of the graph, as a true-bypass switch takes it
+out of the circuit. An audioeffects effect is wired to its source when it is
+built, so adding, removing, moving or switching a pedal builds every pedal
+after that point again, and the master voice moves to the new end of the
+chain before the old effects are let go.
 
 Where the pump plays the output, a tap copies what it sends. `Engine.service`
 reads the tap once and hands the audio to the level meter, and to the recorder
@@ -25,7 +28,7 @@ try:
 except ImportError:
     audiobiquad = None
 
-from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects
+from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
 from .meter import Level
 
 try:
@@ -35,9 +38,12 @@ except ImportError:
 
 _BUF = BLOCK_FRAMES * CHANNELS * 2
 
+#: The most pedals a board holds.
+MAX_PEDALS = 4
+
 # A high-pass this low is inaudible on a guitar (its lowest string is 82 Hz)
-# and takes out the offset some effects leave at extreme settings: MidAmp at
-# tone 0 holds the output at a constant 0.23, which a speaker can only heat.
+# and takes out any offset an effect leaves at an extreme setting, which a
+# speaker can only heat.
 DC_BLOCK_HZ = 5
 
 # The tap holds 85 ms for the meter, which is read every 10 ms, and a second
@@ -56,7 +62,8 @@ class Engine:
     def __init__(self, output):
         self.output = output
         self.input = None
-        self.effect = None
+        #: The pedals in signal order, `effects.Pedal` each.
+        self.pedals = []
         self.loop = True
         self.playing = False
         self.master = 0.8
@@ -89,16 +96,84 @@ class Engine:
         if was:
             self.play()
 
-    def set_effect(self, library, name):
-        new = effects.make(library, name)
-        new.play(self._in)
-        old, self.effect = self.effect, new
-        self._out.voice[0].play(new.node)
-        if old is not None:
-            old.stop()
-            old.deinit()
+    # -- the pedals --------------------------------------------------------
+
+    def add(self, pedal, at=None):
+        """Put *pedal* in the chain at *at* (the end if None). Refused with
+        ValueError when the board is full."""
+        if len(self.pedals) >= MAX_PEDALS:
+            raise ValueError("the board holds %d pedals" % MAX_PEDALS)
+        at = len(self.pedals) if at is None else max(0, min(at, len(self.pedals)))
+        self.pedals.insert(at, pedal)
+        self._rewire(at)
+        return at
+
+    def replace(self, index, pedal):
+        """Swap the pedal at *index* for *pedal*."""
+        old = self.pedals[index]
+        self.pedals[index] = pedal
+        self._rewire(index, [old])
+
+    def remove(self, index):
+        old = self.pedals.pop(index)
+        self._rewire(index, [old])
+        return old
+
+    def move(self, index, to):
+        """Move the pedal at *index* to position *to*."""
+        to = max(0, min(to, len(self.pedals) - 1))
+        if to == index:
+            return index
+        p = self.pedals.pop(index)
+        self.pedals.insert(to, p)
+        self._rewire(min(index, to))
+        return to
+
+    def set_on(self, index, on):
+        """Switch the pedal at *index* on, or out of the chain."""
+        p = self.pedals[index]
+        if p.on == bool(on):
+            return
+        p.on = bool(on)
+        self._rewire(index)
+
+    def set_board(self, pedals):
+        """Replace the whole chain with *pedals*."""
+        old = self.pedals
+        self.pedals = list(pedals[:MAX_PEDALS])
+        self._rewire(0, old)
+
+    def load(self):
+        """The measured share of real time the pedals that are on take
+        together, or None where nothing was measured."""
+        loads = [p.load for p in self.pedals if p.on and p.load is not None]
+        return sum(loads) if loads else None
+
+    def _rewire(self, start, gone=()):
+        """Build every pedal from *start* on again, on whatever now feeds
+        it, move the master voice to the new end, and only then let the old
+        effects go: the pump may be pulling them until the voice moves."""
+        old = [p.effect for p in gone if p.effect is not None]
+        for p in gone:
+            p.effect = None
+        tail = self._in
+        for i, p in enumerate(self.pedals):
+            if not p.on:
+                if p.effect is not None:
+                    old.append(p.effect)
+                    p.effect = None
+                continue
+            if i < start and p.effect is not None:
+                tail = p.effect.output
+                continue
+            if p.effect is not None:
+                old.append(p.effect)
+                p.effect = None
+            tail = p.build(tail)
+        self._out.voice[0].play(tail)
+        for fx in old:
+            fx.deinit()
         self._start_output()
-        return new
 
     def set_output(self, output):
         """Play through *output* from now on: the old one is closed, and what
@@ -220,10 +295,10 @@ class Engine:
         self.output.close()
         if self.input is not None and hasattr(self.input, "close"):
             self.input.close()
-        if self.effect is not None:
-            self.effect.stop()
-            self.effect.deinit()
-            self.effect = None
+        # The master voice lets go of the chain before the effects go.
+        self._out.voice[0].stop()
+        for p in self.pedals:
+            p.release()
 
     def latency(self):
         """(total ms, held ms, device periods ms) for a live input on a

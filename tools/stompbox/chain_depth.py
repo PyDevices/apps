@@ -31,10 +31,12 @@ for a in sys.argv[3:]:
 
 ring = audiopump.Ring(sample_rate=RATE, channel_count=2, frames=FRAMES, capacity=8)
 try:
-    import audioairwindows
-    fx = audioairwindows.Galactic(sample_rate=RATE, channel_count=2, dry_wet=0.0)
-    fx.play(ring)
-    head = fx
+    import audioeffects
+    # Overdrive at Mix 0 hands its source back sample for sample: a pedal in
+    # the path that adds its graph and nothing to the sound.
+    fx = audioeffects.create("Overdrive", ring, RATE)
+    fx.set_macro(3, 0)
+    head = fx.output
 except ImportError:
     head = ring
 mix = audiomixer.Mixer(voice_count=1, sample_rate=RATE, channel_count=2, buffer_size=FRAMES * 4)

@@ -1,15 +1,20 @@
 # SPDX-FileCopyrightText: 2026 PyDevices
 #
 # SPDX-License-Identifier: MIT
-"""Stompbox's level meter and clip light, on the real engine and the real pump.
+"""Stompbox's level meter, clip light and pedal chain, on the real engine and
+the real pump.
 
     python tests/stompbox_check.py [--plant NAME]
 
-Runs on CPython and on unix MicroPython, with audiodsp and this repository's
-root on the path. The engine gets a stand-in output that keeps the graph it
-was given, a stand-in effect that passes its input through, and inputs made
-here: a quiet tone, a loud one, one flattened at full scale. The script pulls
-the graph through the pump, as a speaker would, and reads the meter.
+Runs on CPython and on unix MicroPython, with audiodsp, audioeffects and this
+repository's root on the path. The engine gets a stand-in output that keeps
+the graph it was given, and inputs made here: a quiet tone, a loud one, one
+flattened at full scale. The meter is checked with no pedal on the board, so
+the input reaches it unchanged. The chain is checked with real audioeffects
+pedals: a switched-off pedal leaves the sound exactly as if it weren't
+there, a moved pedal keeps its knobs, the board holds four, and a board
+saved and read back is the same board. The script pulls the graph through
+the pump, as a speaker would.
 
 ``--plant`` breaks the meter one way, and the run must then fail: see `PLANTS`.
 Prints ``all passed``, or ``FAIL`` lines and exit status 1.
@@ -27,7 +32,7 @@ import audiopump
 # appkit that Stompbox reads its guitar set through.
 sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/lib")
 
-from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, meter, wavfile
+from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, meter, presets, wavfile
 
 #: Each fault a check here has to catch.
 PLANTS = (
@@ -37,6 +42,11 @@ PLANTS = (
     "mono",      # the meter reads the two channels' sum
     "stays",     # a new output is never handed the graph
     "keeps_old", # the old output is left open
+    "nobypass",  # the footswitch is ignored: an off pedal still plays
+    "forgets",   # a rebuilt pedal starts from its patch, not its knobs
+    "fifth",     # the board takes a fifth pedal
+    "leaks",     # a replaced pedal's effect is never let go
+    "nosave",    # a saved board comes back without its knob values
 )
 
 plant = None
@@ -74,6 +84,35 @@ elif plant == "mono":
         self, array("h", [(samples[i] + samples[i + 1]) // 2 for i in range(0, len(samples) - 1, 2)]))
 
 
+elif plant == "nobypass":
+    engine.Engine.set_on = lambda self, index, on: None
+elif plant == "forgets":
+    _build = effects.Pedal.build
+
+    def build(self, source):
+        keep = self.macros
+        self.macros = [float(v) for v in effects.effect_class(self.name).PATCHES[self.patch or 0][1]]
+        try:
+            return _build(self, source)
+        finally:
+            self.macros = keep
+
+    effects.Pedal.build = build
+elif plant == "fifth":
+    engine.MAX_PEDALS = 5
+elif plant == "leaks":
+    effects.Pedal.release = lambda self: None
+    _rewire = engine.Engine._rewire
+
+    def rewire(self, start, gone=()):
+        return _rewire(self, start, ())
+
+    engine.Engine._rewire = rewire
+elif plant == "nosave":
+    _state = effects.Pedal.state
+    effects.Pedal.state = lambda self: dict(_state(self), macros=None)
+
+
 # ---- stand-ins --------------------------------------------------------------
 
 
@@ -91,27 +130,6 @@ class Out:
 
     def close(self):
         self.closed = True
-
-
-class Through(effects.Effect):
-    """An effect that changes nothing: the meter is what's being checked."""
-
-    library = "check"
-
-    def __init__(self, name):
-        self.name = name
-        self.node = audiomixer.Mixer(
-            voice_count=1, sample_rate=SAMPLE_RATE, channel_count=CHANNELS, bits_per_sample=16,
-            samples_signed=True, buffer_size=BLOCK_FRAMES * CHANNELS * 2)
-
-    def play(self, source):
-        self.node.voice[0].play(source)
-
-    def stop(self):
-        self.node.voice[0].stop()
-
-
-effects.LIBRARIES["check"] = Through
 
 
 class RacingTap:
@@ -197,7 +215,7 @@ def near(level, want_db, within=0.3):
 def main():
     out = Out()
     eng = engine.Engine(out)
-    eng.set_effect("check", "through")
+    eng.set_board([])  # no pedals: the input reaches the meter unchanged
     check(eng.level() == (0.0, False), "before anything plays the meter reads nothing")
 
     for master in (0.8, 0.25, 1.0):
@@ -296,7 +314,124 @@ def main():
     check(audiopump.tap() is None, "close lets go of the pump's tap")
 
 
+def render(pedals, inp, blocks=60):
+    """What a fresh engine with *pedals* plays from *inp*, as samples."""
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_board(pedals)
+    eng.set_input(inp)
+    eng.play()
+    path = "stompbox_chain.wav"
+    eng.record(path)
+    for _ in range(blocks):
+        audiopump.pull(out.sample, 1, status)
+        eng.service()
+    eng.stop_recording()
+    eng.close()
+    got = wavfile.read(path)[2]
+    import os
+
+    os.remove(path)
+    return got
+
+
+def chain():
+    """The pedals: bypass, order, knobs, the board's size and saved boards."""
+    guitar = Clip(tone(LOUD))
+
+    # A pedal switched off leaves the sound as if it weren't on the board.
+    od = effects.Pedal("Overdrive")
+    dd = effects.Pedal("DigitalDelay")
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_board([od, dd])
+    check(od.effect is not None and dd.effect is not None, "both pedals are built")
+    first = od.effect
+    eng.set_on(0, False)
+    check(od.effect is None, "a pedal switched off is out of the graph")
+    check(first._deinited if hasattr(first, "_deinited") else True,
+          "and its effect is let go")
+    eng.close()
+    alone = render([effects.Pedal("DigitalDelay")], guitar)
+    bypassed = render([effects.Pedal("Overdrive", on=False), effects.Pedal("DigitalDelay")], guitar)
+    check(bytes(bypassed) == bytes(alone), "Overdrive off plays exactly what DigitalDelay alone does")
+    on = render([effects.Pedal("Overdrive"), effects.Pedal("DigitalDelay")], guitar)
+    check(bytes(on) != bytes(alone), "Overdrive on changes the sound")
+
+    # The footswitch through the engine: off, then on again.
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_board([effects.Pedal("Overdrive"), effects.Pedal("DigitalDelay")])
+    eng.set_on(0, False)
+    check(eng.pedals[0].effect is None, "set_on(False) takes the pedal out")
+    eng.set_on(0, True)
+    check(eng.pedals[0].effect is not None, "set_on(True) puts it back")
+    eng.close()
+
+    # A pedal moved, or rebuilt behind a change before it, keeps its knobs.
+    out = Out()
+    eng = engine.Engine(out)
+    a = effects.Pedal("Overdrive")
+    b = effects.Pedal("Chorus")
+    eng.add(a)
+    eng.add(b)
+    b.set(0, 101)
+    eng.move(1, 0)
+    check(eng.pedals[0] is b, "move puts the pedal first")
+    check(abs(b.effect.get_macro(0) - 101) < 0.01, "the moved pedal's effect has its knob (%r)" % b.effect.get_macro(0))
+    eng.set_on(0, False)
+    eng.set_on(0, True)
+    check(abs(b.effect.get_macro(0) - 101) < 0.01, "and keeps it through a switch off and on")
+
+    # The board holds four.
+    for name in ("Reverb", "Tremolo"):
+        eng.add(effects.Pedal(name))
+    try:
+        eng.add(effects.Pedal("Phaser"))
+        check(False, "a fifth pedal is refused")
+    except ValueError:
+        pass
+    check(len(eng.pedals) == 4, "the board holds four (%d)" % len(eng.pedals))
+
+    # A replaced pedal's effect is let go.
+    old = eng.pedals[3]
+    gone = old.effect
+    eng.replace(3, effects.Pedal("Phaser"))
+    check(getattr(gone, "_deinited", True) and old.effect is None, "a replaced pedal's effect is let go")
+
+    # A board saved and read back is the same board.
+    from appkit import data as appdata
+
+    appdata.set_root("stompbox_check_data")
+    presets.save("Check board", eng.pedals)
+    back = [b for b in presets.saved() if b["name"] == "Check board"]
+    check(len(back) == 1, "the saved board is listed")
+    if back:
+        pedals, missing = presets.pedals(back[0])
+        check(not missing, "nothing is missing from it")
+        check([p.name for p in pedals] == [p.name for p in eng.pedals], "the pedals come back in order")
+        check(all(p.macros == q.macros for p, q in zip(pedals, eng.pedals)) and pedals[0].macros[0] == 101,
+              "with their knobs")
+    pedals, missing = presets.pedals({"pedals": [{"name": "NoSuchPedal"}, {"name": "Reverb"}]})
+    check(missing == ["NoSuchPedal"] and [p.name for p in pedals] == ["Reverb"],
+          "a pedal this build lacks is left out and named")
+    check(len(presets.starters()) >= 3, "the starter boards are there")
+    for board in presets.starters():
+        pedals, missing = presets.pedals(board)
+        check(not missing, "starter board %s has every pedal (%r)" % (board["name"], missing))
+    eng.close()
+    import os
+
+    for name in os.listdir("stompbox_check_data/stompbox/boards"):
+        os.remove("stompbox_check_data/stompbox/boards/" + name)
+    os.rmdir("stompbox_check_data/stompbox/boards")
+    os.rmdir("stompbox_check_data/stompbox")
+    os.rmdir("stompbox_check_data")
+    print("ok  bypass, order, knobs, four pedals and saved boards")
+
+
 main()
+chain()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

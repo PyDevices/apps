@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 PyDevices
 #
 # SPDX-License-Identifier: MIT
-"""Stompbox's level meter and clip light (``stompbox_check.py``) on CPython
-and unix MicroPython, then once per planted fault.
+"""Stompbox's level meter, clip light and pedal chain (``stompbox_check.py``)
+on CPython and unix MicroPython, then once per planted fault.
 
     python -m unittest tests.test_stompbox
 
-The interpreters are found as ``test_engine.py`` finds them, and both need
-audiodsp. A missing MicroPython is skipped, loudly.
+The interpreters and the audioeffects checkout are found as ``test_engine.py``
+finds them, and both interpreters need audiodsp. A missing MicroPython is
+skipped, loudly.
 """
 
 import os
@@ -21,16 +22,17 @@ ROOT = str(TESTS.parent)
 CHECK = str(TESTS / "stompbox_check.py")
 sys.path.insert(0, str(TESTS))
 
-from test_engine import _find  # noqa: E402
+from test_engine import _find, audio_libs  # noqa: E402
 
-PLANTS = ("noclip", "nomaster", "sparse", "mono")
+PLANTS = ("noclip", "nomaster", "sparse", "mono", "stays", "keeps_old",
+          "nobypass", "forgets", "fifth", "leaks", "nosave")
 
 
 class StompboxMeterTest(unittest.TestCase):
     def _run(self, kind, plant=None):
         env = dict(os.environ)
         if kind == "cpython":
-            env["PYTHONPATH"] = os.pathsep.join([ROOT, env.get("PYTHONPATH", "")])
+            env["PYTHONPATH"] = os.pathsep.join([ROOT] + audio_libs() + [env.get("PYTHONPATH", "")])
             cmd = [sys.executable, CHECK]
         else:
             exe = _find("OMNIPYTHON_MICROPYTHON", "micropython")
@@ -38,7 +40,7 @@ class StompboxMeterTest(unittest.TestCase):
                 message = "no micropython: Stompbox's meter check did NOT run on it"
                 sys.stderr.write("\n*** %s ***\n" % message)
                 self.skipTest(message)
-            env["MICROPYPATH"] = ":".join([ROOT, ".frozen"])
+            env["MICROPYPATH"] = ":".join([ROOT] + audio_libs() + [".frozen"])
             cmd = [exe, "-X", "heapsize=64M", CHECK]
         if plant:
             cmd += ["--plant", plant]

@@ -15,16 +15,16 @@
       "app.py"
     ],
     [
+      "boards.json",
+      "boards.json"
+    ],
+    [
       "effects.py",
       "effects.py"
     ],
     [
       "engine.py",
       "engine.py"
-    ],
-    [
-      "guitar-set.txt",
-      "guitar-set.txt"
     ],
     [
       "inputs.py",
@@ -37,6 +37,18 @@
     [
       "outputs.py",
       "outputs.py"
+    ],
+    [
+      "pedals.txt",
+      "pedals.txt"
+    ],
+    [
+      "presets.py",
+      "presets.py"
+    ],
+    [
+      "styles.py",
+      "styles.py"
     ],
     [
       "ui.py",

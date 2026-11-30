@@ -15,7 +15,7 @@ is one lap: output, cable, input, and through the graph to the output again.
 It also samples how much audio each end holds while it runs: the capture
 backlog and the speaker queue.
 
-    micropython -X heapsize=64M tools/stompbox/c_path.py [out=ID] [in=ID] [fx=Galactic]
+    micropython -X heapsize=64M tools/stompbox/c_path.py [out=ID] [in=ID] [fx=Overdrive]
         [prime=10] [buffer=20] [keep=10] [frames=128] [fb=0.2] [click=0.3]
         [secs=5]
 """
@@ -50,11 +50,9 @@ mic = _audioif.Input(sample_rate=RATE, channel_count=2, frames=FRAMES,
                      device=opt["in"] or None, keep_ms=int(opt["keep"]))
 head = mic
 if opt["fx"]:
-    import audioairwindows
-    fx = getattr(audioairwindows, opt["fx"])(sample_rate=RATE, channel_count=2,
-                                            dry_wet=0.0)
-    fx.play(mic)
-    head = fx
+    import audioeffects
+    fx = audioeffects.create(opt["fx"], mic, RATE)
+    head = fx.output
 
 mix = audiomixer.Mixer(voice_count=2, sample_rate=RATE, channel_count=2,
                        buffer_size=FRAMES * 4)

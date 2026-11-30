@@ -26,7 +26,7 @@ from appkit import data as appdata
 from appkit import places
 from multimer import ticks_diff, ticks_ms
 
-from . import SAMPLE_RATE, effects, engine, inputs, meter, outputs, ui
+from . import SAMPLE_RATE, effects, engine, inputs, meter, outputs, presets, ui
 
 try:
     import audiopump
@@ -35,11 +35,15 @@ except ImportError:
 
 FOLDER = "guitar-clips"  # the folder name, on the card, flash and the data root
 
-# A board carries plug-ins it can't run in real time: the ones that stay in
-# double precision on an FPU without it reach 2% on an ESP32-P4. Nothing fails,
-# the sound just arrives in fragments, so the app measures and says so.
+# A board can't run every chain in real time. Nothing fails, the sound just
+# arrives in fragments, so the app measures each pedal as it goes on the board,
+# refuses one that would take the chain past KEEPS_UP on a board, and watches
+# the pump against the clock while it plays.
 WATCH_MS = 1000
 KEEPS_UP = 0.9
+
+#: The pedal a new app opens with, when the guitar set has it.
+FIRST_PEDAL = "Overdrive"
 
 # The meter's bar is drawn ten times a second and falls a step each time, 20 dB
 # a second, and the clip light stays on for a second after the last clip.
@@ -101,12 +105,15 @@ class App:
         self.clips = []
         for folder in self.folders:
             self.clips.extend(find_clips(folder))
-        self.all_effects = effects.Airwindows.names()
-        carried = set(self.all_effects)
-        self.guitar = [n for _, n in effects.guitar_set() if n in carried]
+        self.all_effects = effects.names()
+        self.guitar = effects.guitar_set()
         self.show_all = not self.guitar
-        self.effects = self.all_effects if self.show_all else list(self.guitar)
-        self.effect_name = None
+        #: The slot the editor shows; past the last pedal, the picker.
+        self.sel = 0
+        self._replacing = False
+        self.board_name = None
+        self._boards = []
+        self.desktop = appdata.desktop()
         self.can_go_live = inputs.live_available()
         self.speaker = _env("STOMPBOX_OUT")
         # A live input wants the pump-driven speaker: through audiodev's
@@ -121,9 +128,8 @@ class App:
         # starts near the top of its range (the Windows port does).
         self._lat_t = None
         self._lat_print = None
-        # Boards only, and only while the app is still choosing what to open on.
-        self._watching = audiopump is not None and not appdata.desktop()
-        self._opening = self._watching
+        self._watching = audiopump is not None and not self.desktop
+        self._behind = None
         self._watch_t = None
         self._watch_frames = 0
         #: What the meter shows: the bar's lit steps, and the clip light.
@@ -168,9 +174,6 @@ class App:
                     break
             names.append(p)
         return names
-
-    def effect_names(self):
-        return self.effects
 
     # -- what the screen asks for --------------------------------------------
 
@@ -233,30 +236,175 @@ class App:
         else:
             self.go_clips()
 
-    def pick_effect(self, index):
-        if not (0 <= index < len(self.effects)):
+    # -- the board ---------------------------------------------------------------
+
+    def picker_groups(self):
+        """What the picker offers: the guitar set by group, then, with Show
+        all, every other effect under "More"."""
+        groups = []
+        for group, name in self.guitar:
+            if not groups or groups[-1][0] != group:
+                groups.append((group, []))
+            groups[-1][1].append(name)
+        if self.show_all:
+            shown = set(n for _, n in self.guitar)
+            rest = [n for n in self.all_effects if n not in shown]
+            if rest:
+                groups.append(("More", rest))
+        return groups
+
+    def _redraw(self):
+        if self.screen is None:
             return
-        self.effect_name = self.effects[index]
-        fx = self.engine.set_effect("airwindows", self.effect_name)
-        if self.screen is not None:
-            self.screen.show_effect(fx, index)
+        pedals = self.engine.pedals
+        self.screen.show_board(pedals, self.sel)
+        if self.sel < len(pedals) and not self._replacing:
+            self.screen.show_editor(pedals[self.sel])
+        else:
+            self.screen.show_picker(self.picker_groups(), self.show_all, self._replacing)
+        self.screen.show_chain_load(self.engine.load(), self._behind)
+
+    def select(self, index):
+        """Edit the pedal at *index*; an empty slot opens the picker."""
+        self.sel = max(0, min(index, len(self.engine.pedals)))
+        self._replacing = False
+        self._redraw()
+
+    def add_pedal(self, name):
+        """Put effect *name* in the selected slot: in place of the pedal
+        there when changing it, else after the last one."""
+        pedal = effects.Pedal(name)
+        try:
+            pedal.load = effects.measure(name)
+        except (OSError, ValueError, MemoryError, RuntimeError) as e:
+            print("couldn't measure %s: %r" % (name, e))
+        replacing = self._replacing and self.sel < len(self.engine.pedals)
+        if pedal.load is not None:
+            others = sum(p.load or 0 for i, p in enumerate(self.engine.pedals)
+                         if p.on and not (replacing and i == self.sel))
+            total = others + pedal.load
+            if total > KEEPS_UP and not self.desktop:
+                self.status("%s would take the board to %d%% of real time: too much here"
+                            % (pedal.title, int(total * 100)))
+                return
+        try:
+            if replacing:
+                self.engine.replace(self.sel, pedal)
+            else:
+                self.sel = self.engine.add(pedal)
+        except (ValueError, MemoryError, OSError) as e:
+            self.status("Can't add %s: %s" % (pedal.title, e))
+            return
+        self._replacing = False
+        self._behind = None
         self._watch_t = None
+        self._redraw()
+        if pedal.load is not None:
+            self.status("%s takes %d%% of real time here" % (pedal.title, int(pedal.load * 100 + 0.5)))
+
+    def toggle(self, index):
+        """The footswitch: the pedal at *index* in or out of the chain."""
+        if not (0 <= index < len(self.engine.pedals)):
+            self.select(index)
+            return
+        p = self.engine.pedals[index]
+        self.engine.set_on(index, not p.on)
+        self._behind = None
+        self._watch_t = None
+        if self.screen is not None:
+            self.screen.show_pedal_state(index)
+            self.screen.show_chain_load(self.engine.load(), None)
+        self.status("%s %s" % (p.title, "on" if p.on else "off"), good=p.on)
+
+    def move_selected(self, step):
+        if self.sel >= len(self.engine.pedals):
+            return
+        self.sel = self.engine.move(self.sel, self.sel + step)
+        self._redraw()
+
+    def remove_selected(self):
+        if self.sel >= len(self.engine.pedals):
+            return
+        p = self.engine.remove(self.sel)
+        self.sel = min(self.sel, len(self.engine.pedals))
+        self._redraw()
+        self.status("%s taken off the board" % p.title)
+
+    def change_selected(self):
+        """Open the picker to swap the selected pedal for another."""
+        if self.sel < len(self.engine.pedals):
+            self._replacing = True
+            self._redraw()
 
     def set_show_all(self, on):
-        """Every plug-in, or the guitar set. The effect playing stays, and
-        stays in the list even when the guitar set doesn't hold it."""
         self.show_all = on or not self.guitar
-        if self.show_all:
-            names = self.all_effects
-        else:
-            names = list(self.guitar)
-            if self.effect_name and self.effect_name not in names:
-                names.insert(0, self.effect_name)
-        self.effects = names
+        self._redraw()
+
+    def turn(self, key, value):
+        """A knob on the selected pedal."""
+        if self.sel < len(self.engine.pedals):
+            self.engine.pedals[self.sel].set(key, value)
+            if self.screen is not None:
+                self.screen.show_pedal_state(self.sel)
+
+    def set_patch(self, index):
+        if self.sel < len(self.engine.pedals):
+            p = self.engine.pedals[self.sel]
+            p.set_patch(index)
+            if self.screen is not None:
+                self.screen.show_knobs(p)
+                self.screen.show_pedal_state(self.sel)
+
+    # -- boards ------------------------------------------------------------------
+
+    def boards(self):
+        """The starter boards, then the saved ones: what the menu lists."""
+        self._boards = presets.starters() + presets.saved()
         if self.screen is not None:
-            self.screen.show_effect_list(names, self.effects.index(self.effect_name)
-                                         if self.effect_name in names else 0,
-                                         self.show_all)
+            self.screen.show_boards([b["name"] for b in self._boards])
+        return self._boards
+
+    def load_board(self, index):
+        if not (0 <= index < len(self._boards)):
+            return
+        board = self._boards[index]
+        pedals, missing = presets.pedals(board)
+        for p in pedals:
+            try:
+                p.load = effects.measure(p.name)
+            except (OSError, ValueError, MemoryError, RuntimeError):
+                p.load = None
+        if not self.desktop:
+            total = 0.0
+            for p in pedals:
+                if p.on and p.load is not None:
+                    total += p.load
+                    if total > KEEPS_UP:
+                        p.on = False
+        self.engine.set_board(pedals)
+        self.board_name = board["name"]
+        self.sel = 0
+        self._replacing = False
+        self._behind = None
+        self._watch_t = None
+        self._redraw()
+        note = "Board: %s" % board["name"]
+        if missing:
+            note += " (this build has no %s)" % ", ".join(missing)
+        off = [p.title for p in pedals if not p.on]
+        if off and not self.desktop:
+            note += "; left off to keep up: %s" % ", ".join(off)
+        self.status(note, good=not missing)
+
+    def save_board(self, name):
+        try:
+            presets.save(name, self.engine.pedals)
+        except OSError as e:
+            self.status("Can't save the board: %s" % e)
+            return
+        self.board_name = name
+        self.boards()
+        self.status("Saved the board as %s" % name, good=True)
 
     def toggle_play(self):
         if self.engine.playing:
@@ -274,10 +422,6 @@ class App:
             self._play_t = ticks_ms()
         if self.screen is not None:
             self.screen.show_loop(on)
-
-    def turn(self, key, value):
-        if self.engine.effect is not None:
-            self.engine.effect.set(key, value)
 
     def set_master(self, level):
         self.engine.set_master(level)
@@ -346,9 +490,9 @@ class App:
             self.screen.show_level(steps, clip)
 
     def _watch(self):
-        """Measure the effect against the clock. On opening, a plug-in that
-        can't keep up gives way to the next; after that the choice is the
-        player's, and the screen says what it costs."""
+        """Measure the chain against the clock while it plays, and say when
+        it falls behind: the measurement at adding time is a guess, and this
+        is what the board actually does."""
         now = ticks_ms()
         if self._watch_t is None:
             self._watch_t = now
@@ -359,18 +503,13 @@ class App:
             return
         speed = (audiopump.now() - self._watch_frames) * 1000 / (ms * SAMPLE_RATE)
         self._watch_t = None
-        if speed >= KEEPS_UP:
-            self._opening = False
-            return
-        if self._opening:
-            at = self.effects.index(self.effect_name)
-            if at + 1 < len(self.effects):
-                print("%s runs at %d%% here, trying the next" % (self.effect_name, speed * 100))
-                self.pick_effect(at + 1)
-                return
-            self._opening = False
-        self.status("%s runs at %d%% of real time here: pick another"
-                    % (self.effect_name, speed * 100))
+        behind = speed if speed < KEEPS_UP else None
+        if behind != self._behind and self.screen is not None:
+            self.screen.show_chain_load(self.engine.load(), behind)
+        if behind is not None and self._behind is None:
+            self.status("The board runs at %d%% of real time: switch a pedal off"
+                        % (speed * 100))
+        self._behind = behind
 
     def _latency(self):
         """Sample the latency four times a second and show the last second's
@@ -412,8 +551,13 @@ class App:
     def begin(self):
         self.screen = ui.Screen(self, self.scope)
         self.screen.out_label.set_text(self.output.describe())
-        self.pick_effect(0)
-        self.screen.show_effect_list(self.effects, 0, self.show_all)
+        names = [n for _, n in self.guitar] or self.all_effects
+        first = FIRST_PEDAL if FIRST_PEDAL in names else (names[0] if names else None)
+        self.boards()
+        if first is not None:
+            self.add_pedal(first)
+        else:
+            self._redraw()
         if self.clips:
             self.screen.clip_dd.set_selected(0)
             self.pick_clip(0)
