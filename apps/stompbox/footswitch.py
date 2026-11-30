@@ -28,7 +28,13 @@ import sys
 try:
     from time import ticks_diff, ticks_ms
 except ImportError:  # CPython
-    from multimer import ticks_diff, ticks_ms
+    from time import monotonic
+
+    def ticks_ms():
+        return int(monotonic() * 1000)
+
+    def ticks_diff(a, b):
+        return a - b
 
 SLOTS = 4
 #: A controller value that drops back within this long is a release.
