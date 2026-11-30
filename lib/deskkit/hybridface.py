@@ -104,7 +104,16 @@ class HybridWatch:
         window.remove_style_all()
         window.remove_flag(lv.obj.FLAG.SCROLLABLE)
         window.remove_flag(lv.obj.FLAG.CLICKABLE)
-        window.set_size(pw, ph)
+        # The window grows to hold its two lines, stacked: a column of the
+        # time over the date, centred, never two labels placed on top of
+        # each other. It is never smaller than the size drawn for 240 across.
+        window.set_size(lv.SIZE_CONTENT, lv.SIZE_CONTENT)
+        window.set_style_min_width(pw, 0)
+        window.set_style_min_height(ph, 0)
+        window.set_style_pad_all(3, 0)
+        window.set_style_pad_row(1, 0)
+        window.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        window.set_flex_align(lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         window.align(lv.ALIGN.BOTTOM_MID, 0, -int(dial * 0.18))
         window.set_style_radius(max(4, int(ph * 0.18)), 0)
         window.set_style_bg_color(lv.color_hex(WINDOW), 0)
@@ -112,20 +121,7 @@ class HybridWatch:
         window.set_style_border_color(lv.color_hex(DIAL_EDGE), 0)
         window.set_style_border_width(1, 0)
         self.digital_time = _label(window, "00:00:00", 0xF8FAFC, 13)
-        self.digital_time.align(lv.ALIGN.TOP_MID, 0, 4)
-        self.digital_date = _label(window, "", DIM_INK, 10)
-        self.digital_date.align(lv.ALIGN.BOTTOM_MID, 0, -4)
-        # On a small face the window is too short for both lines or too narrow for the date: grow it to hold them.
-        self.digital_date.set_text("Wed  Sep 30")
-        window.update_layout()
-        need_w = max(self.digital_time.get_width(), self.digital_date.get_width()) + 12
-        need_h = self.digital_time.get_height() + self.digital_date.get_height() + 12
-        if need_w > pw or need_h > ph:
-            pw, ph = max(pw, need_w), max(ph, need_h)
-            window.set_size(pw, ph)
-            window.align(lv.ALIGN.BOTTOM_MID, 0, -int(dial * 0.18))
-            window.set_style_radius(max(4, int(ph * 0.18)), 0)
-        self.digital_date.set_text("")
+        self.digital_date = _label(window, "Wed  Sep 30", DIM_INK, 10)
 
         # 60 ticks over 354 degrees: 6 apart, and no 61st on top of 12.
         ticks = lv.scale(face)
