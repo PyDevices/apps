@@ -171,14 +171,16 @@ def _mem():
 
 
 def _disk():
-    try:
-        st = os.statvfs("/")
-    except (AttributeError, OSError):
-        return None
-    block, total, free = st[1] or st[0], st[2], st[3]
-    if not total:
-        return None
-    return "%s free of %s" % (size(free * block), size(total * block))
+    # The board's own filesystem: the root, or /flash where the root is only a place to mount others (STM32).
+    for path in ("/", "/flash"):
+        try:
+            st = os.statvfs(path)
+        except (AttributeError, OSError):
+            continue
+        block, total, free = st[1] or st[0], st[2], st[3]
+        if total:
+            return "%s free of %s" % (size(free * block), size(total * block))
+    return None
 
 
 def memory_rows():
