@@ -8,8 +8,8 @@ FakeMusic, a source of band levels that moves like a band playing. The bars
 rise and fall with the kick, snare and hats, and the meter prints its frame
 rate every five seconds.
 
-Needs: a board_config with a display_drv, which a PyDevices board package
-or omnipython-desktop provides, and pygraphics. The same meter takes real
+Needs: a board_config with a display_drv, which an OmniPython board
+package or omnipython-desktop provides, and pygraphics. The same meter takes real
 sound on a board whose firmware has audiodsp's audio pump and audiometer.
 
 Run it:

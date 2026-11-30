@@ -16,8 +16,8 @@ On a computer it uses the sound input and output chosen in the picker, and moves
 to another when you choose one while it runs.
 
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
-which a PyDevices board package or omnipython-desktop provides, and a network:
-a board on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
+which an OmniPython board package or omnipython-desktop provides, and a
+network: a board on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
 On a computer, hold any key or a mouse button in the window. Without a
 microphone, speaker, network port or mDNS, the screen says which one is
 missing and the app stays open.

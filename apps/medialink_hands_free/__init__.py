@@ -23,7 +23,7 @@ On a computer it uses the sound input and output chosen in the picker, and moves
 to another when you choose one while it runs.
 
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out()
-reach, which a PyDevices board package or omnipython-desktop provides, and a
+reach, which an OmniPython board package or omnipython-desktop provides, and a
 network: a board already on Wi-Fi with mdns in its firmware, or
 python-zeroconf on CPython. Headphones on a computer keep its speaker out of
 its microphone. A piece that is missing is named on the screen, and the rest
