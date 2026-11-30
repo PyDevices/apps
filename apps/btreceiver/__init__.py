@@ -184,6 +184,11 @@ def _microphone(rate):
     return mic
 
 
+def _streaming(sink):
+    """Whether audio flows from the sender, whatever its player reports."""
+    return sink.connected and bool(getattr(sink, "streaming", False))
+
+
 def _levels(out, demo_mode):
     """A source of BANDS levels, 0 to 1, for what *out* plays, or None."""
     try:
@@ -561,6 +566,12 @@ def main(scope):
             scr.show_track(title, _said(sink.artist), _said(sink.album), sink.track_number, sink.track_count,
                            _said(sink.genre))
             scr.show_status(sink.status)
+        elif _streaming(sink):
+            # Audio with no title, as a computer sends it: the playing view,
+            # named for the sender, so the spectrum shows what plays.
+            scr.show_track(sink.peer_name or "Unknown", "", "", None, None, "")
+            scr.show_status("playing")
+            scr.show_position(None, 0)
         else:
             scr.show_status(None)
             scr.show_idle(sink.peer_name)
@@ -614,7 +625,7 @@ def main(scope):
         changed = sink.changes()
         if changed:
             route()
-        if changed & (bits.CONNECTION | bits.TRACK | bits.PLAYING):
+        if changed & (bits.CONNECTION | bits.TRACK | bits.PLAYING | bits.STREAM):
             show_all()
         elif changed & (bits.PEER | bits.STREAM | bits.FORMAT):
             show_link()
@@ -633,7 +644,7 @@ def main(scope):
         scr.set_bars(src is not None)
         if scr.call_state is not None:
             return  # under the card
-        if src is None or not sink.playing:
+        if src is None or not (sink.playing or _streaming(sink)):
             scr.show_levels(_SILENT)
             return
         scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))

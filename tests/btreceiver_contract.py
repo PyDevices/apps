@@ -330,6 +330,22 @@ check("a podcast's length shows", text(scr.t_len) == "45:12", text(scr.t_len))
 check("a length over an hour reads h:mm:ss", screenmod.clock(3725000) == "1:02:05", screenmod.clock(3725000))
 scope.close()
 
+# ---- Audio with no title -------------------------------------------------------
+
+scope, sink, scr = opened("untitled", calls=False)
+check("a stream with no title gets the playing view, named for the sender",
+      text(scr.title) == "Desktop PC" and text(scr.eyebrow) == "NOW PLAYING", text(scr.title) + " / " + text(scr.eyebrow))
+check("a stream with no title shows the spectrum under a smaller cover",
+      scr.bars_on and shown(scr.bars.obj) and scr.cover_box.get_width() < scr.lay.cover[2],
+      "%s %s %d" % (scr.bars_on, shown(scr.bars.obj), scr.cover_box.get_width()))
+sink.streaming = False
+sink._bits |= demo.STREAM
+scope.run()
+check("when the stream stops, the idle view and the whole cover come back",
+      text(scr.eyebrow) == "CONNECTED" and not shown(scr.bars.obj) and scr.cover_box.get_width() == scr.lay.cover[2],
+      text(scr.eyebrow) + " %d" % scr.cover_box.get_width())
+scope.close()
+
 # ---- A call ------------------------------------------------------------------
 
 scope, sink, scr = opened("incoming")
