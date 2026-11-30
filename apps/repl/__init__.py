@@ -33,7 +33,7 @@ from board_config import display_drv
 from palettes.ansi import AnsiPalette
 from vtterm import Terminal
 from vtterm.console import Console
-from vtterm.keyboards import start_all
+from vtterm.keyboards import DisplayKeyboard, start_all
 from vtterm.keys import key_bytes, scroll_key
 
 #: How often keys are read and output drawn, in ms.
@@ -42,6 +42,8 @@ TICK_MS = 20
 STATUS_H = 20
 #: events.KEYDOWN
 KEYDOWN = 0x300
+#: How long after the REPL takes over the USB and BLE keyboards are started, in ms.
+KEYBOARDS_MS = 100
 #: How often the app asks for the dupterm slot while WebREPL holds it, in ms.
 WAIT_MS = 1000
 #: The speed a board's serial REPL runs at, in a browser page.
@@ -159,6 +161,14 @@ def _keys(sources, terminal):
     return out
 
 
+def _display_keys():
+    """The display's own keyboard as a list of sources: empty when it has none."""
+    try:
+        return [DisplayKeyboard()]
+    except (ImportError, AttributeError):
+        return []
+
+
 def _close_all(sources):
     for src in sources:
         try:
@@ -185,10 +195,22 @@ class _Own:
         self.say("   ".join(parts))
 
     def start(self, endpoints):
-        self.console = Console(Terminal(self.area(), palette=AnsiPalette(length=256, color_depth=16)))
+        terminal = Terminal(self.area(), palette=AnsiPalette(length=256, color_depth=16))
+        # The first open after a boot takes a few seconds before the REPL
+        # prints its prompt: say so, and keep the keys typed meanwhile (the
+        # display's first, which is quick; the USB and BLE keyboards
+        # take longer to start, so they come after the REPL has begun).
+        terminal.feed(b"Starting the REPL...\r\n")
+        self.console = Console(terminal)
+        self.sources = _display_keys()
+        self.take()
+        self.scope.after(KEYBOARDS_MS, self.more_keys)
+
+    def more_keys(self, _t=None):
+        """Start every keyboard source, the display's among them."""
+        _close_all(self.sources)
         self.sources, self.missing = start_all()
         self.status()
-        self.take()
 
     def use(self, endpoints):
         pass

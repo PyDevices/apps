@@ -167,12 +167,14 @@ class ReplScrollbackTest(unittest.TestCase):
         sys.modules.pop("apps.repl", None)
         self.repl = importlib.import_module("apps.repl")
         self.repl.start_all = lambda: ([self.keyboard], [])
+        self.repl._display_keys = lambda: [self.keyboard]
         self.slots = slots
 
     def test_shift_page_up_pages_back_and_is_not_typed(self):
         scope = _Scope()
         self.repl.main(scope)
         scope.timers[0]()                      # start: the terminal and the dupterm slot
+        scope.timers[1]()                      # the other keyboards
         console = self.slots[0]
         console.write("".join("line %d\r\n" % i for i in range(100)).encode())
         screen = console.terminal.screen
@@ -187,6 +189,17 @@ class ReplScrollbackTest(unittest.TestCase):
         scope.ticks()
         self.assertEqual(bytes(console._rx), b"\x1b[5~", "a plain Page Up still goes to the program")
 
+
+    def test_the_first_open_says_it_is_starting_and_keeps_the_keys_typed_meanwhile(self):
+        scope = _Scope()
+        self.repl.main(scope)
+        scope.timers[0]()                      # start; the USB and BLE keyboards come later
+        console = self.slots[0]
+        screen = console.terminal.screen
+        self.assertIn("Starting the REPL", screen.text(0), "the screen says so before the prompt is there")
+        self.keyboard.pending = [_Event(ord("a"), 0)]
+        scope.ticks()                          # before the REPL has printed anything
+        self.assertTrue(bytes(console._rx).endswith(b"a"), "a key typed before the prompt is kept for the REPL")
 
     def test_a_chosen_serial_port_is_a_terminal_to_its_board(self):
         """In a browser page, choosing a serial port moves the REPL to the
