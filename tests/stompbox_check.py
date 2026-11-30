@@ -52,6 +52,7 @@ PLANTS = (
     "nolearn",   # learning keeps the first switch for every pedal
     "nodefault", # no switch works until one is learned
     "nomic",     # a browser's microphone is never moved into the graph
+    "lags",      # a stall's backlog is kept, so the delay grows behind the guitar
 )
 
 plant = None
@@ -133,6 +134,14 @@ elif plant == "nolearn":
     footswitch.Switches._learn = learn
 elif plant == "nomic":
     inputs.BrowserInput.service = lambda self: 0
+elif plant == "lags":
+    _browser_init = inputs.BrowserInput.__init__
+
+    def _keeps_all(self, *args, **kwargs):
+        _browser_init(self, *args, **kwargs)
+        self.limit = 1 << 30
+
+    inputs.BrowserInput.__init__ = _keeps_all
 elif plant == "nodefault":
     footswitch.DEFAULT = [None] * footswitch.SLOTS
 
@@ -584,9 +593,24 @@ def browser():
     check(near(level, -12, 1.0) and not clipped,
           "the microphone is heard at its own level (%.1f dB)" % db(level))
     check(inp.drift.underruns == 0, "the resampler never runs dry (%d underruns)" % inp.drift.underruns)
+    # The page stalls for 640 ms: the output loses that time, and the
+    # microphone's blocks arrive all at once when it wakes.
+    for _ in range(30):
+        mic.deliver()
+    eng.service()
+    for i in range(48000 // BLOCK_FRAMES):
+        audiopump.pull(out.sample, 1, status)
+        pulled += BLOCK_FRAMES
+        if pulled >= 1024:
+            pulled -= 1024
+            mic.deliver()
+        eng.service()
+    held = (inp._room - inp.ring.space()) // 4
+    check(inp.dropped > 0 and held < inp.target * 3 // 2,
+          "after a stall the ring is back near its target (%d frames for %d)" % (held, inp.target))
     eng.close()
     check(mic.closed, "closing lets the microphone go")
-    print("ok  a browser's microphone: silent until allowed, then heard, no underruns")
+    print("ok  a browser's microphone: silent until allowed, then heard, no underruns, a stall's backlog let go")
 
 
 main()

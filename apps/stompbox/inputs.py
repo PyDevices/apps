@@ -328,12 +328,18 @@ class BrowserInput:
 
     # The browser delivers 1024 frames (21 ms) a block, and a busy computer
     # holds the page up for hundreds of ms at a time, so the ring is 1.4 s
-    # deep and keeps 256 ms. A stall that leaves more than three times that
-    # waiting drops what arrives until it's back under, so the board's delay
-    # doesn't grow behind the guitar.
+    # deep and keeps 256 ms. The output loses the time a stall takes but the
+    # microphone's blocks keep coming, so a stall that leaves more than twice
+    # the target waiting drops what arrives until the ring is back at the
+    # target: the skip lands in the gap the stall already made, and the
+    # board's delay doesn't grow behind the guitar.
     RING_BLOCK = 128
     RING_BLOCKS = 512
     TARGET = 12288
+    # A stall as Live starts can leave the ring hundreds of ms over target,
+    # and at the resampler's usual 1000 ppm that takes minutes to play down.
+    # 5000 ppm takes it back in under a minute, 9 cents sharp meanwhile.
+    MAX_PPM = 5000
 
     def __init__(self, target=None):
         import audiopump
@@ -351,12 +357,16 @@ class BrowserInput:
                                    frames=self.RING_BLOCK,
                                    capacity=self.RING_BLOCKS)
         self.target = target or self.TARGET
-        self.drift = audiopump.DriftResampler(self.ring, target=self.target)
-        #: Bytes the ring holds when empty, and how many it may hold before
-        #: what arrives is dropped. The resampler's own fill is smoothed and
-        #: stands still while it waits, so the ring is what's counted.
+        self.drift = audiopump.DriftResampler(self.ring, target=self.target,
+                                              max_ppm=self.MAX_PPM)
+        #: Bytes the ring holds when empty, how many it may hold before what
+        #: arrives is dropped, and how few it holds again when it's taken
+        #: back. The resampler's own fill is smoothed and stands still while
+        #: it waits, so the ring is what's counted.
         self._room = self.ring.space()
-        self.limit = 3 * self.target * CHANNELS * 2
+        self.limit = 2 * self.target * CHANNELS * 2
+        self.resume = self.target * CHANNELS * 2
+        self._dropping = False
         self._buf = bytearray(4096)
         self.received = 0
         #: Bytes left out because too much was already waiting.
@@ -379,10 +389,15 @@ class BrowserInput:
             n = self._mic.readinto(memoryview(buf)[:room])
             if not n:
                 break
-            if self._room - self.ring.space() < self.limit:
-                self.ring.write(memoryview(buf)[:n])
-            else:
+            held = self._room - self.ring.space()
+            if self._dropping:
+                self._dropping = held > self.resume
+            elif held >= self.limit:
+                self._dropping = True
+            if self._dropping:
                 self.dropped += n
+            else:
+                self.ring.write(memoryview(buf)[:n])
             moved += n
         self.received += moved
         return moved
