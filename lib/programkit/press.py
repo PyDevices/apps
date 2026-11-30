@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: MIT
 """A press of any key, touch or button the board has."""
 
-import time
+try:
+    from time import ticks_diff, ticks_ms
+except ImportError:  # CPython and CircuitPython have no ticks in time
+    from multimer import ticks_diff, ticks_ms
 
 
 class Press:
@@ -50,7 +53,7 @@ class Press:
         """True once for each new press."""
         if self.down():
             if self._down_at is None:
-                self._down_at = time.ticks_ms()
+                self._down_at = ticks_ms()
                 return True
             return False
         self._down_at = None
@@ -60,4 +63,4 @@ class Press:
         """How long the current press has lasted, in ms, or None between presses."""
         if self._down_at is None:
             return None
-        return time.ticks_diff(time.ticks_ms(), self._down_at)
+        return ticks_diff(ticks_ms(), self._down_at)
