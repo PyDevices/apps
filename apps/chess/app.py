@@ -115,6 +115,7 @@ class App:
         self.friend = None  # the other player's name in a game over the network
         self.my_colour = WHITE
         self._invite = None
+        self._asking = None  # who asked for the game on screen now
         self._overlay = None
         self._trash = []
         self._searching = False
@@ -122,6 +123,8 @@ class App:
         self._found = []
         self.status = ui.status(scope)
         scope.root.remove_flag(lv.obj.FLAG.SCROLLABLE)  # the glow may hang over the edge
+        scope.root.set_style_bg_color(ui.BG, 0)
+        scope.root.set_style_bg_opa(lv.OPA.COVER, 0)
 
         self._layout()
         self.pictures = art.Pictures(art.THEMES[self.theme_index], self.sq)
@@ -152,10 +155,19 @@ class App:
             b = self.sq * 8
             self.bx = rx + pad
             self.by = ry + (rh - b) // 2
-            self.panel = (self.bx + b + pad, ry + pad, rx + rw - (self.bx + b + pad) - pad, rh - 2 * pad)
+            # Without a status bar the status line sits at the top right: start below it.
+            top = pad if getattr(scope, "status", None) is not None else pad + ui.small.line_height + 4
+            self.panel = (self.bx + b + pad, ry + top, rx + rw - (self.bx + b + pad) - pad, rh - top - pad)
             self.wide = True
+            self.info_lines = 2
         else:
-            board = min(rw - 2 * pad, rh - 160)
+            # Under the board: the turn, two lines of moves and two rows of buttons.
+            small = rw < 300 or rh < 480
+            self.button_h = (30 if rh < 300 else 34) if small else 44
+            # The smallest screens get one line of moves, to leave the board room.
+            self.info_lines = 1 if rh < 300 else 2
+            text = (ui.tiny if small else ui.big).line_height + self.info_lines * (ui.tiny if small else ui.small).line_height
+            board = min(rw - 2 * pad, rh - text - 2 * self.button_h - 4 * pad - 8)
             self.sq = max(16, board // 8)
             b = self.sq * 8
             self.bx = rx + (rw - b) // 2
@@ -225,16 +237,19 @@ class App:
 
     def _build_panel(self):
         px, py, pw, ph = self.panel
-        small = pw < 160 or ph < 200
+        small = (pw < 160 or ph < 200) if self.wide else self.button_h < 40
+        self.small_text = small
         font = ui.small if small else ui.font
         self.turn_label = ui.label(self.scope.root, "", ui.tiny if small else ui.big, ui.WHITE)
-        self.turn_label.set_height((ui.tiny if small else ui.big).line_height * 2)
+        self.turn_label.set_height((ui.tiny if small else ui.big).line_height * (2 if self.wide else 1))
         self.turn_label.set_pos(px, py)
         self.turn_label.set_width(pw)
         self.turn_label.set_long_mode(lv.label.LONG_MODE.WRAP)
         self.info_label = ui.label(self.scope.root, "", ui.tiny if small else ui.small, ui.MUTED)
         self.info_label.set_width(pw)
-        self.info_label.set_long_mode(lv.label.LONG_MODE.WRAP)
+        self.info_label.set_long_mode(lv.label.LONG_MODE.WRAP if self.info_lines > 1 else lv.label.LONG_MODE.DOTS)
+        if self.info_lines == 1:
+            self.info_label.set_height((ui.tiny if small else ui.small).line_height)
         names = (("New", self.new_game), ("Undo", self.undo), ("Flip", self.flip),
                  ("Theme", self.next_theme), ("Level", self.next_level), ("Friend", self.friend_button))
         self.buttons = {}
@@ -258,7 +273,7 @@ class App:
             self.info_label.set_pos(px, py + turn_font.line_height + 4)
             cols = 3
             bw = (pw - gap * (cols - 1)) // cols
-            bh = 40
+            bh = self.button_h
             top = py + ph - 2 * bh - gap
             for i, (text, cb) in enumerate(names):
                 b, lbl = ui.button(self.scope.root, text, cb, bw, bh, font, ui.PANEL)
@@ -388,7 +403,7 @@ class App:
             if g.turn == self.my_colour:
                 turn = "Your move" + (" (check)" if g.in_check() else "")
             else:
-                turn = "%s's move" % self.friend
+                turn = "Their move"
         else:
             turn = "%s to move" % colour + (": check" if g.in_check() else "")
         self.turn_label.set_text(turn)
@@ -411,8 +426,10 @@ class App:
             if self.match is not None and not self.match.alive:
                 who += " (not heard from)"
         else:
-            who = "vs %s, %s" % (_game.LEVELS[self.level][0], art.THEMES[self.theme_index].name)
-        self.info_label.set_text(line + ("\n" if line else "") + who)
+            who = "vs %s" % _game.LEVELS[self.level][0]
+            if not self.small_text:
+                who += ", " + art.THEMES[self.theme_index].name
+        self.info_label.set_text(line + (("\n" if self.info_lines > 1 else "   ") if line else "") + who)
         self._label_buttons()
 
     def _label_buttons(self):
@@ -507,6 +524,7 @@ class App:
             self._overlay.add_flag(lv.obj.FLAG.HIDDEN)
             self._trash.append(self._overlay)
             self._overlay = None
+        self._asking = None
 
     # --- the buttons -----------------------------------------------------------
 
@@ -602,7 +620,7 @@ class App:
             frm, to, score, depth_done = found
             print("chess: %s %s depth %d, %d nodes, %d ms" % (
                 _game.LEVELS[level][0], engine.square_name(frm) + engine.square_name(to), depth_done, pos.nodes, took))
-            self.status.set_text("%s: depth %d, %.1f s" % (_game.LEVELS[level][0], depth_done, took / 1000))
+            self.status.set_text("depth %d, %.1f s" % (depth_done, took / 1000))
             self.move(frm, to, QUEEN)
 
         self._show_text()
@@ -736,6 +754,7 @@ class App:
     def _asked(self, name):
         # Another player asks for a game: they play White.
         self._close_overlay()
+        self._asking = name
         box = ui.box(self.scope.root, self.bx + 12, self.by + self.sq * 2, self.sq * 8 - 24, self.sq * 4)
         box.set_style_bg_opa(lv.OPA._90, 0)
         msg = ui.label(box, "%s asks for a game. You'd play Black." % name, ui.small, ui.WHITE)
@@ -762,7 +781,9 @@ class App:
         match = self.match
         for kind, args in match.poll():
             if kind == "invite" and args:
-                if self.mode == FRIEND and match.alive and self.friend != args[0]:
+                # An invite sent again (its answer was lost) must not
+                # interrupt the game it started, nor ask twice.
+                if (self.mode == FRIEND and match.alive) or self._asking == args[0]:
                     continue
                 self._asked(args[0])
             elif kind == "accept" and self._invite is not None:

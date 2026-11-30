@@ -5,7 +5,7 @@
 
 Each Chess app on the network advertises itself as ``chess-<name>`` through
 medialink's `Network` finder (SSDP, and mDNS where the device has it), on
-a UDP port of its own. `Match.find` lists the others; `Match.invite` says
+a UDP port of its own (`PORT` on a board). `Match.find` lists the others; `Match.invite` says
 hello to one and asks for a game. From then on the two talk over a
 medialink `Link`, peer to peer: each message is acknowledged, and sent again
 until it is.
@@ -34,6 +34,11 @@ PREFIX = "chess-"
 #: How often an unacknowledged message is sent again, in ms.
 RETRY_MS = 1000
 
+#: The UDP port a board listens on. A computer takes any free port, so two
+#: games can run on one machine; a board's sockets can't say which port they
+#: were given, so a board takes this one.
+PORT = 47811
+
 
 def line(kind, *args):
     """The text of a message: ``line("move", 3, "e7e5")``."""
@@ -58,7 +63,8 @@ class Match:
     """This device's side of two-player games on the local network.
 
     *name* is how it shows on the others' lists. *finder* is what finds
-    them, medialink's `Network` unless another is given. Raises OSError (or
+    them: medialink's `Network` unless another is given (its `MDNS` on a
+    medialink too old to have `Network`). Raises OSError (or
     ImportError) when the device has no network or no way to find peers.
     """
 
@@ -67,15 +73,25 @@ class Match:
 
         self._medialink = medialink
         self.name = name
-        self.link = medialink.Link(medialink.UDPTransport(0), retries=1, dead_ms=8000)
+        transport = medialink.UDPTransport(0).open()
+        if not transport.port:
+            transport.close()
+            transport = medialink.UDPTransport(PORT)
+        self.link = medialink.Link(transport, retries=1, dead_ms=8000)
         try:
-            self.finder = finder if finder is not None else medialink.Network()
+            if finder is None:
+                # medialink before 0.8.2 has mDNS alone.
+                finder = medialink.Network() if hasattr(medialink, "Network") else medialink.MDNS()
+            self.finder = finder
             self.finder.advertise(PREFIX + name, self.link.transport.port)
         except Exception:
             self.link.close()
             raise
         self._out = []
         self._tried = None
+        # A send waits for its answer, and the screen's timers can run
+        # meanwhile; one of them polling must not send the same line again.
+        self._sending = False
 
     @property
     def alive(self):
@@ -85,19 +101,26 @@ class Match:
     def find(self, timeout=2):
         """``[(name, address), ...]``: the other Chess apps on the network.
         Blocks for *timeout* seconds: call it off the screen's thread."""
-        found = []
+        found = {}
         for peer, address in self.finder.find(None, timeout=timeout):
-            if peer.startswith(PREFIX) and peer != PREFIX + self.name:
-                item = (peer[len(PREFIX):], address)
-                if item not in found:
-                    found.append(item)
-        return found
+            if not peer.startswith(PREFIX) or peer == PREFIX + self.name:
+                continue
+            name = peer[len(PREFIX):]
+            # A computer may answer with its loopback address as well, which
+            # only reaches it from itself: keep the one the others can reach.
+            if name not in found or found[name][0].startswith("127."):
+                found[name] = address
+        return sorted(found.items())
 
     def invite(self, address):
         """Say hello to the app at *address* and ask it for a game.
         Raises `medialink.PeerUnreachable` when it doesn't answer."""
         self._out = []
-        self.link.connect(address, retries=2)
+        self._sending = True
+        try:
+            self.link.connect(address, retries=2)
+        finally:
+            self._sending = False
         self.send("invite", self.name)
 
     def send(self, kind, *args):
@@ -107,14 +130,20 @@ class Match:
 
     def flush(self):
         """Send the waiting messages, oldest first, until one isn't answered."""
+        if self._sending:
+            return False
         unreachable = self._medialink.PeerUnreachable
-        while self._out and self.link.peer is not None:
-            try:
-                self.link.send_event(self._out[0], retries=0)
-            except unreachable:
-                self._tried = ticks_ms()
-                return False
-            self._out.pop(0)
+        self._sending = True
+        try:
+            while self._out and self.link.peer is not None:
+                try:
+                    self.link.send_event(self._out[0], retries=0)
+                except unreachable:
+                    self._tried = ticks_ms()
+                    return False
+                self._out.pop(0)
+        finally:
+            self._sending = False
         return True
 
     @property
@@ -126,6 +155,8 @@ class Match:
         """The messages that arrived, as ``(kind, args)``; retries what is
         waiting every `RETRY_MS`."""
         got = []
+        if self._sending:
+            return got
         for data in self.link.events():
             msg = parse(data)
             if msg is not None:

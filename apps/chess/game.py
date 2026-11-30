@@ -11,16 +11,28 @@ Nothing here draws or touches the network, so it runs anywhere Python does.
 """
 
 from . import engine
-from .engine import BISHOP, BLACK, KING, KNIGHT, PAWN, QUEEN, ROOK, WHITE, square_name, square_of
+from .engine import (
+    BISHOP,
+    KING,
+    KNIGHT,
+    PAWN,
+    QUEEN,
+    ROOK,
+    WHITE,
+    square_name,
+    square_of,
+)
 
 #: The engine's levels: a name, how many plies it looks ahead (0 is the
 #: moves' weights alone), how long it may think in ms, and how much noise
 #: (in points; a pawn is 20) it adds to each move's score. The first two
-#: overlook pieces left hanging, so a beginner can win.
+#: overlook pieces left hanging, so a beginner can win. On an ESP32-S3 the
+#: engine looks at a few hundred positions a second, so there the times,
+#: not the depths, set how far the top three see.
 LEVELS = (
     ("Beginner", 0, None, 50),
     ("Novice", 1, None, 24),
-    ("Casual", 2, None, 8),
+    ("Casual", 2, 3000, 8),
     ("Club", 3, 4000, 0),
     ("Strong", 8, 5000, 0),
 )

@@ -70,6 +70,7 @@ jobs:
       huey: ${{ steps.scope.outputs.huey }}
       midicontroller: ${{ steps.scope.outputs.midicontroller }}
       backline: ${{ steps.scope.outputs.backline }}
+      chess: ${{ steps.scope.outputs.chess }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,6 +100,7 @@ jobs:
             echo "huey=true" >> "$GITHUB_OUTPUT"
             echo "midicontroller=true" >> "$GITHUB_OUTPUT"
             echo "backline=true" >> "$GITHUB_OUTPUT"
+            echo "chess=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE...$GITHUB_SHA")
@@ -120,6 +122,7 @@ jobs:
           echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|tests/(test_huey|huey_contract|huey_fakes|huey_servers_check|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "midicontroller=$(has '^(apps/midicontroller/|lib/(touchkit|appkit|controlkit)/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "backline=$(has '^(apps/backline/|lib/(songmodel|chatclient)/|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -220,6 +223,38 @@ jobs:
           FMSYNTH_REQUIRE: "1"
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  # Chess: perft counts, the rules and levels, the screen headless, and two
+  # apps playing over UDP with medialink from omnipython's main branch.
+  chess:
+    needs: scope
+    if: needs.scope.outputs.chess == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython
+          path: omnipython
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install LVGL and svgio for CPython
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" resvg_py
+
+      - name: Chess's tests
+        working-directory: apps/chess
+        env:
+          CHESS_REQUIRE: "1"
+          PYTHONPATH: ${{ github.workspace }}/omnipython/lib
+          SDL_VIDEODRIVER: dummy
         run: python -m unittest discover -s tests -p 'test_*.py' -v
 
   # appkit's tests on CPython, against omnipython from its main branch (appdev,

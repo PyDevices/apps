@@ -44,7 +44,7 @@ def main(out, width, height):
         lv.screen_load(screen)
         scope = _headless.Scope(width, height)
         store = {"theme": index, "moves": MOVES, "side": engine.BLACK}
-        scope.store = lambda name=None: store
+        scope.store = lambda name=None, store=store: store
         a = chess_app.App(scope)
         a.tap(engine.square_of("e8"))  # Black's king, in check: its ways out show
         time.sleep(0.4)

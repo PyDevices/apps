@@ -139,6 +139,48 @@ class AppTests(unittest.TestCase):
         self.assertEqual(len(a.game.moves), 0)
         self.assertEqual(len(a.pieces), 32)
 
+    def test_an_invite_sent_again_doesnt_stop_the_game(self):
+        a = self.make()
+        match = _FakeMatch()
+        a.match = match
+        match.inbox = [("invite", ["pc"]), ("invite", ["pc"])]
+        a._network()
+        self.assertIsNotNone(a._overlay)
+        self.assertEqual(len(a._trash), 0, "asked once, not twice")
+        self.hl.tap(*self.hl.centre(a._overlay.get_child(1)))  # Play
+        self.assertEqual(a.mode, "friend")
+        self.assertIn(("accept", ("me",)), match.sent)
+        # The invite comes again, its answer having been lost: the game goes on.
+        match.inbox = [("invite", ["pc"]), ("move", ["0", "e2e4"])]
+        a._network()
+        self.assertIsNone(a._overlay)
+        self.assertEqual([m.uci for m in a.game.moves], ["e2e4"])
+        a.tap(85)  # e7
+        a.tap(65)  # e5
+        self.assertEqual(match.sent[-1], ("move", (1, "e7e5")))
+
+
+class _FakeMatch:
+    name = "me"
+    alive = True
+
+    def __init__(self):
+        self.inbox = []
+        self.sent = []
+
+    def poll(self):
+        got, self.inbox = self.inbox, []
+        return got
+
+    def send(self, kind, *args):
+        self.sent.append((kind, args))
+
+    def forget_peer(self):
+        pass
+
+    def close(self):
+        pass
+
 
 def _slide():
     from chess import app as chess_app
@@ -153,11 +195,13 @@ def _fade():
 
 
 class _Finder:
+    answers = ()
+
     def advertise(self, name, port):
         self.port = port
 
     def find(self, name=None, timeout=2):
-        return []
+        return list(self.answers)
 
     def deinit(self):
         pass
@@ -170,6 +214,24 @@ class NetTests(unittest.TestCase):
         self.assertEqual(net.line("move", 3, "e7e5"), "chess1 move 3 e7e5")
         self.assertEqual(net.parse(b"chess1 move 3 e7e5"), ("move", ["3", "e7e5"]))
         self.assertIsNone(net.parse(b"walkie hello"))
+
+    def test_find_keeps_the_address_others_reach(self):
+        try:
+            import medialink  # noqa: F401
+        except ImportError:
+            _skip_or_fail("no medialink here")
+        from chess import net
+
+        finder = _Finder()
+        finder.answers = [
+            ("chess-pc", ("127.0.0.1", 5000)),
+            ("chess-pc", ("192.168.1.9", 5000)),
+            ("chess-me", ("192.168.1.8", 5001)),
+            ("walkie-x", ("192.168.1.7", 47800)),
+        ]
+        m = net.Match("me", finder)
+        self.addCleanup(m.close)
+        self.assertEqual(m.find(), [("pc", ("192.168.1.9", 5000))])
 
     def test_two_players_over_udp(self):
         try:
