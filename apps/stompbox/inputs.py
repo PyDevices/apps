@@ -326,14 +326,14 @@ class BrowserInput:
     clocks = 2
     name_in = "the browser's microphone"
 
-    # The browser delivers 1024 frames (21 ms) a block, and the page's output
-    # takes up to 200 ms at once when the app's loop has been held up, so the
-    # ring is 680 ms deep and keeps 85 ms. A stall that leaves more than
-    # three times that waiting drops what arrives until it's back under, so
-    # the board's delay doesn't grow behind the guitar.
+    # The browser delivers 1024 frames (21 ms) a block, and a busy computer
+    # holds the page up for hundreds of ms at a time, so the ring is 1.4 s
+    # deep and keeps 256 ms. A stall that leaves more than three times that
+    # waiting drops what arrives until it's back under, so the board's delay
+    # doesn't grow behind the guitar.
     RING_BLOCK = 128
-    RING_BLOCKS = 256
-    TARGET = 4096
+    RING_BLOCKS = 512
+    TARGET = 12288
 
     def __init__(self, target=None):
         import audiopump
