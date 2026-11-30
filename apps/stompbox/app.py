@@ -561,6 +561,8 @@ class App:
             return
         speed = (audiopump.now() - self._watch_frames) * 1000 / (ms * SAMPLE_RATE)
         self._watch_t = None
+        if speed == 0:
+            return  # no sound yet: a browser waits for a tap to start it
         behind = speed if speed < KEEPS_UP else None
         if behind != self._behind and self.screen is not None:
             self.screen.show_chain_load(self.engine.load(), behind)

@@ -7,7 +7,9 @@ the engine an audiocore source at the engine's rate and channel count.
 
 ClipInput is a WAV clip. LiveInput is the board's microphone or line input, or
 a Windows capture device, read by the pump's own thread (audioif's `Input`), so
-a guitar goes through the effect with no Python in the path. In a browser,
+a guitar goes through the effect with no Python in the path. On a board,
+UsbInput is the USB sound card chosen under the picker's sound input, which
+the bus writes straight into a ring the pump plays. In a browser,
 BrowserInput is the page's microphone, which the app's loop moves into the
 graph.
 """
@@ -37,7 +39,7 @@ def live_available():
     """True where there is an input to open: the page's microphone, Windows'
     capture devices, or a board whose microphone shares its speaker's I2S
     clocks."""
-    if in_browser():
+    if in_browser() or _usb_mic() is not None:
         return True
     try:
         import _audioif
@@ -135,6 +137,9 @@ class BoardInput:
 def open_live(device=None, speaker=None, clock="auto", target=None):
     if in_browser():
         return BrowserInput(target=target)
+    usb = _usb_mic()
+    if usb is not None:
+        return UsbInput(*usb, target=target)
     import _audioif
 
     if hasattr(_audioif, "same_clock"):
@@ -233,6 +238,78 @@ class LiveInput:
         self._mic.deinit()
 
 
+def _usb_mic():
+    """``(device, label)`` of the USB microphone chosen under the picker's
+    sound input on a board, or None: nothing chosen there, something else
+    chosen, or no USB host."""
+    try:
+        import endpointkit
+        from usb.host import endpoints as usb_endpoints
+    except ImportError:
+        return None
+    for ep in endpointkit.selected("audio.in"):
+        if not ep.provider.name.startswith("usb-"):
+            return None
+        dev = usb_endpoints.device(ep)
+        if dev is not None:
+            return dev, ep.label
+    return None
+
+
+class UsbInput:
+    """A USB sound card's input on a board's USB host port.
+
+    The bus writes the samples straight into an `audiopump.Ring`, and an
+    `audiopump.DriftResampler` plays it at the output's pace, holding
+    `target` frames, so no Python sits in the path. A mono input plays into
+    both channels.
+    """
+
+    kind = "live"
+    clock = "device"
+    clocks = 2
+
+    RING_BLOCK = 128
+    RING_BLOCKS = 32
+    TARGET = 512
+
+    def __init__(self, dev, label="USB input", target=None):
+        import audiopump
+        from usb.host.audio import Microphone
+
+        self.name_in = label
+        self.sample_rate = SAMPLE_RATE
+        self.channel_count = CHANNELS
+        self.seconds = 0
+        self.file_rate = SAMPLE_RATE
+        self._mic = Microphone(dev, rate=SAMPLE_RATE, bits=16)
+        self.ring = audiopump.Ring(sample_rate=SAMPLE_RATE,
+                                   channel_count=self._mic.channels,
+                                   frames=self.RING_BLOCK,
+                                   capacity=self.RING_BLOCKS)
+        self.target = target or self.TARGET
+        self.drift = audiopump.DriftResampler(self.ring, target=self.target)
+        self._mic.start(self.ring)
+
+    def source(self):
+        return self.drift
+
+    def name(self):
+        return "live input"
+
+    def held_frames(self):
+        return self.drift.fill
+
+    def period_frames(self):
+        return 48  # one USB frame, 1 ms
+
+    def stats(self):
+        return self._mic.stats()
+
+    def close(self):
+        self._mic.stop()
+
+
 class BrowserInput:
     """The page's microphone, the one the browser lets the page record from.
 
@@ -249,12 +326,14 @@ class BrowserInput:
     clocks = 2
     name_in = "the browser's microphone"
 
-    # The browser delivers 1024 frames (21 ms) a block and the app's loop
-    # runs every few milliseconds to every few tens, so the ring holds four
-    # blocks' worth and keeps two.
+    # The browser delivers 1024 frames (21 ms) a block, and the page's output
+    # takes up to 200 ms at once when the app's loop has been held up, so the
+    # ring is 680 ms deep and keeps 85 ms. A stall that leaves more than
+    # three times that waiting drops what arrives until it's back under, so
+    # the board's delay doesn't grow behind the guitar.
     RING_BLOCK = 128
-    RING_BLOCKS = 64
-    TARGET = 2048
+    RING_BLOCKS = 256
+    TARGET = 4096
 
     def __init__(self, target=None):
         import audiopump
@@ -273,8 +352,15 @@ class BrowserInput:
                                    capacity=self.RING_BLOCKS)
         self.target = target or self.TARGET
         self.drift = audiopump.DriftResampler(self.ring, target=self.target)
+        #: Bytes the ring holds when empty, and how many it may hold before
+        #: what arrives is dropped. The resampler's own fill is smoothed and
+        #: stands still while it waits, so the ring is what's counted.
+        self._room = self.ring.space()
+        self.limit = 3 * self.target * CHANNELS * 2
         self._buf = bytearray(4096)
         self.received = 0
+        #: Bytes left out because too much was already waiting.
+        self.dropped = 0
 
     @property
     def listening(self):
@@ -293,7 +379,10 @@ class BrowserInput:
             n = self._mic.readinto(memoryview(buf)[:room])
             if not n:
                 break
-            self.ring.write(memoryview(buf)[:n])
+            if self._room - self.ring.space() < self.limit:
+                self.ring.write(memoryview(buf)[:n])
+            else:
+                self.dropped += n
             moved += n
         self.received += moved
         return moved

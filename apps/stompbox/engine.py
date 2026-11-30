@@ -215,9 +215,9 @@ class Engine:
     def service(self):
         """Call from the app's loop: keeps the output fed where Python feeds
         it, the meter reading and the recorder writing."""
-        self.output.service()
         if self.input is not None and hasattr(self.input, "service"):
-            self.input.service()  # a browser's microphone arrives here
+            self.input.service()  # a browser's microphone, before it's played
+        self.output.service()
         if self.playing and not self._in.voice[0].playing:
             self.playing = False
         self._hear()
