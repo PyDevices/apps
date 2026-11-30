@@ -133,7 +133,10 @@ class App:
         # starts near the top of its range (the Windows port does).
         self._lat_t = None
         self._lat_print = None
-        self._watching = audiopump is not None and not self.desktop
+        # A browser holds the page up whenever the computer is busy, so the
+        # pump falls behind there for reasons the pedals have no part in: the
+        # load each pedal measured is the figure that holds.
+        self._watching = audiopump is not None and not self.desktop and not self.browser
         self._behind = None
         self._watch_t = None
         self._watch_quiet = False
