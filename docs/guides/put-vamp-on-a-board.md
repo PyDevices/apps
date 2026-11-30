@@ -7,7 +7,7 @@ Ostinato's window and a browser page edit the song it plays, live, over
 keyboard on the board plays the selected track.
 
 You need the [apps repo installed](../get-started/install.md), a General MIDI
-SoundFont, [mpftp](https://github.com/PyDevices/mcuctl) installed, and a clone
+SoundFont, [mcuctl](https://github.com/PyDevices/mcuctl) installed, and a clone
 of [omnipython](https://github.com/PyDevices/omnipython) beside the apps repo, where
 `tools/vamp_files.py` finds hmilink (`--hmilink DIR` names it otherwise).
 

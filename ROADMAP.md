@@ -21,7 +21,7 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 ## Eye Camera
 
 - Record a USB camera's microphone as the video's sound on a board with no microphone of its own.
-- Run on ESP32-S31 boards with a USB camera, once MicroPython runs there.
+- Run on ESP32-S31 boards with a USB camera.
 
 ## Ostinato
 
@@ -32,12 +32,6 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 ## Synth Station
 
 - [Synth Station's roadmap](apps/synthstation/ROADMAP.md).
-
-## Shell
-
-- A Shell app: a command line on the board's own screen, through vtterm, for
-  looking after a board (list, copy, remove and read files). Its first version
-  runs micropython-lib's upysh, all in Python.
 
 ## Stompbox
 

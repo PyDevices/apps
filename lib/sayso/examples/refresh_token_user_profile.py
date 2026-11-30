@@ -7,8 +7,9 @@ Prints your user ID, display name and account type. Success is your details prin
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/refresh_token_user_profile.py
 
 Tested on: CPython 3.12.3 on Linux (WSL2).

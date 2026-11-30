@@ -9,9 +9,11 @@ with a button for each, and closes one app completely before it opens the
 next, so each app gets back the memory the last one used.
 
 Needs: appkit, omnipython's appdev, and LVGL with a board_config that has a
-display, which a PyDevices board package or omnipython-desktop provides.
+display, which an OmniPython board package or omnipython-desktop provides.
 
-Run it from this folder:
+Run it:
+
+    cd lib/appkit/examples/appkit_simpletest
     micropython main.py
 
 On a board, copy main.py and the apps folder to the board's root.

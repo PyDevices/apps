@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Log in to Spotify with PKCE through a local web page and print your profile.
+"""Log in to Spotify with PKCE through a local page and print your profile.
 
 ``SpotifyClient`` starts a small server on your redirect URI, opens the Spotify login page, catches the redirect itself, and then prints your user ID and display name. Success is your name printing. On first run it opens a browser to log in to Spotify and saves the tokens in ``tokens.json``, which later runs reuse.
 
 Needs: CPython and a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/authorization_code_pkce_local_server.py
 """
 

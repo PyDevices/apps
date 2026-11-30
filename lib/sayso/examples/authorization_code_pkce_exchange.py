@@ -7,8 +7,9 @@ This is the second step of logging in by hand with PKCE. It reads ``callback_url
 
 Needs: CPython, a ``sayso.local.json`` in the project root with your Spotify app's client ID, client secret and redirect URI, and the ``callback_url`` and ``code_verifier`` from ``authorization_code_pkce_url.py``, also in that file.
 
-Run it from the project root:
+Run it:
 
+    cd lib/sayso
     python examples/authorization_code_pkce_exchange.py
 """
 
