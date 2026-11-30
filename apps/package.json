@@ -41,6 +41,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/chess",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/clock",
       "main"
     ],
