@@ -31,6 +31,10 @@ from test_engine import _find, audio_libs  # noqa: E402
 PLANTS = ("noclip", "nomaster", "sparse", "mono", "stays", "keeps_old",
           "nobypass", "forgets", "fifth", "leaks", "nosave", "nolatch", "doubles", "nolearn",
           "nodefault", "nomic", "lags")
+#: Plants the saved-boards section catches, which an interpreter without LVGL
+#: for appkit skips.
+NEEDS_LVGL = ("nosave",)
+SKIPPED_BOARDS = "SKIP saved and starter boards"
 
 
 class StompboxMeterTest(unittest.TestCase):
@@ -55,6 +59,8 @@ class StompboxMeterTest(unittest.TestCase):
             if plant is None:
                 self.assertEqual(r.returncode, 0, out)
                 self.assertIn("all passed", r.stdout, out)
+            elif plant in NEEDS_LVGL and SKIPPED_BOARDS in r.stdout:
+                sys.stderr.write("\n*** %s: %s, so plant %s did NOT run ***\n" % (kind, SKIPPED_BOARDS, plant))
             else:
                 self.assertNotEqual(r.returncode, 0, out)
                 self.assertIn("(plant: %s)" % plant, r.stdout, out)

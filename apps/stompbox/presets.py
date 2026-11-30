@@ -17,16 +17,22 @@ each. The starter boards ship with the app in ``boards.json``.
 import json
 import os
 
-from appkit import assets
-from appkit import data as appdata
-
 from . import effects
+
+
+# appkit is imported where a board is read or kept, not with the module: it
+# brings the shell and LVGL, which the engine and its checks do without.
+def _appdata():
+    from appkit import data
+
+    return data
 
 FOLDER = "boards"
 
 
 def folder():
     """The folder saved boards live in, made on first use."""
+    appdata = _appdata()
     path = appdata.join(appdata.app_dir("stompbox"), FOLDER)
     appdata.makedirs(path)
     return path
@@ -42,6 +48,8 @@ def _file_name(name):
 def starters():
     """The boards that ship with the app, as dicts, in their order."""
     try:
+        from appkit import assets
+
         return json.loads(assets.read(effects._app_file("boards.json")))
     except (OSError, ValueError):
         return []
@@ -56,7 +64,7 @@ def saved():
     found = []
     for n in names:
         if n.endswith(".json"):
-            board = read(appdata.join(folder(), n))
+            board = read(_appdata().join(folder(), n))
             if board is not None:
                 found.append(board)
     found.sort(key=lambda b: b["name"].lower())
@@ -79,7 +87,7 @@ def save(name, pedals):
     """Save *pedals* (`effects.Pedal` each) as board *name*, over any board
     of that name. Returns the path."""
     board = {"name": name, "pedals": [p.state() for p in pedals]}
-    path = appdata.join(folder(), _file_name(name) + ".json")
+    path = _appdata().join(folder(), _file_name(name) + ".json")
     with open(path, "w") as f:
         json.dump(board, f)
     return path
