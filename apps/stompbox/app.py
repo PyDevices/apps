@@ -136,6 +136,7 @@ class App:
         self._watching = audiopump is not None and not self.desktop
         self._behind = None
         self._watch_t = None
+        self._watch_quiet = False
         self._watch_frames = 0
         #: What the meter shows: the bar's lit steps, and the clip light.
         self.level_steps = 0
@@ -562,7 +563,13 @@ class App:
         speed = (audiopump.now() - self._watch_frames) * 1000 / (ms * SAMPLE_RATE)
         self._watch_t = None
         if speed == 0:
-            return  # no sound yet: a browser waits for a tap to start it
+            # No sound yet (a browser waits for a tap), so the next second,
+            # which the sound starts part way through, doesn't count either.
+            self._watch_quiet = True
+            return
+        if self._watch_quiet:
+            self._watch_quiet = False
+            return
         behind = speed if speed < KEEPS_UP else None
         if behind != self._behind and self.screen is not None:
             self.screen.show_chain_load(self.engine.load(), behind)
