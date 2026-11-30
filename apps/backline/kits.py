@@ -195,11 +195,15 @@ def _http_get(url, write):
         r.close()
 
 
+#: Where this runs, as ``sys.platform`` says.
+PLATFORM = sys.platform
+
+
 def _default_url():
     """Where the default bank is fetched from: the release file, or in a
     browser, which can't download from GitHub's release files (they send no CORS
     header), the page's own folder, where its build puts a copy."""
-    if sys.platform in ("webassembly", "emscripten"):
+    if PLATFORM in ("webassembly", "emscripten"):
         import js
 
         return str(js.URL.new(DEFAULT_BANK, js.document.baseURI).href)
