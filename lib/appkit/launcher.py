@@ -180,6 +180,42 @@ def lacks(needs):
     return None
 
 
+def too_small(screen, size=None):
+    """Why an app made for *screen* can't open on a display of *size*, or None.
+
+    Args:
+        screen (list): What an app's ``app.json`` gives as ``"screen"``: the
+            smallest screen it is made for, as ``[width, height]`` in pixels.
+            None or empty fits any screen.
+        size (tuple): The display's ``(width, height)``. None reads the
+            default LVGL display, where a program has opened one; with no
+            display open, nothing is too small.
+
+    Returns:
+        str: What it needs and what this display is, as in ``"a screen of at
+        least 800 x 480; this one is 480 x 320"``, or None when it fits.
+    """
+    if not screen:
+        return None
+    if size is None:
+        size = _display_size()
+        if size is None:
+            return None
+    w, h = size
+    if w >= screen[0] and h >= screen[1]:
+        return None
+    return "a screen of at least %d x %d; this one is %d x %d" % (screen[0], screen[1], w, h)
+
+
+def _display_size():
+    # Only a display the program opened counts: lvgl isn't imported for this.
+    lv = sys.modules.get("lvgl")
+    disp = lv.display_get_default() if lv is not None else None
+    if disp is None:
+        return None
+    return disp.get_horizontal_resolution(), disp.get_vertical_resolution()
+
+
 def _has(need):
     module, _, name = need.partition(".")
     try:
@@ -656,6 +692,9 @@ class Launcher:
         self.shell = shell
         #: Each scanned app's ``app.json``, by name.
         self.info = {}
+        #: The apps `scan` left out, by name, with what each needs that this
+        #: device lacks.
+        self.left_out = {}
         self._hidden = None  # name -> reason, read from the data root when first asked
         self.min_free = min_free
         self.min_block = min_block
@@ -744,8 +783,10 @@ class Launcher:
         ``"needs"`` names something this interpreter lacks (see `lacks`) is
         left out, with a line saying why, so a home screen never offers an
         app that can't start: the REPL, which needs ``os.dupterm``, isn't on
-        CircuitPython's home screen. Returns the apps' ``app.json`` contents,
-        by name.
+        CircuitPython's home screen. So is one whose ``"screen"`` is bigger
+        than the display (see `too_small`). Why each was left out is kept in
+        `left_out`, and `switch` gives that reason for it. Returns the apps'
+        ``app.json`` contents, by name.
 
         Raises:
             OSError: There is no *folder*, no frozen app and, on CPython, no
@@ -788,8 +829,14 @@ class Launcher:
                     continue  # the folder's copy comes first
                 missing = lacks(info.get("needs"))
                 if missing is not None:
-                    _say("%s is left out: it needs %s, which %s doesn't have" % (name, missing, sys.implementation.name))
+                    missing = "%s, which %s doesn't have" % (missing, sys.implementation.name)
+                else:
+                    missing = too_small(info.get("screen"))
+                if missing is not None:
+                    self.left_out[name] = missing
+                    _say("%s is left out: it needs %s" % (name, missing))
                     continue
+                self.left_out.pop(name, None)
                 script = info.get("script")
                 if script:
                     self.add_script(name, script, path)
@@ -905,7 +952,7 @@ class Launcher:
         or event callback, so it isn't closed while it is still running.
         """
         if name not in self._apps:
-            raise ValueError("no app named %r" % (name,))
+            raise ValueError(self._no_app(name))
         # Under a hold: a host that delivers between bytecodes could otherwise
         # fire it before the name is stored.
         with multimer.hold():
@@ -914,6 +961,12 @@ class Launcher:
             a, b = self._request_timers
             t = b if self._firing is a else a
             t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
+
+    def _no_app(self, name):
+        reason = self.left_out.get(name)
+        if reason is not None:
+            return "%s can't open here: it needs %s" % (name, reason)
+        return "no app named %r" % (name,)
 
     def _on_request(self, timer):
         name = self._pending
@@ -970,7 +1023,7 @@ class Launcher:
         (the last only where a restart returns at all: a browser).
         """
         if name not in self._apps:
-            raise ValueError("no app named %r" % (name,))
+            raise ValueError(self._no_app(name))
         if self._restarting:
             return "restart"
         self._cancel_request()
