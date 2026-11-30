@@ -9,6 +9,7 @@ from appkit.scope import AppScope
 
 HEADER: int
 HOME_W: int
+CAP_BOTTOM: int
 font: Any
 small: Any
 tiny: Any

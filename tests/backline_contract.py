@@ -820,6 +820,34 @@ def check_default_bank(tmp):
         refused = True
     check("a missing bank is an error, and leaves nothing", refused and not _listing(folder),
           repr((refused, _listing(folder))))
+    # In a browser the bank comes from beside the page, never from GitHub's release files.
+    real_platform, real_js = sys.platform, sys.modules.get("js")
+    page = "https://apps.example/page/" + kits.DEFAULT_BANK
+
+    class _Url:
+        href = page
+
+        @staticmethod
+        def new(name, base):
+            return _Url if (name, base) == (kits.DEFAULT_BANK, "https://apps.example/page/") else None
+
+    class _Js:
+        URL = _Url
+        document = type("doc", (), {"baseURI": "https://apps.example/page/"})()
+
+    sys.modules["js"] = _Js
+    sys.platform = "webassembly"
+    try:
+        get, asked = _served(body)
+        path = kits.fetch_default(folder, sha256=_sha256(body), get=get)
+    finally:
+        sys.platform = real_platform
+        if real_js is None:
+            sys.modules.pop("js", None)
+        else:
+            sys.modules["js"] = real_js
+    os.remove(path)
+    check("a browser fetches the bank from beside the page", asked == [page], repr(asked))
     url = None
     try:
         with open(songs_dir() + "/../app.json") as f:

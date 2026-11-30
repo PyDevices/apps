@@ -195,6 +195,17 @@ def _http_get(url, write):
         r.close()
 
 
+def _default_url():
+    """Where the default bank is fetched from: the release file, or in a
+    browser, which can't download from GitHub's release files (they send no CORS
+    header), the page's own folder, where its build puts a copy."""
+    if sys.platform in ("webassembly", "emscripten"):
+        import js
+
+        return str(js.URL.new(DEFAULT_BANK, js.document.baseURI).href)
+    return DEFAULT_URL
+
+
 def _verify(got, sha256, url):
     if got != sha256:
         raise OSError("%s is not Backline's bank: its SHA-256 is %s" % (url, got))
@@ -210,7 +221,8 @@ def fetch_default(folder=None, url=None, sha256=None, get=None):
 
     Args:
         folder (str): Where to put it.
-        url (str): Where to fetch it from; `DEFAULT_URL` by default.
+        url (str): Where to fetch it from; `DEFAULT_URL` by default, or in a
+            browser the file beside the page.
         sha256 (str): The hex digest it must have; `DEFAULT_SHA256` by default.
         get: ``get(url, write)`` streams the body into ``write`` and returns
             the HTTP status; by default urllib on CPython, requests on a board.
@@ -219,7 +231,7 @@ def fetch_default(folder=None, url=None, sha256=None, get=None):
         OSError: no network, an HTTP error, or the wrong bytes.
     """
     folder = folder or _fetch_folder()
-    url = url or DEFAULT_URL
+    url = url or _default_url()
     sha256 = sha256 or DEFAULT_SHA256
     path = folder + "/" + DEFAULT_BANK
     part = path + ".part"
