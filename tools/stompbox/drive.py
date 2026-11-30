@@ -112,7 +112,11 @@ def shot(path):
         f.write(("%d %d\n" % (w, h)).encode())
         for y in range(h):
             f.write(pixels[y * stride:y * stride + w * 2])
-    lv.draw_buf_destroy(snap)
+    # Some LVGL builds (the Windows port's) don't bind draw_buf_destroy; there
+    # the buffer goes with the garbage.
+    free = getattr(lv, "draw_buf_destroy", None)
+    if free is not None:
+        free(snap)
 
 
 def begin(a):
