@@ -295,14 +295,12 @@ def _every():
             return [], ""
         return [webmidi.page_in()], "Web MIDI"
     if sys.platform.startswith("win") or sys.platform.startswith("linux"):
-        try:
-            if sys.platform.startswith("win"):
-                from midiports import windows as host
-            else:
-                from midiports import linux as host
-            import midiports
-        except ImportError:
-            return [], ""
+        if sys.platform.startswith("win"):
+            from midiports import windows as host
+        else:
+            from midiports import linux as host
+        import midiports
+
         ports, names = [], []
         for info in host.available():
             if info.direction not in (midiports.IN, midiports.INOUT):

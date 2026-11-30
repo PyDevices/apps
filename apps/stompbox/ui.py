@@ -61,9 +61,13 @@ def _luma(rgb):
 
 
 def accent_of(style):
-    """The colour a pedal's knobs light up in the editor: its body, unless
-    the body is too dark or too pale to read against the panel."""
-    return style["body"] if 0.2 < _luma(style["body"]) < 0.8 else style["led"]
+    """The colour a pedal's knobs and name light up in the editor: its body,
+    unless the body is grey, or too dark or pale to read against the panel,
+    and then its LED."""
+    body = style["body"]
+    parts = ((body >> 16) & 255, (body >> 8) & 255, body & 255)
+    coloured = max(parts) - min(parts) >= 60
+    return body if coloured and 0.2 < _luma(body) < 0.8 else style["led"]
 
 
 def c(hex_):
@@ -462,6 +466,10 @@ class Screen:
         show(self.live_btn, self.app.can_go_live)
         names = self.app.clip_names() or ["(no clips found)"]
         self.clip_dd = dropdown(p, names, self.app.pick_clip, self.list_h)
+        # It takes what the row has left over, so a long clip name doesn't push
+        # the buttons after it onto a second row.
+        self.clip_dd.set_width(100)
+        self.clip_dd.set_style_min_width(100, 0)
         self.play_btn, self.play_text = button(p, lv.SYMBOL.PLAY + "  Play", self.btn_h,
                                                self.app.toggle_play)
         self.loop_btn, _ = button(p, lv.SYMBOL.LOOP, self.btn_h,
@@ -486,7 +494,7 @@ class Screen:
         show(self.live_box, False)
         self.board_dd = dropdown(p, ["Boards"], self._board_picked, self.list_h)
         self.board_dd.set_flex_grow(0)
-        self.board_dd.set_width(150)
+        self.board_dd.set_width(124)
         self.save_btn, _ = button(p, lv.SYMBOL.SAVE, self.btn_h, self._ask_name)
         self.midi_btn, self.midi_text = button(
             p, "MIDI", self.btn_h,

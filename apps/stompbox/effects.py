@@ -31,7 +31,7 @@ except ImportError:  # main() says so; this module still imports
 
 
 # Units as a knob's face has room for them.
-_SHORT = {"cents": "ct", "degrees": "deg", "semitones": "st"}
+_SHORT = {"cents": "ct", "degrees": "deg", "semitones": "st", "dBFS": "dB"}
 
 
 def names():
@@ -136,7 +136,7 @@ class Pedal:
             return "%.1f kHz" % (v / 1000)
         if unit == "ms" and a >= 1000:
             return "%.2f s" % (v / 1000)
-        if a >= 100:
+        if a >= 100 or (unit == "dB" and a >= 10):
             s = "%d" % int(round(v))
         elif a >= 10:
             s = "%.1f" % v
