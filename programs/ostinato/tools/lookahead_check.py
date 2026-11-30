@@ -5,7 +5,7 @@
 """The engine sequences notes ahead of the render, so a paused sequencer
 doesn't make a note late.
 
-    ~/gh/pydevices/.toolbox/bin/python tools/lookahead_check.py [--plant]
+    python tools/lookahead_check.py [--plant]
 
 One engine renders four bars of drums and a bass line offline, block by
 block, three ways: sequencing each block as it renders (no lookahead, the
@@ -19,7 +19,7 @@ the check must fail.
 It also reports what a SoundFont track's preload read, when a bank is found
 ($SOUNDFONT or ~/soundfonts).
 
-Runs on CPython with the PyDevices audio stack (the toolbox's Python, or the
+Runs on CPython with the PyDevices audio stack (a venv with the audio packages, or the
 desktop app's venv).
 """
 

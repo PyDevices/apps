@@ -4,7 +4,7 @@
 
 """Draw Ostinato's app icons (icon-192.png, icon-512.png).
 
-    ~/gh/pydevices/.toolbox/bin/python scripts/make_app_icon.py
+    python scripts/make_app_icon.py
 
 A loop (an ostinato is a figure that repeats) with four notes on it, in the
 app's accent colour on its background.

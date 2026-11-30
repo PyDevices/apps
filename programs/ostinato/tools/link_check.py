@@ -4,7 +4,7 @@
 
 """The window and the browser page as two panels of one device agree on the song.
 
-    ~/gh/pydevices/.toolbox/bin/python tools/link_check.py [--defeat]
+    python tools/link_check.py [--defeat]
 
 It runs the device (desktop/device.py) in this process with stand-in
 engines, the desktop UI's side of the link (desktop/ui/engines.py over
@@ -23,7 +23,7 @@ in headless Chromium as the other. Then:
 ``--defeat`` turns off the window's order check, the guard the planted
 fault is for: the check must fail.
 
-Linux or Windows, any CPython with Playwright (the toolbox's Python has it);
+Linux or Windows, any CPython with Playwright (`pip install playwright`, then `playwright install chromium`);
 no audio is made.
 """
 
