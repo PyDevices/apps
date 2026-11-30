@@ -8,9 +8,11 @@ The colours and fonts are here so an app can use them without the shell;
 """
 
 import lvgl as lv
+from appkit.shell import ROUND_MARGIN, is_round
 
 HEADER = 64  # the header an app gets with no status bar; the corner Home button is sized from it
 HOME_W = 128  # the Home button, at the header's left
+CAP_BOTTOM = 24  # the bottom of the compact cap on a round screen, in pixels from the top
 
 
 def _font(*sizes):
@@ -59,16 +61,28 @@ def status(scope):
     """The app's status line: the one on the status bar (or in its row under
     the bar on a narrow screen, or beside the title under the compact cap),
     or a label at the top right of ``scope.root`` without one, kept clear of
-    a Home button at the top left. On a narrow screen asking for it brings
+    a Home button at the top left (on a round screen, centred under the cap
+    inside the circle). On a narrow screen asking for it brings
     its row in and shrinks ``scope.size`` and ``scope.rect``, so ask before
     placing anything from them."""
     lbl = getattr(scope, "status", None)
     if lbl is None:
         lbl = label(scope.root, "", small, MUTED)
         lbl.set_long_mode(lv.label.LONG_MODE.DOTS)
-        lbl.set_size(max(40, scope.size[0] - HOME_W - 28), small.line_height)
-        lbl.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
-        lbl.align(lv.ALIGN.TOP_RIGHT, -16, 8)
+        if is_round():
+            # The top right corner is outside the circle: centred under the
+            # compact cap, as wide as the circle is there.
+            y = CAP_BOTTOM + 4
+            r = scope.size[0] // 2
+            dy = r - (y + small.line_height // 2)
+            half = int(max(0, (r - ROUND_MARGIN) ** 2 - dy * dy) ** 0.5)
+            lbl.set_size(max(40, 2 * half), small.line_height)
+            lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+            lbl.align(lv.ALIGN.TOP_MID, 0, y)
+        else:
+            lbl.set_size(max(40, scope.size[0] - HOME_W - 28), small.line_height)
+            lbl.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
+            lbl.align(lv.ALIGN.TOP_RIGHT, -16, 8)
     return lbl
 
 

@@ -188,6 +188,16 @@ class HybridWatch:
         line.add_style(s, 0)
         return line
 
+    @staticmethod
+    def clear_band(size):
+        """``(top, bottom)``, in pixels down a face *size* pixels square:
+        the band between the name under XII and the hands' hub, clear of
+        every numeral and of the digital window, where a line of text can
+        sit."""
+        dial = int(size * 0.90)
+        edge = (size - dial) // 2
+        return edge + int(dial * 0.25) + _font(11).line_height + 2, size // 2 - int(size * 0.05)
+
     def update_time(self):
         """Move the hands and the digits to the time *read_now* gives, when
         the second has changed."""

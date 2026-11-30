@@ -26,3 +26,10 @@ def make(name, parent, size):
     if name not in AnalogClock.skin_names():
         return HybridWatch(parent, size, localtime.now)
     return AnalogClock(parent, (size, size), localtime.clock_time, name)
+
+
+def clear_band(size):
+    """``(top, bottom)``, in pixels down a face *size* pixels square: the
+    band of the default face with no numeral, name or window in it, where a
+    line of text can sit."""
+    return HybridWatch.clear_band(size)
