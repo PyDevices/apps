@@ -187,16 +187,19 @@ class Inputs:
         self.ports = [webmidi.page_in()]
         self.kind = "web"
 
-    def set_ble(self, on, parser=None, name=BLE_NAME):
+    def set_ble(self, on, parser=None, name=BLE_NAME, accept=None):
         """Turn the Bluetooth MIDI input on or off. Turning it on starts
-        advertising as *name*; an error starting it is raised. Turning it
-        off hands *parser* a note-off for every note it left sounding."""
+        advertising as *name*; an error starting it is raised. *accept* is
+        asked about each device that connects, with its address, and one it
+        refuses is dropped (see ``midiports.ble.ports``). Turning it off hands
+        *parser* a note-off for every note it left sounding."""
         if on and self.ble is None:
             from midiports import ble
 
             self.ble_why = None
             try:
-                self.ble, _out = ble.ports(name)  # the output stays unused: closing it closes the link
+                # The output stays unused: closing it closes the link.
+                self.ble, _out = ble.ports(name, accept=accept)
             except Exception as e:
                 self.ble_why = str(e) or type(e).__name__
                 raise
@@ -214,6 +217,10 @@ class Inputs:
                         parser.feed(buf, n)
                 except Exception as e:  # the link had stopped: said, as in poll
                     self.ble_why = str(e) or type(e).__name__
+
+    def ble_refused(self):
+        """How many devices the Bluetooth MIDI input has turned away."""
+        return self.ble.refused if self.ble is not None else 0
 
     def ble_text(self):
         """What the Bluetooth MIDI input is doing, in a few letters for the
