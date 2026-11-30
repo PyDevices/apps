@@ -4,7 +4,8 @@
 """Synth Station turns a board's USB port into a MIDI device only where the
 board lists a ``usb_midi`` role: starting one re-enumerates the port. In a
 browser page it reads the inputs chosen in Connections, and every input the
-browser offers until some are chosen.
+browser offers until some are chosen. On a board's USB host it takes the host
+as it runs.
 
     python -m unittest tests.test_synthstation_midi
 """
@@ -102,6 +103,45 @@ class BrowserTests(unittest.TestCase):
         inputs, merged, pages = self._open([], tabs=True)
         self.assertEqual((inputs.kind, len(inputs.ports)), ("web", 2))
         self.assertEqual(inputs.ports[1].names, ["Tab: MIDI Controller"])
+
+
+class HostTests(unittest.TestCase):
+    """A board's USB host is taken as it runs: an app opened from a launcher
+    that started it hears what's plugged in and leaves the host running when
+    it closes. Only a host the app started itself is stopped."""
+
+    def _open(self, running):
+        calls = []
+        core = types.ModuleType("usb.core")
+        core.running = lambda: running
+        core.start = lambda *a, **k: calls.append(("start", a, k))
+        core.stop = lambda: calls.append(("stop",))
+        usb = types.ModuleType("usb")
+        usb.__path__ = []
+        usb.core = core
+        port = types.SimpleNamespace(devices=[], close=lambda: None)
+        out = types.SimpleNamespace(close=lambda: None)
+        usb_host = types.ModuleType("midiports.usb_host")
+        usb_host.all_ports = lambda: calls.append(("all_ports",)) or (port, out)
+        ports = types.ModuleType("midiports")
+        ports.__path__ = []
+        ports.usb_host = usb_host
+        modules = {"usb": usb, "usb.core": core, "midiports": ports, "midiports.usb_host": usb_host}
+        with mock.patch.dict(sys.modules, modules), \
+                mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32")):
+            inputs = Inputs().open()
+            inputs.close()
+        return inputs, calls
+
+    def test_a_running_host_is_joined_and_left_running(self):
+        inputs, calls = self._open(running=True)
+        self.assertEqual(inputs.kind, "usb", inputs.why)
+        self.assertEqual(calls, [("all_ports",)], "no start at a speed of its own, and no stop")
+
+    def test_a_host_it_started_is_stopped_on_close(self):
+        inputs, calls = self._open(running=False)
+        self.assertEqual(inputs.kind, "usb", inputs.why)
+        self.assertEqual(calls, [("all_ports",), ("stop",)])
 
 
 if __name__ == "__main__":

@@ -444,7 +444,7 @@ check(_UsbDevice.inits[-1] == 0, "closing the app gives the port back to the ser
 _Host.pad = None
 scope = Scope()
 st = gamepad.test_gamepad(scope)
-check(_Host.started[-1] == (True, ("hid",)), "the tester starts the host at full speed for HID")
+check(_Host.started[-1] == (False, ("hid",)), "the tester starts the host for HID when nothing runs it")
 scope.run()
 check(st["view"] is None, "with nothing plugged in the tester waits")
 shot("tester_empty")
@@ -491,6 +491,16 @@ scope.run()
 check(st["view"] is None and "went" in w.status, "unplugging it says so and waits again: %r" % (w.status,))
 scope.close()
 check(_Host.stopped == 1, "closing the tester stops the host")
+
+# A launcher's host is joined as it runs, and left running when the tester closes.
+_Host.running = True
+starts, stopped = len(_Host.started), _Host.stopped
+scope = Scope()
+gamepad.test_gamepad(scope)
+check(len(_Host.started) == starts, "the tester joins a host that's running already")
+scope.close()
+check(_Host.stopped == stopped, "closing the tester leaves a host it didn't start running")
+_Host.running = False
 
 # -- A pad in the PS3 layout: pressure and motion after its sticks ----------------
 
