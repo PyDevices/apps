@@ -477,6 +477,7 @@ class Screen:
                                   lambda: self.app.set_loop(self.loop_btn.has_state(lv.STATE.CHECKED)),
                                   checkable=True)
         self.pos_label = label(p, "", MUTED)
+        self.pos_label.set_width(84)  # the same width playing or stopped
         self.live_box = lv.obj(p)
         self.live_box.set_flex_grow(1)
         # Never narrower than a line of text: on a small screen it wraps to
@@ -500,7 +501,8 @@ class Screen:
         show(self.live_box, False)
         self.board_dd = dropdown(p, ["Boards"], self._board_picked, self.list_h)
         self.board_dd.set_flex_grow(0)
-        self.board_dd.set_width(124)
+        self.board_dd.set_width(116)
+        self.board_dd.set_style_min_width(116, 0)
         self.save_btn, _ = button(p, lv.SYMBOL.SAVE, self.btn_h, self._ask_name)
         self.midi_btn, self.midi_text = button(
             p, "MIDI", self.btn_h,
