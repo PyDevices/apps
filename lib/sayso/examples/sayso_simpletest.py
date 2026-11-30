@@ -8,7 +8,7 @@ and secret but no user login, and searches the catalogue for tracks. It
 prints the first few matches as title and artists. Success is a list of
 tracks printing under the search text.
 
-Needs: CPython with requests, a network connection, and a
+Needs: CPython with requests, or MicroPython, a network connection, and a
 ``sayso.local.json`` in the project root with your Spotify app's client ID,
 client secret and redirect URI.
 
@@ -17,7 +17,7 @@ Run it:
     cd lib/sayso
     python examples/sayso_simpletest.py
 
-Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, run from its Wi-Fi with the files in /data/spotify and ``os.path`` supplied by a small stand-in, since MicroPython has none.
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board over Wi-Fi, with the files in /data/spotify as the working folder.
 """
 
 from _bootstrap import bootstrap
