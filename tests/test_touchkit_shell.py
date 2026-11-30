@@ -484,7 +484,7 @@ class BootPyJoinedTest(unittest.TestCase):
         self._boot(station)
         self.assertEqual(
             self.manager.connect.call_args_list,
-            [mock.call(setup=False), mock.call(setup=False, wait=False)],
+            [mock.call(setup=False, deadline_s=30), mock.call(setup=False, wait=False)],
         )
 
     def test_a_station_that_was_never_started_is_joined_as_before(self):
@@ -492,7 +492,7 @@ class BootPyJoinedTest(unittest.TestCase):
         self._boot(station)
         self.assertEqual(
             self.manager.connect.call_args_list,
-            [mock.call(setup=False), mock.call(setup=False, wait=False)],
+            [mock.call(setup=False, deadline_s=30), mock.call(setup=False, wait=False)],
         )
 
     def test_circuitpython_is_left_to_its_own_path(self):

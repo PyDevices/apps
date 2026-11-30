@@ -39,6 +39,10 @@ _clock_asked = False
 _CLOCK_CHECK_MS = 60_000
 _CLOCK_JOB = "touchkit.clock"
 _CP_JOIN_S = 5
+# How long boot() may hold the launcher joining a known network.  A network
+# that keeps refusing the board would otherwise hold it for minutes with
+# nothing on screen; past this the join carries on in the background.
+_BOOT_JOIN_S = 30
 # A join on CircuitPython holds the screen for 5 to 10 s whether it finds the
 # network or not, and whatever its timeout. After one fails, `up` waits this
 # long before the next, doubling up to _CP_RETRY_MAX_MS, so an offline board
@@ -272,7 +276,10 @@ def boot():
         try:
             import wifi_manager
 
-            joined = wifi_manager.connect(setup=False)
+            try:
+                joined = wifi_manager.connect(setup=False, deadline_s=_BOOT_JOIN_S)
+            except TypeError:  # a wifi_manager from before deadline_s
+                joined = wifi_manager.connect(setup=False)
         except Exception as e:
             print("touchkit: wifi:", e)
             joined = False

@@ -111,8 +111,25 @@ class NetTest(_Touchkit):
             self.net, start_webrepl=mock.DEFAULT, keep_time=mock.DEFAULT, _needs_polling=lambda: False
         ):
             self.net.boot()
-        wm.connect.assert_called_once_with(setup=False)
+        wm.connect.assert_called_once_with(setup=False, deadline_s=self.net._BOOT_JOIN_S)
         self.assertEqual(self.boarddev.set, ["porch"])
+
+    def test_boot_joins_with_an_older_wifi_manager_too(self):
+        calls = []
+
+        def connect(**kwargs):
+            calls.append(kwargs)
+            if "deadline_s" in kwargs:
+                raise TypeError("unexpected keyword argument 'deadline_s'")
+            return "10.0.0.5"
+
+        wm = types.SimpleNamespace(connect=connect)
+        with mock.patch.dict(sys.modules, {"wifi_manager": wm}), mock.patch.multiple(
+            self.net, start_webrepl=mock.DEFAULT, keep_time=mock.DEFAULT, _needs_polling=lambda: False
+        ) as patched:
+            self.net.boot()
+        self.assertEqual(calls[-1], {"setup": False})
+        patched["start_webrepl"].assert_called_once_with()
 
     def test_setup_passes_no_name(self):
         wm = types.SimpleNamespace(run=mock.MagicMock(return_value=None))
