@@ -11,6 +11,10 @@ input wants.
 """
 
 from . import CHANNELS, SAMPLE_RATE
+from .inputs import in_browser
+
+#: Chunks of 40 ms the browser's player keeps scheduled ahead.
+BROWSER_LOOKAHEAD = 5
 
 VOLUME = 80  # the codec's, where the board has one: on an ES8311, -10 dB
 
@@ -25,6 +29,10 @@ class DefaultOutput:
         # A computer names the device the picker chose; a board's audio_out
         # follows that choice itself and takes no such argument.
         kwargs = {} if device is None else {"device": device}
+        if in_browser():
+            # A page's output runs late whenever the computer is busy, and
+            # two chunks ahead ran dry under load where five held.
+            kwargs["lookahead_chunks"] = BROWSER_LOOKAHEAD
         try:
             import board_peripherals as bp
 

@@ -15,6 +15,10 @@
       "app.py"
     ],
     [
+      "boards.json",
+      "boards.json"
+    ],
+    [
       "effects.py",
       "effects.py"
     ],
@@ -23,8 +27,8 @@
       "engine.py"
     ],
     [
-      "guitar-set.txt",
-      "guitar-set.txt"
+      "footswitch.py",
+      "footswitch.py"
     ],
     [
       "inputs.py",
@@ -37,6 +41,18 @@
     [
       "outputs.py",
       "outputs.py"
+    ],
+    [
+      "pedals.txt",
+      "pedals.txt"
+    ],
+    [
+      "presets.py",
+      "presets.py"
+    ],
+    [
+      "styles.py",
+      "styles.py"
     ],
     [
       "ui.py",
@@ -53,11 +69,19 @@
       "latest"
     ],
     [
+      "audioeffects",
+      "latest"
+    ],
+    [
       "endpointkit",
       "latest"
     ],
     [
       "icons",
+      "latest"
+    ],
+    [
+      "midiports",
       "latest"
     ]
   ],

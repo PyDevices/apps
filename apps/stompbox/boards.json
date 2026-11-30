@@ -1,0 +1,20 @@
+[
+  {"name": "Clean",
+   "pedals": [{"name": "Compressor", "on": true, "patch": 0},
+              {"name": "Chorus", "on": true, "patch": 0},
+              {"name": "Reverb", "on": true, "patch": 0}]},
+  {"name": "Crunch",
+   "pedals": [{"name": "NoiseGate", "on": true, "patch": 0},
+              {"name": "Overdrive", "on": true, "patch": 0},
+              {"name": "CabinetSim", "on": true, "patch": 0},
+              {"name": "SlapbackDelay", "on": true, "patch": 0}]},
+  {"name": "Lead",
+   "pedals": [{"name": "Distortion", "on": true, "patch": 0},
+              {"name": "CabinetSim", "on": true, "patch": 0},
+              {"name": "DigitalDelay", "on": true, "patch": 0},
+              {"name": "Reverb", "on": true, "patch": 0}]},
+  {"name": "Ambient",
+   "pedals": [{"name": "Compressor", "on": true, "patch": 0},
+              {"name": "TapeDelay", "on": true, "patch": 0},
+              {"name": "ShimmerHall", "on": true, "patch": 0}]}
+]

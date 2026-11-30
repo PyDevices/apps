@@ -35,8 +35,7 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 ## Stompbox
 
-- A tuner, and several effect slots with saved presets, so Stompbox is more
-  than one airwindows effect at a time.
+- A tuner on the board, so you can tune without leaving Stompbox.
 
 ## Bluetooth Receiver
 
