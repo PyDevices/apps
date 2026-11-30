@@ -25,9 +25,11 @@ controlkit.dotmatrix
 controlkit.encoder
 controlkit.envelope_view
 controlkit.font5x7
+controlkit.glyphs
 controlkit.lamp_button
 controlkit.meter
 controlkit.mock
+controlkit.nowplaying
 controlkit.pad_grid
 controlkit.ring_button
 controlkit.routing_diagram
