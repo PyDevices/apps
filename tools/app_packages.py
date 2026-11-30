@@ -348,9 +348,9 @@ DESKTOP = "omnipython-desktop>=0.8.1.dev9"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.8.1.dev10 is the first with hmilink, medialink,
-#: mp4mux and usb_hid in it.
-OMNIPYTHON = "omnipython>=0.8.1.dev10"
+#: every app imports from; 0.8.2.dev1 is the first with ssdp and
+#: medialink.Network in it.
+OMNIPYTHON = "omnipython>=0.8.2.dev1"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
