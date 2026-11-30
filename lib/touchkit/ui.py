@@ -8,7 +8,6 @@ The colours and fonts are here so an app can use them without the shell;
 """
 
 import lvgl as lv
-from appkit.shell import ROUND_MARGIN, is_round
 
 HEADER = 64  # the header an app gets with no status bar; the corner Home button is sized from it
 HOME_W = 128  # the Home button, at the header's left
@@ -67,6 +66,9 @@ def status(scope):
     placing anything from them."""
     lbl = getattr(scope, "status", None)
     if lbl is None:
+        # Not at the top: the Touch app's tests run this module without appkit's other imports.
+        from appkit.shell import ROUND_MARGIN, is_round
+
         lbl = label(scope.root, "", small, MUTED)
         lbl.set_long_mode(lv.label.LONG_MODE.DOTS)
         if is_round():
