@@ -280,11 +280,12 @@ jobs:
           python-version: "3.12"
 
       # icons draws with ttfio: on CPython, omnipython's utils/ttfio.py over
-      # freetype-py, put on the path alone.
-      - name: Install LVGL and FreeType for CPython
+      # freetype-py, put on the path alone. Spotify and Chess draw with svgio,
+      # which on CPython needs resvg-py and Pillow.
+      - name: Install LVGL, FreeType and svgio's renderer for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/ttfio.py "$RUNNER_TEMP/ttfio/"
 
       - name: appkit's tests

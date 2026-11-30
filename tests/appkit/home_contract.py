@@ -516,7 +516,8 @@ if tv is not None:
 system = page_of("System")
 check(all(t in system for t in ("Info", "Settings", "Hidden apps")),
       "Info, Settings and Hidden apps are on the System page: %r" % (system,))
-check(page_of("Games") == ["Gamepad"], "Gamepad is alone on Games: %r" % (page_of("Games"),))
+# Chess is there too where svgio is, which it needs.
+check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad"], "Gamepad is on Games, with Chess at most: %r" % (page_of("Games"),))
 desk = page_of("Desk")
 check("REPL" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
 # The REPL and the Shell need os.dupterm, which CPython lacks, so they aren't
