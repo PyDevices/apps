@@ -18,10 +18,8 @@ try:
 except ImportError:  # MicroPython and CircuitPython have no package metadata
     metadata = None
 
-#: ``sys.platform`` of a computer: there /lib and /apps are the computer's own folders, not a board's.
+#: ``sys.platform`` of a computer: there the library folders are the computer's own, not a board's.
 DESKTOP = ("linux", "darwin", "win32", "cygwin", "emscripten")
-#: Where a board keeps what's installed on it: omip puts libraries in /lib and apps in /apps.
-ROOTS = ("/lib", "/apps")
 #: Files a package may carry its licence or credits in.
 NOTICE_FILES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "NOTICE", "NOTICE.txt", "COPYING")
 #: Longest a licence file's text is shown, in characters: a full licence is pages.
@@ -72,21 +70,51 @@ def omnipython_version():
 
 
 def on_board():
-    """Whether this is a board, where /lib and /apps hold what omip installed."""
+    """Whether this is a board, where the library folders hold what omip installed."""
     return sys.platform not in DESKTOP
 
 
-def _packages_dirs():
-    out = []
+def _is_dir(path):
+    try:
+        return bool(os.stat(path)[0] & 0x4000)
+    except OSError:
+        return False
+
+
+def _lib_dirs():
+    """The folders on the path that a board's libraries were installed into: not the firmware's own, not the working folder."""
     if not on_board():
-        return out
-    for root in ROOTS:
+        return []
+    return [p for p in sys.path if p not in ("", ".", ".frozen") and p.startswith("/") and _is_dir(p)]
+
+
+def _app_dirs():
+    """The folder this app was installed in, which holds the other apps: omip puts apps wherever the board's Home looks."""
+    try:
+        here = __file__
+    except NameError:
+        return []
+    base = here.rsplit("/", 2)[0] if "/" in here else ""
+    return [base] if base and _is_dir(base) else []
+
+
+def _packages_dirs(dirs):
+    out = []
+    for root in dirs:
         try:
             for name in os.listdir(root):
                 out.append((root, name))
         except OSError:
             pass
     return out
+
+
+def _is_file(path):
+    try:
+        os.stat(path)
+        return True
+    except OSError:
+        return False
 
 
 def _version_of(module):
@@ -96,7 +124,7 @@ def _version_of(module):
 
 def _board_packages():
     """``{name: version}`` for what a board has: every module already loaded
-    that says a version, and each package folder in /lib, which is imported
+    that says a version, and each package folder on the library path, which is imported
     (and forgotten again) to read it."""
     found = {}
     for name, module in list(sys.modules.items()):
@@ -106,19 +134,10 @@ def _board_packages():
                 found[name] = v
     # Packages (folders with an __init__) on the filesystem: single files there
     # are board configs and drivers, and importing one can switch hardware on.
-    for root, name in _packages_dirs():
-        if root != "/lib" or name in found or name.startswith((".", "_")):
+    for root, name in _packages_dirs(_lib_dirs()):
+        if name in found or name in sys.modules or name.startswith((".", "_")):
             continue
-        try:
-            os.stat("/lib/%s/__init__.py" % name)
-            present = True
-        except OSError:
-            try:
-                os.stat("/lib/%s/__init__.mpy" % name)
-                present = True
-            except OSError:
-                present = False
-        if not present or name in sys.modules:
+        if not (_is_file("%s/%s/__init__.py" % (root, name)) or _is_file("%s/%s/__init__.mpy" % (root, name))):
             continue
         before = set(sys.modules)
         try:
@@ -222,7 +241,9 @@ def _clip(text):
 def _board_notices():
     """A licence or credits file each installed package folder carries: ``[(package, text)]``."""
     out = []
-    for root, name in _packages_dirs():
+    if not on_board():
+        return out
+    for root, name in _packages_dirs(_lib_dirs() + _app_dirs()):
         for fname in NOTICE_FILES:
             text = _read("%s/%s/%s" % (root, name, fname))
             if text:
