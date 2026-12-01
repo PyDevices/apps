@@ -15,8 +15,9 @@ notifies ``TX``. GATT delivers in order and the link says when it drops, so
 nothing here acknowledges or sends again.
 
 bledev runs on asyncio and the app's screen runs no event loop. A browser
-page runs asyncio's tasks on its own; a board runs them a step at a time
-from `poll`; a computer runs them on a thread of their own.
+page runs asyncio's tasks on its own, on MicroPython or Pyodide; a board runs
+them a step at a time from `poll`; a computer runs them on a thread of their
+own.
 """
 
 import asyncio
@@ -48,13 +49,16 @@ async def _yield():
 
 
 class _Steps:
-    """asyncio on MicroPython: on a board each `step` runs the ready tasks
-    once; in a browser page the page's event loop runs them."""
+    """asyncio on MicroPython, or in a browser page: on a board each `step`
+    runs the ready tasks once; in a page the page's event loop runs them."""
 
     def __init__(self):
         self.asyncio = asyncio
 
     def start(self, coro):
+        if sys.implementation.name != "micropython":
+            # Pyodide's loop is the page's; it runs whether or not Python is.
+            return self.asyncio.ensure_future(coro)
         return self.asyncio.create_task(coro)
 
     def cancel(self, task):
@@ -68,7 +72,7 @@ class _Steps:
         # Nothing steps a board's tasks once the app has gone, so its last
         # one runs to the end here.
         if BROWSER:
-            self.asyncio.create_task(coro)
+            self.start(coro)
         else:
             self.asyncio.run(coro)
 
@@ -107,7 +111,8 @@ class _Thread:
 
 
 def _runner():
-    if sys.implementation.name == "micropython":
+    # Pyodide is CPython, but a page can't start a thread.
+    if sys.implementation.name == "micropython" or BROWSER:
         return _Steps()
     return _Thread()
 

@@ -166,7 +166,17 @@ def main(scope):
         "alive": None,
         "sound": False,
         "started": multimer.ticks_ms(),
+        "mic": None,
     }
+
+    def no_mic(why):
+        # The microphone wouldn't open (none here, or the browser was told no).
+        if st["mic"] is None:
+            st["mic"] = why
+            print("baby monitor: no microphone:", why)
+            sound_line.set_text("No microphone")
+            sound_line.set_style_text_color(ui.BAD, 0)
+            note.set_text("The microphone wouldn't open: %s" % (why,))
 
     def step():
         if ROLE != "monitor" and not link.alive:
@@ -177,7 +187,17 @@ def main(scope):
             st["alive"] = link.alive
             status.set_text("connected" if st["alive"] else "not connected: waiting")
             link_line.set_text("Connected" if st["alive"] else "Not connected: waiting")
-        intercom.service()
+        try:
+            intercom.service()
+        except OSError as e:
+            # An Intercom without mic_error raises instead: stop it listening.
+            intercom.voice = None
+            no_mic(str(e))
+        if getattr(intercom, "mic_error", None):
+            no_mic(intercom.mic_error)
+        if st["mic"] is not None:
+            multimer.sleep_ms(2)
+            return
 
         # On the monitor a turn is its own sending; on the listener, the
         # monitor's.

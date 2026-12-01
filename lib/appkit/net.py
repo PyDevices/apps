@@ -27,6 +27,8 @@ import sys
 import time
 
 CIRCUITPYTHON = sys.implementation.name == "circuitpython"
+#: A browser page, as ``appkit.host()`` says "browser": MicroPython's page or Pyodide.
+BROWSER = sys.platform in ("webassembly", "emscripten")
 
 try:
     import machine
@@ -56,8 +58,14 @@ def sockets():
     Both have ``socket(family, type)``, ``getaddrinfo(host, port)`` and the
     ``AF_INET``, ``SOCK_STREAM`` and ``SOCK_DGRAM`` constants. Read with `recv`,
     since CircuitPython's sockets have ``recv_into`` but no ``recv``.
+
+    Raises ``ImportError`` in a browser page. MicroPython's page has no
+    ``socket`` module, and Pyodide's opens a WebSocket where a socket was
+    asked for, so neither reaches a device on the network.
     """
     global _pool
+    if BROWSER:
+        raise ImportError("a browser page can't open network sockets")
     if not CIRCUITPYTHON:
         import socket
 
