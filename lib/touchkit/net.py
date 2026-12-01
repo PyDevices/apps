@@ -58,7 +58,11 @@ def _host_ip():
     """This machine's IPv4 address on the route to the network, or None.
     For a host with no ``network`` module (a desktop), which is on its LAN
     already: a UDP socket "connected" to a documentation address (TEST-NET-1,
-    RFC 5737) sends nothing and names the interface the OS would use."""
+    RFC 5737) sends nothing and names the interface the OS would use. A
+    browser page has no address of its own: Pyodide's ``socket`` would open
+    a WebSocket to that address instead."""
+    if sys.platform in ("webassembly", "emscripten"):
+        return None
     try:
         import socket
     except ImportError:  # CircuitPython names it socketpool

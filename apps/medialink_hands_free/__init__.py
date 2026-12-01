@@ -175,7 +175,7 @@ def main(scope):
             peer.set_text("Waiting for %s" % (PEER,))
             status.set_text("waiting for %s" % (PEER,))
 
-        if link.floor != st["was_floor"]:
+        if link.floor != st["was_floor"] and shown["mic"] is None:
             st["was_floor"] = link.floor
             if st["was_floor"] == medialink.TALKING:
                 print("You're talking")
@@ -187,10 +187,29 @@ def main(scope):
                 print("Quiet")
                 turn.set_text("Quiet")
 
+    shown = {"mic": None}
+
+    def no_mic(why):
+        # The microphone wouldn't open (none here, or the browser was told no):
+        # this side still hears the other, and says so.
+        if shown["mic"] is None:
+            shown["mic"] = why
+            print("hands free: no microphone:", why)
+            turn.set_text("No microphone")
+            turn.set_style_text_color(ui.BAD, 0)
+            note.set_text("The microphone wouldn't open (%s), so this side hears the other but can't talk." % (why,))
+
     def step():
         # The audio loop: move one step, then give the others a moment when
         # nobody is talking. The program's main loop calls it over and over.
-        intercom.service()
+        try:
+            intercom.service()
+        except OSError as e:
+            # An Intercom without mic_error raises instead: stop it listening.
+            intercom.voice = None
+            no_mic(str(e))
+        if getattr(intercom, "mic_error", None):
+            no_mic(intercom.mic_error)
         if not intercom.talking:
             multimer.sleep_ms(2)
 

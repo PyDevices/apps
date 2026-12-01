@@ -25,6 +25,7 @@ import sys
 import lvgl as lv
 
 from appkit import data
+from appkit import net as appnet
 from touchkit import cam, ecp, net, settings, ui
 from touchkit.clock import sleep_ms
 
@@ -67,6 +68,13 @@ def _save(scope, conf):
 def main(scope):
     global state
     board = sys.implementation.name != "cpython"
+    try:
+        appnet.sockets()
+    except ImportError as e:
+        # A browser page: no SSDP to find a TV, and no server for it to read the stream from.
+        ui.missing(scope, "no sockets", "Roku camera finds TVs with SSDP and serves them the picture over the "
+                   "network, and this Python has no sockets: %s. Run it on a board with Wi-Fi or on a computer." % (e,))
+        return
     try:
         from castdisplay import camcast
     except (ImportError, RuntimeError) as e:

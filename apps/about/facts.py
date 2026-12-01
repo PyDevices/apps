@@ -75,7 +75,8 @@ def omnipython_version():
     recorded = recorded_versions().get("omnipython")
     if recorded:
         return recorded
-    for name in ("omnipython", "omnipython-desktop", "omnipython-lvgl"):
+    # Not omnipython-lvgl: that wheel carries LVGL's version, not OmniPython's.
+    for name in ("omnipython", "omnipython-desktop"):
         if metadata is not None:
             try:
                 return metadata.version(name)

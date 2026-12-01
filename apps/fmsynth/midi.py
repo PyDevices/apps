@@ -27,6 +27,9 @@ import sys
 NO_INPUT = "no MIDI input on this computer"
 #: The platforms that are a computer, with MIDI ports of their own.
 DESKTOPS = ("win32", "linux", "darwin")
+#: The platforms that are a browser page, whose MIDI inputs are Web MIDI's:
+#: MicroPython's WebAssembly port and Pyodide.
+BROWSERS = ("webassembly", "emscripten")
 #: The most reads of one port in one poll.
 READS_PER_POLL = 64
 #: The longest system exclusive message kept: a 32-voice bank.
@@ -41,7 +44,7 @@ def ble_available():
     waits until the player turns it on. Starts nothing."""
     if sys.implementation.name not in ("micropython", "circuitpython"):
         return False
-    if sys.platform in ("webassembly", "emscripten"):
+    if sys.platform in BROWSERS:
         return False
     for name in ("bluetooth", "_bleio"):
         try:
@@ -89,7 +92,7 @@ class Inputs:
         if getattr(sys, "platform", "") in DESKTOPS:
             self._open_desktop()
             return self
-        if getattr(sys, "platform", "") == "webassembly":
+        if getattr(sys, "platform", "") in BROWSERS:
             self._open_web()
             return self
         try:
