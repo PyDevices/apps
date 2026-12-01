@@ -96,7 +96,7 @@ jobs:
         run: |
           python tools/app_packages.py --check
           grep -qx "version = \"$VERSION\"" apps/pyproject.toml
-          grep -q "\"omnipython-applibs\[apps\]==$VERSION\"" apps/pyproject.toml
+          grep -q "\"omnipython-applibs==$VERSION\"" apps/pyproject.toml
 
       - name: Build and check the distributions
         run: |
