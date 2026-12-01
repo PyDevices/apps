@@ -23,7 +23,11 @@ from multimer import ticks_diff, ticks_ms
 from appkit import places
 from touchkit import ui
 
-from . import feed
+try:
+    from . import feed
+except ImportError as e:  # CPython without scipy: main() says so
+    feed = None
+    _feed_error = e
 
 MODEL = "hey_jarvis.json"
 MODELS = "models"  # the folder name, on the card, flash and the data root
@@ -63,6 +67,9 @@ def main(scope):
         import audiofeatures  # noqa: F401
         import tflite  # noqa: F401
         from medialink.wakeword import MicroWakeWord  # noqa: F401
+
+        if feed is None:
+            raise _feed_error
     except ImportError as e:
         ui.missing(
             scope,
