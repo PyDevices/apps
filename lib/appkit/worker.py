@@ -390,6 +390,9 @@ def _on_board():
 
 def threads():
     """True where this interpreter can start a thread."""
+    # Pyodide has _thread, but start_new_thread() always fails there.
+    if sys.platform == "emscripten":
+        return False
     try:
         import _thread  # noqa: F401
     except ImportError:
