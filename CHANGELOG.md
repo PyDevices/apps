@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4.dev8
+
+- `pip install omnipython-apps` installs every app as the package `apps`, with omnipython-applibs of the same version, LVGL and omnipython-desktop, so `import appkit; appkit.run()` opens Home on a computer. The same package installs with micropip on Pyodide. It needs omnipython-desktop 0.8.2.dev11 or later, which opens an 800 x 480 window.
+- Home Assistant: a new wall panel app for a Home Assistant server's lights, switches and sensors.
+- Every app gets the board's dark theme on a computer too, so Home Assistant's "Not set up" screen and the other apps' white text no longer sit on LVGL's light background.
+- Install: how to put the shared libraries on desktop micropython and circuitpython.
+- The examples say which simpletests ran on OmniPython 0.8.2.dev9.
+
 ## 0.1.4.dev7
 
 - chatclient runs on CircuitPython: it opens, writes and reads its connections through omnipython's `sockets`, so it needs omnipython 0.8.2.dev9 or later. sayso finds its HTTP client on its first request, so importing it no longer needs Wi-Fi up.
