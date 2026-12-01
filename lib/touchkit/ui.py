@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """touchkit.ui -- the board's look, and the few widgets its apps build from.
 
-The colours and fonts are here so an app can use them without the shell;
-`apply_theme` puts them on the display, once, at boot.
+The colours and fonts are here so an app can use them without the shell.
+appkit's `Shell` puts the theme they belong to on the display, once
+(`apply_theme`).
 """
 
 import lvgl as lv
@@ -28,7 +29,7 @@ tiny = _font(14, 12)  # captions and eyebrows over a block of controls
 big = _font(28, 26, 24, 22)
 huge = _font(48, 40, 36, 32, 28)
 
-BG = lv.color_hex(0x0B0E14)
+BG = lv.color_hex(0x0B0E14)  # appkit.shell.BACKGROUND, the screen under every app
 PANEL = lv.color_hex(0x1A2030)
 KEY = lv.color_hex(0x2A3550)  # a secondary button: the Home button's grey
 ACCENT = lv.palette_main(lv.PALETTE.TEAL)
@@ -40,13 +41,12 @@ WHITE = lv.color_hex(0xFFFFFF)
 
 
 def apply_theme():
-    """The dark theme in the board's colours, on the default display."""
-    disp = lv.display_get_default()
-    try:
-        disp.set_theme(lv.theme_default_init(disp, ACCENT, WARN, True, font))
-    except AttributeError:
-        pass
-    lv.screen_active().set_style_bg_color(BG, 0)
+    """The dark theme in the board's colours, on the default display, for a
+    program that draws without a `Shell` (see `appkit.shell.apply_theme`)."""
+    # Imported here, so a program that only takes the colours doesn't load appkit.
+    from appkit.shell import apply_theme as theme
+
+    theme()
 
 
 def plain(obj):

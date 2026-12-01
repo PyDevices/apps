@@ -23,9 +23,6 @@ for name, value in (("OMNIPYTHON_WIDTH", "800"), ("OMNIPYTHON_HEIGHT", "480"), (
 
 import appkit  # noqa: E402
 from display_driver import app  # noqa: E402
-from touchkit import ui  # noqa: E402
-
-ui.apply_theme()
 
 launcher = appkit.Launcher(app)
 launcher.add("chess", "chess")

@@ -117,10 +117,9 @@ connections.register = lambda registry=None: []
 from touchkit import shell as touch  # noqa: E402
 from touchkit import ui  # noqa: E402
 
-# The board's theme goes on once, before any shell, as on a board, where
-# the one TouchShell sets it and hover wraps it.
+# The board's theme goes on once, before any shell; the shells made later
+# leave it, and hover's layer over it, as they are.
 ui.apply_theme()
-ui.apply_theme = lambda: None
 from appdev import App  # noqa: E402
 from sample_bar import seen  # noqa: E402
 import _mirror_standin  # noqa: E402

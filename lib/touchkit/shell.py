@@ -107,7 +107,6 @@ class TouchShell(Shell):
 
     def __init__(self, launcher, *, data_root=None, bar=True):
         _set_launcher(launcher)
-        ui.apply_theme()  # first: the Home button is made in Shell.__init__
         Shell.__init__(self, launcher, data_root=data_root, bar=bar)
         self.boot_pin = None
         if launcher.home is not None:
