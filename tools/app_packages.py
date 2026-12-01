@@ -357,8 +357,9 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: 0.8.1.dev9 is the first release with castdisplay and vtterm.
-DESKTOP = "omnipython-desktop>=0.8.1.dev9"
+#: 0.8.2.dev11 is the first that opens at 800 x 480 and leaves out, on Pyodide,
+#: the packages a browser can't install.
+DESKTOP = "omnipython-desktop>=0.8.2.dev11"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
