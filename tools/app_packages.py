@@ -350,15 +350,9 @@ with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as _f:
 
 #: The libraries pip installs with the apps: the release of the same version.
 #: Its ``apps`` extra is LVGL and omnipython-desktop, which pip_requirements
-#: names one by one, so that Pyodide can leave omnipython-desktop out.
+#: names one by one.
 APPLIBS_PIP = "omnipython-applibs==" + VERSION
 LVGL = "omnipython-lvgl"
-
-#: A requirement Pyodide can't install: omnipython-desktop needs compiled
-#: wheels (resvg-py, freetype-py) that have no build for the browser. Its
-#: requirement carries this marker, so micropip skips it and pip doesn't.
-NOT_ON_PYODIDE = ("omnipython-desktop",)
-PYODIDE_MARKER = '; sys_platform != "emscripten"'
 
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
@@ -481,8 +475,10 @@ def pip_requirements():
             "the apps need %s, which tools/app_packages.py has no pip requirement for: "
             "add each to PIP, or to NOT_FOR_PIP with the reason" % ", ".join(sorted(unknown))
         )
-    marked = [r + PYODIDE_MARKER if r.startswith(NOT_ON_PYODIDE) else r for r in wanted]
-    return sorted(marked, key=lambda r: (r.startswith("omnipython-applibs"), r))
+    # omnipython-desktop is wanted on Pyodide too: appkit needs its icons,
+    # board_config and midiports there. It marks its own packages that have
+    # no build for the browser, so micropip leaves those out instead.
+    return sorted(wanted, key=lambda r: (r.startswith("omnipython-applibs"), r))
 
 
 #: omnipython-apps' page on PyPI.
