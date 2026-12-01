@@ -4,14 +4,15 @@
 """Listen to a room from another one, like a baby monitor.
 
 Open it on two devices. On the monitor beside the cot it listens all the
-time but sends only while there is sound worth sending, a voice or a cry,
-and goes quiet again a moment after it stops. On the listener, where you
+time but sends only while the room makes a sound, a cry, a voice, a thud
+or a bump, and goes quiet again a moment after it stops. On the listener, where you
 are, it plays what comes and shows "Sound" while it plays and "Quiet" when
 it stops, so you can see at a glance which it is.
 
-The monitor decides what is worth sending with medialink.VoiceActivity:
-audiodsp's speech detector where the firmware has it, and a level gate
-over the room's own noise elsewhere.
+The monitor decides when the room makes a sound with
+medialink.VoiceActivity: audiodsp's speech detector where the firmware has
+it, and a level gate over the room's own noise elsewhere. It sends every
+sound, not just voices, since a thud from the cot matters as much as a cry.
 
 On a computer it uses the sound input (the monitor) or output (the listener)
 chosen in the picker, and moves to another when you choose one while it runs.
@@ -37,6 +38,19 @@ PEER_ADDRESS = None  # on the listener, ("192.168.1.20", 47810) skips the search
 PORT = 47810  # this side's port
 RATE = 16000  # samples a second
 HOLD_MS = 1500  # how long the monitor keeps sending after the last sound
+
+
+def room_voice(medialink):
+    """Return the monitor's VoiceActivity, which starts a turn on every sound.
+
+    Hands-free calls start a turn only on a voice; here a thud or a bump is
+    worth hearing too. A medialink from before ``speech_only`` sends every
+    sound already.
+    """
+    try:
+        return medialink.VoiceActivity(RATE, hold_ms=HOLD_MS, speech_only=False)
+    except TypeError:
+        return medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
 
 
 def main(scope):
@@ -94,7 +108,7 @@ def main(scope):
     intercom = None
     try:
         if ROLE == "monitor":
-            voice = medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
+            voice = room_voice(medialink)
             intercom = medialink.Intercom(link, sound.open_mic(), None, voice=voice)
             role.set_text("Monitor %r, deciding by %s" % (NAME, voice.detector))
         else:
