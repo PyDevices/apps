@@ -7,6 +7,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,6 +104,50 @@ class RecordTest(unittest.TestCase):
     def test_no_firmware_notices_on_a_firmware_without_them(self):
         sys.modules["firmware_info"] = None  # an import of it raises ImportError
         self.assertEqual(facts.firmware_notices(), [])
+
+
+class FolderTest(unittest.TestCase):
+    """One listing of a folder gives both its version and its licence."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(self._clean)
+        os.mkdir(os.path.join(self.root, "aboutpkg"))
+        with open(os.path.join(self.root, "aboutpkg", "__init__.py"), "w") as f:
+            f.write('__version__ = "1.2.3"\n')
+        with open(os.path.join(self.root, "aboutpkg", "LICENSE"), "w") as f:
+            f.write("MIT License\n")
+        sys.path.insert(0, self.root)
+
+    def _clean(self):
+        sys.path.remove(self.root)
+        sys.modules.pop("aboutpkg", None)
+        for name in os.listdir(os.path.join(self.root, "aboutpkg")):
+            os.remove(os.path.join(self.root, "aboutpkg", name))
+        os.rmdir(os.path.join(self.root, "aboutpkg"))
+        os.rmdir(self.root)
+
+    def test_a_package_with_no_record_is_imported_and_forgotten(self):
+        self.assertEqual(facts.folder_facts(self.root, "aboutpkg", True, {}), ("1.2.3", "MIT License"))
+        self.assertNotIn("aboutpkg", sys.modules)
+
+    def test_a_package_the_record_knows_is_not_imported(self):
+        self.assertEqual(facts.folder_facts(self.root, "aboutpkg", True, {"aboutpkg": "1.2.3"}), (None, "MIT License"))
+
+    def test_an_app_folder_gives_only_its_licence(self):
+        self.assertEqual(facts.folder_facts(self.root, "aboutpkg", False, {}), (None, "MIT License"))
+
+    def test_without_known_nothing_is_imported(self):
+        self.assertEqual(facts.folder_facts(self.root, "aboutpkg", True), (None, "MIT License"))
+
+
+class FontTest(unittest.TestCase):
+    def test_a_font_for_each_size(self):
+        tool = _load("about_make_fonts", "apps/about/tools/make_fonts.py")
+        with open(os.path.join(ROOT, "apps", "about", "__init__.py"), encoding="utf-8") as f:
+            self.assertIn("_SIZES = %r" % (tool.SIZES,), f.read())
+        for size in tool.SIZES:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "apps", "about", "fonts", "latin1_%d.bin" % size)), size)
 
 
 class CreditsTest(unittest.TestCase):

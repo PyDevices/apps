@@ -17,6 +17,30 @@
     [
       "facts.py",
       "facts.py"
+    ],
+    [
+      "fonts/OFL.txt",
+      "fonts/OFL.txt"
+    ],
+    [
+      "fonts/latin1_14.bin",
+      "fonts/latin1_14.bin"
+    ],
+    [
+      "fonts/latin1_16.bin",
+      "fonts/latin1_16.bin"
+    ],
+    [
+      "fonts/latin1_24.bin",
+      "fonts/latin1_24.bin"
+    ],
+    [
+      "fonts/latin1_32.bin",
+      "fonts/latin1_32.bin"
+    ],
+    [
+      "fonts/latin1_40.bin",
+      "fonts/latin1_40.bin"
     ]
   ],
   "deps": [
