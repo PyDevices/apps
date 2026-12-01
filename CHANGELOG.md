@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev5
+
+- Synth Station says, in the middle of its screen, that it needs a board with audio out, instead of opening to an empty screen on a board that has none.
+- Baby monitor sends every sound again, thuds and bumps from the cot as well as cries.
+
 ## 0.1.4.dev4
 
 - About, a new System app: the board's name and chip, its firmware, OmniPython and package versions, memory, storage, network, and the open-source licences and credits. Its first screen draws in about a second.
