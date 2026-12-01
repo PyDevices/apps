@@ -194,6 +194,13 @@ def _speaker_available():
 
 def main(scope):
     global state
+    try:
+        appnet.sockets()
+    except ImportError as e:
+        # A browser page: sayso and earful reach Spotify over sockets.
+        ui.missing(scope, "no sockets", "Spotify reaches Spotify's servers over sockets, and this Python has none: %s. "
+                   "Run it on a board with Wi-Fi or on a computer." % (e,))
+        return
     from audiodev import AudioFormat
 
     FORMAT = AudioFormat(44100, 2, 16)

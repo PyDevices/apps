@@ -17,8 +17,8 @@ def sync() -> bool:
     """Set the clock from the network. It blocks: call it from a worker."""
 def due() -> bool:
     """Return True when the clock is unset, or this program hasn't set it in a day."""
-def finds_place() -> bool:
-    """Return True where the program looks up its place from its public IP address: on a board, and in a browser page."""
+def keeps_zone() -> bool:
+    """Return True on a desktop, which keeps its own clock and timezone: the IP lookup gives it only Weather's place."""
 def parse_ip_zone(reply: dict[str, Any]) -> tuple[str, int | None]:
     """Return `(zone, offset_s)` from an ipwho.is reply."""
 def from_geojs(reply: dict[str, Any]) -> dict[str, Any]:
@@ -34,7 +34,7 @@ def resync_if_due() -> None:
 def network_moved() -> None:
     """Another network carries traffic now: the next `resync_if_due` sets the clock and finds the place again."""
 def finding() -> bool:
-    """Return True while a board or a browser page hasn't yet tried to find where it is."""
+    """Return True while this program hasn't yet tried to find where it is."""
 def now() -> tuple[int, ...]:
     """Return the local time as a `time.gmtime`-style tuple."""
 def clock_time() -> tuple[int, int, int]:

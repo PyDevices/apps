@@ -222,7 +222,7 @@ class Controller:
         # it stays chosen, and plays once it's there.
         kept = key is not None and key.startswith("out:") and any(k.startswith("out:") for k in keys)
         if key not in keys and not kept:
-            key = self._chosen_now() or (keys[0] if keys else None)
+            key = self._chosen_now() or links.default(keys)
         if self.link is not None:
             self.link.close()
             self.link = None
@@ -294,7 +294,7 @@ class Controller:
         elif not self.choices:
             where = "no MIDI out on this board"
         else:
-            where = "not sending"
+            where = links.missing()  # a computer with no MIDI out of its own: Setup offers the rest
         text = "%s   ch %d" % (where, s.settings["channel"])
         if self.edit and self.view != "setup":
             text = "Editing: tap a control to change what it sends"

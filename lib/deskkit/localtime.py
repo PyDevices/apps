@@ -22,7 +22,9 @@ settles, and the clock would otherwise stay on UTC for a day.
 
 A browser page looks up its place the same way, from the visitor's public IP
 address, so Weather opens on a forecast there too. The browser keeps the
-time; the zone and the place come from the lookup, as on a board. ipwho.is
+time; the zone and the place come from the lookup, as on a board. A desktop
+keeps its own clock and timezone, and takes only Weather's place from the
+lookup. ipwho.is
 counts a page's lookups per site rather than per visitor, so when it refuses
 one the page asks GeoJS (get.geojs.io, also free with no key), which names
 the zone but not its offset: the first forecast brings that.
@@ -152,11 +154,10 @@ def due():
     return _ip_retry_at is not None and time.time() >= _ip_retry_at
 
 
-def finds_place():
-    """Return True where the program looks up its place from its public IP
-    address: on a board, and in a browser page. A desktop keeps its own
-    timezone, and Weather asks it for a ZIP code."""
-    return net.sets_clock() or sys.platform in _BROWSERS
+def keeps_zone():
+    """Return True on a desktop, which keeps its own clock and timezone: the
+    IP lookup gives it only Weather's place."""
+    return not net.sets_clock() and sys.platform not in _BROWSERS
 
 
 def parse_ip_zone(reply):
@@ -254,14 +255,12 @@ def follow_ip_zone():
     """Take the timezone, and Weather's place until one is chosen, from the
     board's public IP address, or in a browser the visitor's. Nothing changes
     once a place is chosen. It blocks: call it from a worker. A desktop keeps
-    its own timezone (`finds_place`).
+    its own timezone and takes only the place (`keeps_zone`).
 
     Returns:
         bool: True when the offset now comes from the IP.
     """
     global offset_s, zone, _ip_retry_at, _ip_wait_s
-    if not finds_place():
-        return False
     from . import forecast  # here: forecast imports this module
 
     if forecast.place() is not None:
@@ -279,14 +278,16 @@ def follow_ip_zone():
     _ip_wait_s = 0
     if forecast.place() is not None:
         return False  # chosen while the lookup ran
-    zone = found
-    if offset is not None:
-        offset_s = offset
     here = parse_ip_place(reply)
     if here is not None:
         if forecast.ip_place is not None:
             here["units"] = forecast.ip_place["units"]  # keep a switch made since
         forecast.ip_place = here
+    if keeps_zone():
+        return False
+    zone = found
+    if offset is not None:
+        offset_s = offset
     return True
 
 
@@ -311,9 +312,8 @@ def network_moved():
 
 
 def finding():
-    """Return True while a board or a browser page hasn't yet tried to find
-    where it is."""
-    return finds_place() and not _looked
+    """Return True while this program hasn't yet tried to find where it is."""
+    return not _looked
 
 
 def now():

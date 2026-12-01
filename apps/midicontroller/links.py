@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Where the controller's MIDI goes: each way out this board has.
 
-`choices` lists what this board can do, in the order the app offers them:
+`choices` lists what this board can do, in the order the app offers them,
+and `default` picks the one it opens on:
 
 ``usb``
     The board is a USB MIDI device on its native USB port (an ESP32-S2, S3
@@ -102,17 +103,25 @@ class HostLink(Link):
         return "USB host: %d device%s" % (n, "" if n == 1 else "s")
 
 
+def _sleep_ms(asyncio, ms):
+    """MicroPython's ``asyncio.sleep_ms``; CPython's asyncio has ``sleep`` alone."""
+    sleep_ms = getattr(asyncio, "sleep_ms", None)
+    return sleep_ms(ms) if sleep_ms is not None else asyncio.sleep(ms / 1000)
+
+
 async def _yield():
     import asyncio
 
-    await asyncio.sleep_ms(0)
+    await _sleep_ms(asyncio, 0)
 
 
 class BleLink(Link):
     """BLE-MIDI, served from this board; a central connects to it.
 
     bledev runs on asyncio, and appkit runs no event loop, so `poll` runs
-    the loop's ready tasks for one pass each time it's called.
+    the loop's ready tasks for one pass each time it's called. MicroPython
+    has one loop for the program; on CPython the link keeps a loop of its
+    own, since a task needs a loop to belong to.
     """
 
     def __init__(self, bledev_midi, ble, asyncio, name=BLE_NAME):
@@ -121,8 +130,17 @@ class BleLink(Link):
         self._ble = ble
         self._asyncio = asyncio
         self.name = name
-        self.state = "advertising as %s" % name
-        self._task = asyncio.create_task(self._keep())
+        self.state = "advertising as %s" % (name or "this computer")
+        self._loop = None if hasattr(asyncio, "sleep_ms") else asyncio.new_event_loop()
+        if self._loop is None:
+            self._task = asyncio.create_task(self._keep())
+        else:
+            self._task = self._loop.create_task(self._keep())
+
+    def _run(self, coro):
+        if self._loop is None:
+            return self._asyncio.run(coro)
+        return self._loop.run_until_complete(coro)
 
     async def _keep(self):
         while not self.closed:
@@ -130,18 +148,18 @@ class BleLink(Link):
                 port = await self._midi.serve(self._ble, name=self.name)
             except Exception as e:  # noqa: BLE001 - say so, and advertise again
                 self.state = str(e) or "couldn't advertise"
-                await self._asyncio.sleep_ms(1000)
+                await _sleep_ms(self._asyncio, 1000)
                 continue
             self.out = self.inp = port
             self.state = "connected"
             while not self.closed and port.connection.is_connected():
-                await self._asyncio.sleep_ms(200)
+                await _sleep_ms(self._asyncio, 200)
             self.out = self.inp = None
             if not self.closed:
-                self.state = "disconnected, advertising as %s" % self.name
+                self.state = "disconnected, advertising as %s" % (self.name or "this computer")
 
     def poll(self):
-        self._asyncio.run(_yield())
+        self._run(_yield())
 
     def read_into(self, buf):
         try:
@@ -159,7 +177,7 @@ class BleLink(Link):
         self.out = self.inp = None
         if port is not None:
             try:
-                self._asyncio.run(port.close())
+                self._run(port.close())
             except Exception:  # noqa: BLE001 - it's gone either way
                 pass
         self._task.cancel()
@@ -167,6 +185,8 @@ class BleLink(Link):
             self.poll()
         except Exception:  # noqa: BLE001
             pass
+        if self._loop is not None:
+            self._loop.close()
 
 
 #: The platforms that are a browser page.
@@ -239,7 +259,8 @@ class ChosenLink(Link):
 
 
 def choices():
-    """``[(key, label), ...]``: each way out this board has."""
+    """``[(key, label), ...]``: each way out this board has. On a computer
+    its own MIDI outputs come before its USB host port and Bluetooth LE."""
     out = []
     if sys.platform in BROWSERS:
         # A page has no USB port or radio of its own: a build that carries
@@ -255,6 +276,7 @@ def choices():
             out.append(("usb", "USB device"))
     except ImportError:
         pass
+    out = _connected(out)
     try:
         import _usbhost
 
@@ -275,7 +297,20 @@ def choices():
             out.append(("ble", "Bluetooth LE"))
     except ImportError:
         pass
-    return _connected(out)
+    return out
+
+
+def default(keys):
+    """The way out to open when none was chosen, from `choices`' *keys*: the
+    first. A computer opens on one of its own MIDI outputs only: with none
+    listed it opens nothing and says why (`missing`), and its USB host port
+    or Bluetooth LE is there to choose in Setup."""
+    if sys.platform in CONNECTED_PLATFORMS:
+        for key in keys:
+            if key == "usb" or key.startswith("out:"):
+                return key
+        return None
+    return keys[0] if keys else None
 
 
 def _connected(out):
@@ -297,7 +332,7 @@ def missing():
         for ep in kit.endpoints("midi.out"):
             if ep.state == kit.UNAVAILABLE and ep.caps.get("why"):
                 return "No MIDI out here: %s." % ep.caps["why"]
-        return "No MIDI out here: plug in a MIDI device or start a synth, then choose it in Connections."
+        return "No MIDI out here: plug in a MIDI device or start a synth, then choose it in Connections or Setup."
     if sys.platform in BROWSERS:
         return "No Web MIDI here: this page needs midiports and endpointkit."
     return ("No way out for MIDI here: this needs a USB device or host port with midiports, "
@@ -364,7 +399,9 @@ def open_link(key):
         import bledev.auto
         import bledev.midi
 
-        return BleLink(bledev.midi, bledev.auto.adapter(), asyncio)
+        # Windows advertises under the computer's own name, and no other.
+        name = None if bledev.auto.backend_name() == "winrt" else BLE_NAME
+        return BleLink(bledev.midi, bledev.auto.adapter(), asyncio, name)
     if key.startswith("out:"):
         chosen = _chosen()
         if chosen is None:
