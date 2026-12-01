@@ -10,6 +10,20 @@ pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirector
 Then `import apps.home`, or start Home with appkit, which finds the installed
 apps. To work on the apps themselves, use a clone instead.
 
+## The shared libraries on desktop MicroPython
+
+OmniPython's desktop `micropython` and `circuitpython` take the shared
+libraries from the OmniPython index, into the library folder both of them
+read. Add `--no-mpy` when `circuitpython` will use them:
+
+```bash
+cd ~/.micropython
+micropython -m mip install --target lib --index https://lib.omnipython.org applibs
+```
+
+[OmniPython's install page](https://github.com/PyDevices/omnipython/blob/main/docs/get-started/install.md#desktop-with-micropython-mip)
+sets up that folder and the interpreters.
+
 ## From a clone
 
 The apps repo is used from a clone, beside the libraries it builds on. The sound
