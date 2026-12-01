@@ -105,7 +105,7 @@ loudest chords before and after:
 
 ## What it remembers
 
-The MIDI channel, Bluetooth on or off, the VOL knob, and the bank file and
+The MIDI channel, Bluetooth on or off and the device it lets play, the VOL knob, and the bank file and
 voice you last played are kept in `settings.json` in the app's data folder:
 `/data/fmsynth` on a board, appkit's data folder on a computer
 (`~/.local/share/appkit/fmsynth` on Linux, `%LOCALAPPDATA%\appkit\fmsynth` on
@@ -117,12 +117,22 @@ the default bank opens instead.
 ## Bluetooth MIDI on a board
 
 On a board whose firmware has Bluetooth LE, the MIDI button's pads end with
-BT OFF and BT ON. Press BT ON and the board advertises as a BLE-MIDI
+BT OFF, BT ON and BT NEW. Press BT ON and the board advertises as a BLE-MIDI
 instrument named `fmsynth`; connect to it from a computer, a phone or a
 controller and play. What arrives is played exactly as from a USB keyboard.
 It is off until you turn it on, and the choice is kept. While it is on, the
 small print under the name starts with `BT?` (waiting for a connection) or
-`BT` (connected) in place of `LOAD`. `apps/fmsynth/tools/ble_phrase.py` plays the phrase
+`BT` (connected) in place of `LOAD`.
+
+The first device that connects is remembered, and from then on only it may
+play; any other is dropped at once and the display says `BT REFUSED`. A
+device whose address the board can't read is always refused, because it
+can't be remembered. On firmware whose `midiports` can't turn a device away,
+every device may play, as before. Remembering
+matters because some BLE-MIDI controllers connect by themselves to the first
+instrument they find. To play from a different device, press BT NEW: it drops
+whatever is connected, turns that one away, and remembers the next device to
+connect. `apps/fmsynth/tools/ble_phrase.py` plays the phrase
 into a board from a Windows computer with Bluetooth.
 
 [Apps](../../docs/reference/apps.md) · [Roadmap](../../ROADMAP.md)

@@ -463,7 +463,8 @@ engine = app.engine
 check(app.ble_ok and app.inputs.ble is None and not fake_ble.made, "Bluetooth is off until it's turned on")
 _headless.tap(*_headless.centre(panel.midi_button.cap))
 grid = panel._built["channel_pads"]
-check(len(grid.colors) == 20, "with Bluetooth there are 20 pads (%d)" % len(grid.colors))
+check(len(grid.colors) == 21, "with Bluetooth there are 21 pads (%d)" % len(grid.colors))
+check(grid._labels[19].get_text() == "BT NEW" and grid._labels[20].get_text() == "BACK", "BT NEW, then BACK")
 check(grid.colors[11] is not None and grid.colors[17] is not None and grid.colors[18] is None,
       "pad 11 and BT OFF are lit")
 if len(sys.argv) > 2:
@@ -480,9 +481,13 @@ engine.why = None  # the readout is the engine's reason while it has one
 scope.run(51)
 check(panel.subtitle.get_text() == "BT? 12% U0", "the readout shows it waiting (%r)"
       % panel.subtitle.get_text())
-link.connect()
+check(not link.connect(None), "a device whose address the radio didn't give is refused, "
+      "even before one is remembered")
+check(scope.store().get("ble_peer") is None, "and isn't remembered")
+check(link.connect("aa:bb:cc:00:00:01"), "the first device to connect is let in")
 scope.run(51)
 check(panel.subtitle.get_text() == "BT 12% U0", "and connected (%r)" % panel.subtitle.get_text())
+check(scope.store().get("ble_peer") == "aa:bb:cc:00:00:01", "and remembered (%r)" % scope.store().get("ble_peer"))
 
 
 def over_ble(*messages):
@@ -529,7 +534,14 @@ engine.release = released.append
 link.drop()
 scope.run(2)
 check(released == [62], "a dropped link releases what it held (%r)" % (released,))
-link.connect()
+# A controller that connects by itself to any BLE-MIDI device is turned away,
+# and so is one whose address the radio didn't give; the one remembered isn't.
+check(not link.connect("9a:3a:d0:f4:1c:03"), "another device is refused")
+check(not link.connect(None), "so is one with no address")
+check(link.state == "advertising" and link.refused == 3, "and the board keeps advertising (%r)" % (link.state,))
+scope.run(51)
+check(panel.display.text(1).strip() == "BT REFUSED", "the display says so (%r)" % panel.display.text(1))
+check(link.connect("aa:bb:cc:00:00:01"), "the remembered one is let back in")
 link.send((0x90, 65, 90))
 scope.run(2)
 _headless.tap(*_headless.centre(panel.midi_button.cap))
@@ -541,16 +553,36 @@ engine.release = release
 scope.run(51)
 check(panel.subtitle.get_text() == "LOAD 12% U0", "the readout drops BT (%r)" % panel.subtitle.get_text())
 
+# BT NEW drops the device connected, forgets it and turns it away, and the
+# next device to connect is the one remembered.
+app.set_ble(True)
+link = fake_ble.made[-1]
+check(link.connect("aa:bb:cc:00:00:01"), "the remembered device connects")
+_headless.tap(*_headless.centre(panel.midi_button.cap))
+_headless.tap(*_headless.centre(grid.pad(19)))
+check(link.closed and app.inputs.ble is fake_ble.made[-1] and not app.inputs.ble.closed,
+      "BT NEW drops the link and advertises again")
+link = fake_ble.made[-1]
+check(scope.store().get("ble_peer") is None, "it forgets the device")
+check(panel.display.text(1).strip() == "BT NEW DEVICE", "the display says so (%r)" % panel.display.text(1))
+check(not link.connect("aa:bb:cc:00:00:01"), "the device dropped is turned away")
+check(link.connect("aa:bb:cc:00:00:02"), "a new one is let in")
+check(scope.store().get("ble_peer") == "aa:bb:cc:00:00:02", "and remembered")
+link.drop()
+check(link.connect("aa:bb:cc:00:00:01") is False, "and only it plays from then on")
+app.set_ble(False)
+
 # Left on, it comes back on when the app opens again; a radio that won't start is said.
 app.set_ble(True)
 check(scope.store().get("ble") is True, "the choice is kept")
 app.set_volume(VOLUME_STEP - 9)
+made = len(fake_ble.made)
 scope.close()
 check(fake_ble.made[-1].closed, "closing the app turns the radio off")
 scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
 scope.run(10)
-check(len(fake_ble.made) == 3 and app.inputs.ble is fake_ble.made[-1], "the app opens with Bluetooth MIDI on again")
+check(len(fake_ble.made) == made + 1 and app.inputs.ble is fake_ble.made[-1], "the app opens with Bluetooth MIDI on again")
 check(app.panel.bluetooth is True, "and its pad lit")
 check(app.volume == VOLUME_STEP - 9 and app.engine.volume == 3, "and at the volume it was left at (%r)" % app.engine.volume)
 app.panel.show("global")
@@ -580,6 +612,8 @@ check(app.inputs.ble is not None and app.panel.bluetooth is True, "and Bluetooth
 check(app.volume == VOLUME_STEP - 6 and app.engine.volume == 6, "and the volume (%r)" % app.engine.volume)
 check(app.editor.file == bank_file and app.editor.slot == 3, "and the bank and slot (%r, %r)"
       % (app.editor.file, app.editor.slot))
+check(app.prefs.get("ble_peer") == "aa:bb:cc:00:00:02", "and the device remembered (%r)" % app.prefs.get("ble_peer"))
+check(not app.inputs.ble.connect("9a:3a:d0:f4:1c:03"), "which alone may connect")
 app.set_ble(False)
 scope.close()
 _headless._stores.clear()
