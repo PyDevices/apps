@@ -65,6 +65,8 @@ class ShortcutTest(unittest.TestCase):
                 self.assertEqual(seen["cmd"][0], "powershell.exe")
                 self.assertEqual(seen["env"]["SHORTCUT_TARGET"], str(scripts / "omnipython-apps.exe"))
                 self.assertEqual(seen["env"]["SHORTCUT_ICON"], str(desktop.ICON))
+                self.assertEqual(seen["env"]["SHORTCUT_APP_ID"], "PyDevices.OmniPython.Apps")
+                self.assertIn("SHORTCUT_APP_ID", seen["cmd"][-1])
                 desktop.remove_shortcut()
                 self.assertFalse(shortcut.exists())
 
@@ -114,6 +116,10 @@ class AppIdTest(unittest.TestCase):
         with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"ctypes": self._fake_ctypes(ids)}):
             self.assertIsNone(appkit.run())
         self.assertEqual(ids, ["PyDevices.OmniPython.Apps"])
+
+    def test_shortcut_carries_the_same_id(self):
+        # One taskbar button for a pinned shortcut and the running Home.
+        self.assertEqual(desktop.APP_ID, self._appkit(pending=True).WINDOWS_APP_ID)
 
     def test_run_leaves_other_systems_alone(self):
         appkit = self._appkit(pending=True)
