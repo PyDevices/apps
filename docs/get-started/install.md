@@ -2,14 +2,30 @@
 
 To use the apps on a computer, pip installs every one of them as the package
 `apps`, with the libraries they share (`omnipython-applibs` of the same
-version) and everything else they need. Then appkit starts Home, which finds
-the installed apps, or one app on its own:
+version) and everything else they need. Then `omnipython-apps` starts Home,
+which finds the installed apps, or one app on its own:
 
 ```bash
 pip install omnipython-apps
-python -c "import appkit; appkit.run()"
-python -c "import appkit; appkit.run('chess')"
+omnipython-apps
+omnipython-apps chess
 ```
+
+On Windows, `omnipython-apps` opens no terminal window. To read what the apps
+print, start `omnipython-apps-terminal` instead, which takes the same
+arguments. From Python, `import appkit; appkit.run()` does the same.
+
+## A Start menu entry on Windows
+
+To start Home from the Start menu, with its own icon, add a shortcut once
+after installing:
+
+```bash
+omnipython-apps --add-shortcut
+```
+
+It's called OmniPython Apps. `omnipython-apps --remove-shortcut` takes it away
+again, before you `pip uninstall omnipython-apps`.
 
 Each release of this repository publishes a new `omnipython-apps`. For the
 apps on the main branch, or to work on them, use a [clone](#from-a-clone)

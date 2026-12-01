@@ -1,0 +1,127 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""The commands omnipython-apps installs: ``omnipython-apps`` and
+``omnipython-apps-terminal`` start Home, ``--add-shortcut`` writes a Windows
+Start menu shortcut with Home's icon, and on Windows appkit.run gives the
+process its own taskbar identity before the display opens.
+
+    python -m unittest tests.test_launchers
+
+Windows itself isn't needed: these stand in for PowerShell and for ctypes.
+"""
+
+import importlib.util
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+desktop = _load("apps_desktop", ROOT / "apps" / "desktop.py")
+
+
+class ShortcutTest(unittest.TestCase):
+    def test_add_shortcut_elsewhere_says_it_is_for_windows(self):
+        with mock.patch.object(sys, "platform", "linux"):
+            with self.assertRaises(SystemExit) as caught:
+                desktop.main(["--add-shortcut"])
+        self.assertIn("Windows Start menu", str(caught.exception))
+
+    def test_add_shortcut_points_at_the_gui_launcher_with_the_icon(self):
+        self.assertTrue(desktop.ICON.is_file(), "the .ico ships beside apps/desktop.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "Scripts"
+            scripts.mkdir()
+            (scripts / "omnipython-apps.exe").write_bytes(b"")
+            seen = {}
+
+            def powershell(cmd, env, check):
+                seen.update(cmd=cmd, env=env)
+                Path(env["SHORTCUT_PATH"]).parent.mkdir(parents=True)
+                Path(env["SHORTCUT_PATH"]).write_bytes(b"lnk")
+
+            with mock.patch.object(sys, "platform", "win32"), mock.patch.object(
+                sys, "argv", [str(scripts / "omnipython-apps")]
+            ), mock.patch.dict(os.environ, {"APPDATA": tmp}), mock.patch.object(
+                desktop.subprocess, "run", powershell
+            ), mock.patch.object(desktop.sysconfig, "get_path", lambda *a: tmp):
+                # sysconfig itself can't be asked about Windows from elsewhere.
+                shortcut = desktop.add_shortcut()
+                self.assertTrue(shortcut.is_file())
+                self.assertEqual(shortcut.name, "OmniPython Apps.lnk")
+                self.assertEqual(seen["cmd"][0], "powershell.exe")
+                self.assertEqual(seen["env"]["SHORTCUT_TARGET"], str(scripts / "omnipython-apps.exe"))
+                self.assertEqual(seen["env"]["SHORTCUT_ICON"], str(desktop.ICON))
+                desktop.remove_shortcut()
+                self.assertFalse(shortcut.exists())
+
+    def test_no_gui_launcher_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            sys, "argv", [os.path.join(tmp, "nothing")]
+        ), mock.patch.object(desktop.sysconfig, "get_path", lambda *a: tmp):
+            with self.assertRaises(SystemExit) as caught:
+                desktop.gui_launcher()
+        self.assertIn("omnipython-apps.exe", str(caught.exception))
+
+
+class PyprojectTest(unittest.TestCase):
+    def test_pyproject_installs_both_commands_and_the_icon(self):
+        text = (ROOT / "apps" / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('[project.gui-scripts]\n"omnipython-apps" = "apps.desktop:main"', text)
+        self.assertIn('[project.scripts]\n"omnipython-apps-terminal" = "apps.desktop:main"', text)
+        self.assertIn('"apps" = ["omnipython-apps.ico"]', text)
+
+
+class AppIdTest(unittest.TestCase):
+    def _appkit(self, pending):
+        # By its file, with its submodules stood in: the real ones bring LVGL.
+        stubs = {
+            "appkit.foreground": types.SimpleNamespace(serve=None),
+            "appkit.launcher": types.SimpleNamespace(
+                Launcher=None, host=None, run_pending_script=lambda data_root: pending
+            ),
+            "appkit.scope": types.SimpleNamespace(AppScope=None),
+            "appkit.shell": types.SimpleNamespace(Shell=None),
+        }
+        spec = importlib.util.spec_from_file_location(
+            "appkit", ROOT / "lib" / "appkit" / "__init__.py", submodule_search_locations=[]
+        )
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(sys.modules, dict(stubs, appkit=module)):
+            spec.loader.exec_module(module)
+        return module
+
+    def _fake_ctypes(self, ids):
+        shell32 = types.SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=ids.append)
+        return types.SimpleNamespace(windll=types.SimpleNamespace(shell32=shell32))
+
+    def test_run_sets_the_id_on_windows_before_anything_else(self):
+        appkit = self._appkit(pending=True)  # a pending script: run returns before the display
+        ids = []
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"ctypes": self._fake_ctypes(ids)}):
+            self.assertIsNone(appkit.run())
+        self.assertEqual(ids, ["PyDevices.OmniPython.Apps"])
+
+    def test_run_leaves_other_systems_alone(self):
+        appkit = self._appkit(pending=True)
+        ids = []
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.dict(sys.modules, {"ctypes": self._fake_ctypes(ids)}):
+            appkit.run()
+        self.assertEqual(ids, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

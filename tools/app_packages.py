@@ -427,7 +427,7 @@ def pip_layout():
     Python is a package, ``apps.<app>...``, and the app's other files are data
     of the package nearest them. What a board leaves out, pip leaves out too,
     and the apps are the bundle's."""
-    packages, data = ["apps"], {}
+    packages, data = ["apps"], {"apps": list(LAUNCHER_DATA)}
     for name in apps():
         if not in_bundle(name):
             continue
@@ -482,6 +482,14 @@ def pip_requirements():
     return sorted(wanted, key=lambda r: (r.startswith("omnipython-applibs"), r))
 
 
+#: The commands pip installs, each ``module:function``: one opens Home with no
+#: terminal window on Windows, the other keeps the terminal (apps/desktop.py).
+GUI_SCRIPTS = {"omnipython-apps": "apps.desktop:main"}
+CONSOLE_SCRIPTS = {"omnipython-apps-terminal": "apps.desktop:main"}
+#: Files of the apps folder itself that pip installs: the Start menu
+#: shortcut's icon.
+LAUNCHER_DATA = ("omnipython-apps.ico",)
+
 #: omnipython-apps' page on PyPI.
 README = """# omnipython-apps
 
@@ -492,7 +500,13 @@ computer:
 
 ```bash
 pip install omnipython-apps
+omnipython-apps
 ```
+
+`omnipython-apps` opens Home, and `omnipython-apps chess` one app on its own.
+On Windows it opens no terminal window; `omnipython-apps-terminal` keeps one,
+for what the apps print. `omnipython-apps --add-shortcut` puts Home in the
+Windows Start menu, with its icon.
 
 On a board, `omip.install("apps")` installs the same apps from the OmniPython
 index. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)
@@ -524,8 +538,11 @@ def render_pyproject():
         "dependencies = [",
     ]
     lines += ["    %s," % json.dumps(r) for r in pip_requirements()]
+    lines += ["]", "", "[project.gui-scripts]"]
+    lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(GUI_SCRIPTS.items())]
+    lines += ["", "[project.scripts]"]
+    lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(CONSOLE_SCRIPTS.items())]
     lines += [
-        "]",
         "",
         "[tool.setuptools]",
         'package-dir = { "apps" = "." }',

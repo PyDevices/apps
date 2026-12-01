@@ -17,11 +17,12 @@ omip.install("github:PyDevices/apps/apps/home/main.py", target="/")
 ```
 
 On a computer, pip installs every app as the package `apps`, with the
-libraries they share and everything else they need, and appkit starts Home:
+libraries they share and everything else they need, and `omnipython-apps`
+starts Home:
 
 ```bash
 pip install omnipython-apps
-python -c "import appkit; appkit.run()"
+omnipython-apps
 ```
 
 Every app installs, whether or not it can run there; one that can't says why
