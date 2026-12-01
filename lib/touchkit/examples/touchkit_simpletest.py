@@ -7,7 +7,7 @@ Puts touchkit's dark theme on the display, then a card with a title and a
 count, and a button under it, all from touchkit.ui. Each tap or click on
 the button adds one to the count on screen and prints the new count.
 
-Needs: LVGL and a board_config with a display, which a PyDevices board
+Needs: LVGL and a board_config with a display, which an OmniPython board
 package or omnipython-desktop provides. A touch screen or mouse to tap
 the button.
 
