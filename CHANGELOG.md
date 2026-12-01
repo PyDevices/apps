@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4.dev6
+
+- Home's grid follows the screen's shape: 4 by 2 tiles on a landscape screen, 2 by 4 on a portrait one and 3 by 3 on a square one.
+- In the browser on Pyodide, Backline, Clock, Weather, Huey, Roku remote and Spotify open instead of stopping on "can't start new thread", and Wake word says what it needs instead of crashing back to Home.
+- FM Synth opens its bank when the app is frozen into the firmware, as on the all-apps browser page.
+- On a computer, MIDI Controller opens on the computer's own MIDI outputs, and Bluetooth LE MIDI works on CPython. Weather starts on the place the computer's IP address is in and leaves its clock alone.
+- Roku remote and Spotify get online on unix MicroPython, and in the browser page they say a page has no sockets instead of "joining Wi-Fi..." for good.
+- Backline's desk view casts over Miracast only; `companion:HOST` is gone.
+- Vamp is removed.
+
 ## 0.1.4.dev5
 
 - Synth Station says, in the middle of its screen, that it needs a board with audio out, instead of opening to an empty screen on a board that has none.
