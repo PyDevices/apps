@@ -26,7 +26,7 @@ MUTED: Any
 WHITE: Any
 
 def apply_theme() -> None:
-    """The dark theme in the board's colours, on the default display."""
+    """The dark theme in the board's colours, on the default display, for a program that draws without a `Shell`."""
 def plain(obj: Any) -> Any:
     """`obj` with no style of its own and no scrolling: a bare area."""
 def status(scope: AppScope) -> Any:

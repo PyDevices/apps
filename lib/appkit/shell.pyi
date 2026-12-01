@@ -24,6 +24,11 @@ def fits_home() -> bool:
 def round_corner(size: int, d: int, margin: int = ...) -> tuple[int, int]:
     """`(x, y)` of the top left of a `d`-pixel circle at the top right of a round screen `size` pixels across."""
 
+BACKGROUND: int
+
+def apply_theme() -> None:
+    """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
+
 class Shell:
     """The plainest shell: apps get the whole screen, with a Home button in the corner."""
 

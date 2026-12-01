@@ -17,6 +17,10 @@ wants a header, its own look or its own buttons subclasses it: override
 `Shell.make_root` to give apps a smaller area (with the bar on, inside
 `Shell.bar_area`), `Shell.make_home_button` for its own Home button, or
 `Shell.prepare` to hand them other services.
+
+Every Shell puts the board's look on the display first (`apply_theme`):
+LVGL's dark theme, teal and amber, on a near-black screen. The apps draw
+white text for it, so they read the same on a desktop as on a board.
 """
 
 import sys
@@ -29,6 +33,37 @@ from . import data, glass, hover
 ROUND_MARGIN = 4
 #: A screen whose longer side is shorter than this, in pixels, is small (`is_small`).
 SMALL = 320
+#: The screen's colour under every app (`apply_theme`).
+BACKGROUND = 0x0B0E14
+
+_themed = []  # [True] once the theme is on, so a second Shell keeps hover's layer over it
+
+
+def _theme_font():
+    for size in (20, 18, 16):
+        f = getattr(lv, "font_montserrat_%d" % size, None)
+        if f is not None:
+            return f
+    return lv.font_get_default()
+
+
+def apply_theme():
+    """Put the board's look on the default display, once: LVGL's dark theme
+    with teal and amber accents, and `BACKGROUND` behind every app.
+
+    `Shell` calls it before it makes anything, so a program that builds its
+    own Shell needs nothing more. A later call does nothing: setting the
+    theme again would drop the hover style `Shell` layers over it.
+    """
+    disp = lv.display_get_default()
+    if _themed or disp is None:
+        return
+    try:
+        disp.set_theme(lv.theme_default_init(disp, lv.palette_main(lv.PALETTE.TEAL), lv.palette_main(lv.PALETTE.AMBER), True, _theme_font()))
+    except AttributeError:
+        pass
+    lv.screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+    _themed.append(True)
 
 
 def is_round():
@@ -97,6 +132,7 @@ class Shell:
         self._area = None    # the area below the bar that app was given
         if data_root is not None:
             data.set_root(data_root)
+        apply_theme()
         hover.apply()
         # Made before any app starts, so no app's close() deletes them.
         if bar:
