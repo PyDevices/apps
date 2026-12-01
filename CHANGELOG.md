@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4.dev4
+
+- About, a new System app: the board's name and chip, its firmware, OmniPython and package versions, memory, storage, network, and the open-source licences and credits. Its first screen draws in about a second.
+- Chess, a new game: play its engine at five levels, or a friend's board or computer on the same network. In a browser page, Friend connects to a board or computer nearby over Bluetooth.
+- Roku camera, a new app: the board's camera full screen on a Roku over Miracast, with Start, Stop, size, frame rate and picture controls on the board's screen.
+- Spotify takes Bluetooth Receiver's look, and both show twelve spectrum bars under a smaller cover while the board plays. The bars are taller on small screens and show for streams without a title too.
+- FM Synth plays only the Bluetooth device it remembers, shows `BT REFUSED` for another, and its `BT NEW` pad lets a new one in.
+- FM Synth, Synth Station, the MIDI engine and Gamepad join the USB host Home already runs, so a USB keyboard is heard on an ESP32-P4 WIFI6 DEV-KIT.
+- Video doorbell stops talking when the talk button is released.
+
 ## 0.1.4.dev3
 
 - FM Synth, a six-operator FM synthesizer played from a MIDI keyboard or over Bluetooth MIDI, with every parameter of a voice on its screen and 32-voice banks in the classic bulk-dump format.
