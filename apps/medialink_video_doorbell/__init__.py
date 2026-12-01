@@ -48,7 +48,7 @@ RATE = 16000  # sound samples a second
 
 FIND_MS = 3000  # how often, inside, to look for the door while it's not linked
 REPORT_MS = 5000  # how often, inside, to say how the pictures are coming
-TICK_MS = 10  # how often the control checks the button and the link
+TICK_MS = 10  # how often the loop checks the button and the link
 
 
 def main(scope):
@@ -88,6 +88,8 @@ def main(scope):
         "finding": False,
         "bad": 0,
         "keep": {},
+        "checked": ticks_ms(),
+        "found": None,
     }
 
     def say(text):
@@ -197,12 +199,14 @@ def main(scope):
             pass
 
     def found(value, error):
+        # The search's answer comes at a safe point, which can be in the
+        # middle of a step; the step connects to it, so the link is only
+        # ever used from one place.
         s["finding"] = False
         if error is not None:
             print("door search failed: %s" % (error,))
             return
-        for _name, address in value or ():
-            connect(address)
+        s["found"] = value or ()
 
     def show(jpeg):
         try:
@@ -212,12 +216,16 @@ def main(scope):
             s["bad"] += 1
             print("picture not shown: %s" % (e,))
 
-    def control(t):
+    def control(now):
         # Inside, call the door while it isn't there. Both sides start and end
         # talking with the button, and say when the other side is talking.
-        if link is None:
-            return
-        now = ticks_ms()
+        # The step calls this, never a timer: a timer can fire in the middle
+        # of the intercom's work, and a release there closes the microphone
+        # while it is being read.
+        if s["found"] is not None:
+            for _name, address in s["found"]:
+                connect(address)
+            s["found"] = None
         if not DOOR and not link.alive and ticks_diff(now, s["looked"]) > FIND_MS:
             s["looked"] = now
             if DOOR_ADDRESS:
@@ -258,6 +266,9 @@ def main(scope):
         # The main loop calls this over and over: the sound, and the pictures
         # either way. A camera frame waits for the chip, so it can't be a timer.
         now = ticks_ms()
+        if link is not None and ticks_diff(now, s["checked"]) >= TICK_MS:
+            s["checked"] = now
+            control(now)
         if intercom is not None:
             intercom.service()
         if video is not None:
@@ -275,5 +286,4 @@ def main(scope):
         if intercom is None or not intercom.talking:
             sleep_ms(1)
 
-    scope.every(TICK_MS, control)
     scope.foreground(step)
