@@ -27,8 +27,8 @@ PyPI as ``omnipython-apps`` at the repository's VERSION, so
 ``pip install omnipython-apps`` installs every app as the package ``apps``,
 with ``omnipython-applibs`` of the same version. VERSION changes, so run this
 script again after changing it. An app made for one board, such as Eye Camera,
-says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
-installs it by name. pip, where size doesn't matter, installs it with the rest.
+says ``"bundle": false`` in its app.json: the bundle and omnipython-apps leave
+it out, so a board installs it by name.
 
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
@@ -430,9 +430,12 @@ def render_bundle():
 def pip_layout():
     """``(packages, package_data)`` for pip: each folder of an app that holds
     Python is a package, ``apps.<app>...``, and the app's other files are data
-    of the package nearest them. What a board leaves out, pip leaves out too."""
+    of the package nearest them. What a board leaves out, pip leaves out too,
+    and the apps are the bundle's."""
     packages, data = ["apps"], {}
     for name in apps():
+        if not in_bundle(name):
+            continue
         folder = os.path.join(APPS, name)
         files = app_files(folder)
         dirs = {""}
@@ -458,6 +461,8 @@ def pip_requirements():
     # What a board has built in comes in the omnipython wheel.
     wanted, unknown = {OMNIPYTHON}, set()
     for name in apps():
+        if not in_bundle(name):
+            continue
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
             if package.startswith("github:PyDevices/apps/") or package in NOT_FOR_PIP:
