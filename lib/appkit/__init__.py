@@ -10,6 +10,8 @@
     appkit.run("hello")     # one app, alone
 """
 
+import sys
+
 from .foreground import serve
 from .launcher import Launcher, host, run_pending_script
 from .scope import AppScope
@@ -31,6 +33,7 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     off, with a Home button in the corner instead. A plain script the home screen started runs here
     first, before the display opens, and doesn't return.
     """
+    _windows_app_id()
     if run_pending_script(data_root):
         return None  # a browser, reloading
     from display_driver import app  # the one App every LVGL program shares
@@ -44,6 +47,21 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     if host() != "browser":
         serve(app)
     return launcher
+
+
+#: The identity Windows groups the launcher's windows under on the taskbar.
+WINDOWS_APP_ID = "PyDevices.OmniPython.Apps"
+
+
+def _windows_app_id():
+    """On Windows under CPython, give the process an identity of its own, so
+    the taskbar shows the window's icon rather than python.exe's. Windows
+    reads it when the first window opens, so this runs before the display."""
+    if sys.platform != "win32" or sys.implementation.name != "cpython":
+        return
+    import ctypes  # CPython only, and only here
+
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(WINDOWS_APP_ID)
 
 
 def _use_home(launcher):

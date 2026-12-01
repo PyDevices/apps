@@ -11,7 +11,7 @@ name = "omnipython-apps"
 # The repository's VERSION: a release publishes it with omnipython-applibs.
 version = "0.1.4.dev8"
 description = "Every app for Home, with everything the apps need"
-readme = { text = "# omnipython-apps\n\nEvery app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),\ninstalled as the package `apps`, with the libraries they share\n(`omnipython-applibs` of the same version) and everything else they need on a\ncomputer:\n\n```bash\npip install omnipython-apps\n```\n\nOn a board, `omip.install(\"apps\")` installs the same apps from the OmniPython\nindex. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)\nsays how to start Home once they're in.\n", content-type = "text/markdown" }
+readme = { text = "# omnipython-apps\n\nEvery app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),\ninstalled as the package `apps`, with the libraries they share\n(`omnipython-applibs` of the same version) and everything else they need on a\ncomputer:\n\n```bash\npip install omnipython-apps\nomnipython-apps\n```\n\n`omnipython-apps` opens Home, and `omnipython-apps chess` one app on its own.\nOn Windows it opens no terminal window; `omnipython-apps-terminal` keeps one,\nfor what the apps print. `omnipython-apps --add-shortcut` puts Home in the\nWindows Start menu, with its icon.\n\nOn a board, `omip.install(\"apps\")` installs the same apps from the OmniPython\nindex. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)\nsays how to start Home once they're in.\n", content-type = "text/markdown" }
 authors = [{ name = "Brad Barnett" }]
 license = { text = "MIT" }
 # Everything the apps need, as on a board: tools/app_packages.py's PIP table.
@@ -28,6 +28,12 @@ dependencies = [
     "scipy",
     "omnipython-applibs==0.1.4.dev8",
 ]
+
+[project.gui-scripts]
+"omnipython-apps" = "apps.desktop:main"
+
+[project.scripts]
+"omnipython-apps-terminal" = "apps.desktop:main"
 
 [tool.setuptools]
 package-dir = { "apps" = "." }
@@ -82,6 +88,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
+"apps" = ["omnipython-apps.ico"]
 "apps.about" = ["app.json", "fonts/OFL.txt", "fonts/latin1_14.bin", "fonts/latin1_16.bin", "fonts/latin1_24.bin", "fonts/latin1_32.bin", "fonts/latin1_40.bin"]
 "apps.backline" = ["app.json", "songs/ballad_68.json", "songs/bossa.json", "songs/country_train.json", "songs/funk.json", "songs/metal.json", "songs/pop.json", "songs/rock.json", "songs/shuffle.json"]
 "apps.battery" = ["app.json"]
