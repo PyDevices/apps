@@ -12,6 +12,7 @@ What each app in `apps/` does. These are the apps Home lists and appkit runs; th
 | [Spotify](../../apps/spotify) | The board is a Spotify Connect speaker, and the screen is its remote. |
 | [Clock](../../apps/clock), [Weather](../../apps/weather) | An analog clock and a five-day forecast for a round screen on a desk. [Set one up](../guides/put-a-clock-on-your-desk.md). |
 | [Roku remote](../../apps/roku) | A TV remote over the LAN: d-pad, OK, Back, playback, volume and power. |
+| [Home Assistant](../../apps/homeassistant) | A wall panel for Home Assistant: a tile for each light, switch, fan, cover, media player, scene, script and sensor, with its state, and a tap that toggles it, plays or pauses it, or runs it. Needs Home Assistant's address and an access token ([setup](../../apps/homeassistant/README.md)). |
 | [midiEngine](../../apps/midiengine) | A General MIDI sound module: 16 parts from a SoundFont, played from a USB MIDI keyboard or, on a board with Bluetooth LE, a Bluetooth MIDI controller or phone. |
 | [MP3 player](../../apps/mp3) | The songs on the SD card or the board's flash, with play, previous, next, volume and a spectrum. |
 | [Bluetooth Receiver](../../apps/btreceiver) | The board is a Bluetooth speaker for a phone or computer, with the cover large, everything the sender says about the track and the link, its transport and volume, and a small spectrum. Needs a firmware with `btclassic`; on a computer it plays a demo. |

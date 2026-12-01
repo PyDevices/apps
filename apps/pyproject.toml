@@ -49,6 +49,7 @@ packages = [
     "apps.gamepad",
     "apps.hidden",
     "apps.home",
+    "apps.homeassistant",
     "apps.huey",
     "apps.info",
     "apps.lora",
@@ -98,6 +99,7 @@ packages = [
 "apps.gamepad" = ["app.json"]
 "apps.hidden" = ["app.json"]
 "apps.home" = ["app.json"]
+"apps.homeassistant" = ["app.json"]
 "apps.huey" = ["app.json", "settings.example.json"]
 "apps.info" = ["app.json"]
 "apps.lora" = ["app.json"]
