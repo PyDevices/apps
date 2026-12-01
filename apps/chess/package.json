@@ -19,6 +19,10 @@
       "art.py"
     ],
     [
+      "ble.py",
+      "ble.py"
+    ],
+    [
       "engine.py",
       "engine.py"
     ],
@@ -34,6 +38,10 @@
   "deps": [
     [
       "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
       "latest"
     ],
     [

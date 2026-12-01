@@ -84,6 +84,31 @@ def _device_name():
         return "chess"
 
 
+def _ways(name):
+    """The ways this device reaches a friend, and why there are none when
+    there aren't: the network (not in a browser page) and Bluetooth."""
+    from . import ble
+
+    ways = []
+    why = "no network and no Bluetooth"
+    if not ble.BROWSER:
+        try:
+            ways.append(_net.Match(name))
+        except Exception as e:
+            why = e
+            print("chess: no network: %r" % (e,))
+    try:
+        import bledev.auto
+
+        if bledev.auto.backend_name() == "webble":
+            ways.append(ble.Guest(name))
+        elif bledev.auto.backend_name() is not None:
+            ways.append(ble.Host(name))
+    except Exception as e:
+        print("chess: no Bluetooth: %r" % (e,))
+    return ways, why
+
+
 class App:
     """The whole app on *scope*. ``main(scope)`` makes one."""
 
@@ -638,13 +663,12 @@ class App:
         if self.match is None:
             if self.scope.closed:
                 return False
-            try:
-                self.match = _net.Match(_device_name())
-            except Exception as e:
+            ways, why = _ways(_device_name())
+            if not ways:
                 if not quiet:
-                    self.status.set_text("No network game here: %s" % (e,))
-                print("chess: no network: %r" % (e,))
+                    self.status.set_text("No network game here: %s" % (why,))
                 return False
+            self.match = _net.Matches(_device_name(), ways)
         return True
 
     def friend_button(self):
@@ -656,7 +680,32 @@ class App:
             return
         if not self._open_match():
             return
+        if not getattr(self.match, "can_find", True) and getattr(self.match, "can_pick", False):
+            self._pick()
+            return
         self._show_friends()
+
+    def _pick(self):
+        # A browser page: its Bluetooth chooser lists the boards and
+        # computers playing Chess, and the one picked is asked for a game.
+        self._close_overlay()
+        bw = self.sq * 8 - 24
+        box = ui.box(self.scope.root, self.bx + 12, self.by + 12, bw, self.sq * 8 - 24)
+        box.set_style_bg_opa(lv.OPA._90, 0)
+        title = ui.label(box, "Play a friend over Bluetooth", ui.small, ui.WHITE)
+        title.set_width(bw - 24)
+        title.set_long_mode(lv.label.LONG_MODE.WRAP)
+        title.set_pos(0, 0)
+        self._list_label = ui.label(box, "Pick the board or computer running Chess in the browser's list. You play White.", ui.tiny, ui.MUTED)
+        self._list_label.set_width(bw - 24)
+        self._list_label.set_long_mode(lv.label.LONG_MODE.WRAP)
+        self._list_label.set_pos(0, ui.small.line_height * 2 + 2)
+        self._list_buttons = []
+        close, _ = ui.button(box, "Close", self._close_overlay, None, None, ui.small, ui.KEY)
+        close.align(lv.ALIGN.BOTTOM_RIGHT, 0, 0)
+        self._overlay = box
+        self._invite = "the other player"
+        self.match.pick()
 
     def _show_friends(self):
         self._close_overlay()
@@ -793,6 +842,12 @@ class App:
                 match.forget_peer()
                 if self._overlay is not None:
                     self._list_label.set_text("They said no thanks.")
+            elif kind in ("unreachable", "bye") and self._invite is not None and self.mode != FRIEND:
+                # The chooser closed, or the link fell before an answer.
+                self._invite = None
+                match.forget_peer()
+                if self._overlay is not None:
+                    self._list_label.set_text("No game: %s" % (args[0] if args else "they left"))
             elif self.mode != FRIEND:
                 continue
             elif kind == "move" and len(args) == 2:
@@ -833,7 +888,13 @@ class App:
                 self._network()
             except Exception as e:
                 print("chess: network: %r" % (e,))
-            if self._overlay is not None and self._invite is None and self.mode != FRIEND and ticks_diff(now, self._search_t) >= SEARCH_MS:
+            if (
+                self._overlay is not None
+                and self._invite is None
+                and self.mode != FRIEND
+                and getattr(self.match, "can_find", True)
+                and ticks_diff(now, self._search_t) >= SEARCH_MS
+            ):
                 self._search_t = now
                 self._search()
         if self.thinking is not None and self.status is not None:

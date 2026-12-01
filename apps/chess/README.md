@@ -3,7 +3,8 @@
 # Chess
 
 Chess is the PyDevices app that plays chess on a touch screen, against its
-own engine at five levels or against a friend on the same network. The
+own engine at five levels, or against a friend on the same network or from a
+browser page over Bluetooth. The
 pieces are carved and lit Staunton pieces drawn from SVG, on a wood or
 marble board, and moves slide, captures fade and a king in check glows.
 
@@ -81,8 +82,18 @@ direct UDP link. A board takes UDP port 47811, a computer any free port. A
 board needs a firmware with OmniPython 0.8.2 or later, whose medialink
 finds peers by SSDP.
 
-In a browser page Chess plays the engine; a browser page can't open the
-network link a friend game needs.
+## Play from a browser page
+
+In a browser page, Friend opens the browser's Bluetooth list, which shows the
+boards and computers nearby with Chess open. Pick one: it asks whether to
+play, and the page plays White. While Chess is open, a board or computer
+waits for a page over Bluetooth LE as well as for friends on the network, and
+Windows shows in the list under the PC's Bluetooth name.
+
+The page needs Chrome or Edge, on a computer or on Android, and an `https://`
+or `localhost` address; Firefox and Safari have no Web Bluetooth. Two browser
+pages can't play each other, since a page only connects out, and a computer's
+browser doesn't list Chess running on the same computer.
 
 ## Tests
 
