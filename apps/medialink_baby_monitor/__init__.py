@@ -18,7 +18,7 @@ On a computer it uses the sound input (the monitor) or output (the listener)
 chosen in the picker, and moves to another when you choose one while it runs.
 
 Needs: on the monitor, a microphone that boarddev.pcm_in() reaches; on the
-listener, a speaker that boarddev.pcm_out() reaches. A PyDevices board
+listener, a speaker that boarddev.pcm_out() reaches. An OmniPython board
 package or omnipython-desktop provides both. Both need a network: a board
 already on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
 Set PEER_ADDRESS on the listener to skip the search. A device that lacks

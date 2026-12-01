@@ -8,7 +8,7 @@ the hands from deskkit.localtime, the same clock the Clock app shows. The
 program prints the skins it has and the time the hands show each minute,
 which should match your computer's clock.
 
-Needs: LVGL and a board_config with a display, which a PyDevices board
+Needs: LVGL and a board_config with a display, which an OmniPython board
 package or omnipython-desktop provides. A board needs its clock set first:
 deskkit.run() does that when it joins Wi-Fi.
 
