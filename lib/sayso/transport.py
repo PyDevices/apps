@@ -66,12 +66,11 @@ def _find_requests():
 
     try:
         import ssl
-        import wifi
-        import socketpool
-        import adafruit_requests
 
-        pool = socketpool.SocketPool(wifi.radio)
-        return adafruit_requests.Session(pool, ssl.create_default_context())
+        import adafruit_requests
+        import sockets
+
+        return adafruit_requests.Session(sockets.pool(), ssl.create_default_context())
     except ImportError:
         pass
 
@@ -81,7 +80,15 @@ def _find_requests():
     )
 
 
-requests = _find_requests()
+# Found on the first request, so importing sayso never needs a network.
+requests = None
+
+
+def _client():
+    global requests
+    if requests is None:
+        requests = _find_requests()
+    return requests
 
 
 def get_json(path_or_url, access_token=None, query=None, headers=None, base_url=API_BASE_URL):
@@ -93,7 +100,7 @@ def get_json(path_or_url, access_token=None, query=None, headers=None, base_url=
     if access_token is not None:
         request_headers["Authorization"] = "Bearer " + access_token
 
-    response = requests.get(url, headers=request_headers)
+    response = _client().get(url, headers=request_headers)
     return response_json(response)
 
 
@@ -106,7 +113,7 @@ def get_bytes(path_or_url, access_token=None, query=None, headers=None, base_url
     if access_token is not None:
         request_headers["Authorization"] = "Bearer " + access_token
 
-    response = requests.get(url, headers=request_headers)
+    response = _client().get(url, headers=request_headers)
     return response_bytes(response)
 
 
@@ -116,7 +123,7 @@ def post_form_json(url, data, headers=None):
         request_headers.update(headers)
 
     body = query_string(data)
-    response = requests.post(url, data=body, headers=request_headers)
+    response = _client().post(url, data=body, headers=request_headers)
     return response_json(response)
 
 
@@ -174,14 +181,15 @@ def http_request(method, url, body, headers):
             headers["Content-Length"] = "0"
         body = ""
 
-    if hasattr(requests, method_name):
-        request_method = getattr(requests, method_name)
+    client = _client()
+    if hasattr(client, method_name):
+        request_method = getattr(client, method_name)
         if body is None:
             return request_method(url, headers=headers)
         return request_method(url, data=body, headers=headers)
 
-    if hasattr(requests, "request"):
-        return requests.request(method, url, data=body, headers=headers)
+    if hasattr(client, "request"):
+        return client.request(method, url, data=body, headers=headers)
 
     raise TransportError("HTTP {} is not supported by the current requests backend".format(method))
 

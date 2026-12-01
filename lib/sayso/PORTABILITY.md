@@ -57,9 +57,9 @@ no `fetch_method` because `GET /users/{id}` is unavailable in Dev Mode.
 - Bodyless POST/PUT/PATCH/DELETE requests send `Content-Length: 0`
 - Response cleanup through `close()` or `deinit()`
 
-When `sayso.transport` is imported, it sets `requests = _find_requests()`.
-Other modules can use `from sayso.transport import requests` if they need the
-resolved HTTP client.
+`sayso.transport` finds its HTTP client on the first request, not on import,
+so importing sayso works before the network is up. The client it found is
+`sayso.transport.requests` from then on.
 
 To mock HTTP in tests, replace `sayso.transport.requests` before making API
 calls.
