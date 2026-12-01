@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4.dev9
+
+- `omnipython-apps` opens Home, or `omnipython-apps chess` one app, with no terminal window on Windows; `omnipython-apps-terminal` keeps the terminal for what the apps print.
+- On Windows, `omnipython-apps --add-shortcut` puts OmniPython Apps in the Start menu with its icon, and `--remove-shortcut` takes it away. Home has a taskbar identity of its own, which the shortcut carries too, so its taskbar button is named OmniPython Apps.
+- Needs omnipython-desktop 0.8.2.dev12 or later, whose window shows the OmniPython mark on Windows.
+
 ## 0.1.4.dev8
 
 - `pip install omnipython-apps` installs every app as the package `apps`, with omnipython-applibs of the same version, LVGL and omnipython-desktop, so `import appkit; appkit.run()` opens Home on a computer. The same package installs with micropip on Pyodide. It needs omnipython-desktop 0.8.2.dev11 or later, which opens an 800 x 480 window.
