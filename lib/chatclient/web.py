@@ -14,8 +14,9 @@ On MicroPython a TLS connection is encrypted but the server's certificate is
 not checked, as with MicroPython's ``requests``.
 """
 
-import socket
 import time
+
+import sockets
 
 try:
     import select
@@ -138,8 +139,9 @@ def _connect(secure, host, port, timeout):
     """
     if secure and ssl is None:
         raise OSError("this Python has no TLS, which https needs")
-    info = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)[0]
-    raw = sock = socket.socket(info[0], info[1], info[2])
+    pool = sockets.pool()
+    info = pool.getaddrinfo(host, port, 0, pool.SOCK_STREAM)[0]
+    raw = sock = pool.socket(info[0], info[1], info[2])
     try:
         raw.settimeout(timeout)
         raw.connect(info[-1])
@@ -155,19 +157,17 @@ def _connect(secure, host, port, timeout):
 
 
 def _send(sock, host, path, headers, pieces, keep):
-    send = getattr(sock, "sendall", None) or sock.write
     head = ["POST %s HTTP/1.1" % path, "Host: %s" % host, "Connection: " + ("keep-alive" if keep else "close")]
     head.append("Content-Length: %d" % sum(len(piece) for piece in pieces))
     for name in headers:
         head.append("%s: %s" % (name, headers[name]))
-    send(("\r\n".join(head) + "\r\n\r\n").encode())
+    sockets.sendall(sock, ("\r\n".join(head) + "\r\n\r\n").encode())
     for piece in pieces:
-        send(piece)
+        sockets.sendall(sock, piece)
 
 
 def _stream(sock):
-    # a desktop socket reads through a file; a board's is one already
-    return sock.makefile("rb") if hasattr(sock, "makefile") else sock
+    return sockets.reader(sock)
 
 
 def post(url, headers, pieces, timeout=30):

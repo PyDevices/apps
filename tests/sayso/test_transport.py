@@ -90,8 +90,11 @@ class TransportHttpRequestTest(unittest.TestCase):
 
         import sayso.transport as transport_module
 
-        original_post = transport_module.requests.post
-        transport_module.requests.post = fake_post
+        class Backend:
+            post = staticmethod(fake_post)
+
+        original = transport_module.requests
+        transport_module.requests = Backend
         try:
             http_request(
                 "POST",
@@ -100,7 +103,7 @@ class TransportHttpRequestTest(unittest.TestCase):
                 {"Authorization": "Bearer token"},
             )
         finally:
-            transport_module.requests.post = original_post
+            transport_module.requests = original
 
         self.assertEqual(captured["data"], "")
         self.assertEqual(captured["headers"]["Content-Length"], "0")
