@@ -19,7 +19,7 @@ dependencies = [
     "numpy",
     "omnipython-audioeffects",
     "omnipython-audioinstruments",
-    "omnipython-desktop>=0.8.2.dev11",
+    "omnipython-desktop>=0.8.2.dev12",
     "omnipython-lvgl",
     "omnipython-palettes",
     "omnipython-pygraphics",
