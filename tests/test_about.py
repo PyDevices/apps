@@ -5,6 +5,7 @@
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -122,10 +123,7 @@ class FolderTest(unittest.TestCase):
     def _clean(self):
         sys.path.remove(self.root)
         sys.modules.pop("aboutpkg", None)
-        for name in os.listdir(os.path.join(self.root, "aboutpkg")):
-            os.remove(os.path.join(self.root, "aboutpkg", name))
-        os.rmdir(os.path.join(self.root, "aboutpkg"))
-        os.rmdir(self.root)
+        shutil.rmtree(self.root)
 
     def test_a_package_with_no_record_is_imported_and_forgotten(self):
         self.assertEqual(facts.folder_facts(self.root, "aboutpkg", True, {}), ("1.2.3", "MIT License"))
