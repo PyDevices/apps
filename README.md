@@ -12,15 +12,16 @@ has the lines for one app at a time):
 
 ```python
 import omip
-omip.install("github:PyDevices/apps/apps")
+omip.install("apps")
 omip.install("github:PyDevices/apps/apps/home/main.py", target="/")
 ```
 
-On a computer, pip installs every app as the package `apps`, from the main
-branch, with the libraries they share and everything else they need:
+On a computer, pip installs every app as the package `apps`, with the
+libraries they share and everything else they need, and appkit starts Home:
 
 ```bash
-pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"
+pip install omnipython-apps
+python -c "import appkit; appkit.run()"
 ```
 
 Every app installs, whether or not it can run there; one that can't says why

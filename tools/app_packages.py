@@ -20,13 +20,15 @@ A file an app needs that isn't kept here, such as Backline's drum bank, goes in
 its app.json as ``"downloads": {"<path in the app>": "<https URL>"}``, and omip
 fetches it from there with the rest.
 
-Two more files install every app at once, both from the main branch:
-``apps/package.json``, the bundle, so ``omip.install("github:PyDevices/apps/apps")``
-puts every app in ``/apps``, and ``apps/pyproject.toml``, so
-``pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"``
-installs them as the package ``apps``, with the libraries from the same branch.
-An app made for one board, such as Eye Camera, says ``"bundle": false`` in its
-app.json: the bundle leaves it out, so a board installs it by name.
+Two more files install every app at once: ``apps/package.json``, the bundle,
+so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
+branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
+PyPI as ``omnipython-apps`` at the repository's VERSION, so
+``pip install omnipython-apps`` installs every app as the package ``apps``,
+with ``omnipython-applibs`` of the same version. VERSION changes, so run this
+script again after changing it. An app made for one board, such as Eye Camera,
+says ``"bundle": false`` in its app.json: the bundle and omnipython-apps leave
+it out, so a board installs it by name.
 
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
@@ -342,8 +344,21 @@ def render(folder):
     return json.dumps(body, indent=2) + "\n"
 
 
-#: Where pip takes the libraries from: the same branch as the apps.
-APPLIBS_URL = "omnipython-applibs[apps] @ git+https://github.com/PyDevices/apps"
+#: The repository's version, which omnipython-apps and omnipython-applibs share.
+with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as _f:
+    VERSION = _f.read().strip()
+
+#: The libraries pip installs with the apps: the release of the same version.
+#: Its ``apps`` extra is LVGL and omnipython-desktop, which pip_requirements
+#: names one by one, so that Pyodide can leave omnipython-desktop out.
+APPLIBS_PIP = "omnipython-applibs==" + VERSION
+LVGL = "omnipython-lvgl"
+
+#: A requirement Pyodide can't install: omnipython-desktop needs compiled
+#: wheels (resvg-py, freetype-py) that have no build for the browser. Its
+#: requirement carries this marker, so micropip skips it and pip doesn't.
+NOT_ON_PYODIDE = ("omnipython-desktop",)
+PYODIDE_MARKER = '; sys_platform != "emscripten"'
 
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
@@ -361,7 +376,7 @@ OMNIPYTHON = "omnipython>=0.8.1.dev10"
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
 #: board install does.
 PIP = {
-    APPLIBS: APPLIBS_URL,
+    APPLIBS: APPLIBS_PIP,
     "audioeffects": "omnipython-audioeffects",
     "audioinstruments": "omnipython-audioinstruments",
     "bledev": OMNIPYTHON,
@@ -415,9 +430,12 @@ def render_bundle():
 def pip_layout():
     """``(packages, package_data)`` for pip: each folder of an app that holds
     Python is a package, ``apps.<app>...``, and the app's other files are data
-    of the package nearest them. What a board leaves out, pip leaves out too."""
+    of the package nearest them. What a board leaves out, pip leaves out too,
+    and the apps are the bundle's."""
     packages, data = ["apps"], {}
     for name in apps():
+        if not in_bundle(name):
+            continue
         folder = os.path.join(APPS, name)
         files = app_files(folder)
         dirs = {""}
@@ -443,12 +461,16 @@ def pip_requirements():
     # What a board has built in comes in the omnipython wheel.
     wanted, unknown = {OMNIPYTHON}, set()
     for name in apps():
+        if not in_bundle(name):
+            continue
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
             if package.startswith("github:PyDevices/apps/") or package in NOT_FOR_PIP:
                 continue
             if package in PIP:
                 wanted.add(PIP[package])
+                if package == APPLIBS:
+                    wanted.update((LVGL, DESKTOP))
             else:
                 unknown.add(package)
         for module in imported(python_files(os.path.join(APPS, name))):
@@ -459,7 +481,26 @@ def pip_requirements():
             "the apps need %s, which tools/app_packages.py has no pip requirement for: "
             "add each to PIP, or to NOT_FOR_PIP with the reason" % ", ".join(sorted(unknown))
         )
-    return sorted(wanted, key=lambda r: (r.startswith("omnipython-applibs"), r))
+    marked = [r + PYODIDE_MARKER if r.startswith(NOT_ON_PYODIDE) else r for r in wanted]
+    return sorted(marked, key=lambda r: (r.startswith("omnipython-applibs"), r))
+
+
+#: omnipython-apps' page on PyPI.
+README = """# omnipython-apps
+
+Every app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),
+installed as the package `apps`, with the libraries they share
+(`omnipython-applibs` of the same version) and everything else they need on a
+computer:
+
+```bash
+pip install omnipython-apps
+```
+
+On a board, `omip.install("apps")` installs the same apps from the OmniPython
+index. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)
+says how to start Home once they're in.
+"""
 
 
 def render_pyproject():
@@ -468,7 +509,7 @@ def render_pyproject():
     lines = [
         "# Generated by tools/app_packages.py from the apps folder; edit the apps, not this.",
         "#",
-        "# pip install \"omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps\"",
+        "# pip install omnipython-apps",
         "",
         "[build-system]",
         'requires = ["setuptools>=69.0"]',
@@ -476,9 +517,10 @@ def render_pyproject():
         "",
         "[project]",
         'name = "omnipython-apps"',
-        "# The apps install from the main branch, so the version never changes.",
-        'version = "0"',
-        'description = "Every app for Home, from the main branch"',
+        "# The repository's VERSION: a release publishes it with omnipython-applibs.",
+        'version = "%s"' % VERSION,
+        'description = "Every app for Home, with everything the apps need"',
+        "readme = { text = %s, content-type = \"text/markdown\" }" % json.dumps(README),
         'authors = [{ name = "Brad Barnett" }]',
         'license = { text = "MIT" }',
         "# Everything the apps need, as on a board: tools/app_packages.py's PIP table.",
