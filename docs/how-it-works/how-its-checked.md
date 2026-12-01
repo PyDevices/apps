@@ -9,15 +9,11 @@ comes with its plant.
 ## The unit checks
 
 `python -m unittest discover -s tests` runs the sound module's contract on
-CPython, unix MicroPython and unix CircuitPython, and Vamp's checks on CPython
-and unix MicroPython, on a small SoundFont bank the tests write themselves:
+CPython, unix MicroPython and unix CircuitPython, on a small SoundFont bank the
+tests write themselves:
 
 - [`tests/engine_contract.py`](../../tests/engine_contract.py): the module's
   behaviour from MIDI in to sound out.
-- [`tests/vamp_check.py`](../../tests/vamp_check.py): Vamp's engine, for
-  timing, mutes, chokes and effects.
-- [`tests/vamp_link_contract.py`](../../tests/vamp_link_contract.py): two
-  panels editing a playing box.
 
 Ostinato's tests run from its own folder.
 

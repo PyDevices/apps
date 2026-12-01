@@ -12,9 +12,9 @@ cd programs/ostinato && python -m unittest discover -s tests
 
 MicroPython and CircuitPython runs get `MICROPYPATH` from the test wrapper
 and need `-X heapsize=64M`: five instruments outgrow the 8 MB default.
-Vamp's tests need hmilink, from `$HMILINK_PATH` or an omnipython checkout
-beside this one. CI sets `VAMP_REQUIRE=1` so a missing piece fails instead of
-skipping.
+songmodel's page test needs hmilink, from `$HMILINK_PATH` or an omnipython
+checkout beside this one. CI sets `HMILINK_REQUIRE=1` so a missing piece fails
+instead of skipping.
 
 [How it is checked](docs/how-it-works/how-its-checked.md) says what each
 check covers, and the two gates that need REAPER on Windows.
@@ -31,7 +31,7 @@ samples, not bytes.
 
 ## Where code goes
 
-Applications live in `apps/` (Ostinato, Vamp). Libraries live in `lib/` (soundmodule, songmodel). Code
+Applications live in `apps/`, and Ostinato in `programs/`. Libraries live in `lib/` (soundmodule, songmodel). Code
 two of them share goes in `lib/` (`songmodel`). Ostinato's `tools/gen_boot.py`
 lists what its page loads from there, so run it after adding a shared file.
 
