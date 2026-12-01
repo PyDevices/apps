@@ -177,6 +177,9 @@ class Station:
         except ImportError as e:
             self._missing("Synth Station needs the audio libraries: %s." % (e,))
             return
+        if not self.output.can_play:
+            self._missing("Synth Station needs a board_peripherals module with an audio_out role, which this board's config doesn't have.")
+            return
         self.catalog = catalog(ai)
         name = RENAMED.get(self.prefs.get("name"), self.prefs.get("name"))
         if find(self.catalog, name)[0] is None:

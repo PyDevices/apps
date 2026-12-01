@@ -128,6 +128,12 @@ class Output:
         """True when this drives the board's I2S itself."""
         return self._wire is not None
 
+    @property
+    def can_play(self):
+        """True when there's somewhere to play: the board's own I2S, or the
+        board config's ``audio_out``."""
+        return self._wire is not None or getattr(self._bp, "audio_out", None) is not None
+
     def start(self, inst):
         """Play *inst*'s output, replacing whatever was playing."""
         self.stop()
