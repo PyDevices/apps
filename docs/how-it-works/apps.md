@@ -12,9 +12,8 @@ The apps share code in `lib/`, and draw their icons with [icons](https://github.
   settings, the spectrum and a clock).
 - `controlkit`: the shared controls (knobs, sliders, meters, buttons, pads, envelope and routing views) the instrument panel is laid out from.
 - `soundmodule`: the General MIDI engine that midiEngine runs.
-- `vamp`: Ostinato's songs on a board.
-- `songmodel`: the song that Ostinato and Vamp both edit, and what carries it to a
-  front panel.
+- `songmodel`: the song that Ostinato edits and Backline plays, and what carries
+  it to a front panel.
 
 An app imports from `lib/` and from the libraries in omnipython.
 

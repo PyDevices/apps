@@ -16,10 +16,6 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 - Reverb and chorus as true sends per channel, once the sampler can mix its
   voices into a send bus. Today CC91 and CC93 set one master level.
 
-## Vamp
-
-- Undo in the window that knows about edits made on other panels.
-
 ## Eye Camera
 
 - Record a USB camera's microphone as the video's sound on a board with no microphone of its own.

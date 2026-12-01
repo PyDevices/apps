@@ -8,9 +8,6 @@ The apps repo holds two programs and a sound module that share a song model and 
 - **Ostinato** ([`programs/ostinato`](../../programs/ostinato)) is the sequencer and
   song editor. LVGL draws its interface in a browser worker or a desktop
   window, and audioinstruments makes the sound.
-- **Vamp** ([`programs/vamp`](../../programs/vamp)) plays Ostinato's songs on a
-  MicroPython with no screen of its own. Its panels are the Ostinato window
-  and a browser page, over the network.
 
 The sound module also has a face elsewhere: midiEngine, the ESP32-P4
 board's General MIDI player, runs this engine.

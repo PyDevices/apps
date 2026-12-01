@@ -14,7 +14,7 @@ for d in app desktop ostinato assets songs; do
 done
 mkdir -p "$DEST/vendor"
 rsync -a --delete --exclude __pycache__ "$ROOT/vendor/lib/" "$DEST/vendor/lib/"
-# songmodel, which Ostinato shares with Vamp, lives in the apps repo's lib/; iconkit,
+# songmodel, which Ostinato shares with Backline, lives in the apps repo's lib/; iconkit,
 # its icons, in the omnipython repo (tools/iconkit_lib.py says where it is).
 mkdir -p "$DEST/lib"
 rsync -a --delete --exclude __pycache__ "$ROOT/../../lib/songmodel/" "$DEST/lib/songmodel/"

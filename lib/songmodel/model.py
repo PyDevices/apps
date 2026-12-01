@@ -4,7 +4,7 @@
 
 """The song: plain data, shared by every panel and the engine that plays it.
 
-Ostinato's UI and engines use it, and so does Vamp.
+Ostinato's UI and engines use it, and so does Backline.
 
 A project is dicts, lists, numbers and strings only, so it saves as JSON and
 crosses between workers as a message. Neither side edits it in place behind

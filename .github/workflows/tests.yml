@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 env:
-  # What Vamp and the sound module are checked against, each a commit so a
+  # What the sound module and the apps are checked against, each a commit so a
   # change upstream can't redden this repository with nothing here moved.
   # audioeffects names its own audiodsp in AUDIODSP_PIN, and audioinstruments
   # needs one that new (audiodsp 0.6.11 or later), so the pin stands for both.
@@ -107,7 +107,7 @@ jobs:
           echo "$files"
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "engines=$(has '^(lib/|tests/|apps/stompbox/|apps/backline/|apps/synthstation/|programs/vamp/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "engines=$(has '^(lib/|tests/|apps/stompbox/|apps/backline/|apps/synthstation/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/controlkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -656,9 +656,8 @@ jobs:
           CAMERA_PREVIEW_REQUIRE: "1"
         run: python -m unittest tests.test_camera_preview -v
 
-  # Vamp's engine check and link contract, the sound module's contract and
-  # Stompbox's meter check, on CPython and unix MicroPython, each with its
-  # planted faults. The whole job takes under three minutes, half of it the
+  # The sound module's contract and Stompbox's meter check, on CPython and
+  # unix MicroPython, each with its planted faults. The whole job takes under three minutes, half of it the
   # MicroPython build.
   engines:
     needs: scope
@@ -788,7 +787,7 @@ jobs:
           AUDIOINSTRUMENTS_CATALOG: ${{ github.workspace }}/catalogs/audioinstruments/lib/audioinstruments/catalog.json
           AUDIOEFFECTS_CATALOG: ${{ github.workspace }}/catalogs/audioeffects/lib/audioeffects/catalog.json
           HMILINK_PATH: ${{ github.workspace }}/omnipython/lib
-          VAMP_REQUIRE: "1"
+          HMILINK_REQUIRE: "1"
           VTTERM_PATH: ${{ github.workspace }}/omnipython-main/packages
           REPL_REQUIRE: "1"
           PYTHONPATH: ${{ github.workspace }}/omnipython-main/packages/icons:${{ github.workspace }}/omnipython-main/utils

@@ -16,7 +16,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The apps repo's lib/ holds what Ostinato shares with Vamp (songmodel: the song and
+# The apps repo's lib/ holds what Ostinato shares with Backline (songmodel: the song and
 # its link). From a checkout it's two folders up; a staged copy
 # (tools/win_stage.sh) carries it in lib/ beside the rest.
 LIB = os.path.join(ROOT, "lib")

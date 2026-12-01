@@ -13,7 +13,7 @@ apps. To work on the apps themselves, use a clone instead.
 ## From a clone
 
 The apps repo is used from a clone, beside the libraries it builds on. The sound
-module and Vamp need audiodsp, which provides the audio nodes, and
+module needs audiodsp, which provides the audio nodes, and
 audioinstruments and audioeffects, which provide the instruments and effects:
 
 ```bash
@@ -38,9 +38,7 @@ General MIDI parts stay silent and the run prints `no SoundFont found`.
 
 - **MIDI ports** (the sound module running live): `midiports`, from the
   [omnipython](https://github.com/PyDevices/omnipython) repository.
-- **Ostinato** in a browser or a desktop window, and **Vamp**: see their
-  guides, [Run Ostinato](../guides/run-ostinato.md) and
-  [Put Vamp on a board](../guides/put-vamp-on-a-board.md). Vamp also needs
-  `hmilink`, from omnipython.
+- **Ostinato** in a browser or a desktop window: see
+  [Run Ostinato](../guides/run-ostinato.md).
 
 Once the pip lines have run, [render a MIDI file](first-program.md).

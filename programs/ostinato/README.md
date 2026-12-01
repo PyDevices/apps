@@ -70,8 +70,7 @@ venv above unless `PY315` names another interpreter.
   same network) and you get a second front panel: tempo, Play and Stop, each
   track's mute and volume, and a step grid. An edit on either shows on the other.
   `--device` is that process alone, with no window, and `--connect HOST:PORT`
-  is the window alone, joining one that's already running. That one can be
-  Vamp, the apps repo's headless groovebox: the window is one of its front panels.
+  is the window alone, joining one that's already running.
 
 The two SoundFont instruments, **SOUNDFONT** (General MIDI's 128 programs)
 and **SOUNDFONT DRUMS** (its kits), play whatever `.sf2` they find: the
@@ -114,7 +113,7 @@ for the rest; the script says how many bars that changed.
   which sums them, runs the master effects, and is the one stream the
   AudioWorklet (`workers/audio_worklet.js`) plays.
 - The project is `songmodel.model`, in the apps repo's `lib/songmodel/`: plain data,
-  changed only by ops that both sides apply. Vamp plays the same songs.
+  changed only by ops that both sides apply.
 - The buttons' icons are images from `iconkit`, in the apps repo's `lib/iconkit/`.
   Icons that its shared sets lack are in `app/ui/_icons_<size>.py`; remake them
   with `.venv/bin/python scripts/make_icons.py PATH_TO_material-design-icons PATH_TO_make_icons.py`,
@@ -122,8 +121,7 @@ for the rest; the script says how many bars that changed.
 - `workers/` is pyscript-template's worker kit.
 
 `songmodel.model` imports on CPython, Pyodide and MicroPython. The engine and
-UI around it haven't been tried on a board yet; on a board, the songs play on
-Vamp instead (`programs/vamp/`).
+UI around it haven't been tried on a board yet.
 
 ## Checks
 

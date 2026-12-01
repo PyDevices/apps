@@ -1,6 +1,6 @@
 # Apps
 
-What each app in `apps/` does. These are the apps Home lists and appkit runs; things that run on their own, like Ostinato and Vamp, are in [programs](../../programs/README.md). Apps that run on a board are also listed in the
+What each app in `apps/` does. These are the apps Home lists and appkit runs; things that run on their own, like Ostinato, are in [programs](../../programs/README.md). Apps that run on a board are also listed in the
 [gallery](https://gallery.omnipython.org). Each installs on a board with
 `omip.install("github:PyDevices/apps/apps/<folder>")`, its folder named in the link
 ([install an app](../guides/install-an-app.md)).

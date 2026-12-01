@@ -10,8 +10,8 @@ and on unix MicroPython. The body has to be ``page.html`` exactly.
 
     python -m unittest tests.test_songmodel_page
 
-hmilink is found as ``test_vamp.py`` finds it; ``VAMP_REQUIRE=1`` turns a
-missing piece into a failure.
+hmilink comes from ``$HMILINK_PATH``, or else an omnipython checkout beside
+this one; ``HMILINK_REQUIRE=1`` turns a missing piece into a failure.
 """
 
 import os
@@ -29,7 +29,6 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import songmodel_page  # noqa: E402
 from test_engine import _find  # noqa: E402
-from test_vamp import _hmilink  # noqa: E402
 
 SERVE = '''
 import socket, sys
@@ -62,6 +61,19 @@ with open(sys.argv[2], "wb") as f:
 '''
 
 
+def _hmilink():
+    """The folder that holds hmilink, or None."""
+    explicit = os.environ.get("HMILINK_PATH")
+    candidates = [Path(explicit)] if explicit else []
+    for parent in TESTS.parents:
+        candidates.append(parent / "omnipython" / "lib")
+    candidates.append(ROOT / "programs" / "ostinato" / "vendor" / "lib")
+    for c in candidates:
+        if (c / "hmilink" / "__init__.py").is_file():
+            return str(c)
+    return None
+
+
 def _install(target):
     """What a mip install puts in a lib folder: songmodel's .py files, nothing else.
     Its manifest.py is a firmware build's, and the index leaves it out."""
@@ -86,7 +98,7 @@ class SongmodelPage(unittest.TestCase):
     def _serve(self, interpreter, port):
         hmilink = _hmilink()
         if hmilink is None or interpreter is None:
-            if os.environ.get("VAMP_REQUIRE"):
+            if os.environ.get("HMILINK_REQUIRE"):
                 self.fail("no hmilink or no interpreter: the page was NOT served")
             self.skipTest("no hmilink or no interpreter")
         with tempfile.TemporaryDirectory() as tmp:
