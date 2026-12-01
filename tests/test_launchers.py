@@ -55,7 +55,10 @@ class ShortcutTest(unittest.TestCase):
 
             with mock.patch.object(sys, "platform", "win32"), mock.patch.object(
                 sys, "argv", [str(scripts / "omnipython-apps")]
-            ), mock.patch.dict(os.environ, {"APPDATA": tmp}), mock.patch.object(desktop.subprocess, "run", powershell):
+            ), mock.patch.dict(os.environ, {"APPDATA": tmp}), mock.patch.object(
+                desktop.subprocess, "run", powershell
+            ), mock.patch.object(desktop.sysconfig, "get_path", lambda *a: tmp):
+                # sysconfig itself can't be asked about Windows from elsewhere.
                 shortcut = desktop.add_shortcut()
                 self.assertTrue(shortcut.is_file())
                 self.assertEqual(shortcut.name, "OmniPython Apps.lnk")
