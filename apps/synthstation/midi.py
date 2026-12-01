@@ -27,10 +27,6 @@ allocation per message, so a quiet keyboard costs nothing beside the audio.
 
 import sys
 
-#: Ask the USB host for full speed: a full-speed keyboard behind a hub on
-#: the board's host port is only heard that way, and a high-speed device
-#: falls back to full speed, which is plenty for MIDI.
-USB_FULL_SPEED = True
 #: What ``Inputs.why`` says when a computer has no MIDI input at all.
 NO_INPUT = "no MIDI input on this computer"
 #: The platforms that are a computer, with MIDI ports of their own.
@@ -105,18 +101,20 @@ class Inputs:
         try:
             import usb.core
 
-            start = usb.core.start  # PyUSB on a desktop has no host to start
+            running = usb.core.running  # PyUSB on a desktop has no host to start
         except (ImportError, AttributeError):
-            start = None
-        if start is not None:
+            running = None
+        if running is not None:
             try:
                 from midiports import usb_host
             except ImportError:
                 self.why = "midiports isn't installed"
                 return self
             try:
-                start(full_speed=USB_FULL_SPEED)
-                self._usb = True
+                # Take the host as it runs: a launcher that started it keeps
+                # its speed and its devices. Only a host this app started is
+                # its own to stop.
+                self._usb = not running()
                 port, out = usb_host.all_ports()
                 if out is not None:
                     out.close()

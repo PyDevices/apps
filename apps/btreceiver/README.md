@@ -32,7 +32,7 @@ way when there's no room for them. At 320 x 240 and on round screens the
 cover is too small to give up room, so it shows no spectrum. The cover and its buffers take about
 350 KB, so it wants a board with PSRAM.
 
-![Bluetooth Receiver at 480 x 320: a smaller cover with the spectrum under it beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
+![Bluetooth Receiver at 480 x 320: a small cover with tall spectrum bars under it beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
 
 ![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen: the track beside its cover, the Phone calls and battery switch on at the top right, and the phone's signal bars and battery above the title](docs/images/board.png)
 
@@ -90,6 +90,12 @@ doesn't send, here the album and track number, are left out rather than
 shown empty. This phone reports no battery, so none shows.
 
 ![A podcast episode with no cover: the thin note fills the frame, with the title on two lines and the show's name beneath](docs/images/nocover.png)
+
+A computer often streams with no title at all. The music still plays, so
+the screen shows it as playing, under the computer's name, with the spectrum
+moving under the cover.
+
+![A stream with no title: the computer's name as the title under NOW PLAYING, an empty frame with the note, and the spectrum under it](docs/images/untitled.png)
 
 A long title wraps to a second line and pushes the details down, and a low
 battery turns amber. This phone doesn't report shuffle or repeat, so the
@@ -158,7 +164,8 @@ A few seconds after it starts playing, a pretend text arrives, and you hear
 its chime through the computer's speakers.
 
 `BTRECEIVER_DEMO` holds the demo in one state (`pairing`, `idle`,
-`playing`, `paused`, `nocover`, `long`, `incoming`, `call` or `text`).
+`playing`, `paused`, `nocover`, `long`, `untitled`, `incoming`, `call` or
+`text`).
 `text` plays and has a text arrive, and `incoming` rings with its chime once
 Phone calls and battery is on. [`tools/shots.py`](tools/shots.py)
 saves a picture of each screen in [`docs/images`](docs/images), where this

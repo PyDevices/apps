@@ -5,7 +5,8 @@
 
 One scrolling page of cards: the board's name and chip, the firmware and
 OmniPython versions, each installed package's version, memory and storage,
-the network and its address, then the open-source licences and credits.
+the network and its address, then the open-source licences and credits,
+the firmware's own among them.
 Info is the page for how the board is doing now; this is the page for what
 it is. A line is left out when this platform can't say it.
 
@@ -31,7 +32,7 @@ def rows():
     """The page as ``[(card title, [(name, value), ...]), ...]``, without opening it.
 
     The licences card is not here: it is text, not rows (`facts.installed_licences`,
-    `facts.notices` and `credits.SECTIONS`).
+    `facts.firmware_notices`, `facts.notices` and `credits.SECTIONS`).
     """
     s = stats()
     cards = [
@@ -124,11 +125,15 @@ def main(scope):
         for key, value in items:
             _row(card, key, value, pad)
 
-    # The licences: each installed package's own, then what this repository's apps carry.
+    # The licences: each installed package's own, what the firmware was built
+    # from, each package folder's notice, then what this repository's apps carry.
     card = _card(page, pad)
     _heading(card, "Licences and credits")
     for key, value in facts.installed_licences():
         _row(card, key, value, pad)
+    for title, text in facts.firmware_notices():
+        _text(card, title, ui.WHITE)
+        _text(card, text, ui.MUTED)
     for title, text in facts.notices():
         _text(card, title, ui.WHITE)
         _text(card, text, ui.MUTED)

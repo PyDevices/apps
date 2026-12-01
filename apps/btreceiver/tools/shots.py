@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-STATES = ("pairing", "idle", "playing", "paused", "nocover", "long", "incoming", "call")
+STATES = ("pairing", "idle", "playing", "paused", "nocover", "long", "untitled", "incoming", "call")
 CALL_STATES = ("incoming", "call")  # shown with the calls setting on
 WAIT_MS = 1500
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "images")
