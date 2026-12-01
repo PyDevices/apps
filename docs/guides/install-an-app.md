@@ -86,8 +86,19 @@ folder under `/apps`, with what each needs:
 
 ```python
 import omip
+omip.install("apps")
+```
+
+That installs the apps of this repository's latest release, compiled for
+MicroPython, from the OmniPython index. For the apps on the main branch, as
+source, name the folder on GitHub instead:
+
+```python
 omip.install("github:PyDevices/apps/apps")
 ```
+
+On a computer, `pip install omnipython-apps` installs the same apps:
+[install](../get-started/install.md) has the lines.
 
 Every app installs, whether or not the board can run it. One that can't says
 why when you start it, and Home can hide it. The apps take about 1.5 MB.

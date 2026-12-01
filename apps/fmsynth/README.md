@@ -30,7 +30,7 @@ Home then lists it under Audio. On a computer, install the apps and run it
 from a clone of this repository:
 
 ```text
-pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"
+pip install omnipython-apps
 python apps/fmsynth/tools/run_desktop.py
 ```
 

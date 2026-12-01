@@ -1,14 +1,35 @@
 # Install
 
-To use the apps on a computer, pip installs every one of them, with
-everything they need, from the main branch:
+To use the apps on a computer, pip installs every one of them as the package
+`apps`, with the libraries they share (`omnipython-applibs` of the same
+version) and everything else they need. Then appkit starts Home, which finds
+the installed apps, or one app on its own:
 
 ```bash
-pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"
+pip install omnipython-apps
+python -c "import appkit; appkit.run()"
+python -c "import appkit; appkit.run('chess')"
 ```
 
-Then `import apps.home`, or start Home with appkit, which finds the installed
-apps. To work on the apps themselves, use a clone instead.
+Each release of this repository publishes a new `omnipython-apps`. For the
+apps on the main branch, or to work on them, use a [clone](#from-a-clone)
+and install it the same way, with its own libraries:
+
+```bash
+pip install ./apps ./apps/apps
+```
+
+## Every app on desktop MicroPython
+
+OmniPython's desktop `micropython` installs every app from the OmniPython
+index, into `apps` and `lib` under `~/.micropython`, and starts Home from
+there:
+
+```bash
+cd ~/.micropython
+micropython -c "import omip; omip.install('apps')"
+micropython -c "import appkit; appkit.run()"
+```
 
 ## The shared libraries on desktop MicroPython
 
