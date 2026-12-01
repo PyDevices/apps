@@ -22,6 +22,9 @@ against a local test server.
 
 Also on stock firmware: MicroPython 1.29.0 on an Ai-Thinker
 ESP32-Audio-Kit.
+
+Also on OmniPython 0.8.2.dev9: micropython on Linux and micropython.exe on
+Windows 11.
 """
 
 from chatclient import Client, read_key

@@ -15,6 +15,10 @@ Run it:
     python songmodel_simpletest.py
 
 Tested on: CPython 3.12 and the unix port of MicroPython on Linux.
+
+Also on OmniPython 0.8.2.dev9: micropython and circuitpython on Linux,
+micropython.exe and circuitpython.exe on Windows 11, and its MicroPython
+firmware on a Waveshare ESP32-P4-WIFI6-DEV-KIT.
 """
 
 from songmodel import model
