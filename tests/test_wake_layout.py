@@ -55,6 +55,8 @@ class Fd:
     rate = 16000
     def push(self, m): return []
 wake._load_model = lambda: Model()
+if wake.feed is None:  # this Python has no scipy for the filter
+    wake.feed = types.SimpleNamespace(MODEL_RATE=16000)
 wake.feed.open_input = lambda *a: (Mic(), Fd())
 
 la = L.Launcher(App.current() or App())
