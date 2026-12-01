@@ -26,9 +26,14 @@ from pathlib import Path
 GUI_COMMAND = "omnipython-apps"
 SHORTCUT_NAME = "OmniPython Apps.lnk"
 ICON = Path(__file__).with_name("omnipython-apps.ico")
+#: The taskbar identity appkit.run gives Home (appkit.WINDOWS_APP_ID). The
+#: shortcut carries it too, so a pinned shortcut and the running Home share
+#: one taskbar button.
+APP_ID = "PyDevices.OmniPython.Apps"
 
-# WScript.Shell writes the shortcut; the paths come in through the environment,
-# so no quoting can break the script.
+# WScript.Shell writes the shortcut, then the shell's own property store gives
+# it the AppUserModelID, which WScript.Shell can't set. The paths and the ID
+# come in through the environment, so no quoting can break the script.
 _WRITE_SHORTCUT = """
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:SHORTCUT_PATH)
 $s.TargetPath = $env:SHORTCUT_TARGET
@@ -36,6 +41,47 @@ $s.WorkingDirectory = $env:SHORTCUT_DIR
 $s.IconLocation = $env:SHORTCUT_ICON + ',0'
 $s.Description = 'Every app for Home'
 $s.Save()
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct PropertyKey { public Guid FormatId; public uint PropertyId; }
+
+[StructLayout(LayoutKind.Explicit, Size = 24)]
+public struct PropVariant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public IntPtr Value; }
+
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IPropertyStore {
+    void GetCount(out uint count);
+    void GetAt(uint index, out PropertyKey key);
+    void GetValue(ref PropertyKey key, out PropVariant value);
+    void SetValue(ref PropertyKey key, ref PropVariant value);
+    void Commit();
+}
+
+[ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+public class ShellLink { }
+
+public static class ShortcutAppId {
+    public static void Set(string path, string id) {
+        var link = new ShellLink();
+        ((IPersistFile)link).Load(path, 2);  // STGM_READWRITE
+        var key = new PropertyKey { FormatId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), PropertyId = 5 };
+        var value = new PropVariant { Type = 31, Value = Marshal.StringToCoTaskMemUni(id) };  // VT_LPWSTR
+        try {
+            var store = (IPropertyStore)link;
+            store.SetValue(ref key, ref value);
+            store.Commit();
+            ((IPersistFile)link).Save(path, true);
+        } finally {
+            Marshal.FreeCoTaskMem(value.Value);
+        }
+    }
+}
+'@
+[ShortcutAppId]::Set($env:SHORTCUT_PATH, $env:SHORTCUT_APP_ID)
 """
 
 
@@ -73,7 +119,8 @@ def add_shortcut() -> Path:
     """Write a Start menu shortcut that opens Home with its own icon.
 
     pip's ``omnipython-apps.exe`` can't carry an icon of its own, so the
-    shortcut gives it one. Returns the shortcut's path.
+    shortcut gives it one, and Home's AppUserModelID, so pinning it puts Home
+    on the taskbar as one button. Returns the shortcut's path.
     """
     _windows_only("--add-shortcut")
     shortcut = start_menu() / SHORTCUT_NAME
@@ -83,6 +130,7 @@ def add_shortcut() -> Path:
         SHORTCUT_TARGET=str(gui_launcher()),
         SHORTCUT_DIR=str(Path.home()),
         SHORTCUT_ICON=str(ICON),
+        SHORTCUT_APP_ID=APP_ID,
     )
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WRITE_SHORTCUT],
