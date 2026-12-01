@@ -45,8 +45,9 @@ env:
   AUDIOEFFECTS_CATALOG_REF: 3a39612f4fc0057c7742e82f636188b6af47ce69
   # The instrument panel isn't in an audioinstruments release yet.
   AUDIOINSTRUMENTS_PANEL_REF: a32dc9891f9e2d8f12692e73fe835cdc6d54e069
-  # hmilink in lib/, where it moved, isn't in an omnipython release yet.
-  OMNIPYTHON_REF: 1b70b2246d32fc4a020b0d3946091f4fe52e1691
+  # omnipython v0.8.2.dev9, the first release with sockets, which chatclient
+  # and sayso import.
+  OMNIPYTHON_REF: 374f1680e5f277b4b1063413f1fd57b18812bdac
   MICROPYTHON_REF: v1.29.0
 
 jobs:
