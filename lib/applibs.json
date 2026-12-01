@@ -16,7 +16,9 @@
       "circuitpython": []
     },
     "controlkit": {
-      "deps": [],
+      "deps": [
+        "icons"
+      ],
       "upstream": [],
       "circuitpython": []
     },

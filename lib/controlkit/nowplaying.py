@@ -12,7 +12,8 @@ audio to show. It builds every widget once and then only changes them. A
 player app subclasses it to add what's its own: Bluetooth Receiver's
 pairing and calls, Spotify's speaker.
 
-This module draws its icons with svgio, so it isn't imported by
+This module draws its icons with svgio (or the icons module, on a firmware
+without it), so it isn't imported by
 ``controlkit`` itself: import it as ``controlkit.nowplaying``.
 """
 
