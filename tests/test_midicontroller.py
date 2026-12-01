@@ -385,6 +385,21 @@ class ComputerLinksTest(_Connections, unittest.TestCase):
         with self.assertRaises(ValueError):
             links.open_link("serial")
 
+    def test_a_computer_opens_on_its_own_outputs_before_usb_host_and_ble(self):
+        usbhost = types.SimpleNamespace(host_start=lambda: None)
+        midiports = sys.modules["midiports"]
+        with mock.patch.dict(sys.modules, {"_usbhost": usbhost, "midiports.usb_host": types.ModuleType("usb_host")}), \
+                mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
+            keys = [k for k, _ in links.choices()]
+            self.assertEqual(keys, ["out:linux-midi-out:Synth", "out:linux-midi-out:Loop", "host"])
+            self.assertEqual(links.default(keys), "out:linux-midi-out:Synth")
+            self.assertIsNone(links.default(["host", "ble"]), "with no MIDI out of its own it opens nothing")
+        self.assertIn("Connections", links.missing())
+
+    def test_a_board_opens_on_its_first_way_out(self):
+        links.sys = types.SimpleNamespace(platform="esp32")
+        self.assertEqual(links.default(["host", "ble"]), "host")
+
     def test_a_board_with_nothing_offers_nothing(self):
         links.sys = types.SimpleNamespace(platform="rp2")
         self.assertEqual(links.choices(), [])
@@ -568,6 +583,31 @@ class BleLinkTest(unittest.TestCase):
         finally:
             links._yield = links_yield
             loop.loop.close()
+
+    def test_it_runs_on_cpythons_asyncio_with_no_loop_running(self):
+        import asyncio
+
+        class Conn:
+            def is_connected(self):
+                return True
+
+        class Port:
+            connection = Conn()
+
+            async def close(self):
+                pass
+
+        async def serve(ble, name):
+            await asyncio.sleep(0)
+            return Port()
+
+        link = links.BleLink(types.SimpleNamespace(serve=serve), object(), asyncio)
+        self.assertIn("advertising", link.status())
+        for _ in range(3):
+            link.poll()
+        self.assertEqual(link.status(), "BLE: connected")
+        link.close()
+        self.assertTrue(link._task.done())
 
 
 def _omnipython():

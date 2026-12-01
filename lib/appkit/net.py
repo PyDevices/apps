@@ -31,6 +31,10 @@ CIRCUITPYTHON = sys.implementation.name == "circuitpython"
 try:
     import machine
     import ntptime
+
+    if not hasattr(machine, "RTC"):
+        # MicroPython on a computer has a machine module, but the computer keeps the time.
+        raise ImportError("no machine.RTC")
 except ImportError:  # a desktop keeps its own time; CircuitPython has neither
     machine = None
     ntptime = None

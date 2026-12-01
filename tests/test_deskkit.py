@@ -349,11 +349,18 @@ class IpZoneTest(unittest.TestCase):
         lt.resync_if_due()
         self.assertFalse(lt.finding())
 
-    def test_a_desktop_keeps_its_own_timezone(self):
+    def test_a_desktop_keeps_its_own_timezone_and_takes_the_ips_place(self):
         lt = self._localtime(reply=self.CHICAGO)
         lt.net.sets_clock.return_value = False
-        self.assertFalse(lt.follow_ip_zone())
-        self.http.get.assert_not_called()
+        patcher = mock.patch.object(lt, "sys", mock.Mock(platform="linux"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        lt.offset_s, lt.zone, lt._looked = None, None, False
+        self.assertTrue(lt.finding(), "Weather waits for the lookup, not the ZIP pad")
+        lt.resync_if_due()
+        self.assertFalse(lt.finding())
+        self.assertEqual(sys.modules["deskkit.forecast"].ip_place["name"], "Kennett")
+        self.assertEqual((lt.offset_s, lt.zone), (None, None), "the computer's own timezone stays")
 
     def _in_a_browser(self, lt):
         lt.net.sets_clock.return_value = False  # the browser keeps the time
