@@ -11,10 +11,18 @@ Each icon is white on a 24-unit grid. `image(name, px)` draws it at *px*
 pixels the first time it's asked for and hands back the same descriptor
 after that, so a redraw never parses an SVG. LVGL tints an icon with
 ``image_recolor``, so one drawing serves every colour the screen takes on.
+
+On a firmware built without svgio, each icon is the nearest Material Symbol
+from the icons module instead, drawn the same size and tinted the same way.
 """
 
 import lvgl as lv
-import svgio
+
+try:
+    import svgio
+except ImportError:
+    svgio = None
+    import icons
 
 _HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
 _LINE = 'fill="none" stroke="#fff" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"'
@@ -48,6 +56,22 @@ SVG = {
     '<circle ' + _LINE % ".45" + ' cx="6.6" cy="18" r="2.4"/><circle ' + _LINE % ".45" + ' cx="16.6" cy="16" r="2.4"/>',
 }
 
+# The Material Symbol that stands in for each icon when there's no svgio.
+SYMBOL = {
+    "play": "play_arrow",
+    "pause": "pause",
+    "next": "skip_next",
+    "previous": "skip_previous",
+    "bluetooth": "bluetooth",
+    "volume": "volume_up",
+    "handset": "call",
+    "hangup": "call_end",
+    "mic": "mic",
+    "mic_off": "mic_off",
+    "phone": "smartphone",
+    "note": "music_note",
+}
+
 _cache = {}
 
 
@@ -55,12 +79,15 @@ def image(name, px):
     """The LVGL image source for icon *name*, *px* pixels square.
 
     Drawn on first use and kept for as long as the app runs: an RGB565A8
-    buffer of ``px * px * 3`` bytes.
+    buffer of ``px * px * 3`` bytes, or an A8 one of ``px * px`` bytes from
+    the icons module on a firmware without svgio.
     """
     key = (name, px)
     hit = _cache.get(key)
     if hit is not None:
         return hit[0]
+    if svgio is None:
+        return _symbol(key)
     dec = svgio.SvgDecoder()
     w, h = dec.open((_HEAD + SVG[name] + "</svg>").encode(), width=px)
     n = w * h
@@ -77,6 +104,21 @@ def image(name, px):
     dsc.header.h = h
     dsc.header.stride = w * 2
     dsc.data_size = n * 3
+    dsc.data = data
+    _cache[key] = (dsc, data)
+    return dsc
+
+
+def _symbol(key):
+    name, px = key
+    data, w, h = icons.mask(SYMBOL[name], px, bytearray(px * px))
+    dsc = lv.image_dsc_t()
+    dsc.header.magic = lv.IMAGE_HEADER_MAGIC
+    dsc.header.cf = lv.COLOR_FORMAT.A8
+    dsc.header.w = w
+    dsc.header.h = h
+    dsc.header.stride = w
+    dsc.data_size = len(data)
     dsc.data = data
     _cache[key] = (dsc, data)
     return dsc

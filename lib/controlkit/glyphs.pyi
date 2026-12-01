@@ -5,6 +5,7 @@
 from typing import Any
 
 SVG: dict[str, str]
+SYMBOL: dict[str, str]
 
 def image(name: str, px: int) -> Any:
     """The LVGL image source for icon `name`, `px` pixels square."""

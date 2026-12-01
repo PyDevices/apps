@@ -89,7 +89,8 @@ square and round screens. `set_bars(True)` gives the bars their room from
 the cover while there's audio to show; until then the cover keeps it.
 `controlkit.nowplaying` has it, as `Layout` and `NowPlaying`; Bluetooth
 Receiver and Spotify build on it, and each adds what's its own. It draws its
-icons (`controlkit.glyphs`) with svgio, so `controlkit` doesn't import it
+icons (`controlkit.glyphs`) with svgio, or with the icons module's Material
+Symbols on a firmware without svgio, so `controlkit` doesn't import it
 for you.
 
 ```python
