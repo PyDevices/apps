@@ -23,9 +23,9 @@ backline.desk_main HOST``. ``remote.py`` says how to change the port or turn it 
 
 The desk view can also go to a TV or a PC across the room, drawn at
 1280x720 and cast with castdisplay: set ``cast`` in the app's settings, or
-``$BACKLINE_CAST``, to ``windows:HOST`` (a PC's Wireless Display app),
-``roku:HOST`` (a Roku's Screen mirroring) or ``companion:HOST`` (the
-Companion channel on a Roku). The sound stays on the box (``cast.py``).
+``$BACKLINE_CAST``, to ``windows:HOST`` (a PC's Wireless Display app) or
+``roku:HOST`` (a Roku's Screen mirroring). The sound stays on the box
+(``cast.py``).
 
 A MIDI foot controller can be the pedals, over USB, Bluetooth LE, a 5-pin
 cable or a computer's MIDI ports: set ``midi_in`` in the app's settings, or

@@ -5,8 +5,7 @@
 
 The box draws a desk view on a 1280x720 LVGL display of its own, in memory,
 and hands each finished frame to a cast: a Windows PC's Wireless Display
-app or a Roku's Screen mirroring over Miracast, or a Roku running the
-PyDevices Companion channel. The desk there is a panel like any other, so
+app or a Roku's Screen mirroring, over Miracast. The desk there is a panel like any other, so
 it follows the song as it plays and a change made anywhere shows on it.
 The box's own screen, if it has one, carries on as before.
 
@@ -34,7 +33,6 @@ from .desk import Desk
 
 SIZE = (1280, 720)
 FPS = 20             # frames a second a Miracast stream carries
-COMPANION_FPS = 8    # the Companion channel fetches each frame as a PNG
 BITRATE = 2_000_000
 NAME = "Backline"
 
@@ -49,10 +47,6 @@ def open_sink(target, size=SIZE, name=NAME, log=None):
     """
     kind = target["kind"]
     w, h = size
-    if kind == "companion":
-        from castdisplay.roku_companion import RokuDisplay
-
-        return RokuDisplay(target["host"], w, h)
     if kind in ("windows", "roku"):
         from castdisplay.cast_display import CastDisplay
 
@@ -140,5 +134,4 @@ class CastDesk:
 def start(device, target, log=None):
     """Cast the desk of the box with ``device`` to ``target``. Returns the
     `CastDesk`; call its ``step()`` from the UI loop."""
-    fps = COMPANION_FPS if target["kind"] == "companion" else FPS
-    return CastDesk(open_sink(target, log=log), device, fps=fps)
+    return CastDesk(open_sink(target, log=log), device, fps=FPS)

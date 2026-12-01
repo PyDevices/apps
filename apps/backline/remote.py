@@ -27,9 +27,8 @@ PORT = 9300
 #: The name a board advertises when a desk spec says ``ble:`` and no more.
 BLE_NAME = "Backline"
 # What a cast can go to: Miracast to a Windows PC's Wireless Display app or
-# a Roku's Screen mirroring, or frames to the PyDevices Companion channel
-# on a Roku.
-CAST_KINDS = ("windows", "roku", "companion")
+# a Roku's Screen mirroring.
+CAST_KINDS = ("windows", "roku")
 
 
 def _getenv(name):
@@ -72,8 +71,7 @@ def cast_target(prefs=None, spec=None):
 
     ``spec``, else ``prefs["cast"]``, else ``$BACKLINE_CAST``, as
     ``KIND:HOST``: ``windows:192.0.2.30`` (a PC with its Wireless Display
-    app open), ``roku:192.0.2.40`` (a Roku with Screen mirroring on) or
-    ``companion:192.0.2.40`` (a Roku running the Companion channel). An
+    app open) or ``roku:192.0.2.40`` (a Roku with Screen mirroring on). An
     empty one is no cast.
 
     Returns:
