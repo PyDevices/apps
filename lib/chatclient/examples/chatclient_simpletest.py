@@ -19,6 +19,9 @@ Run it:
 
 Tested on: CPython 3.12 and the unix port of MicroPython on Linux, each
 against a local test server.
+
+Also on stock firmware: MicroPython 1.29.0 on an Ai-Thinker
+ESP32-Audio-Kit.
 """
 
 from chatclient import Client, read_key
