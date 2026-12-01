@@ -127,7 +127,8 @@ small print under the name starts with `BT?` (waiting for a connection) or
 The first device that connects is remembered, and from then on only it may
 play; any other is dropped at once and the display says `BT REFUSED`. A
 device whose address the board can't read is always refused, because it
-can't be remembered. That
+can't be remembered. On firmware whose `midiports` can't turn a device away,
+every device may play, as before. Remembering
 matters because some BLE-MIDI controllers connect by themselves to the first
 instrument they find. To play from a different device, press BT NEW: it drops
 whatever is connected, turns that one away, and remembers the next device to

@@ -93,10 +93,27 @@ class Port:
             self._release()
 
 
-def ports(name=None, accept=None):
+#: False to stand in for a midiports older than ``accept=``: `ports` then
+#: takes only a name, as that one does, and its port counts no refusals.
+takes_accept = [True]
+
+
+class _OldPort(Port):
+    def __init__(self, name):
+        Port.__init__(self, name)
+        del self.refused
+        del self.refused_peer
+
+
+def ports(name=None, **options):
     if refuse:
         raise refuse.pop(0)
-    port = Port(name, accept)
+    if not takes_accept[0]:
+        if options:
+            raise TypeError("unexpected keyword argument")
+        port = _OldPort(name)
+    else:
+        port = Port(name, options.get("accept"))
     made.append(port)
     return port, port
 
@@ -116,4 +133,5 @@ def install():
     sys.modules["midiports.ble"] = this
     del made[:]
     del refuse[:]
+    takes_accept[0] = True
     return this

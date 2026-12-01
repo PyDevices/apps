@@ -149,6 +149,14 @@ class BleInput(unittest.TestCase):
         self.assertEqual(self.inputs.ble_why, "no room for Bluetooth")
         self.assertEqual(self.inputs.ble_text(), "BT ERR")
 
+    def test_a_midiports_without_accept_lets_every_device_in(self):
+        self.fake.takes_accept[0] = False
+        self.inputs.set_ble(True, accept=lambda address: False)
+        port = self.fake.made[-1]
+        self.assertTrue(port.connect("aa:bb:cc:00:00:02"))
+        self.assertEqual(self.inputs.ble_text(), "BT")
+        self.assertEqual(self.inputs.ble_refused(), 0)
+
     def test_close_turns_it_off(self):
         port = self.on()
         self.inputs.close()

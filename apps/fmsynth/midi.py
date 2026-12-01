@@ -191,7 +191,8 @@ class Inputs:
         """Turn the Bluetooth MIDI input on or off. Turning it on starts
         advertising as *name*; an error starting it is raised. *accept* is
         asked about each device that connects, with its address, and one it
-        refuses is dropped (see ``midiports.ble.ports``). Turning it off hands
+        refuses is dropped (see ``midiports.ble.ports``); a midiports too old
+        to ask lets every device in. Turning it off hands
         *parser* a note-off for every note it left sounding."""
         if on and self.ble is None:
             from midiports import ble
@@ -199,7 +200,11 @@ class Inputs:
             self.ble_why = None
             try:
                 # The output stays unused: closing it closes the link.
-                self.ble, _out = ble.ports(name, accept=accept)
+                try:
+                    self.ble, _out = ble.ports(name, accept=accept)
+                except TypeError:
+                    # A midiports older than accept= lets every device in.
+                    self.ble, _out = ble.ports(name)
             except Exception as e:
                 self.ble_why = str(e) or type(e).__name__
                 raise
@@ -220,7 +225,7 @@ class Inputs:
 
     def ble_refused(self):
         """How many devices the Bluetooth MIDI input has turned away."""
-        return self.ble.refused if self.ble is not None else 0
+        return getattr(self.ble, "refused", 0) if self.ble is not None else 0
 
     def ble_text(self):
         """What the Bluetooth MIDI input is doing, in a few letters for the
