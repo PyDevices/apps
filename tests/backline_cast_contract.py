@@ -42,7 +42,7 @@ RESULTS = [0, 0]
 RATE = 48000
 W, H = cast.SIZE
 UI_MS = 30
-FPS = cast.COMPANION_FPS     # the slower cast: the desk redraws faster than this
+FPS = 8     # a slow cast: the desk redraws faster than this
 
 
 def check(name, ok, detail=""):
@@ -145,8 +145,6 @@ def check_targets():
                                                            "name": "windows at 192.0.2.30"}, repr(t))
     t = remote.cast_target({"cast": "roku:192.0.2.40"})
     check("the setting roku:HOST is Screen mirroring", t is not None and t["kind"] == "roku", repr(t))
-    t = remote.cast_target(spec="companion:192.0.2.40")
-    check("companion:HOST is the Companion channel", t is not None and t["kind"] == "companion", repr(t))
     saved = os.environ.pop("BACKLINE_CAST", None)
     try:
         check("no setting is no cast", remote.cast_target({}) is None and remote.cast_target({"cast": ""}) is None)
@@ -160,7 +158,7 @@ def check_targets():
         os.environ.pop("BACKLINE_CAST", None)
         if saved is not None:
             os.environ["BACKLINE_CAST"] = saved
-    for bad in ("chromecast:192.0.2.40", "windows:", "192.0.2.40"):
+    for bad in ("chromecast:192.0.2.40", "companion:192.0.2.40", "windows:", "192.0.2.40"):
         try:
             remote.cast_target(spec=bad)
             refused = False
