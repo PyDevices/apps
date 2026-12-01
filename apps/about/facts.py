@@ -118,23 +118,28 @@ def _app_dirs():
     return [base] if base and _is_dir(base) else []
 
 
-def _packages_dirs(dirs):
-    out = []
-    for root in dirs:
-        try:
-            for name in os.listdir(root):
-                out.append((root, name))
-        except OSError:
-            pass
-    return out
-
-
-def _is_file(path):
+def _subfolders(root):
+    """The names of the folders in *root*, from one listing of it."""
     try:
-        os.stat(path)
-        return True
+        if hasattr(os, "ilistdir"):
+            return [entry[0] for entry in os.ilistdir(root) if entry[1] == 0x4000]
+        return [name for name in os.listdir(root) if _is_dir("%s/%s" % (root, name))]
     except OSError:
-        return False
+        return []
+
+
+def folders():
+    """``[(root, name, is_lib)]``: each folder About looks in on a board, sorted by name.
+
+    The package folders on the library path (*is_lib* True), then the apps
+    beside this one, each listed once. Empty on a computer. `folder_facts`
+    looks in one of them, so a page can show them one at a time.
+    """
+    if not on_board():
+        return []
+    out = [(root, name, True) for root in _lib_dirs() for name in _subfolders(root)]
+    out += [(root, name, False) for root in _app_dirs() for name in _subfolders(root)]
+    return sorted(out, key=lambda f: (not f[2], f[1]))
 
 
 def _version_of(module):
@@ -142,33 +147,77 @@ def _version_of(module):
     return v if isinstance(v, str) else None
 
 
-def _board_packages():
-    """``{name: version}`` for what a board has: omip's record first, then every
-    module already loaded that says a version, and each package folder on the
-    library path, which is imported (and forgotten again) to read it."""
+def known_packages():
+    """``{name: version}`` for what a board can say without looking in its folders.
+
+    omip's record of what the firmware froze in and what omip installed, then
+    every module already loaded that stamps a version on itself.
+    """
     found = recorded_versions()
     for name, module in list(sys.modules.items()):
         if "." not in name and not name.startswith("_") and name not in found:
             v = _version_of(module)
             if v:
                 found[name] = v
-    # Packages (folders with an __init__) on the filesystem: single files there
-    # are board configs and drivers, and importing one can switch hardware on.
-    for root, name in _packages_dirs(_lib_dirs()):
-        if name in found or name in sys.modules or name.startswith((".", "_")):
-            continue
-        if not (_is_file("%s/%s/__init__.py" % (root, name)) or _is_file("%s/%s/__init__.mpy" % (root, name))):
-            continue
-        before = set(sys.modules)
-        try:
-            v = _version_of(__import__(name))
-        except Exception:  # an import that fails (or runs out of heap) is just not listed
-            v = None
-        for key in set(sys.modules) - before:
-            del sys.modules[key]
-        gc.collect()
-        if v:
-            found[name] = v
+    return found
+
+
+def _import_version(name):
+    """The version a package stamps on itself, imported and then forgotten again, or None."""
+    before = set(sys.modules)
+    try:
+        v = _version_of(__import__(name))
+    except Exception:  # an import that fails (or runs out of heap) is just not listed
+        v = None
+    for key in set(sys.modules) - before:
+        del sys.modules[key]
+    gc.collect()
+    return v
+
+
+def folder_facts(root, name, is_lib, known=None):
+    """``(version, notice)`` for one of `folders`, from one listing of it.
+
+    *version* is for a package on the library path that *known* (from
+    `known_packages`) doesn't have: the folder is imported to read it, since
+    only a folder with no record of its own gets this far. Pass no *known* to
+    skip that. *notice* is the licence or credits file the folder carries,
+    shortened to `NOTICE_MAX`. Either is None when there's none.
+    """
+    path = "%s/%s" % (root, name)
+    try:
+        names = os.listdir(path)
+    except OSError:
+        return None, None
+    version = None
+    if (
+        is_lib
+        and known is not None
+        and name not in known
+        and name not in sys.modules
+        and not name.startswith((".", "_"))
+        and ("__init__.py" in names or "__init__.mpy" in names)
+    ):
+        version = _import_version(name)
+    notice = None
+    for fname in NOTICE_FILES:
+        if fname in names:
+            text = _read("%s/%s" % (path, fname))
+            if text:
+                notice = _clip(text)
+                break
+    return version, notice
+
+
+def _board_packages():
+    """``{name: version}`` for what a board has: `known_packages`, then each
+    package folder on the library path that they leave out."""
+    found = known_packages()
+    for root, name, is_lib in folders():
+        if is_lib:
+            version, _ = folder_facts(root, name, True, found)
+            if version:
+                found[name] = version
     return found
 
 
@@ -204,9 +253,18 @@ def _disk():
     return None
 
 
-def memory_rows():
-    rows = (("Memory", _mem()), ("Storage", _disk()))
+def memory_rows(storage=True):
+    """Free memory, and free storage unless *storage* is False: asking the
+    filesystem can take most of a second on a board, as it counts every block."""
+    rows = [("Memory", _mem())]
+    if storage:
+        rows.append(("Storage", _disk()))
     return [r for r in rows if r[1]]
+
+
+def storage_rows():
+    """Free storage on the board's own filesystem, the part of `memory_rows` that can be slow."""
+    return [r for r in (("Storage", _disk()),) if r[1]]
 
 
 def network_rows(ip=None):
@@ -261,20 +319,6 @@ def _clip(text):
     return text if len(text) <= NOTICE_MAX else text[:NOTICE_MAX].rsplit("\n", 1)[0] + "\n..."
 
 
-def _board_notices():
-    """A licence or credits file each installed package folder carries: ``[(package, text)]``."""
-    out = []
-    if not on_board():
-        return out
-    for root, name in _packages_dirs(_lib_dirs() + _app_dirs()):
-        for fname in NOTICE_FILES:
-            text = _read("%s/%s/%s" % (root, name, fname))
-            if text:
-                out.append((name, _clip(text)))
-                break
-    return sorted(out)
-
-
 def _dist_notice(dist):
     exp = dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""
     if not exp or len(exp) > 80 or "\n" in exp:
@@ -318,7 +362,12 @@ def installed_licences():
 
 def notices():
     """``[(package, text)]``: the licence or credits file each package folder on a board carries, if it has one."""
-    return _board_notices()
+    out = []
+    for root, name, is_lib in folders():
+        _, text = folder_facts(root, name, is_lib)
+        if text:
+            out.append((name, text))
+    return sorted(out)
 
 
 def firmware_notices():
