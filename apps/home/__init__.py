@@ -47,7 +47,7 @@ LARGE_PAD = 4  # least space between the large layout's icon or title and the ti
 BIG_ICON = 48  # the large layout's icon, and a small tile's when it has the room
 SMALL_ICON = 24
 SMALL_PAD = 2  # a small tile's padding
-COLS, ROWS = 4, 2
+COLS, ROWS = 4, 2  # landscape; see grid_shape()
 GAP = 12
 TOP = 56
 MARGIN = 8  # around each page's card
@@ -56,6 +56,16 @@ LINE = 0x2A3550  # the card's border and the tab bar's top edge
 TAB_ON = 0x1A2438
 DOT = 6  # a page dot
 DOTS = 14  # the row of page dots under the grid, when a tab has more than one page
+
+
+def grid_shape(w, h):
+    """The tiles per page as (columns, rows): 4 by 2 on a landscape screen, 2 by 4
+    on a portrait one and 3 by 3 on a square one."""
+    if w > h:
+        return COLS, ROWS
+    if w < h:
+        return ROWS, COLS
+    return 3, 3
 
 
 def _tall_enough(h):
@@ -372,7 +382,10 @@ def main(scope):
     tv.get_content().set_style_bg_color(ui.BG, 0)
 
     pages = _pages(info, scope.launcher.hidden())
-    cols, rows = (2, 2) if round_ else (COLS, ROWS)
+    # The display's shape, not the area under the status bar, picks the grid.
+    disp = lv.display_get_default()
+    shape = (disp.get_horizontal_resolution(), disp.get_vertical_resolution()) if disp else (W, H)
+    cols, rows = (2, 2) if round_ else grid_shape(*shape)
     # Every tab keeps the dots' row when one of them needs it, so the tiles
     # are the same size on every tab.
     dots = DOTS if any(len(apps) > cols * rows for _, apps in pages) else 0

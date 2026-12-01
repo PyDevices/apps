@@ -227,7 +227,13 @@ def _plant_round_one_page():
     home.paged = lambda apps, per: [apps[:per]] if per == 4 else real(apps, per)
 
 
+def _plant_landscape_everywhere():
+    # Every screen gets the landscape grid, whatever its shape.
+    home.grid_shape = lambda w, h: (home.COLS, home.ROWS)
+
+
 PLANTS = {
+    "landscape_everywhere": _plant_landscape_everywhere,
     "one_line": _plant_one_line,
     "every_space": _plant_every_space,
     "small_icon": _plant_small_icon,
@@ -246,6 +252,9 @@ PLANTS = {
 plant = os.getenv("HOME_PLANT")
 if plant:
     PLANTS[plant]()
+for size, want in (((800, 480), (4, 2)), ((480, 800), (2, 4)), ((720, 720), (3, 3))):
+    got = home.grid_shape(*size)
+    check(got == want, "a %dx%d screen's grid is %d by %d: %r" % (size + want + (got,)))
 # The launcher unloads an app when it closes, and restarts the program when
 # something still holds it: these checks hold none.
 del home, settings
