@@ -13,7 +13,7 @@ It draws nothing and imports no LVGL, so the panel, the MIDI input and a
 test all drive the same object.
 """
 
-import os
+from appkit import assets
 
 from .voice import BANK_SYSEX_SIZE, SINGLE_SYSEX_SIZE, VOICES, Bank, Voice
 
@@ -136,9 +136,11 @@ class Editor:
     def files(self):
         """The banks found, as (name, path), sorted by name. The save folder's copy wins."""
         found = {}
+        # appkit.assets reads a folder on the filesystem, or the app's own
+        # files where the app is frozen into the firmware.
         for folder in self.folders:
             try:
-                names = os.listdir(folder)
+                names = assets.listdir(folder)
             except OSError:
                 continue
             for name in names:
@@ -146,7 +148,7 @@ class Editor:
                     continue
                 path = _join(folder, name)
                 try:
-                    size = os.stat(path)[6]
+                    size = len(assets.read(path, binary=True))
                 except OSError:
                     continue
                 if size == BANK_SYSEX_SIZE:
@@ -155,7 +157,7 @@ class Editor:
 
     def load(self, path):
         """Open the bank at *path*. Raises OSError or ValueError, and then nothing changes."""
-        bank = Bank.load(path)
+        bank = Bank.from_sysex(assets.read(path, binary=True))
         name = path.replace("\\", "/").split("/")[-1]
         self.use_bank(bank, name)
 

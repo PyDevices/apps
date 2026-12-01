@@ -212,10 +212,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install LVGL and audiodsp for CPython
+      # omnipython for appkit, which reads the app's bank where it's frozen.
+      - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.17"
+          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.17" "omnipython-desktop>=0.8.1.dev4"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth

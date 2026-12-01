@@ -25,6 +25,7 @@ as ``"network_folder"`` in ``settings.json``. CircuitPython can't do that:
 its sockets can't join the multicast group SSDP listens on.
 """
 
+import struct
 import sys
 import time
 
@@ -66,14 +67,46 @@ def _host_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(socket.getaddrinfo("192.0.2.1", 9)[0][-1])
-        sa = s.getsockname()
+        name = getattr(s, "getsockname", None)
         # CPython answers a tuple, MicroPython the packed sockaddr (the IPv4 address is bytes 4 to 8).
+        sa = name() if name is not None else _getsockname(s)
         ip = sa[0] if isinstance(sa, tuple) else ".".join(str(b) for b in sa[4:8])
         return None if ip.startswith("0.") else ip
-    except (OSError, AttributeError):  # unix MicroPython's sockets have no getsockname
+    except OSError:  # no route to a network
         return None
     finally:
         s.close()
+
+
+_libc_getsockname = None
+
+
+def _getsockname(s):
+    """The packed sockaddr of socket *s*, from the C library's getsockname().
+    The unix port's sockets have no ``getsockname`` method, but the port has
+    ``ffi``, and the socket's file descriptor. Raises NotImplementedError
+    where neither can say, rather than leave the computer offline unsaid."""
+    global _libc_getsockname
+    if _libc_getsockname is None:
+        try:
+            import ffi
+        except ImportError:
+            raise NotImplementedError("this MicroPython's sockets have no getsockname, and it has no ffi to ask the C library") from None
+        libc = None
+        for lib in ("libc.so.6", "libc.so", "libc.dylib"):
+            try:
+                libc = ffi.open(lib)
+                break
+            except OSError:
+                pass
+        if libc is None:
+            raise NotImplementedError("ffi found no C library to ask for getsockname")
+        _libc_getsockname = libc.func("i", "getsockname", "ipp")
+    addr = bytearray(16)  # a sockaddr_in
+    size = bytearray(struct.pack("I", len(addr)))  # its length, a socklen_t
+    if _libc_getsockname(s.fileno(), addr, size) != 0:
+        raise OSError("getsockname() failed")
+    return addr
 
 
 def _radio():

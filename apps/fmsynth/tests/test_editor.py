@@ -14,8 +14,11 @@ import unittest
 # The apps folder, which holds the fmsynth package.
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+# appkit, from the repository's lib/.
+sys.path.insert(0, os.path.join(os.path.dirname(ROOT), "lib"))
 
-from fmsynth.editor import Editor  # noqa: E402
+from appkit import assets  # noqa: E402
+from fmsynth.editor import DEFAULT_BANK, Editor  # noqa: E402
 from fmsynth.engine import Silent  # noqa: E402
 from fmsynth.midi import Parser  # noqa: E402
 from fmsynth.voice import Bank, Voice  # noqa: E402
@@ -107,6 +110,22 @@ class EditorTest(unittest.TestCase):
             with open(os.path.join(folder, "notes.syx"), "wb") as f:
                 f.write(b"\xf0\x7e\xf7")
             self.assertEqual(len(other.files()), 1)
+
+    def test_a_frozen_app_opens_its_own_bank(self):
+        # Frozen into a firmware, the app's patches folder is no folder:
+        # appkit.index carried the bank in _appkit_files.
+        bank = named_bank()
+        bank[0].name = "FROZEN"
+        here = "frozen_apps/fmsynth"
+        saved = assets._files
+        assets._files = {here + "/patches/" + DEFAULT_BANK: bank.to_sysex()}
+        try:
+            editor = Editor(FakeEngine(), [here + "/patches"])
+            self.assertEqual(editor.open_default(), DEFAULT_BANK)
+        finally:
+            assets._files = saved
+        self.assertEqual(editor.bank[0].name, "FROZEN")
+        self.assertEqual(editor.file, DEFAULT_BANK)
 
     def test_sysex_bank_and_voice(self):
         editor = self.editor
