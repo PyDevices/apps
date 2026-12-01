@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4.dev7
+
+- chatclient runs on CircuitPython: it opens, writes and reads its connections through omnipython's `sockets`, so it needs omnipython 0.8.2.dev9 or later. sayso finds its HTTP client on its first request, so importing it no longer needs Wi-Fi up.
+- Bluetooth Receiver and Spotify's now-playing screen open on firmware built without svgio: their player icons come from the icons font instead.
+- In the browser, Roku remote, Roku camera and Spotify say a page can't open network sockets instead of waiting at "joining Wi-Fi..." for good. On Pyodide, Chess's Bluetooth guest runs without a thread and FM Synth hears Web MIDI. Baby monitor and Hands free say "No microphone" and why when the browser refuses it. About no longer shows LVGL's version as OmniPython's.
+- chatclient's simpletest says it runs on stock MicroPython.
+
 ## 0.1.4.dev6
 
 - Home's grid follows the screen's shape: 4 by 2 tiles on a landscape screen, 2 by 4 on a portrait one and 3 by 3 on a square one.
