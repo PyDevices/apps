@@ -316,6 +316,24 @@ class AudioOutCounts(unittest.TestCase):
         self.assertEqual(self.out.starved_ms(), 15)
 
 
+class CanPlay(unittest.TestCase):
+    """Synth Station opens on a board only where there's somewhere to play."""
+
+    def output(self, bp):
+        with mock.patch.dict(sys.modules, {"board_peripherals": bp}):
+            from synthstation import audio
+
+            return audio.Output(None)
+
+    def test_a_config_with_no_audio_out_cannot_play(self):
+        self.assertFalse(self.output(types.ModuleType("board_peripherals")).can_play)
+
+    def test_a_config_with_audio_out_can_play(self):
+        bp = types.ModuleType("board_peripherals")
+        bp.audio_out = lambda fmt, **kwargs: None
+        self.assertTrue(self.output(bp).can_play)
+
+
 class _Station:
     interpreter = None
 
