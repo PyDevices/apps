@@ -357,11 +357,12 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: 0.8.2.dev13 is the first whose Windows window opens on Python 3.12 and
-#: brings SDL2.dll; from 0.8.2.dev12 the window shows the OmniPython mark under
+#: 0.8.2.dev14 is the first that tells pip it needs Python 3.10; from
+#: 0.8.2.dev13 the Windows window opens on Python 3.12 and brings SDL2.dll,
+#: from 0.8.2.dev12 the window shows the OmniPython mark under
 #: python.exe, and from 0.8.2.dev11 it opens at 800 x 480 and leaves out, on
 #: Pyodide, the packages a browser can't install.
-DESKTOP = "omnipython-desktop>=0.8.2.dev13"
+DESKTOP = "omnipython-desktop>=0.8.2.dev14"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
