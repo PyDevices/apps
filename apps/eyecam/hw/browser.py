@@ -22,8 +22,11 @@ the lights are the desktop's stand-ins (``hw.desktop``).
 
 try:
     import ppa
-except ImportError:  # CPython: the page has ppa, scaling in software
-    ppa = None
+except ImportError:  # CPython: Pillow does the PPA's work
+    try:
+        from .. import softppa as ppa
+    except ImportError:
+        ppa = None
 
 from . import Hardware
 from .crop import preview_side

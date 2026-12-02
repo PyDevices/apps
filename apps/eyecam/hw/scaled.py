@@ -12,7 +12,7 @@ the launcher's shell draws over it) outside the enlarged picture.
 """
 
 import lvgl as lv
-import time
+from multimer import ticks_diff, ticks_ms
 
 try:
     import ppa
@@ -95,7 +95,7 @@ class ScaledDisplay:
 
         if e.type == events.MOUSEBUTTONDOWN and e.button == 1:
             self._down = True
-            self._home_t = time.ticks_ms() if e.pos[0] < HOME_ZONE and e.pos[1] < HOME_ZONE else None
+            self._home_t = ticks_ms() if e.pos[0] < HOME_ZONE and e.pos[1] < HOME_ZONE else None
         elif e.type == events.MOUSEBUTTONUP and e.button == 1:
             self._down = False
             self._home_t = None
@@ -109,7 +109,7 @@ class ScaledDisplay:
 
     def _read(self, indev, data):
         t = self._home_t
-        if t is not None and self.on_home is not None and time.ticks_diff(time.ticks_ms(), t) >= HOME_HOLD_MS:
+        if t is not None and self.on_home is not None and ticks_diff(ticks_ms(), t) >= HOME_HOLD_MS:
             self._home_t = None
             self._down = False  # the press is spent: the app sees it lift
             self.on_home()

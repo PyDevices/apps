@@ -12,8 +12,11 @@ The crop for zoom N is the centre 1/N of the frame (1920x1080, 960x540,
 
 try:
     import ppa
-except ImportError:  # CPython: the PPA is an ESP32-P4's
-    ppa = None
+except ImportError:  # CPython: Pillow does the PPA's work
+    try:
+        from .. import softppa as ppa
+    except ImportError:
+        ppa = None
 
 try:
     import jpegio

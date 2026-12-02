@@ -8,8 +8,11 @@ import lvgl as lv
 
 try:
     import ppa
-except ImportError:  # CPython: Eye Camera runs on MicroPython only
-    ppa = None
+except ImportError:  # CPython: Pillow does the PPA's work
+    try:
+        from . import softppa as ppa
+    except ImportError:
+        ppa = None
 
 from . import assets
 from .widgets import CENTER, FOCUSED, bar, hide, image, label, panel, pin_to_panel, rgb565_dsc, show, visible
