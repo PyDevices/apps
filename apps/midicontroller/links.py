@@ -8,8 +8,9 @@ and `default` picks the one it opens on:
 
 ``usb``
     The board is a USB MIDI device on its native USB port (an ESP32-S2, S3
-    or P4), for a computer, a phone or a host board. Needs midiports and
-    micropython-lib's ``usb-device-midi``.
+    or P4, or any CircuitPython board with ``usb_midi``), for a computer, a
+    phone or a host board. Needs midiports, and micropython-lib's
+    ``usb-device-midi`` on MicroPython.
 ``host``
     A synth or a sound module plugged into the board's USB host port (an
     ESP32-P4, say). Every MIDI device on the port hears it, and ones
@@ -88,9 +89,22 @@ class UsbLink(Link):
 
     def status(self):
         is_open = getattr(self.itf, "is_open", None)
+        if is_open is None:
+            is_open = _usb_connected
         if is_open is not None and not is_open():
             return "USB: waiting for a computer"
         return "USB: connected"
+
+
+def _usb_connected():
+    """Whether a computer has the board's USB, on CircuitPython, which says
+    so through ``supervisor``; None where nothing says."""
+    try:
+        import supervisor
+
+        return supervisor.runtime.usb_connected
+    except (ImportError, AttributeError):
+        return None
 
 
 class HostLink(Link):
@@ -266,16 +280,19 @@ def choices():
         # A page has no USB port or radio of its own: a build that carries
         # the USB host's module for boards still reaches no device from here.
         return _connected(out)
-    try:
-        import machine
+    if _circuitpython_usb_midi():
+        out.append(("usb", "USB device"))
+    else:
+        try:
+            import machine
 
-        if hasattr(machine, "USBDevice"):
-            import usb.device.midi  # noqa: F401 - usb-device-midi is what the link needs
-            from midiports import usb_device  # noqa: F401
+            if hasattr(machine, "USBDevice"):
+                import usb.device.midi  # noqa: F401 - usb-device-midi is what the link needs
+                from midiports import usb_device  # noqa: F401
 
-            out.append(("usb", "USB device"))
-    except ImportError:
-        pass
+                out.append(("usb", "USB device"))
+        except ImportError:
+            pass
     out = _connected(out)
     try:
         import _usbhost
@@ -298,6 +315,22 @@ def choices():
     except ImportError:
         pass
     return out
+
+
+def _circuitpython_usb_midi():
+    """True where CircuitPython's ``usb_midi`` has ports, which ``boot.py``
+    leaves on unless it turns them off, and midiports is there to use them."""
+    try:
+        import usb_midi
+    except ImportError:
+        return False
+    if not usb_midi.ports:
+        return False
+    try:
+        from midiports import usb_device  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def default(keys):
@@ -374,6 +407,11 @@ def _free_port():
 
 def open_link(key):
     """Open the way out named *key*, one of `choices`' keys."""
+    if key == "usb" and _circuitpython_usb_midi():
+        from midiports import usb_device
+
+        # CircuitPython made the interface in boot.py: there's nothing to start or give back.
+        return UsbLink(usb_device.ports(), None, None)
     if key == "usb":
         import usb.device
         from midiports import usb_device
