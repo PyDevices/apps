@@ -304,8 +304,11 @@ class Screen(nowplaying.NowPlaying):
         self._pairing(False)
         self._set_title(title or "Untitled")
         meta = []
+        # The number and the count can come from different places: Android
+        # takes the number from the file's tag and the count from the
+        # player's queue, so one file played alone reads "2 of 1".
         if number:
-            meta.append("TRACK %d OF %d" % (number, count) if count else "TRACK %d" % number)
+            meta.append("TRACK %d OF %d" % (number, count) if count and count >= number else "TRACK %d" % number)
         if genre:
             meta.append(genre.upper())
         self._lines(artist, album, "  /  ".join(meta), "")
