@@ -11,11 +11,8 @@ file, or to the sound card.
 NAME, through ``midiports`` (Windows' own ports, ALSA raw MIDI on Linux, or
 Web MIDI in a browser page). On a board, MicroPython or CircuitPython on a
 microcontroller, the MIDI comes from the computer the board is plugged into,
-over USB, and ``--port`` is ignored. CircuitPython on an ESP32-S3 starts
-with USB MIDI off: turn it on in ``boot.py`` with ``usb_midi.enable()``,
-after ``usb_hid.disable()`` to free its USB endpoints, and
-give a SoundFont room with ``CIRCUITPY_PYSTACK_SIZE=8192`` in
-``settings.toml``. ``--pipe FOLDER`` reads and writes the two files
+over USB, and ``--port`` is ignored (the guide has an ESP32-S3's
+CircuitPython setup). ``--pipe FOLDER`` reads and writes the two files
 ``tools/bridge.py`` keeps in step with a Windows port, for an interpreter
 under WSL (``soundmodule.pipes``). Nothing is set up on the module: what
 plays is whatever the MIDI asks for.
