@@ -5,8 +5,9 @@ What's working today is in the [README](README.md) and
 
 - **CircuitPython on a board.** sayso runs on a CircuitPython board as it
   does on MicroPython, with the result recorded in `PORTABILITY.md`.
-- **Spotify in the browser.** sayso talks to Spotify over `fetch` under
-  Pyodide, so a page can search, browse and control playback.
+- **Sign in from a browser page.** A page signs in with your own Spotify app's
+  client ID (PKCE, no secret), so Spotify on the Pyodide page needs no files
+  made on a computer.
 - **Generated specs that match the hand-curated ones.** The schema generator
   keeps the `object_by_key` overrides and Spotify's endpoint removals.
 - **More mutation results.** Write methods return a result object, as

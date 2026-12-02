@@ -47,7 +47,9 @@ no `fetch_method` because `GET /users/{id}` is unavailable in Dev Mode.
 `sayso.transport` owns HTTP and encoding differences:
 
 - Automatic HTTP backend selection through `_find_requests()`
-- `requests` on CPython and MicroPython
+- `requests` on CPython and MicroPython, and in Pyodide, whose `requests` goes
+  through the browser's own HTTP (Spotify's accounts, Web API and image hosts
+  all allow a page's origin)
 - A CircuitPython `adafruit_requests` session when `requests` is not available
 - JSON request/response handling via `response_json()` (including empty success
   bodies and non-JSON error bodies)
@@ -121,6 +123,7 @@ layers without the local config file or interactive OAuth helpers.
 | MicroPython | Linux (UNIX port) | Validated with discovery scripts and the [Spotify app](https://github.com/PyDevices/apps/tree/main/apps/spotify) (pydisplay) |
 | MicroPython | Embedded hardware | Validated on an ESP32-P4 board with the [Spotify app](https://github.com/PyDevices/apps/tree/main/apps/spotify) |
 | CircuitPython | Embedded hardware | Not yet validated |
+| Pyodide | A browser page | Token refresh, playback and cover art from the [Spotify app](https://github.com/PyDevices/apps/tree/main/apps/spotify) on the Pyodide page, against a stand-in for Spotify's servers; not yet with a live account |
 
 On embedded targets, pass credentials and tokens explicitly to `SpotifyClient`
 or `AuthorizationCodeAuth` rather than relying on `sayso.local.json`,

@@ -6,7 +6,8 @@ is its remote (say-so, Spotify's Web API).
 
 Where the firmware has earful, the board is a speaker as well as the
 remote; without it, the app is the remote alone, for whatever device
-Spotify is playing on. That's decided when the app opens.
+Spotify is playing on. That's decided when the app opens. On the Pyodide
+page it's the remote, reaching Spotify through the browser.
 
 The screen looks like Bluetooth Receiver's: the cover on the left, beside
 it the device Spotify plays on and the track, a progress line, round
@@ -195,11 +196,17 @@ def _speaker_available():
 def main(scope):
     global state
     try:
-        appnet.sockets()
+        if not appnet.BROWSER:
+            appnet.sockets()
+        elif sys.platform == "emscripten":
+            # Pyodide's requests asks the browser, which is all the remote needs.
+            appnet.requests()
+        else:
+            # MicroPython's page has a requests module, but no sockets under it.
+            raise ImportError("MicroPython's browser page has no HTTP client")
     except ImportError as e:
-        # A browser page: sayso and earful reach Spotify over sockets.
-        ui.missing(scope, "no sockets", "Spotify reaches Spotify's servers over sockets, and this Python has none: %s. "
-                   "Run it on a board with Wi-Fi or on a computer." % (e,))
+        ui.missing(scope, "no network", "Spotify reaches Spotify's servers over HTTP, and this Python can't: %s. "
+                   "Run it on a board with Wi-Fi, on a computer or on the Pyodide page." % (e,))
         return
     from audiodev import AudioFormat
 
@@ -574,7 +581,11 @@ def main(scope):
     def setup(t):
         phase = st["phase"]
         if phase == "wifi":
-            if net.up():
+            if appnet.BROWSER:
+                # The page is online through the browser, and has no speaker.
+                status.set_text("remote only: a browser page has no speaker")
+                connect_client()
+            elif net.up():
                 rssi = net.rssi()
                 status.set_text("Wi-Fi %s dBm" % rssi if rssi else "Wi-Fi up")
                 if speaker:
