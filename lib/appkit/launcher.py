@@ -40,9 +40,10 @@ CircuitPython       a file, ``/data/.next_app`` ``supervisor.reload()``, or
                                                 callback; code.py calls ``boot()``
                                                 again
 Other boards        a file, ``/data/.next_app`` the same as ESP32
-Desktop MicroPython ``<data root>/.next_app``   exit with code 75; run the program
-                                                under ``python -m appkit.launcher``
-                                                to have it started again
+Desktop MicroPython ``<data root>/.next_app``   exit with code 75, which
+                                                ``appkit.run()`` and
+                                                ``python -m appkit.launcher``
+                                                answer by starting it again
 CPython             ``<data root>/.next_app``   ``os.execv`` of the same command
 Browser (wasm)      the page URL's ``?app=``    reload the page
 ==================  ==========================  ===================================
@@ -1215,6 +1216,12 @@ def _take_flag(path):
         return False
 
 
+def _quote_windows(arg):
+    if arg and not any(c in arg for c in ' \t"&|<>^%'):
+        return arg
+    return '"' + arg.replace('"', '\\"') + '"'
+
+
 def supervise(cmd):
     """Run *cmd*, and again each time it exits asking for a restart.
 
@@ -1231,10 +1238,17 @@ def supervise(cmd):
         if MICROPYTHON:
             import os
 
-            status = os.system(
-                "OMNIPYTHON_SUPERVISED=1 APPKIT_RESTART_FILE=%s " % _quote(flag) + " ".join(_quote(a) for a in cmd)
-            )
-            code = (status >> 8) & 0xFF if status & 0x7F == 0 else 128 + (status & 0x7F)
+            # The child inherits these; they would be shell syntax otherwise,
+            # which cmd.exe doesn't have.
+            os.putenv("OMNIPYTHON_SUPERVISED", "1")
+            os.putenv("APPKIT_RESTART_FILE", flag)
+            if sys.platform == "win32":
+                # cmd.exe /c drops the first and last quote of the line, so
+                # give it a pair of its own. Its status is the exit code.
+                code = os.system('"' + " ".join(_quote_windows(a) for a in cmd) + '"')
+            else:
+                status = os.system(" ".join(_quote(a) for a in cmd))
+                code = (status >> 8) & 0xFF if status & 0x7F == 0 else 128 + (status & 0x7F)
         else:
             import os
             import subprocess
@@ -1246,6 +1260,53 @@ def supervise(cmd):
         asked = _take_flag(flag)
         if code != RESTART_EXIT_CODE and not asked:
             return code
+
+
+def rerun_command(name=None, folder="apps", data_root=None, bar=True):
+    """The command line that starts this desktop MicroPython program again.
+
+    A script (``micropython main.py``) runs again as it was started, and a
+    module (``-m``) the same. A ``-c`` command can't be read back, so it
+    becomes ``appkit.run()`` with these arguments. The heap is the size this
+    one has, so an ``-X heapsize`` carries over. The interpreter is
+    ``sys.executable``, or where the port doesn't say (Windows) its name,
+    found on ``PATH`` as the install guide puts it there.
+    """
+    import gc
+
+    exe = getattr(sys, "executable", None) or (sys.implementation.name + (".exe" if sys.platform == "win32" else ""))
+    # What gc reports leaves out the heap's own tables, about 1.2%: add them
+    # back and round up, so the child's heap is never the smaller.
+    heap = (gc.mem_free() + gc.mem_alloc()) * 259 // 256
+    cmd = [exe, "-X", "heapsize=%d" % ((heap + 0xFFFF) & ~0xFFFF)]
+    argv = list(sys.argv)
+    if not argv or argv[0] in ("", "-c"):
+        return cmd + ["-c", "import appkit; appkit.run(%r, %r, data_root=%r, bar=%r)" % (name, folder, data_root, bar)]
+    if argv[0].endswith(".py") or argv[0].endswith(".mpy"):
+        return cmd + argv
+    return cmd + ["-m"] + argv
+
+
+def run_supervised(name=None, folder="apps", data_root=None, bar=True):
+    """On desktop MicroPython, run this program again as a child under
+    `supervise`, so its restarts (into a script app, or after a low heap)
+    happen as a board's do, and end with the child's exit code.
+
+    Returns False at once where there's nothing to do: another host, a
+    program already supervised, or a port with no ``os.system``.
+    """
+    import os
+
+    if host() != "desktop" or data._getenv("OMNIPYTHON_SUPERVISED") or not hasattr(os, "system"):
+        return False
+    if data_root is not None:
+        data.set_root(data_root)
+    code = supervise(rerun_command(name, folder, data_root, bar))
+    # The same as a restart's way out: nothing may keep this process alive.
+    foreground.stop()
+    multimer.stop_all()
+    multimer.keepalive(False)
+    sys.exit(code)
 
 
 def main(argv=None):
