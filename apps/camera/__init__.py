@@ -24,7 +24,9 @@ on the screen from a phone or a PC.
 In a browser page the camera is the one the browser gives the page, chosen
 under Camera in Connections (from Home's bar). The shutter's photos stay
 in the page's memory and are gone when the page reloads, and Light and
-Brightness change nothing there.
+Brightness change nothing there. On a computer running CPython it's the
+computer's camera, chosen the same way (it needs ffmpeg and Pillow), and
+the photos go to the data folder.
 
 Without a camera the app says so, and Home goes back as usual.
 """
@@ -32,6 +34,7 @@ Without a camera the app says so, and Home goes back as usual.
 import os
 
 import lvgl as lv
+from appkit import data
 
 from touchkit import cam, net, ui
 from touchkit.clock import sleep_ms
@@ -223,7 +226,10 @@ def main(scope):
                     c.close()
             s.close()
 
-        _thread.stack_size(16 * 1024)
+        try:
+            _thread.stack_size(16 * 1024)
+        except ValueError:
+            pass  # CPython: smaller than its least; its default does
         try:
             _thread.start_new_thread(serve, ())
         finally:
@@ -290,7 +296,7 @@ def main(scope):
 
     ip = net.ip()
     name = net.hostname()
-    where = "Photos go to the SD card." if sd else "Photos go to the board's flash."
+    where = "Photos go to the SD card." if sd else "Photos go to the data folder." if data.desktop() else "Photos go to the board's flash."
     if ip:
         info.set_text(
             "%s\nOpen %shttp://%s:%d to see them."

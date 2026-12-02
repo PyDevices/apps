@@ -4,9 +4,10 @@
 """touchkit.cam -- what the camera apps share: opening the CSI camera, its
 settings, and where photos go.
 
-In a browser page the camera is the one the browser gives the page, chosen
-in Connections; the board's settings that need a sensor (light, brightness)
-change nothing there.
+In a browser page the camera is the one the browser gives the page, and on
+a computer running CPython it's one of the computer's cameras (through
+ffmpeg); either is chosen under Camera in Connections. The board's
+settings that need a sensor (light, brightness) change nothing there.
 
 Flip, mirror, light and brightness are the Camera app's, kept in its
 ``scope.store()`` while the board stays up, so Security, Detect and Cast
@@ -56,9 +57,14 @@ def no_camera_text(err, app):
     """What *app* shows when `open_camera` raised *err*."""
     if sys.platform in BROWSERS:
         return "No camera: %s\n\n%s uses the camera the browser gives this page: allow it, or choose another in Connections, then open %s again." % (err, app, app)
+    if data.desktop():
+        if isinstance(err, NoCameraPort):
+            if sys.implementation.name == "micropython":
+                return "No camera: %s\n\n%s reaches a computer's camera through ffmpeg, which MicroPython can't run: open it on CPython." % (err, app)
+            return "No camera: %s\n\n%s reaches a computer's camera through omnipython-desktop's camera role: update omnipython-desktop." % (err, app)
+        return "No camera: %s\n\n%s uses the computer's camera: connect one, or choose another under Camera in Connections, then open %s again." % (err, app, app)
     if isinstance(err, NoCameraPort):
-        here = "computer" if data.desktop() else "board"
-        return "No camera: %s\n\n%s needs the board's CSI camera, which this %s doesn't have." % (err, app, here)
+        return "No camera: %s\n\n%s needs the board's CSI camera, which this board doesn't have." % (err, app)
     return "No camera: %s\n\nConnect one to the CSI port, then open %s again." % (err, app)
 
 
