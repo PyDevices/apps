@@ -385,16 +385,23 @@ class ComputerLinksTest(_Connections, unittest.TestCase):
         with self.assertRaises(ValueError):
             links.open_link("serial")
 
-    def test_a_computer_opens_on_its_own_outputs_before_usb_host_and_ble(self):
-        usbhost = types.SimpleNamespace(host_start=lambda: None)
-        midiports = sys.modules["midiports"]
-        with mock.patch.dict(sys.modules, {"_usbhost": usbhost, "midiports.usb_host": types.ModuleType("usb_host")}), \
-                mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
-            keys = [k for k, _ in links.choices()]
-            self.assertEqual(keys, ["out:linux-midi-out:Synth", "out:linux-midi-out:Loop", "host"])
-            self.assertEqual(links.default(keys), "out:linux-midi-out:Synth")
-            self.assertIsNone(links.default(["host", "ble"]), "with no MIDI out of its own it opens nothing")
+    def test_a_computer_opens_on_its_own_outputs(self):
+        keys = [k for k, _ in links.choices()]
+        self.assertEqual(keys, ["out:linux-midi-out:Synth", "out:linux-midi-out:Loop"])
+        self.assertEqual(links.default(keys), "out:linux-midi-out:Synth")
+        self.assertIsNone(links.default(["ble"]), "with no MIDI out of its own it opens nothing")
         self.assertIn("Connections", links.missing())
+
+    def test_a_computer_offers_no_usb_host_even_where_micropython_carries_it(self):
+        # Desktop MicroPython's _usbhost has host_start, which starts nothing.
+        usbhost = types.SimpleNamespace(host_start=lambda classes=(): set())
+        midiports = sys.modules["midiports"]
+        for platform in ("linux", "darwin", "win32"):
+            links.sys = types.SimpleNamespace(platform=platform)
+            with self.subTest(platform=platform), \
+                    mock.patch.dict(sys.modules, {"_usbhost": usbhost, "midiports.usb_host": types.ModuleType("usb_host")}), \
+                    mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
+                self.assertNotIn("host", [k for k, _ in links.choices()])
 
     def test_a_board_opens_on_its_first_way_out(self):
         links.sys = types.SimpleNamespace(platform="esp32")
@@ -462,6 +469,13 @@ class BoardLinksTest(unittest.TestCase):
                 sys.modules.pop(k, None)
             else:
                 sys.modules[k] = v
+
+    def test_a_board_with_a_usb_host_port_offers_it(self):
+        usbhost = types.SimpleNamespace(host_start=lambda classes=(): set())
+        midiports = sys.modules["midiports"]
+        with mock.patch.dict(sys.modules, {"_usbhost": usbhost, "midiports.usb_host": types.ModuleType("usb_host")}), \
+                mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
+            self.assertEqual(links.choices(), [("host", "USB host")])
 
     def test_ble_is_offered_only_where_the_board_can_be_a_peripheral(self):
         for backend, offered in (("webble", False), ("bleak", False), ("mpble", True)):
