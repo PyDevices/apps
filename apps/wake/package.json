@@ -13,6 +13,10 @@
     [
       "feed.py",
       "feed.py"
+    ],
+    [
+      "model.py",
+      "model.py"
     ]
   ],
   "deps": [
