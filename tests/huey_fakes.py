@@ -65,7 +65,9 @@ class Server:
     def __init__(self):
         self.heard = "what season do you like best"
         self.replies = ['{"say": "Winter. Watch me turn the colour of snow."}']
-        self.speech = tone(1.0)
+        # as long as a short sentence takes to say: time for Huey to change
+        # place and draw the poses he speaks in before the last word
+        self.speech = tone(2.0)
         self.speech_kind = "audio/wav"
         self.status = 200
         self.calls = []
