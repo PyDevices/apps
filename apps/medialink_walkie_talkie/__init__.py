@@ -62,6 +62,8 @@ def _close(thing):
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "Walkie-talkie"):
+        return
     # Open the microphone and the speaker at one format: mono, 16-bit.
     audio = AudioFormat(RATE, 1, 16)
     sound = connections.Sound(scope, audio)

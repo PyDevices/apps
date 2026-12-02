@@ -54,6 +54,8 @@ def room_voice(medialink):
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "The baby monitor"):
+        return
     try:
         import medialink
         import multimer

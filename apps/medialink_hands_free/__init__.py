@@ -65,6 +65,8 @@ def _wake_word(voice):
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "Hands free"):
+        return
     scr = scope.root
     status = ui.status(scope)
     status.set_text("starting")

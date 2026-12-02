@@ -52,6 +52,8 @@ TICK_MS = 10  # how often the loop checks the button and the link
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "The video doorbell"):
+        return
     # Pictures and sound need medialink; without it there is nothing to run.
     try:
         import medialink
