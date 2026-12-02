@@ -259,14 +259,15 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: python -m unittest discover -s tests -p 'test_*.py' -v
 
-  # appkit's tests on CPython, against omnipython from its main branch (appdev,
-  # events and multimer come from there). Its MicroPython half needs a unix
-  # build with LVGL, so it skips here, loudly.
+  # appkit's tests on CPython and unix MicroPython, against omnipython from its
+  # main branch (appdev, events and multimer come from there). MicroPython keeps
+  # a built-in lvgl out of sys.modules and has a heap that fragments, so a check
+  # can pass on CPython alone and still be wrong on a board: both halves run.
   appkit:
     needs: scope
     if: needs.scope.outputs.appkit == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -290,10 +291,36 @@ jobs:
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/ttfio.py "$RUNNER_TEMP/ttfio/"
 
+      # The MicroPython half needs a unix build with lvgl, and with ttfio and
+      # icons frozen in: omnipython-builds' omnipython variant with every
+      # module, as a board has them. A cold build takes about five minutes, so
+      # the build is kept until one of its inputs in omnipython-builds moves.
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython-builds
+          path: omnipython-builds
+
+      - name: Restore unix MicroPython
+        id: unix-mp
+        uses: actions/cache@v6
+        with:
+          path: omnipython-builds/builds/unix/omnipython/micropython
+          key: unix-omnipython-all-${{ hashFiles('omnipython-builds/DEPENDENCIES.lock', 'omnipython-builds/build_mp.py', 'omnipython-builds/scripts/**', 'omnipython-builds/modules/**', 'omnipython-builds/patches/**', 'omnipython-builds/variants/**', 'omnipython-builds/lib-overrides/**') }}
+
+      - name: Build unix MicroPython with lvgl, ttfio and icons
+        if: steps.unix-mp.outputs.cache-hit != 'true'
+        working-directory: omnipython-builds
+        run: |
+          sudo apt-get install -y pkg-config libsdl2-dev libffi-dev
+          ./build_mp.py --port unix --variant omnipython --modules all
+          builds/unix/omnipython/micropython -c "import lvgl, ttfio, icons; print('lvgl, ttfio and icons import')"
+
       - name: appkit's tests
         working-directory: studio
         env:
           OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
+          OMNIPYTHON_MICROPYTHON: ${{ github.workspace }}/omnipython-builds/builds/unix/omnipython/micropython
+          OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
           PYTHONPATH: ${{ runner.temp }}/ttfio
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
