@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4
+
+- `pip install omnipython-apps` installs every app, the libraries they share and everything else they need on a computer, so `omnipython-apps` opens Home, or `omnipython-apps chess` one app, from any folder. On Windows it opens no terminal window, shows why in a message box when Home can't start, and `--add-shortcut` puts OmniPython Apps in the Start menu. It needs omnipython-desktop 0.8.2.dev14 or later.
+- New apps: About, Chess, FM Synth, Home Assistant, Roku camera and Stompbox. Vamp is removed.
+- Home opens Watch on a round or small screen, lays its grid out to the screen's shape, and leaves out an app whose `"screen"` in `app.json` is bigger than the display, on MicroPython and CircuitPython too. appkit's `Launcher.scan()` raises `OSError` when nothing it reads holds an app, instead of giving an empty Home.
+- Apps that make sound or use a camera follow the Connections picker and move when the choice changes. Video Camera, Security cam and Eye Camera run on a computer with its own camera.
+- In a browser on Pyodide, Backline, Clock, Weather, Huey, Roku remote, Spotify and Chess open, MIDI apps hear Web MIDI, and the all-apps page runs a script app given as `?app=`. Ostinato draws its icons with the icons package.
+- FM Synth, Synth Station, the MIDI engine and Gamepad hear a USB keyboard through the USB host Home runs. chatclient runs on CircuitPython.
+
 ## 0.1.4.dev12
 
 - `omnipython-apps` and `omnipython-apps-terminal` open Home with every installed app from any folder. Started from a folder holding a folder named `apps`, such as the parent of a checkout of this repository, they used to read that folder and open an empty Home.
