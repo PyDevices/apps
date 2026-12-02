@@ -20,6 +20,7 @@ import os
 import subprocess
 import sys
 import sysconfig
+import traceback
 from pathlib import Path
 
 #: The command the shortcut starts: the one with no terminal window.
@@ -150,8 +151,43 @@ def remove_shortcut() -> Path:
     return shortcut
 
 
+def no_terminal() -> bool:
+    """True under Windows' ``omnipython-apps``, which runs with no terminal to print to."""
+    return sys.platform == "win32" and sys.stderr is None
+
+
+def show_error(text: str) -> None:
+    """Show *text* in a Windows message box, the one place a run with no terminal can report."""
+    import ctypes
+
+    mb_iconerror = 0x10
+    mb_setforeground = 0x10000
+    ctypes.windll.user32.MessageBoxW(None, text, "OmniPython Apps", mb_iconerror | mb_setforeground)
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run Home, or one app, or add or remove the Start menu shortcut."""
+    """Run Home, or one app, or add or remove the Start menu shortcut.
+
+    With no terminal to print to, an error that stops it is shown in a message
+    box, rather than lost with the window that never opened.
+    """
+    if not no_terminal():
+        return _main(argv)
+    try:
+        return _main(argv)
+    except SystemExit as exc:
+        if exc.code is None or isinstance(exc.code, int):
+            raise
+        show_error(str(exc.code))
+        return 1
+    except Exception as exc:
+        # The error itself first: the traceback under it can run long.
+        error = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+        show_error(f"Home couldn't start:\n\n{error}\n\n{traceback.format_exc()}")
+        return 1
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(prog=GUI_COMMAND, description="Start Home, with every app installed.")
     parser.add_argument("app", nargs="?", help="run this app on its own, without Home")
     shortcut = parser.add_mutually_exclusive_group()

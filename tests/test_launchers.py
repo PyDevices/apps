@@ -129,5 +129,48 @@ class AppIdTest(unittest.TestCase):
         self.assertEqual(ids, [])
 
 
+class NoTerminalErrorTest(unittest.TestCase):
+    """``omnipython-apps`` on Windows has no terminal, so an error that stops
+    Home goes to a message box rather than nowhere."""
+
+    def _run(self, platform, stderr, appkit_run):
+        shown = []
+        appkit = types.SimpleNamespace(run=appkit_run)
+        with mock.patch.object(sys, "platform", platform), mock.patch.object(
+            sys, "stderr", stderr
+        ), mock.patch.dict(sys.modules, {"appkit": appkit}), mock.patch.object(desktop, "show_error", shown.append):
+            code = desktop.main([])
+        return code, shown
+
+    def test_a_startup_error_is_shown_with_its_traceback(self):
+        def run(app):
+            raise FileNotFoundError("Could not find module 'SDL2.dll'")
+
+        code, shown = self._run("win32", None, run)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(shown), 1)
+        self.assertTrue(shown[0].startswith("Home couldn't start:\n\nFileNotFoundError: Could not find"), shown[0])
+        self.assertIn("Traceback", shown[0])
+        self.assertIn("SDL2.dll", shown[0])
+
+    def test_a_message_exit_is_shown(self):
+        def run(app):
+            raise SystemExit("can't find omnipython-apps.exe")
+
+        code, shown = self._run("win32", None, run)
+        self.assertEqual((code, shown), (1, ["can't find omnipython-apps.exe"]))
+
+    def test_with_a_terminal_the_error_is_raised_as_usual(self):
+        def run(app):
+            raise RuntimeError("boom")
+
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            self._run("win32", sys.__stderr__, run)
+
+    def test_a_clean_run_shows_nothing(self):
+        code, shown = self._run("win32", None, lambda app: None)
+        self.assertEqual((code, shown), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()
