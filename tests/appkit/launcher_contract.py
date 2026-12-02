@@ -151,11 +151,52 @@ def boot_starts_home_and_switch_swaps():
 def request_defers_to_a_safe_point():
     la = _launcher()
     la.boot("clock")
-    la.scope.switch("counter")
-    expect(la.current == "clock", "request() switched at once")
+    # held, so a pause on a busy machine can't deliver the timer before the check
+    with multimer.hold():
+        la.scope.switch("counter")
+        expect(la.current == "clock", "request() switched at once")
     multimer.sleep_ms(10)
     expect(la.current == "counter", "request() never switched")
     la.stop()
+
+
+class _SlowTimer(multimer.Timer):
+    """A timer whose arming takes 3 ms, as on a machine that pauses the
+    program there: the timer is due by the time ``init()`` returns."""
+
+    def init(self, **kw):
+        multimer.Timer.init(self, **kw)
+        t0 = multimer.ticks_ms()
+        while multimer.ticks_diff(multimer.ticks_ms(), t0) < kw.get("period", 1) + 2:
+            pass
+
+
+class _SlowTimers:
+    def __getattr__(self, name):
+        return _SlowTimer if name == "Timer" else getattr(multimer, name)
+
+
+@check
+def request_due_before_it_returns_still_defers():
+    real, L.multimer = L.multimer, _SlowTimers()
+    try:
+        la = _launcher()  # its request timers are slow ones
+        la.boot("clock")
+        la.request("counter")
+        expect(la.current == "clock", "request() switched before it returned")
+    finally:
+        L.multimer = real
+    multimer.sleep_ms(10)
+    expect(la.current == "counter", "request() never switched")
+    expect(la._pending is None, "a fired request is still pending")
+    la.stop()
+
+
+def _until(ready, ms=2000):
+    """Deliver timers until *ready()*, for at most *ms*: a busy machine is slow, not wrong."""
+    t0 = multimer.ticks_ms()
+    while not ready() and multimer.ticks_diff(multimer.ticks_ms(), t0) < ms:
+        multimer.sleep_ms(5)
 
 
 class _EagerTimer(multimer.Timer):
@@ -193,7 +234,7 @@ def request_from_a_requested_apps_main_still_switches():
     la.add("redirect", "sample_apps.redirect")
     la.boot("clock")
     la.request("redirect")
-    multimer.sleep_ms(20)
+    _until(lambda: la.current == "counter")
     expect(la.current == "counter", "a request made while a requested switch ran was lost: %r" % (la.current,))
     la.stop()
 

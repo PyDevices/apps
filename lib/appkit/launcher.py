@@ -735,6 +735,7 @@ class Launcher:
             multimer.Timer(-1, name="launcher.switch"),
         )
         self._firing = None
+        self._requesting = 0  # calls of `request` under way
         self._on_request_cb = self._on_request
         self._resume_cb = self._resume
         #: ``(t0, reason, free)`` from closing an app for a request whose
@@ -971,13 +972,20 @@ class Launcher:
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         # Under a hold: a host that delivers between bytecodes could otherwise
-        # fire it before the name is stored.
-        with multimer.hold():
-            self._cancel_request()
-            self._pending = name
-            a, b = self._request_timers
-            t = b if self._firing is a else a
-            t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
+        # fire it before the name is stored. The hold's end delivers what is
+        # due, and a pause of a millisecond inside it makes the timer due:
+        # `_requesting` has `_on_request` put that delivery off, so the switch
+        # never runs inside the call that asked for it.
+        self._requesting += 1
+        try:
+            with multimer.hold():
+                self._cancel_request()
+                self._pending = name
+                a, b = self._request_timers
+                t = b if self._firing is a else a
+                t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
+        finally:
+            self._requesting -= 1
 
     def _no_app(self, name):
         reason = self.left_out.get(name)
@@ -988,6 +996,11 @@ class Launcher:
     def _on_request(self, timer):
         name = self._pending
         if name is None:
+            return
+        if self._requesting:
+            # delivered as `request` let go of its hold: come back after it returns
+            a, b = self._request_timers
+            (b if timer is a else a).init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
             return
         self._firing = timer
         try:
