@@ -2,20 +2,16 @@
 export default {
  "ui": {
   "packages": [
-   "vendor/wheels/omnipython-0.7.8-py3-none-any.whl",
-   "vendor/wheels/omnipython_lvgl-9.5.52-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+   "vendor/wheels/omnipython-0.8.2.dev15-py3-none-any.whl",
+   "vendor/wheels/omnipython_desktop-0.8.2.dev15-py3-none-any.whl",
+   "vendor/wheels/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "vendor/wheels/omnipython_lvgl-9.6.3.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
   ],
   "files": {
    "lib/songmodel/__init__.py": "songmodel/__init__.py",
+   "lib/songmodel/manifest.py": "songmodel/manifest.py",
    "lib/songmodel/model.py": "songmodel/model.py",
-   "lib/iconkit/__init__.py": "iconkit/__init__.py",
-   "lib/iconkit/_a8_24.py": "iconkit/_a8_24.py",
-   "lib/iconkit/_a8_48.py": "iconkit/_a8_48.py",
-   "lib/iconkit/lvicons.py": "iconkit/lvicons.py",
-   "app/ui/_icons_18.py": "_icons_18.py",
-   "app/ui/_icons_24.py": "_icons_24.py",
-   "app/ui/_icons_36.py": "_icons_36.py",
-   "app/ui/_icons_48.py": "_icons_48.py",
+   "lib/songmodel/examples/songmodel_simpletest.py": "songmodel/examples/songmodel_simpletest.py",
    "app/ui/catalog.py": "catalog.py",
    "app/ui/editor.py": "editor.py",
    "app/ui/engines.py": "engines.py",
@@ -43,15 +39,17 @@ export default {
  },
  "engine": {
   "packages": [
-   "vendor/wheels/omnipython-0.7.8-py3-none-any.whl",
+   "vendor/wheels/omnipython-0.8.2.dev15-py3-none-any.whl",
    "vendor/wheels/numpy-2.4.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "vendor/wheels/omnipython_audiodsp-0.6.13.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "vendor/wheels/omnipython_audioeffects-0.5.0.dev1-py3-none-any.whl",
-   "vendor/wheels/omnipython_audioinstruments-0.5.0-py3-none-any.whl"
+   "vendor/wheels/omnipython_audiodsp-0.6.18.dev3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "vendor/wheels/omnipython_audioeffects-0.5.2-py3-none-any.whl",
+   "vendor/wheels/omnipython_audioinstruments-0.5.4.dev2-py3-none-any.whl"
   ],
   "files": {
    "lib/songmodel/__init__.py": "songmodel/__init__.py",
+   "lib/songmodel/manifest.py": "songmodel/manifest.py",
    "lib/songmodel/model.py": "songmodel/model.py",
+   "lib/songmodel/examples/songmodel_simpletest.py": "songmodel/examples/songmodel_simpletest.py",
    "app/engine/engine.py": "engine.py",
    "app/engine/enginehost.py": "enginehost.py",
    "app/engine/main.py": "main.py",
@@ -81,10 +79,12 @@ export default {
  },
  "versions": {
   "numpy": "2.4.3",
-  "omnipython": "0.7.8",
-  "omnipython-audiodsp": "0.6.13.dev1",
-  "omnipython-lvgl": "9.5.52",
-  "omnipython-audioinstruments": "0.5.0",
-  "omnipython-audioeffects": "0.5.0.dev1"
+  "pillow": "12.2.0",
+  "omnipython": "0.8.2.dev15",
+  "omnipython-desktop": "0.8.2.dev15",
+  "omnipython-audiodsp": "0.6.18.dev3",
+  "omnipython-lvgl": "9.6.3.dev1",
+  "omnipython-audioinstruments": "0.5.4.dev2",
+  "omnipython-audioeffects": "0.5.2"
  }
 };

@@ -11,13 +11,8 @@ checked or selected look is a state on the same style, never a restyle
 
 import lvgl as lv
 
-import iconkit
-from iconkit import lvicons
+from icons import lvgl as lvicons
 
-import _icons_18
-import _icons_24
-import _icons_36
-import _icons_48
 import fonts
 
 BG = 0x0E1116          # the window
@@ -42,12 +37,9 @@ S = 1.0                # the layout's scale, set by setup()
 T = 0                  # the least size of a control a finger presses (a phone's), set by setup()
 _styles = {}
 
-# Icons come from iconkit: its shared 24 and 48 px sets plus Ostinato's own
-# modules for the rest (scripts/make_icons.py). Material's PNGs, which the
-# modules are built from, come in these four sizes.
+# Icons are Material Symbols from the icons package, which draws any size;
+# keeping to four sizes keeps the few images each size makes.
 ICON_SIZES = (18, 24, 36, 48)
-for _m in (_icons_18, _icons_24, _icons_36, _icons_48):
-    iconkit.add(_m)
 _icon_size = 24        # the size icons draw at, set by setup()
 
 
@@ -207,7 +199,7 @@ def icon_image(parent, name):
 
 
 def button(parent, text="", icon=None, checkable=False, w=None, h=None, kind="button"):
-    """A themed button holding text, an icon (a Material icon name), or both."""
+    """A themed button holding text, an icon (a Material Symbols name), or both."""
     b = lv.button(parent)
     b.remove_style_all()
     style(b, kind)

@@ -4,29 +4,39 @@
     "file": "numpy-2.4.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
     "sha256": "0cad9c1b91f0082e4f959bc0e0bf5835a2efbba6ab3b1e9d1fe6e7e564cca98e"
   },
+  "pillow": {
+    "version": "12.2.0",
+    "file": "pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+    "sha256": "a50d83a8a76d646768e99e93ed5bf365d0b83563fd8b597e77562e75c8f575a9"
+  },
   "omnipython": {
-    "version": "0.7.8",
-    "file": "omnipython-0.7.8-py3-none-any.whl",
-    "sha256": "482a52835d9d7b66fdef24a024b627235f0dda7e9f3c362cdacf4c8995d78349"
+    "version": "0.8.2.dev15",
+    "file": "omnipython-0.8.2.dev15-py3-none-any.whl",
+    "sha256": "8666ff3641c4648f444bb2293a9c08527ef82d111794b3142681d85e889ca974"
+  },
+  "omnipython-desktop": {
+    "version": "0.8.2.dev15",
+    "file": "omnipython_desktop-0.8.2.dev15-py3-none-any.whl",
+    "sha256": "bdad62735252282ef21b7d752e08a3eb10aa1662f6d28b1cc5b698e561e552dd"
   },
   "omnipython-audiodsp": {
-    "version": "0.6.13.dev1",
-    "file": "omnipython_audiodsp-0.6.13.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-    "sha256": "7416748bbba27d9db7e0bf635510de05ef66c28521644c86ccf36cef87f5979a"
+    "version": "0.6.18.dev3",
+    "file": "omnipython_audiodsp-0.6.18.dev3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+    "sha256": "28263f58c62db2d9d4ce035a16f71f425df553cb6dc52d12acab5e3cb39b3385"
   },
   "omnipython-lvgl": {
-    "version": "9.5.52",
-    "file": "omnipython_lvgl-9.5.52-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-    "sha256": "6931367bbd325883560f55bc72e82c0375970b283663595b5d09ec814aaf00a5"
+    "version": "9.6.3.dev1",
+    "file": "omnipython_lvgl-9.6.3.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+    "sha256": "1fe0735f4b5f2295a875a41997175b1c4b2312b5d794474b56ed04b4dedcb614"
   },
   "omnipython-audioinstruments": {
-    "version": "0.5.0",
-    "file": "omnipython_audioinstruments-0.5.0-py3-none-any.whl",
-    "sha256": "5052d99f46768ee1a49de124ddfc7fbdd0154932a28c91ef7d2ab0fcb8fa9453"
+    "version": "0.5.4.dev2",
+    "file": "omnipython_audioinstruments-0.5.4.dev2-py3-none-any.whl",
+    "sha256": "fe7003823d8588d97afdac8384d902e68b0405ecf4096e2668975b37038c88a8"
   },
   "omnipython-audioeffects": {
-    "version": "0.5.0.dev1",
-    "file": "omnipython_audioeffects-0.5.0.dev1-py3-none-any.whl",
-    "sha256": "45910b049cad637c2063c4129e9cb744bbc4f705230bb99f7bdec0a6849c8dac"
+    "version": "0.5.2",
+    "file": "omnipython_audioeffects-0.5.2-py3-none-any.whl",
+    "sha256": "d0a906b110193a8185dfd30624ca6dc883db3b86163744f305ec55d267451bbd"
   }
 }

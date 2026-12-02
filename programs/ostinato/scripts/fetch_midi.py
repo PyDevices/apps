@@ -49,8 +49,10 @@ def fetch(package_json, dest, skip=(), raw=RAW):
     for target, source in package["urls"]:
         if target in skip:
             continue
-        if source.startswith("github:PyDevices/omnipython/"):
-            source = raw + source[len("github:PyDevices/omnipython/"):]
+        # A package.json from before the repository's rename names it pydevices.
+        for repo in ("github:PyDevices/omnipython/", "github:PyDevices/pydevices/"):
+            if source.startswith(repo):
+                source = raw + source[len(repo):]
         path = dest / target
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(get(source))

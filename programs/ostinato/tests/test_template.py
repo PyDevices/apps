@@ -11,8 +11,6 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import iconkit_lib  # noqa: E402
 # The page and the scripts it runs Python from.
 PAGE_SCRIPTS = ("index.html", "workers/host.js", "workers/python_worker.js", "workers/audio_worklet.js")
 
@@ -72,9 +70,7 @@ class TemplateTests(unittest.TestCase):
             for src in cfg[worker]["files"]:
                 if src.startswith("vendor/"):
                     continue
-                if src.startswith("lib/iconkit/"):
-                    path = iconkit_lib.find() / src[len("lib/"):]
-                elif src.startswith("lib/"):
+                if src.startswith("lib/"):
                     path = ROOT.parent.parent / src
                 else:
                     path = ROOT / src
