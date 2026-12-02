@@ -207,6 +207,11 @@ _shell = types.SimpleNamespace(launcher=types.SimpleNamespace(home="home", info=
 TouchShell.make_home_button(_shell)
 
 import apps.gamepad as gamepad  # noqa: E402
+
+# Until the computer's own section, this interpreter stands in for a board,
+# whose ports are the stand-ins below.
+_real_computer = gamepad._computer
+gamepad._computer = lambda: False
 from apps.gamepad import pad as padmod  # noqa: E402
 
 
@@ -609,8 +614,6 @@ shot("missing_hid_generic")
 scope.close()
 
 del sys.modules["machine"].USBDevice
-_real_computer = gamepad._computer
-gamepad._computer = lambda: False  # this interpreter stands in for a board
 scope = Scope()
 gamepad.main(scope)
 _headless.advance(40)

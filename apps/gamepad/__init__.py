@@ -60,9 +60,17 @@ BROWSERS = ("webassembly", "emscripten")
 PAGE_WAITING = "Press a button on a gamepad:\nthe browser shows one to the page then."
 
 
+#: The platforms desktop MicroPython runs on. A board's MicroPython names its
+#: chip instead (esp32, rp2...).
+DESKTOPS = ("linux", "darwin", "win32")
+
+
 def _computer():
-    """Whether this is CPython on a computer, which reads gamepads through SDL2."""
-    return sys.implementation.name == "cpython" and sys.platform not in BROWSERS
+    """Whether this is a computer, under CPython or desktop MicroPython, which
+    reads gamepads through SDL2."""
+    if sys.platform in BROWSERS:
+        return False
+    return sys.implementation.name == "cpython" or sys.platform in DESKTOPS
 
 
 def _sdl():
@@ -80,11 +88,15 @@ def sides():
     """What this board can be: ``"device"`` with a USB device port,
     ``"host"`` with a USB host port, in that order. A browser page is
     ``"page"`` alone: it tests the pads the browser shows it. A computer
-    with neither is ``"computer"`` when SDL2 can read its gamepads."""
+    is ``"computer"`` alone, when SDL2 can read its gamepads."""
     import sys
 
     if sys.platform in BROWSERS:
         return ["page"]
+    if _computer():
+        # Desktop MicroPython can carry _usbhost with no host behind it: a
+        # computer's gamepads come through SDL2.
+        return ["computer"] if _sdl()[0] is not None else []
     out = []
     try:
         import machine
@@ -100,8 +112,6 @@ def sides():
             out.append("host")
     except ImportError:
         pass
-    if not out and _computer() and _sdl()[0] is not None:
-        out.append("computer")
     return out
 
 
