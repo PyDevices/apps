@@ -9,7 +9,13 @@ file, or to the sound card.
 
 ``--port NAME`` opens the first MIDI input and output whose names contain
 NAME, through ``midiports`` (Windows' own ports, ALSA raw MIDI on Linux, or
-Web MIDI in a browser page). ``--pipe FOLDER`` reads and writes the two files
+Web MIDI in a browser page). On a board, MicroPython or CircuitPython on a
+microcontroller, the MIDI comes from the computer the board is plugged into,
+over USB, and ``--port`` is ignored. CircuitPython on an ESP32-S3 starts
+with USB MIDI off: turn it on in ``boot.py`` with ``usb_midi.enable()``,
+after ``usb_hid.disable()`` to free its USB endpoints, and
+give a SoundFont room with ``CIRCUITPY_PYSTACK_SIZE=8192`` in
+``settings.toml``. ``--pipe FOLDER`` reads and writes the two files
 ``tools/bridge.py`` keeps in step with a Windows port, for an interpreter
 under WSL (``soundmodule.pipes``). Nothing is set up on the module: what
 plays is whatever the MIDI asks for.
@@ -122,6 +128,12 @@ def _open_ports(port, pipe):
         from midiports import webmidi
 
         return webmidi.page_in(port), webmidi.page_out(port)
+    if engine.BOARD:
+        # A board is the USB MIDI device the computer plays: it has one port,
+        # so there is no name to match.
+        from midiports import usb_device
+
+        return usb_device.ports()
     if sys.platform.startswith("win"):
         from midiports import windows as backend
     else:
@@ -153,9 +165,12 @@ class _Server:
     renders what's due, and says whether to wait a millisecond first."""
 
     def __init__(self, module, midi_in, wav, seconds, idle, wait, tail, out):
-        import audiocore
+        if wav is not None:
+            # Only reading the sound back into a file needs it, and a
+            # CircuitPython board's audiocore has no get_buffer.
+            import audiocore
 
-        self.get_buffer = audiocore.get_buffer
+            self.get_buffer = audiocore.get_buffer
         self.module = module
         self.midi_in = midi_in
         self.wav = wav
@@ -306,7 +321,12 @@ def _stop_sound(wav, out):
     if wav is not None:
         wav.close()
     if out is not None:
-        out.close()
+        # A board's audio_out on CircuitPython is audiobusio.I2SOut itself,
+        # which has deinit and no close.
+        close = getattr(out, "close", None)
+        if close is None:
+            close = out.deinit
+        close()
 
 
 def _finish(module, midi_in, midi_out, total, worst, replies):
