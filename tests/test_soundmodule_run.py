@@ -7,11 +7,16 @@ the Web MIDI ports it opens in a browser page.
     python -m unittest tests.test_soundmodule_run
 
 Plays a real note through the engine, so it needs audiodsp installed and the
-audioinstruments and audioeffects checkouts the engine tests use.
+audioinstruments and audioeffects checkouts the engine tests use. The note
+plays in a Python of its own, with their ``lib`` folders on its path: in the
+suite's process another test may already hold a native module those would
+load a second time.
 """
 
 import asyncio
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -21,12 +26,6 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS.parent / "lib"))
 sys.path.insert(0, str(TESTS))
-
-from test_engine import audio_libs  # noqa: E402
-
-for _lib in audio_libs():
-    if _lib not in sys.path:
-        sys.path.append(_lib)
 
 from soundmodule import engine, run  # noqa: E402
 
@@ -54,42 +53,51 @@ class Port:
         pass
 
 
+def play(awaited):
+    """Play NOTE through the runner into a WAV; what came in, what played,
+    the loudest sample and why a note didn't play."""
+    module = engine.Module(run.RATE, run.CHANNELS)
+    module.prepare()
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "take.wav")
+        wav = run.Wav(path)
+        args = (module, Port(NOTE), wav, 5, 0.3, None, 0.2)
+        if awaited:
+            total, _ = asyncio.run(run.serve_async(*args))
+        else:
+            total, _ = run.serve(*args)
+        wav.close()
+        with open(path, "rb") as f:
+            data = f.read()[44:]
+    module.close()
+    played = [p.played[k][0] for p in module.parts for k in p.played]
+    loudest = max(abs(int.from_bytes(data[i:i + 2], "little", signed=True)) for i in range(0, len(data), 2))
+    return {"total": total, "played": played, "loudest": loudest, "error": repr(module.error)}
+
+
 class Loops(unittest.TestCase):
     def play(self, awaited):
-        try:
-            import audioinstruments  # noqa: F401
-            module = engine.Module(run.RATE, run.CHANNELS)
-        except ImportError as e:
-            self.skipTest("no audio libraries: %s" % (e,))
-        module.prepare()
-        with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "take.wav")
-            wav = run.Wav(path)
-            args = (module, Port(NOTE), wav, 5, 0.3, None, 0.2)
-            if awaited:
-                total, _ = asyncio.run(run.serve_async(*args))
-            else:
-                total, _ = run.serve(*args)
-            wav.close()
-            with open(path, "rb") as f:
-                data = f.read()[44:]
-        module.close()
-        played = [p.played[k][0] for p in module.parts for k in p.played]
-        loudest = max(abs(int.from_bytes(data[i:i + 2], "little", signed=True)) for i in range(0, len(data), 2))
-        part = module.parts[0]
-        why = "error %r; engine %s; instruments %r; channel 1 bank %r program %r, wanted %r" % (
-            module.error, engine.__file__, module.instruments, part.bank_msb, part.program, module.wanted(part))
-        return total, played, loudest, why
+        from test_engine import audio_libs
+
+        libs = audio_libs()
+        if len(libs) < 2:
+            self.skipTest("no audioinstruments and audioeffects checkouts")
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(libs + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
+        done = subprocess.run([sys.executable, __file__, "--play", "awaited" if awaited else "blocking"],
+                              env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout.strip().splitlines()[-1])
 
     def test_blocking_loop_plays_the_note(self):
-        total, played, loudest, error = self.play(False)
-        self.assertEqual((total, played), (8, [1]), error)
-        self.assertGreater(loudest, 300)
+        r = self.play(False)
+        self.assertEqual((r["total"], r["played"]), (8, [1]), r["error"])
+        self.assertGreater(r["loudest"], 300)
 
     def test_awaited_loop_plays_the_note(self):
-        total, played, loudest, error = self.play(True)
-        self.assertEqual((total, played), (8, [1]), error)
-        self.assertGreater(loudest, 300)
+        r = self.play(True)
+        self.assertEqual((r["total"], r["played"]), (8, [1]), r["error"])
+        self.assertGreater(r["loudest"], 300)
 
 
 class BrowserPorts(unittest.TestCase):
@@ -118,4 +126,7 @@ class BrowserPorts(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:2] == ["--play"]:
+        print(json.dumps(play(sys.argv[2] == "awaited")))
+    else:
+        unittest.main()
