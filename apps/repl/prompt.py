@@ -15,17 +15,27 @@ the call it's waiting in returns otherwise (``time.sleep``). What that
 thread prints is drawn on the terminal; what the rest of the program prints
 goes where it went before.
 
-Only CPython runs it: it needs ``threading`` and ``ctypes``.
+A browser page (Pyodide) can't start a thread, so there what's entered runs
+at once, on the page's own thread: the screen waits for it, Ctrl-C can't
+stop it, and ``input()`` reads end of input.
+
+Only CPython runs it.
 """
 
 import code
-import ctypes
 import rlcompleter
 import sys
 import threading
 import traceback
 
 import __main__
+
+#: Whether what's entered runs on a thread of its own: not in a page.
+THREADS = sys.platform != "emscripten"
+if THREADS:
+    import ctypes  # to interrupt that thread
+else:
+    ctypes = None
 
 PS1 = ">>> "
 PS2 = "... "
@@ -298,6 +308,16 @@ class Prompt:
             self._emit(PS2)
             return
         self._source = []
+        if not THREADS:
+            # The page's thread is the only one: run here, and the prompt
+            # comes back when it's done.
+            self._ident = threading.get_ident()
+            try:
+                self._run(compiled)
+            finally:
+                self._ident = None
+            self._emit(PS1)
+            return
         thread = threading.Thread(target=self._run, args=(compiled,), daemon=True)
         self._thread = thread
         thread.start()
@@ -333,6 +353,8 @@ class Prompt:
 
     def _read_line(self):
         """The next line typed, for ``input()`` in the prompt's thread."""
+        if not THREADS:
+            return ""  # nothing can be typed while the page's thread waits here
         with self._wanted:
             while not self._lines:
                 self._wanted.wait(0.1)
