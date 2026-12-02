@@ -8,8 +8,9 @@ appkit's `Shell` puts the theme they belong to on the display, once
 (`apply_theme`).
 """
 
+import sys
+
 import lvgl as lv
-from appkit import net as _appnet
 
 HEADER = 64  # the header an app gets with no status bar; the corner Home button is sized from it
 HOME_W = 128  # the Home button, at the header's left
@@ -103,17 +104,19 @@ def missing(scope, short, text):
     return msg
 
 
+#: Where a program runs in a browser page: MicroPython's or Pyodide's.
+BROWSERS = ("webassembly", "emscripten")
+
+
 def need_sockets(scope, title):
-    """True where this Python can open network sockets. A browser page
-    can't (`appkit.net.sockets`): there app *title* says so with `missing`,
+    """True unless this is a browser page, which can't open network sockets
+    (`appkit.net.sockets`). There app *title* says so with `missing`,
     rather than wait for peers it can never reach, and this returns False."""
-    try:
-        _appnet.sockets()
+    if sys.platform not in BROWSERS:
         return True
-    except ImportError as e:
-        missing(scope, "no sockets", "%s talks to other devices over the network, and %s. "
-                "Run it on a board with Wi-Fi, or on a computer." % (title, e))
-        return False
+    missing(scope, "no sockets", "%s talks to other devices over the network, and a browser page "
+            "can't open network sockets. Run it on a board with Wi-Fi, or on a computer." % (title,))
+    return False
 
 
 def hide_button(scope, reason, below):
