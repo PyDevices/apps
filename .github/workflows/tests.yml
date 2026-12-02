@@ -49,8 +49,9 @@ env:
   # and multimer stopping its timer when a run under -m ends.
   OMNIPYTHON_REF: 33df8dd4ea63189110a2afe25210e00cf2bfd605
   MICROPYTHON_REF: v1.29.0
-  # The omnipython release whose unix MicroPython appkit's tests run on: the
-  # omnipython-desktop floor in apps/pyproject.toml. Move it with that floor.
+  # The omnipython release whose unix MicroPython the apps' MicroPython halves
+  # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
+  # that floor.
   OMNIPYTHON_INTERPRETERS: v0.8.2.dev14
 
 jobs:
@@ -112,18 +113,18 @@ jobs:
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "engines=$(has '^(lib/|tests/|apps/stompbox/|apps/backline/|apps/synthstation/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/controlkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bit_world=$(has '^(apps/bit_world/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has '^(apps/(camera|detect)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has '^(apps/gamepad/|lib/(touchkit|appkit)/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has '^(apps/touchcal/|lib/touchkit/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "perch=$(has '^(apps/perch/|lib/appkit/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "btreceiver=$(has '^(apps/btreceiver/|lib/(touchkit|appkit|controlkit|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|tests/(test_huey|huey_contract|huey_fakes|huey_servers_check|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "perch=$(has '^(apps/perch/|lib/appkit/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "btreceiver=$(has '^(apps/btreceiver/|lib/(touchkit|appkit|controlkit|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|tests/(test_huey|huey_contract|huey_fakes|huey_servers_check|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "midicontroller=$(has '^(apps/midicontroller/|lib/(touchkit|appkit|controlkit)/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "backline=$(has '^(apps/backline/|lib/(songmodel|chatclient)/|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -161,8 +162,8 @@ jobs:
 
   # Synth Station's tests on CPython, against controlkit from lib/,
   # audioinstruments from its main branch and omnipython from its main branch,
-  # on a display with no window. Its MicroPython half needs a unix build with
-  # LVGL and audiodsp, so it skips here, loudly.
+  # on a display with no window, then on omnipython's released unix
+  # MicroPython, which has LVGL and audiodsp.
   synthstation:
     needs: scope
     if: needs.scope.outputs.synthstation == 'true'
@@ -192,9 +193,19 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-audiodsp>=0.6.13.dev4" numpy
 
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./studio/.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, audiodsp
+          token: ${{ github.token }}
+
       - name: Synth Station's tests
         working-directory: studio/apps/synthstation
         env:
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
           OMNIPYTHON_DIR: ${{ github.workspace }}/omnipython
           SYNTHSTATION_PATH: ${{ github.workspace }}/audioinstruments/lib:${{ github.workspace }}/studio/lib
           SDL_VIDEODRIVER: dummy
@@ -298,22 +309,19 @@ jobs:
       # icons frozen in: the micropython file on the omnipython release that
       # apps/pyproject.toml names as omnipython-desktop's floor. The release's
       # interpreters.json gives its SHA-256.
-      - name: Download unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/mp" && cd "$RUNNER_TEMP/mp"
-          gh release download "$OMNIPYTHON_INTERPRETERS" -R PyDevices/omnipython -p micropython -p interpreters.json
-          want=$(jq -r '.files.micropython.sha256' interpreters.json)
-          echo "$want  micropython" | sha256sum -c -
-          chmod +x micropython
-          ./micropython -c "import lvgl, ttfio, icons; print('lvgl, ttfio and icons import')"
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./studio/.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, ttfio, icons
+          token: ${{ github.token }}
 
       - name: appkit's tests
         working-directory: studio
         env:
           OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
-          OMNIPYTHON_MICROPYTHON: ${{ runner.temp }}/mp/micropython
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
           OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
           PYTHONPATH: ${{ runner.temp }}/ttfio
           SDL_VIDEODRIVER: dummy
@@ -363,9 +371,8 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: python "$GITHUB_WORKSPACE/tools/import_every_app.py" < /dev/null
 
-  # Huey's Perch on CPython, on a display with no window, with svgio's
-  # desktop stand-in. Its MicroPython half needs a unix build with LVGL and
-  # svgio, so it skips here, loudly.
+  # Huey's Perch on a display with no window: on CPython with svgio's desktop
+  # stand-in, and on omnipython's released unix MicroPython.
   perch:
     needs: scope
     if: needs.scope.outputs.perch == 'true'
@@ -383,8 +390,18 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" resvg_py pillow
 
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, svgio, multimer
+          token: ${{ github.token }}
+
       - name: Perch's tests
         env:
+          PERCH_INTERPRETER: ${{ steps.mp.outputs.path }}
+          PERCH_REQUIRE: "1"
           SDL_VIDEODRIVER: dummy
         run: python -m unittest tests.test_perch -v
 
@@ -442,9 +459,8 @@ jobs:
         # MicroPython's WebAssembly build and Playwright's Chromium.
         run: python -m unittest tests.test_backline tests.test_backline_web -v
 
-  # Bluetooth Receiver on CPython, on a display with no window, against its
-  # demo phone. Its MicroPython half needs a unix build with LVGL, svgio and
-  # jpegio, so it skips here, loudly.
+  # Bluetooth Receiver on a display with no window, against its demo phone:
+  # on CPython, and on omnipython's released unix MicroPython.
   btreceiver:
     needs: scope
     if: needs.scope.outputs.btreceiver == 'true'
@@ -462,16 +478,25 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" resvg_py pillow
 
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, svgio, jpegio, multimer
+          token: ${{ github.token }}
+
       - name: Bluetooth Receiver's tests
         env:
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
           SDL_VIDEODRIVER: dummy
           BTRECEIVER_REQUIRE: "1"
-        run: python -m unittest tests.test_btreceiver.CPythonReceiver -v
+        run: python -m unittest tests.test_btreceiver -v
 
   # Huey on CPython, on a display with no window: a whole turn of a
   # conversation against a stand-in server, microphone and speaker, and the
-  # app's client against an HTTP server on the runner. Its MicroPython half
-  # needs a unix build with LVGL and svgio, so it skips here, loudly.
+  # app's client against an HTTP server on the runner. The conversation runs
+  # on omnipython's released unix MicroPython too.
   huey:
     needs: scope
     if: needs.scope.outputs.huey == 'true'
@@ -489,8 +514,18 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" resvg_py pillow
 
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, svgio, multimer
+          token: ${{ github.token }}
+
       - name: Huey's tests
         env:
+          HUEY_INTERPRETER: ${{ steps.mp.outputs.path }}
+          HUEY_REQUIRE: "1"
           SDL_VIDEODRIVER: dummy
         run: python -m unittest tests.test_huey -v
 
