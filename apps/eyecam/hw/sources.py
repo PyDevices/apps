@@ -22,7 +22,7 @@ and the video paths use:
 rule.
 """
 
-from multimer import sleep_ms, ticks_add, ticks_diff, ticks_ms
+import time
 
 CSI = "csi"
 UVC = "uvc"
@@ -142,7 +142,7 @@ class UvcSource:
 
     def frame(self, timeout=200):
         self.start()
-        deadline = ticks_add(ticks_ms(), timeout)
+        deadline = time.ticks_add(time.ticks_ms(), timeout)
         while True:
             n = self.cam.read(self._jpeg)
             if n > 0:
@@ -153,9 +153,9 @@ class UvcSource:
                         return self._rgb
                 except (ValueError, MemoryError, RuntimeError):
                     pass  # a torn or odd frame: wait for the next
-            if ticks_diff(deadline, ticks_ms()) <= 0:
+            if time.ticks_diff(deadline, time.ticks_ms()) <= 0:
                 return None
-            sleep_ms(5)
+            time.sleep_ms(5)
 
     def deinit(self):
         self.stop()
@@ -270,9 +270,9 @@ def _usb_camera(wait_ms):
     except ImportError:
         return None
     usb.core.start(classes=("uvc",))
-    deadline = ticks_add(ticks_ms(), wait_ms)
+    deadline = time.ticks_add(time.ticks_ms(), wait_ms)
     while True:
         dev = usb.core.find(custom_match=Camera.match)
-        if dev is not None or ticks_diff(deadline, ticks_ms()) <= 0:
+        if dev is not None or time.ticks_diff(deadline, time.ticks_ms()) <= 0:
             return dev
-        sleep_ms(250)
+        time.sleep_ms(250)
