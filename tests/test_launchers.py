@@ -93,7 +93,8 @@ class AppIdTest(unittest.TestCase):
         stubs = {
             "appkit.foreground": types.SimpleNamespace(serve=None),
             "appkit.launcher": types.SimpleNamespace(
-                Launcher=None, host=None, run_pending_script=lambda data_root: pending
+                Launcher=None, host=None, run_pending_script=lambda data_root: pending,
+                run_supervised=lambda *args: False,
             ),
             "appkit.scope": types.SimpleNamespace(AppScope=None),
             "appkit.shell": types.SimpleNamespace(Shell=None),
