@@ -40,6 +40,12 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 - Calls' audio through the speaker and microphones on ESP32-S31 boards, once
   that chip's Bluetooth controller carries a call's audio link reliably.
 
+## Link apps
+
+- Walkie-talkie, Baby monitor, Doorbell and Hands free from a phone's or
+  computer's browser: the board answers the page over WebSocket beside UDP,
+  so a browser can be the other end. Video doorbell and Videophone follow.
+
 ## Clock
 
 - More faces on the clock, and a way to pick a face that's saved.
