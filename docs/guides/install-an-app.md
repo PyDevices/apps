@@ -117,6 +117,27 @@ afresh, so a changed file is replaced. It never deletes, so a file an app no
 longer has stays on the board, unused. To clear those out, remove the app's
 folder and run the line again.
 
+## Install from a computer
+
+A board without Wi-Fi, or one you'd rather not wait on, can take the same
+installs over USB with [mcuctl](https://github.com/PyDevices/mcuctl). The
+computer works out and downloads the files, by the same rules as `omip` on the
+board, and copies them on:
+
+```bash
+mcuctl omip qualia_tl040hds20 apps -d <port>
+mcuctl omip github:PyDevices/apps/apps/home/main.py --target / -d <port>
+```
+
+That's the board config, every app, and Home at start-up. It works on
+MicroPython and CircuitPython alike. On CircuitPython the board config's plain
+name installs its CircuitPython config, the files go through the `CIRCUITPY`
+drive or over the serial line, whichever the board allows, and the `boot.py`
+above isn't needed. mcuctl removes the `code.py` a freshly erased board has,
+and stops at any other `code.py` rather than remove it.
+[Install packages](https://github.com/PyDevices/mcuctl/blob/main/docs/guides/install-packages.md)
+in mcuctl's docs has the rest.
+
 ## Install an app the bundle leaves out
 
 Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
