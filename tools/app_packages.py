@@ -144,8 +144,8 @@ FIRMWARE = {
     "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
-    "scipy", "select", "socket", "ssl", "struct", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
-    "usb",
+    "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
+    "usb", "usb_midi",
 }
 
 #: What isn't installed from an app's folder.
