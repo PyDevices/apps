@@ -208,8 +208,17 @@ def too_small(screen, size=None):
 
 
 def _display_size():
-    # Only a display the program opened counts: lvgl isn't imported for this.
+    # Only a display the program opened counts: lvgl isn't imported for this
+    # on CPython. MicroPython keeps a built-in lvgl out of sys.modules, so
+    # there the import only looks it up, and an uninitialized one has none.
     lv = sys.modules.get("lvgl")
+    if lv is None and sys.implementation.name != "cpython":
+        try:
+            import lvgl as lv
+        except ImportError:
+            return None
+        if not lv.is_initialized():
+            return None
     disp = lv.display_get_default() if lv is not None else None
     if disp is None:
         return None
