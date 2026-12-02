@@ -119,9 +119,10 @@ folder and run the line again.
 
 ## Install an app the bundle leaves out
 
-Eye Camera, the ESP32-P4X-EYE's camera app, is made for one board and is
-about 1.4 MB with its pictures, so the line that installs every app leaves it
-out. Install it by name, and it lands in `/apps/eyecam`, where Home lists it:
+Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
+pictures, so the line that installs every app on a board leaves it out
+(`pip install omnipython-apps` has it). Install it by name, and it lands in
+`/apps/eyecam`, where Home lists it:
 
 ```python
 omip.install("github:PyDevices/apps/apps/eyecam")
