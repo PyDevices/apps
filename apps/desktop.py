@@ -180,8 +180,10 @@ def main(argv: list[str] | None = None) -> int:
             raise
         show_error(str(exc.code))
         return 1
-    except Exception:
-        show_error(traceback.format_exc())
+    except Exception as exc:
+        # The error itself first: the traceback under it can run long.
+        error = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+        show_error(f"Home couldn't start:\n\n{error}\n\n{traceback.format_exc()}")
         return 1
 
 

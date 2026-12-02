@@ -149,6 +149,7 @@ class NoTerminalErrorTest(unittest.TestCase):
         code, shown = self._run("win32", None, run)
         self.assertEqual(code, 1)
         self.assertEqual(len(shown), 1)
+        self.assertTrue(shown[0].startswith("Home couldn't start:\n\nFileNotFoundError: Could not find"), shown[0])
         self.assertIn("Traceback", shown[0])
         self.assertIn("SDL2.dll", shown[0])
 
