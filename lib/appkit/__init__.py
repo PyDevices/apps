@@ -13,7 +13,7 @@
 import sys
 
 from .foreground import serve
-from .launcher import Launcher, host, run_pending_script
+from .launcher import Launcher, host, run_pending_script, run_supervised
 from .scope import AppScope
 from .shell import Shell
 
@@ -32,7 +32,13 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     that doesn't say otherwise in its ``app.json``; *bar* False leaves it
     off, with a Home button in the corner instead. A plain script the home screen started runs here
     first, before the display opens, and doesn't return.
+
+    On desktop MicroPython, which can't restart itself in place, it runs
+    the program again as a child that it starts again on each restart, as a
+    board resets: into a script app, and back to the home screen after. It
+    ends with the child's exit code.
     """
+    run_supervised(name, folder, data_root, bar)
     _windows_app_id()
     if run_pending_script(data_root):
         return None  # a browser, reloading

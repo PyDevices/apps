@@ -436,12 +436,17 @@ If an app leaks anyway, the launcher notices. After each close it checks
 free heap and the largest free block. When either is below its threshold,
 or the app's `close()` failed, it restarts the program straight into the
 next app: a soft reset on a board, a fresh process on the desktop, a reload
-in the browser. On desktop MicroPython and CircuitPython, run the program
-under the launcher so it can restart, into an app or a script:
+in the browser. On desktop MicroPython, `appkit.run()` does those restarts
+itself: it runs the program again as a child, with the same heap, and starts
+it again each time it asks. A program that builds its own `Launcher` instead
+runs under the launcher so it can restart, into an app or a script:
 
 ```bash
 python -m appkit.launcher -- micropython main.py
 ```
+
+`micropython.exe` on Windows has no `sys.executable`, so there the restart
+runs `micropython.exe` from your `PATH`, where the install guide puts it.
 
 ## What's here
 

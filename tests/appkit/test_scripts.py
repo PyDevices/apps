@@ -9,7 +9,8 @@ trip through real restarts, on the sample app set in ``sample_set/``: the
 home screen comes up, the autopilot taps "Blocks" (a plain script), the
 program restarts into it, the script plays on its timer and quits, and the
 program restarts to the home screen again. On MicroPython that runs under
-``python -m appkit.launcher``; on CPython the restarts are ``os.execv``. The
+``python -m appkit.launcher``, and again with nothing around it, where
+``appkit.run()`` supervises itself; on CPython the restarts are ``os.execv``. The
 frozen-style run does the same from a folder with no ``apps/`` in it, with
 the apps and their generated index on the module path as a frozen build
 has them. Last, the index generator itself, and appkit's manifest through
@@ -166,6 +167,12 @@ class RoundTrip(ContractCase):
         self.assertEqual(lines.count("LOOP False"), 2, lines)
         lines = [line.replace("LOOP False", "LOOP True") for line in lines if line != "NO LOOP"]
         self.assertRoundTrip(result, lines)
+
+    def test_micropython_unsupervised(self):
+        # Started as the install guide starts Home, with nothing around it:
+        # appkit.run() does the restarts itself, as a board resets.
+        mp = need_micropython(self)
+        self.assertRoundTrip(*self._run([mp, "main.py"]))
 
     def test_cpython_execv(self):
         self.assertRoundTrip(*self._run([sys.executable, "main.py"]))

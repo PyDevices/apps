@@ -102,5 +102,9 @@ class Launcher:
 
 def supervise(cmd: list[str] | tuple[str, ...]) -> int:
     """Run `cmd`, and again each time it exits asking for a restart; returns its final exit code."""
+def rerun_command(name: str | None = None, folder: str = "apps", data_root: str | None = None, bar: bool = True) -> list[str]:
+    """The command line that starts this desktop MicroPython program again."""
+def run_supervised(name: str | None = None, folder: str = "apps", data_root: str | None = None, bar: bool = True) -> bool:
+    """On desktop MicroPython, run this program again as a supervised child and exit with its code; False elsewhere."""
 def main(argv: list[str] | None = None) -> int:
     """`python -m appkit.launcher [--] <command>`: run a launcher program, restarting it whenever it asks."""
