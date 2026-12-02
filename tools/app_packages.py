@@ -26,9 +26,10 @@ branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
 PyPI as ``omnipython-apps`` at the repository's VERSION, so
 ``pip install omnipython-apps`` installs every app as the package ``apps``,
 with ``omnipython-applibs`` of the same version. VERSION changes, so run this
-script again after changing it. An app made for one board, such as Eye Camera,
-says ``"bundle": false`` in its app.json: the bundle and omnipython-apps leave
-it out, so a board installs it by name.
+script again after changing it. An app too big for most boards, such as Eye Camera,
+says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
+installs it by name. omnipython-apps carries every app, since a computer has
+the room.
 
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
@@ -156,7 +157,8 @@ FIRMWARE = {
 SKIP_DIRS = {"tests", "docs", "tools", "studies", "__pycache__"}
 #: Home's main.py goes to the board's root, with a line of its own. A licence
 #: an app's folder carries for its artwork stays with the source.
-SKIP_FILES = {"package.json", "AGENTS.md", "README.md", "main.py", "LICENSE-APACHE", "NOTICE"}
+LICENCES = {"LICENSE-APACHE", "NOTICE"}
+SKIP_FILES = {"package.json", "AGENTS.md", "README.md", "main.py"} | LICENCES
 
 
 def app_files(folder):
@@ -431,12 +433,10 @@ def render_bundle():
 def pip_layout():
     """``(packages, package_data)`` for pip: each folder of an app that holds
     Python is a package, ``apps.<app>...``, and the app's other files are data
-    of the package nearest them. What a board leaves out, pip leaves out too,
-    and the apps are the bundle's."""
+    of the package nearest them. What a board leaves out, pip leaves out too.
+    Every app is here, those the bundle leaves out too."""
     packages, data = ["apps"], {"apps": list(LAUNCHER_DATA)}
     for name in apps():
-        if not in_bundle(name):
-            continue
         folder = os.path.join(APPS, name)
         files = app_files(folder)
         dirs = {""}
@@ -453,6 +453,11 @@ def pip_layout():
                 home = home.rpartition("/")[0]
             pkg = "apps." + name + ("." + home.replace("/", ".") if home else "")
             data.setdefault(pkg, []).append(path[len(home) + 1 :] if home else path)
+        # A wheel is a copy given away, so it takes the licences for the
+        # artwork along, where a board leaves them with the source.
+        for notice in sorted(LICENCES):
+            if os.path.isfile(os.path.join(folder, notice)):
+                data.setdefault("apps." + name, []).append(notice)
     return sorted(packages), data
 
 
@@ -462,8 +467,6 @@ def pip_requirements():
     # What a board has built in comes in the omnipython wheel.
     wanted, unknown = {OMNIPYTHON}, set()
     for name in apps():
-        if not in_bundle(name):
-            continue
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
             if package.startswith("github:PyDevices/apps/") or package in NOT_FOR_PIP:
@@ -566,8 +569,8 @@ def apps():
 
 
 def in_bundle(name):
-    """Whether app *name* goes in the bundle: all do but one whose app.json
-    says ``"bundle": false``."""
+    """Whether app *name* goes in the board bundle: all do but one whose
+    app.json says ``"bundle": false``. omnipython-apps takes every app."""
     with open(os.path.join(APPS, name, "app.json"), encoding="utf-8") as f:
         return json.load(f).get("bundle", True)
 
