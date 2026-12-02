@@ -6,14 +6,18 @@
 The app runs here with LVGL, the display, touchkit's screen and ``os.dupterm``
 replaced by stand-ins, and with a stand-in upysh, so what's checked is the
 app's own part: which names reach ``__main__``, and that the REPL app starts.
+On CPython the commands are the app's own ``hostsh``, checked on a real folder.
 The REPL app needs vtterm, found as ``test_repl_app`` finds it; without it the
 test is skipped, and fails when ``REPL_REQUIRE=1`` is set.
 """
 
 import __main__
+import contextlib
 import importlib
+import io
 import os
 import sys
+import tempfile
 import types
 import unittest
 from unittest import mock
@@ -59,6 +63,7 @@ class ShellAppTest(unittest.TestCase):
         for name in ("apps.repl", "apps.shell"):
             sys.modules.pop(name, None)
         self.shell = importlib.import_module("apps.shell")
+        self.shell.CPYTHON = False  # upysh, as on MicroPython
         sys.modules["apps.repl"].start_all = lambda: ([], [])
         self.slots = slots
 
@@ -89,6 +94,33 @@ class ShellAppTest(unittest.TestCase):
         self.assertEqual(self.missing, ["upysh isn't installed"])
         self.assertEqual(scope.timers, [], "the REPL app never started")
         self.assertEqual(self.slots, {})
+
+    def test_cpython_has_the_same_commands_on_its_own_os(self):
+        self.shell.CPYTHON = True
+        self.addCleanup(lambda: [delattr(__main__, n) for n in self.shell.hostsh.__all__ if hasattr(__main__, n)])
+        scope = _Scope()
+        with mock.patch.dict(sys.modules, {"upysh": None}):
+            self.shell.main(scope)
+        self.assertEqual(self.missing, [])
+        self.assertIs(__main__.ls, self.shell.hostsh.ls)
+        self.assertIs(__main__.cd, os.chdir)
+        self.assertFalse(hasattr(__main__, "shutil"), "only the commands reach the prompt")
+
+    def test_cpython_ls_lists_folders_first_and_sizes(self):
+        hostsh = importlib.import_module("apps.shell.hostsh")
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "lib"))
+            with open(os.path.join(d, "boot.py"), "w") as f:
+                f.write("print(1)\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                hostsh.ls(d)
+                hostsh.cat(os.path.join(d, "boot.py"))
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[0], "    <dir> lib")
+        self.assertEqual(lines[1], "        9 boot.py")
+        self.assertIn("k free", out.getvalue())
+        self.assertEqual(lines[-1], "print(1)")
 
 
 if __name__ == "__main__":

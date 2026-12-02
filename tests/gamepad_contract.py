@@ -609,12 +609,48 @@ shot("missing_hid_generic")
 scope.close()
 
 del sys.modules["machine"].USBDevice
+_real_computer = gamepad._computer
+gamepad._computer = lambda: False  # this interpreter stands in for a board
 scope = Scope()
 gamepad.main(scope)
 _headless.advance(40)
 check(find_label(scope.root, "no USB port for this") is not None, "a board with neither port says so")
 shot("missing_ports")
 scope.close()
+gamepad._computer = _real_computer
+
+# -- A computer ----------------------------------------------------------------
+
+from gamepad_fakes import FakeJoystick, FakeSdl  # noqa: E402
+
+_real_sdl = gamepad._sdl
+_sdl = FakeSdl()
+gamepad._sdl = lambda: (_sdl, None)
+scope = Scope()
+gamepad.main(scope)
+_headless.advance(40)
+check(gamepad.sides() == ["computer"], "a computer without USB ports reads its gamepads through SDL")
+check(find_label(scope.root, "Be a gamepad") is None, "a computer goes straight to the tester")
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is not None, "it waits for a gamepad")
+_pad = _sdl.plug(FakeJoystick("Xbox Controller"))
+_pad.buttons[0], _pad.axes[0], _pad.hats[0] = 1, 32767, 1
+scope.run()
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is None, "the pad plugged in is drawn")
+tidy("computer tester")
+shot("computer_tester")
+_sdl.unplug(_pad)
+scope.run()
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is not None, "it waits again once the pad is unplugged")
+scope.close()
+check(_sdl.SDL_WasInit(_sdl.SDL_INIT_JOYSTICK) == 0, "closing the app gives SDL's joysticks back")
+gamepad._sdl = lambda: (None, "libSDL2 not found")
+scope = Scope()
+gamepad.main(scope)
+_headless.advance(40)
+check(find_label(scope.root, "missing: SDL2") is not None, "a computer without SDL2 says so")
+shot("missing_sdl")
+scope.close()
+gamepad._sdl = _real_sdl
 
 # -- A browser page ----------------------------------------------------------------
 

@@ -134,8 +134,9 @@ BOARD = {
 
 #: omnipython's modules for a computer, which omnipython-desktop brings: an app
 #: imports one only where it runs on CPython, and a board never needs it.
-#: hostcamera opens a computer's camera through ffmpeg.
-COMPUTER = {"hostcamera"}
+#: hostcamera opens a computer's camera through ffmpeg; usdl2 reads its
+#: gamepads through SDL2.
+COMPUTER = {"hostcamera", "usdl2"}
 
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
@@ -146,6 +147,8 @@ FIRMWARE = {
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
     "usb", "usb_midi",
+    # CPython's own, for the REPL app's prompt and the Shell's commands there.
+    "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
 
 #: What isn't installed from an app's folder.
@@ -398,7 +401,7 @@ NOT_FOR_PIP = {
     # usb_hid's upstream, from micropython-lib; a computer has no USB device stack.
     "usb-device-hid": "makes the board a USB keyboard or gamepad, through MicroPython's machine.USBDevice",
     # The Shell's commands, from micropython-lib; they run at MicroPython's own prompt.
-    "upysh": "the Shell runs it at MicroPython's own prompt, through os.dupterm, which CPython doesn't have",
+    "upysh": "the Shell runs it at MicroPython's own prompt; on CPython the Shell has its own hostsh.py",
 }
 
 

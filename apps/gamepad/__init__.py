@@ -17,19 +17,24 @@ layout, apart from the ones that need a start-up message first (a DualShock
 
 In a browser page, it shows the same for the gamepad chosen in
 Connections, or the first the browser shows the page; a browser shows one
-once a button is pressed on it.
+once a button is pressed on it. On a computer, it shows the first gamepad
+plugged into the computer, read through SDL2 (``usdl2``), and waits for
+one when there's none.
 
 A board that can do both asks which. The gamepad needs ``usb-hid`` and the
 tester ``usb-host-hid``, which ``omip.install("usb-host-hid")`` puts in
 ``/lib``. Both fit a screen of 480 x 320 or larger.
 """
 
+import sys
+
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 from touchkit import ui
 
 from .pad import A, B, L, R, SELECT, START, X, Y, Pad, Sender, hat_at, stick_at
-from .watch import AXIS_NAMES, BUTTON_NAMES, CENTRED, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF, PageWatch, Watch
+from .watch import (AXIS_NAMES, BUTTON_NAMES, CENTRED, COMPUTER_WAITING, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF,  # noqa: F401
+                    PageWatch, SdlWatch, Watch)
 
 #: How often the screen catches up with the pad or the tester, in ms.
 TICK_MS = 20
@@ -44,6 +49,8 @@ FACE = (
 LIT = ((1, 0, 0, 0), (1, 1, 0, 0), (0, 1, 0, 0), (0, 1, 1, 0), (0, 0, 1, 0), (0, 0, 1, 1), (0, 0, 0, 1), (1, 0, 0, 1))
 #: What the tester says while it has no gamepad.
 WAITING = "Plug a gamepad into the USB host port.\nPlugged in? Press its Home button to wake it."
+#: The smallest a stick's square is drawn before the axes go in two columns, in pixels.
+SQUARE_MIN = 96
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 
@@ -53,10 +60,27 @@ BROWSERS = ("webassembly", "emscripten")
 PAGE_WAITING = "Press a button on a gamepad:\nthe browser shows one to the page then."
 
 
+def _computer():
+    """Whether this is CPython on a computer, which reads gamepads through SDL2."""
+    return sys.implementation.name == "cpython" and sys.platform not in BROWSERS
+
+
+def _sdl():
+    """``usdl2`` when it can read a computer's gamepads, or why it can't."""
+    try:
+        import usdl2
+    except (ImportError, OSError) as e:  # OSError: no SDL2 library to load
+        return None, str(e)
+    if not hasattr(usdl2, "SDL_JoystickGetButton"):
+        return None, "this usdl2 has no SDL_JoystickGetButton"
+    return usdl2, None
+
+
 def sides():
     """What this board can be: ``"device"`` with a USB device port,
     ``"host"`` with a USB host port, in that order. A browser page is
-    ``"page"`` alone: it tests the pads the browser shows it."""
+    ``"page"`` alone: it tests the pads the browser shows it. A computer
+    with neither is ``"computer"`` when SDL2 can read its gamepads."""
     import sys
 
     if sys.platform in BROWSERS:
@@ -76,6 +100,8 @@ def sides():
             out.append("host")
     except ImportError:
         pass
+    if not out and _computer() and _sdl()[0] is not None:
+        out.append("computer")
     return out
 
 
@@ -423,7 +449,7 @@ def test_gamepad(scope, watch=None):
     reads, read like `Watch`."""
     root = scope.root
     W, H = scope.size
-    waiting = WAITING if watch is None else PAGE_WAITING
+    waiting = WAITING if watch is None else getattr(watch, "waiting", PAGE_WAITING)
     if watch is None:
         try:
             import usb.core
@@ -525,6 +551,9 @@ def test_gamepad(scope, watch=None):
                 view["lamps"][n] = lamp
             top = lamps_y - m
             cols, rows = 1, len(axes)
+            if count and rows > 1 and top - rows * line - 2 * m - CAPTION < SQUARE_MIN:
+                # Too many axes for the sticks to have room above them: two columns.
+                cols, rows = 2, (rows + 1) // 2
             if rest:
                 room = top - m - rows * line - (2 * m + CAPTION + 48 if count else 0)
                 if room < _strip_height(16, False) and rows > 1:
@@ -641,14 +670,35 @@ def test_gamepad(scope, watch=None):
     return st
 
 
+def test_computer_gamepad(scope):
+    """A gamepad plugged into the computer, live, through SDL2."""
+    sdl, why = _sdl()
+    try:
+        if sdl is None:
+            raise OSError(why)
+        watch = SdlWatch(sdl)
+    except OSError as e:
+        print("gamepad:", e)
+        _missing(scope, "missing: SDL2", "Gamepad reads a computer's gamepads through SDL2, "
+                 "which it couldn't start:\n%s" % (e,))
+        return None
+    return test_gamepad(scope, watch)
+
+
 def main(scope):
     can = sides()
+    if not can and _computer():
+        test_computer_gamepad(scope)  # says why SDL2 can't read the pads
+        return
     if not can:
         _missing(scope, "no USB port for this", "Gamepad needs a board with a USB device port (to be a gamepad) "
                  "or a USB host port (to test one), such as an ESP32-S3 or ESP32-P4.")
         return
     if can == ["page"]:
         test_page_gamepad(scope)
+        return
+    if can == ["computer"]:
+        test_computer_gamepad(scope)
         return
     if len(can) == 1:
         (be_gamepad if can[0] == "device" else test_gamepad)(scope)

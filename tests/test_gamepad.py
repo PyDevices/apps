@@ -37,6 +37,8 @@ def _load(name):
 padmod = _load("pad")
 Pad, Sender, hat_at, stick_at = padmod.Pad, padmod.Sender, padmod.hat_at, padmod.stick_at
 _watch = _load("watch")
+sys.path.insert(0, TESTS)
+from gamepad_fakes import FakeJoystick, FakeSdl  # noqa: E402
 LOOK_MS, Watch = _watch.LOOK_MS, _watch.Watch
 
 
@@ -350,6 +352,64 @@ class PageWatchTest(unittest.TestCase):
         self.assertEqual(_watch.page_pads(lambda: text), [(0, "Xbox Controller", "standard", [1.0, 0.0], [0.5, -1.0])])
         self.assertEqual(_watch.page_pads(lambda: ""), [])
         self.assertIsNone(_watch.page_pads(lambda: None))
+
+
+class SdlWatchTest(unittest.TestCase):
+    def test_it_waits_for_a_pad_and_reads_the_first(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        self.assertEqual(sdl.hints[sdl.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS], "1")
+        self.assertEqual(sdl.events, sdl.SDL_IGNORE, "no SDL window reads the events, so none pile up")
+        self.assertFalse(w.poll())
+        self.assertIsNone(w.layout)
+        pad = sdl.plug(FakeJoystick("Xbox Controller"))
+        pad.buttons[0] = 1
+        pad.axes[0], pad.axes[4] = 16384, -32768
+        pad.hats[0] = 3  # up and right
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Xbox Controller")
+        numbers, codes, hats, extras = w.layout
+        self.assertEqual((numbers, codes, hats), (tuple(range(1, 12)), tuple(range(0x010030, 0x010036)), 1))
+        self.assertEqual(w.buttons, {1})
+        self.assertAlmostEqual(w.axes[0x010030], 0.5, places=3)
+        self.assertEqual(w.axes[0x010034], -1.0)
+        self.assertEqual(w.pad.axes[0x010034], -32768)
+        self.assertEqual(w.hats[0], 1)
+        self.assertFalse(w.poll(), "nothing moved")
+        pad.buttons[0], pad.hats[0] = 0, 0
+        self.assertTrue(w.poll())
+        self.assertEqual((w.buttons, w.hats[0]), (set(), -1))
+
+    def test_an_sdl_window_keeps_its_events(self):
+        sdl = FakeSdl(video=True)
+        _watch.SdlWatch(sdl)
+        self.assertEqual(sdl.events, 1)
+
+    def test_unplugging_drops_the_pad_and_looks_again(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        pad = sdl.plug(FakeJoystick("Pad"))
+        w.poll()
+        sdl.unplug(pad)
+        self.assertTrue(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("went", w.status)
+        self.assertEqual(sdl.opened, [])
+        sdl.plug(FakeJoystick("Other"))
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Other")
+
+    def test_closing_gives_sdl_back(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        sdl.plug(FakeJoystick("Pad"))
+        w.poll()
+        w.close()
+        self.assertEqual((sdl.opened, sdl.SDL_WasInit(sdl.SDL_INIT_JOYSTICK)), ([], 0))
+
+    def test_sdl_that_cant_start_raises(self):
+        with self.assertRaises(OSError):
+            _watch.SdlWatch(FakeSdl(fail=True))
 
 
 def _omnipython():
