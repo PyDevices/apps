@@ -47,6 +47,8 @@ PICTURE_SHARE = 2 / 3  # the part of the app's area the pictures take
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "Surveillance camera"):
+        return
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:

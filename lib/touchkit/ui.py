@@ -9,6 +9,7 @@ appkit's `Shell` puts the theme they belong to on the display, once
 """
 
 import lvgl as lv
+from appkit import net as _appnet
 
 HEADER = 64  # the header an app gets with no status bar; the corner Home button is sized from it
 HOME_W = 128  # the Home button, at the header's left
@@ -100,6 +101,19 @@ def missing(scope, short, text):
     msg.align(lv.ALIGN.CENTER, 0, 0)
     hide_button(scope, short, msg)
     return msg
+
+
+def need_sockets(scope, title):
+    """True where this Python can open network sockets. A browser page
+    can't (`appkit.net.sockets`): there app *title* says so with `missing`,
+    rather than wait for peers it can never reach, and this returns False."""
+    try:
+        _appnet.sockets()
+        return True
+    except ImportError as e:
+        missing(scope, "no sockets", "%s talks to other devices over the network, and %s. "
+                "Run it on a board with Wi-Fi, or on a computer." % (title, e))
+        return False
 
 
 def hide_button(scope, reason, below):
