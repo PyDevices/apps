@@ -10,12 +10,15 @@ Method names follow the factory's (``btn_up``, ``btn_menu``, ...) so the two
 can be read side by side. Quirks are kept on purpose; each is marked.
 """
 
-import time
+from multimer import ticks_diff, ticks_ms, ticks_us
 
 try:
     import framebuf
-except ImportError:  # CPython: Eye Camera runs on MicroPython only (see main)
-    framebuf = None
+except ImportError:  # CPython, and MicroPython builds without it: pygraphics does all it does
+    try:
+        import pygraphics as framebuf
+    except ImportError:
+        framebuf = None
 
 import lvgl as lv
 
@@ -214,32 +217,32 @@ class Eye:
             return
         every = self.hw.recorder.preview_ms
         if self.recording and every:
-            now = time.ticks_ms()
-            if time.ticks_diff(now, self._preview_at) < every:
+            now = ticks_ms()
+            if ticks_diff(now, self._preview_at) < every:
                 return
             self._preview_at = now
-        t0 = time.ticks_us()
+        t0 = ticks_us()
         buf = self.hw.preview.frame(self.mag)
-        t1 = time.ticks_us()
+        t1 = ticks_us()
         if self.page == AI:
             self._draw_detections(buf)
-        t2 = time.ticks_us()
+        t2 = ticks_us()
         if self.recording:
             self.hw.recorder.tick(buf)
-        t3 = time.ticks_us()
+        t3 = ticks_us()
         self.cam.refresh_preview()
-        t4 = time.ticks_us()
+        t4 = ticks_us()
         fs = self.frame_stats
         if not self._first_frame_seen:
             self._first_frame_seen = True
-            print("eyecam: first frame at %d ms" % time.ticks_ms())
+            print("eyecam: first frame at %d ms" % ticks_ms())
         fs["cycle_t0"] = t0
         fs["n"] += 1
-        fs["preview_us"] += time.ticks_diff(t1, t0)
-        fs["detect_us"] += time.ticks_diff(t2, t1)
-        fs["record_us"] += time.ticks_diff(t3, t2)
+        fs["preview_us"] += ticks_diff(t1, t0)
+        fs["detect_us"] += ticks_diff(t2, t1)
+        fs["record_us"] += ticks_diff(t3, t2)
         if fs["last_us"]:
-            fs["gap_us"] += time.ticks_diff(t0, fs["last_us"])
+            fs["gap_us"] += ticks_diff(t0, fs["last_us"])
         fs["last_us"] = t0
 
     @staticmethod
@@ -264,7 +267,7 @@ class Eye:
         fs = self.frame_stats
         t0 = fs.get("cycle_t0")
         if t0 is not None:
-            fs["cycle_us"] += time.ticks_diff(time.ticks_us(), t0)
+            fs["cycle_us"] += ticks_diff(ticks_us(), t0)
             fs["cycle_n"] += 1
             fs["cycle_t0"] = None
 

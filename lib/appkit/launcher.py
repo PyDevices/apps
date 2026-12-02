@@ -943,10 +943,12 @@ class Launcher:
                 "first thing in main.py" % (pending[0][len(SCRIPT) :],)
             )
             pending = None
-        if pending is not None and pending[0] in self._apps and pending[0] not in self._scripts:
+        if pending is not None and pending[0] in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
-            _say("restarted into %r" % (name,))
+            # A script app named by its app name (a page's ?app=bit_world)
+            # runs as Home runs it: `switch` restarts into the script.
+            _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:
             name = default or self.home
             if name is None:

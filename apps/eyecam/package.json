@@ -191,6 +191,10 @@
       "settings.py"
     ],
     [
+      "softppa.py",
+      "softppa.py"
+    ],
+    [
       "wheel.py",
       "wheel.py"
     ],
@@ -210,6 +214,10 @@
     ],
     [
       "icons",
+      "latest"
+    ],
+    [
+      "pygraphics",
       "latest"
     ]
   ],

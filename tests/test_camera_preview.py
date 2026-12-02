@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Camera and Detect show the camera's picture on any panel.
+"""Camera, Detect and Security cam show the camera's picture on any panel.
 
 A board whose display is on a bus (the ESP32-P4X-EYE's SPI ST7789) has no
 framebuffer, and a panel with one (an RGB or DSI panel) takes each frame
@@ -108,8 +108,8 @@ class Scope:
         self.loop = None
         self._stores = {}
 
-    def store(self, name):
-        return self._stores.setdefault(name, {})
+    def store(self, name=None):
+        return self._stores.setdefault(name or self.name, {})
 
     def on_close(self, fn):
         pass
@@ -201,6 +201,11 @@ class PreviewTest(unittest.TestCase):
         o = ((y + h // 2) * SIZE + x + w // 2) * 2
         self.assertEqual(bytes(d.fb[o : o + 2]), RED.to_bytes(2, "little"))
 
+    def test_security_on_a_panel_with_no_framebuffer_shows_the_picture(self):
+        cam = self.run_app("security", BusDisplay())
+        self.assertEqual(cam.frames, 3)
+        self.assertGreater(self.red_on_screen(), 200 * 100)
+
     def detect_modules(self):
         image = types.SimpleNamespace(RGB565=1, Image=lambda w, h, fmt, buffer=None: buffer)
         return {"espdl": types.SimpleNamespace(YOLO11=Yolo), "image": image}
@@ -256,6 +261,18 @@ class PreviewTest(unittest.TestCase):
         self.assertIn("the browser found no camera", text)
         self.assertIn("Connections", text)
         self.assertNotIn("CSI", text)
+
+    def test_no_camera_on_a_computer_points_at_connections_not_the_csi_port(self):
+        from unittest import mock
+
+        from touchkit import cam as tcam
+
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.object(sys.implementation, "name", "cpython"):
+            text = tcam.no_camera_text(OSError("No camera found"), "Video Camera")
+            port = tcam.no_camera_text(tcam.NoCameraPort("no camera role"), "Video Camera")
+        self.assertIn("Connections", text)
+        self.assertNotIn("CSI", text)
+        self.assertNotIn("CSI", port)
 
 
 if __name__ == "__main__":

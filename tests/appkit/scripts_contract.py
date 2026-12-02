@@ -377,6 +377,18 @@ def boot_skips_a_pending_script():
     la.stop()
 
 
+@check
+def boot_runs_a_script_app_named_as_pending_as_home_does():
+    # A page opened at ?app=blocks: the script app's own name is pending.
+    L.save_next("blocks", 1)
+    la = L.Launcher(_app(), APPS, home="clock")
+    la.add_script("blocks", "blocks", "some/folder")
+    with _Stub() as stub:
+        la.boot()
+    expect(stub.calls == [("script:blocks", 1, "some/folder")], "boot() went to %r, restarts %r" % (la.current, stub.calls))
+    la._restarting = False
+
+
 # -- run_pending_script() ---------------------------------------------------------
 
 
@@ -473,6 +485,19 @@ def _plant_boot_runs_script():
     L.SCRIPT = "never:"
 
 
+def _plant_script_app_name_ignored():
+    # boot() as it was: a pending script app's name falls through to Home.
+    boot = L.Launcher.boot
+
+    def skip_scripts(self, default=None):
+        rec = L.read_next()
+        if rec is not None and rec[0] in self._scripts:
+            L.take_next()
+        return boot(self, default)
+
+    L.Launcher.boot = skip_scripts
+
+
 def _plant_bare_import():
     # scan() as it was: the folder on sys.path, each app by its bare name.
     def scan(self, folder="apps"):
@@ -521,6 +546,7 @@ PLANTS = {
     "pending-taken": (_plant_pending_taken, "a_pending_app_is_left_for_boot"),
     "no-close": (_plant_no_close, "switch_to_a_script_closes_and_restarts_into_it"),
     "boot-runs-script": (_plant_boot_runs_script, "boot_skips_a_pending_script"),
+    "script-app-name-ignored": (_plant_script_app_name_ignored, "boot_runs_a_script_app_named_as_pending_as_home_does"),
     "bare-import": (_plant_bare_import, "an_app_named_like_a_library_runs"),
     "parent-kept": (_plant_parent_kept, "close_purges_the_app_from_its_package"),
     "init-unmade": (_plant_init_unmade, "scan_makes_a_missing_init"),

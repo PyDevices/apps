@@ -15,17 +15,31 @@ key wakes it, and each interval passes in ``MINUTE_MS`` per minute.
 
 import math
 import os
-import time
+from multimer import ticks_diff, ticks_ms
 
 import lvgl as lv
 from appkit import assets
 
 try:
-    import framebuf
     import jpegio
+except ImportError:  # CPython without Pillow: Eye Camera says what it needs
+    jpegio = None
+
+try:
+    import framebuf
+except ImportError:  # CPython, and MicroPython builds without it: pygraphics does all it does
+    try:
+        import pygraphics as framebuf
+    except ImportError:
+        framebuf = None
+
+try:
     import ppa
-except ImportError:  # CPython: Eye Camera runs on MicroPython only
-    framebuf = jpegio = ppa = None
+except ImportError:  # CPython: Pillow does the PPA's work
+    try:
+        from .. import softppa as ppa
+    except ImportError:
+        ppa = None
 
 from . import Hardware
 from .photo import Photo
@@ -35,7 +49,8 @@ OUT = 240
 CROPS = (480, 240, 120, 60)  # the crop side at zoom 1..4, in test-picture pixels
 MINUTE_MS = 1000  # one interval minute on the desktop
 
-_here = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
+_cut = max(__file__.rfind("/"), __file__.rfind("\\"))  # Windows names it with backslashes
+_here = __file__[:_cut] if _cut > 0 else "."
 
 
 def rgb(r, g, b):
@@ -71,14 +86,14 @@ class Preview:
         self.buf = bytearray(OUT * OUT * 2)
         self.fb = framebuf.FrameBuffer(self.buf, OUT, OUT, framebuf.RGB565)
         self._shot = None
-        self._t0 = time.ticks_ms()
+        self._t0 = ticks_ms()
         self.rotation = 0
         self.figure = (0, 0, 0, 0)  # on screen: x0, y0, x1, y1
         self.head = (0, 0, 0)  # on screen: x, y, r
 
     def _figure_src(self):
         """The walking figure's feet (x, y) and height, in test-picture pixels."""
-        t = time.ticks_diff(time.ticks_ms(), self._t0) / 1000
+        t = ticks_diff(ticks_ms(), self._t0) / 1000
         return int(SRC_W // 2 + 170 * math.sin(t * 0.5)), 380, 110
 
     def _draw_figure(self, fb, x0, y0, scale):

@@ -16,7 +16,8 @@ from appkit import assets as _files
 
 HEADER = 12  # LVGL 9 image header: magic, cf, flags, w, h, stride, reserved
 
-_here = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
+_cut = max(__file__.rfind("/"), __file__.rfind("\\"))  # Windows names it with backslashes
+_here = __file__[:_cut] if _cut > 0 else "."
 _images = {}
 _fonts = {}
 _keep = []
