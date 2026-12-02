@@ -198,7 +198,7 @@ jobs:
         uses: ./studio/.github/actions/omnipython-micropython
         with:
           release: ${{ env.OMNIPYTHON_INTERPRETERS }}
-          imports: lvgl, audiodsp
+          imports: lvgl, audiocore, synthio
           token: ${{ github.token }}
 
       - name: Synth Station's tests
