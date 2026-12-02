@@ -143,7 +143,7 @@ class NoTerminalErrorTest(unittest.TestCase):
         return code, shown
 
     def test_a_startup_error_is_shown_with_its_traceback(self):
-        def run(app):
+        def run(app, folder=None):
             raise FileNotFoundError("Could not find module 'SDL2.dll'")
 
         code, shown = self._run("win32", None, run)
@@ -154,23 +154,47 @@ class NoTerminalErrorTest(unittest.TestCase):
         self.assertIn("SDL2.dll", shown[0])
 
     def test_a_message_exit_is_shown(self):
-        def run(app):
+        def run(app, folder=None):
             raise SystemExit("can't find omnipython-apps.exe")
 
         code, shown = self._run("win32", None, run)
         self.assertEqual((code, shown), (1, ["can't find omnipython-apps.exe"]))
 
     def test_with_a_terminal_the_error_is_raised_as_usual(self):
-        def run(app):
+        def run(app, folder=None):
             raise RuntimeError("boom")
 
         with self.assertRaisesRegex(RuntimeError, "boom"):
             self._run("win32", sys.__stderr__, run)
 
     def test_a_clean_run_shows_nothing(self):
-        code, shown = self._run("win32", None, lambda app: None)
+        code, shown = self._run("win32", None, lambda app, folder=None: None)
         self.assertEqual((code, shown), (0, []))
 
+
+
+class InstalledAppsTest(unittest.TestCase):
+    """The commands run the apps installed with them, even from a folder that
+    holds a folder named apps (a checkout of this repository, say)."""
+
+    def test_home_reads_the_installed_apps_not_the_current_folder(self):
+        seen = {}
+
+        def run(app, folder="apps"):
+            seen.update(app=app, folder=folder)
+
+        appkit = types.SimpleNamespace(run=run)
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "apps" / "docs").mkdir(parents=True)
+            os.chdir(tmp)
+            try:
+                with mock.patch.dict(sys.modules, {"appkit": appkit}):
+                    self.assertEqual(desktop.main([]), 0)
+            finally:
+                os.chdir(here)
+        self.assertEqual(Path(seen["folder"]), (ROOT / "apps").resolve())
+        self.assertTrue(Path(seen["folder"]).is_absolute(), seen["folder"])
 
 if __name__ == "__main__":
     unittest.main()
