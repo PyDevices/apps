@@ -584,9 +584,57 @@ press_label(ctl, "All notes off")
 check(bytes([0xB1, 123, 0]) in bytes(loop_in.sent), "All notes off sends CC 123 on the channel: %r" % bytes(loop_in.sent))
 scope.close()
 
-# -- A board with no way out ---------------------------------------------------------------
+# -- A CircuitPython board: usb_midi is the way out -----------------------------------------
+
+
+class _CPPortIn:
+    def readinto(self, buf, nbytes=None):
+        return 0
+
+
+class _CPPortOut:
+    def __init__(self):
+        self.sent = bytearray()
+
+    def write(self, buf, nbytes=None):
+        n = len(buf) if nbytes is None else nbytes
+        self.sent += bytes(buf[:n])
+        return n
+
+
+def _forget_usb_device():
+    sys.modules.pop("midiports.usb_device", None)
+    midiports = sys.modules.get("midiports")
+    if midiports is not None:
+        midiports.__dict__.pop("usb_device", None)
+
 
 os.remove(os.path.join(DATA, "config.json"))
+_cp_out = _CPPortOut()
+# A board lists no computer's outputs.
+_real_chosen = links._chosen
+links._chosen = lambda: None
+_module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=(_CPPortIn(), _cp_out))
+_forget_usb_device()
+check(links.choices() == [("usb", "USB device")], "CircuitPython's usb_midi is the one USB way out: %r" % links.choices())
+scope = Scope()
+ctl = app.main(scope)
+scope.run()
+check(ctl.link is not None and ctl.link.key == "usb" and ctl.link.itf is None,
+      "on CircuitPython it opens on usb_midi, starting no interface of its own")
+tap(ctl.grid.pad(0))
+check(bytes(_cp_out.sent[:1]) == bytes([0x90]) and len(_cp_out.sent) == 6, "a pad plays a note out of usb_midi: %r" % bytes(_cp_out.sent))
+scope.close()
+_module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=())
+check([k for k, _ in links.choices()].count("usb") == 1, "with usb_midi off in boot.py the board's own USB device is offered")
+del sys.modules["usb_midi"]
+_forget_usb_device()
+links._chosen = _real_chosen
+if os.path.exists(os.path.join(DATA, "config.json")):
+    os.remove(os.path.join(DATA, "config.json"))
+
+# -- A board with no way out ---------------------------------------------------------------
+
 _real_choices = links.choices
 links.choices = lambda: []
 scope = Scope()
