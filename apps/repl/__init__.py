@@ -18,6 +18,10 @@ It needs vtterm (``mip.install("github:PyDevices/omnipython/packages/vtterm")``)
 and firmware whose palettes has its ANSI palette. Shift+Page Up and Page Down
 page back through what scrolled off the screen.
 
+On CPython, which has no ``os.dupterm``, the app runs a Python prompt of
+its own (``prompt.py``) in the program's ``__main__``: what's entered runs on
+a thread of its own, so the screen keeps drawing and Ctrl-C stops it.
+
 In a browser page the REPL is the page's own until a serial port is chosen
 under Serial ports in Connections (Chrome or Edge): then the app is a
 terminal to the board on that port, typed on the computer's keyboard.
@@ -35,6 +39,11 @@ from vtterm import Terminal
 from vtterm.console import Console
 from vtterm.keyboards import DisplayKeyboard, start_all
 from vtterm.keys import key_bytes, scroll_key
+
+if sys.implementation.name == "cpython" and sys.platform != "emscripten":
+    from . import prompt  # CPython has no os.dupterm: a prompt of the app's own
+else:
+    prompt = None  # never imported here: CircuitPython's "code" is the board's code.py
 
 #: How often keys are read and output drawn, in ms.
 TICK_MS = 20
@@ -104,8 +113,10 @@ def main(scope):
     chosen = []
     mode = [None]
 
+    own = _own()
+
     def switch(endpoints):
-        want = _Serial if endpoints or not hasattr(os, "dupterm") else _Own
+        want = _Serial if endpoints or own is None else own
         now = mode[0]
         if now is not None and type(now) is want:
             now.use(endpoints)
@@ -118,7 +129,7 @@ def main(scope):
 
     if serial is not None:
         chosen = scope.follow("serial", switch)
-    elif not hasattr(os, "dupterm"):
+    elif own is None:
         say("This Python has no REPL to show")
         return
 
@@ -129,6 +140,16 @@ def main(scope):
     scope.on_close(close)
     # After LVGL has painted the root, or it would paint over the terminal.
     scope.after(150, lambda _t=None: switch(chosen))
+
+
+def _own():
+    """What shows this Python's own REPL: `_Own` through ``os.dupterm``,
+    `_Prompt` on CPython, or None."""
+    if hasattr(os, "dupterm"):
+        return _Own
+    if prompt is not None:
+        return _Prompt
+    return None
 
 
 def _webserial():
@@ -242,6 +263,48 @@ class _Own:
     def stop(self):
         if self.console is not None:
             self.console.detach()
+        _close_all(self.sources)
+        self.sources = []
+
+
+class _Prompt:
+    """A Python prompt of the app's own, for CPython (`prompt.Prompt`)."""
+
+    def __init__(self, scope, area, say):
+        self.scope = scope
+        self.area = area
+        self.say = say
+        self.prompt = None
+        self.sources = []
+        self.missing = []
+
+    def status(self):
+        self.say("   ".join([src.status for src in self.sources] + self.missing))
+
+    def start(self, endpoints):
+        terminal = Terminal(self.area(), palette=AnsiPalette(length=256, color_depth=16))
+        self.prompt = prompt.Prompt(terminal)
+        self.prompt.start()
+        # A computer's USB and Bluetooth keyboards are its own keyboard.
+        self.sources = _display_keys()
+        self.missing = [] if self.sources else ["This display has no keyboard of its own"]
+        self.status()
+        self.scope.every(TICK_MS, self.tick)
+
+    def use(self, endpoints):
+        pass
+
+    def tick(self, _t=None):
+        p = self.prompt
+        out = _keys(self.sources, p.terminal)
+        if out:
+            p.push(out)
+        p.refresh()
+        self.status()
+
+    def stop(self):
+        if self.prompt is not None:
+            self.prompt.stop()
         _close_all(self.sources)
         self.sources = []
 

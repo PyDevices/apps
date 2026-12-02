@@ -9,7 +9,9 @@ USB mic chosen there is heard as soon as it's plugged in. The input is
 asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 32 or 24 kHz and filtered down (``feed.py``). It needs firmware built with
 ``tflite`` and audiodsp's ``audiofeatures``, and omnipython's
-``medialink``; a USB mic also needs ``usb-host-audio``.
+``medialink``; a USB mic also needs ``usb-host-audio``. On a computer's
+CPython, ``tflite`` is omnipython-desktop's, over LiteRT
+(``pip install ai-edge-litert``), and the input is the computer's microphone.
 The model, ``hey_jarvis.json``, loads from a ``models`` folder: the SD card's
 ``/sd/models``, then ``/models`` on flash, then ``/data/models``
 (`appkit.places`). The card is mounted read-only and unmounted again at
@@ -17,6 +19,8 @@ once: the model is read in before that. ``hey_jarvis.json`` and
 ``hey_jarvis.tflite`` are downloaded from ESPHome's micro-wake-word-models; the
 links are at https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 """
+
+import sys
 
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
@@ -71,11 +75,12 @@ def main(scope):
         if feed is None:
             raise _feed_error
     except ImportError as e:
-        ui.missing(
-            scope,
-            "missing: tflite, audiofeatures or medialink",
-            "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,),
-        )
+        if sys.implementation.name == "cpython":
+            text = ("%s.\n\nOn a computer, Wake word runs on LiteRT, audiodsp and scipy:\n"
+                    "pip install ai-edge-litert omnipython-audiodsp scipy" % (e,))
+        else:
+            text = "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,)
+        ui.missing(scope, "missing: tflite, audiofeatures or medialink", text)
         return
     scr = scope.root
     status = ui.status(scope)  # first: on a narrow screen it takes a row from scope.size
