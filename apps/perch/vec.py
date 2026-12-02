@@ -23,10 +23,12 @@ Example::
 
 import math
 import struct
+from functools import lru_cache
 
 import svgio
 
 
+@lru_cache(maxsize=256)
 def mix(a, b, t):
     """The colour *t* of the way from *a* to *b*, each 0xRRGGBB."""
     if t <= 0:
