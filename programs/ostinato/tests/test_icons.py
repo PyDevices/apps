@@ -2,60 +2,68 @@
 #
 # SPDX-License-Identifier: MIT
 
-import importlib.util
+import ast
 import json
-import sys
 from pathlib import Path
 import unittest
 
+import icons
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import iconkit_lib  # noqa: E402
+UI = ROOT / "app" / "ui"
 
-sys.path.insert(0, str(iconkit_lib.find()))
-sys.path.insert(0, str(ROOT / "app" / "ui"))
+# Every icon the interface draws, Material Symbols names.
+ICONS = (
+    "play_arrow", "stop", "fiber_manual_record", "repeat", "add", "remove", "delete",
+    "undo", "redo", "save", "folder_open", "download", "music_note", "piano",
+    "tune", "graphic_eq", "volume_up", "volume_off", "headphones", "settings", "close",
+    "more_vert", "content_copy", "grid_on", "queue_music", "timer", "speed", "keyboard",
+    "equalizer", "mic", "edit", "expand_more", "chevron_left", "chevron_right", "usb",
+    "memory", "check", "help", "drag_indicator", "skip_previous", "library_add",
+    "power_settings_new", "sensors", "album", "speaker", "expand_less",
+)
 
-import iconkit  # noqa: E402
+
+def _icon_keywords():
+    """The names given as ``icon=`` to a call anywhere in app/ui."""
+    names = set()
+    for path in UI.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call):
+                for kw in node.keywords:
+                    if kw.arg == "icon" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                        names.add(kw.value.value)
+    return names
 
 
-def _make_icons():
-    spec = importlib.util.spec_from_file_location("ostinato_make_icons", ROOT / "scripts" / "make_icons.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _icon_sizes():
+    line = next(s for s in (UI / "theme.py").read_text().splitlines() if s.startswith("ICON_SIZES"))
+    return ast.literal_eval(line.split("=", 1)[1].split("#")[0].strip())
 
 
 class IconTests(unittest.TestCase):
-    def test_every_icon_exists_at_every_size(self):
-        """Shared iconkit sets and Ostinato's own modules together hold each icon
-        at each size the theme draws, and iconkit.add() accepts the modules."""
-        make = _make_icons()
-        for size in make.SIZES:
-            own = sorted(make.own_names(size))
-            if own:
-                module = __import__("_icons_%d" % size, None, None, ("NAMES",))
-                self.assertEqual(list(module.NAMES), own)
-                iconkit.add(module)
-            for name in make.ICONS:
-                data, w, h = iconkit.mask(name, size)
+    def test_every_icon_draws_at_every_size(self):
+        """Each icon is in the icons font and draws at each size the theme uses."""
+        for name in ICONS:
+            self.assertTrue(icons.has(name), "no icon named %r in the icons font" % name)
+            for size in _icon_sizes():
+                data, w, h = icons.mask(name, size)
                 self.assertEqual((w, h, len(data)), (size, size, size * size))
                 self.assertTrue(any(data), "%s at %d px is blank" % (name, size))
 
-    def test_missing_icon_is_an_error(self):
-        with self.assertRaises(ValueError):
-            iconkit.mask("not_an_icon", 24)
+    def test_the_list_holds_every_icon_button(self):
+        missing = _icon_keywords() - set(ICONS)
+        self.assertFalse(missing, "add these to ICONS: %s" % sorted(missing))
 
-    def test_page_loads_iconkit_and_the_icon_modules(self):
+    def test_page_loads_icons_and_pillow(self):
         cfg = json.loads((ROOT / "app" / "boot_config.js").read_text().split("export default", 1)[1].rstrip().rstrip(";"))
-        files = cfg["ui"]["files"]
-        for src in ("lib/iconkit/__init__.py", "lib/iconkit/lvicons.py", "lib/iconkit/_a8_24.py", "lib/iconkit/_a8_48.py"):
-            self.assertIn(src, files)
-        for size in (18, 24, 36, 48):
-            self.assertIn("app/ui/_icons_%d.py" % size, files)
+        packages = " ".join(cfg["ui"]["packages"])
+        self.assertIn("omnipython_desktop-", packages)
+        self.assertIn("pillow-", packages)
 
-    def test_no_icon_fonts_left(self):
+    def test_no_icon_modules_left(self):
         self.assertEqual(list((ROOT / "assets").glob("icons_*")), [])
-        self.assertFalse((ROOT / "app" / "ui" / "icons.py").exists())
+        self.assertEqual(list(UI.glob("_icons_*.py")), [])
 
 
 if __name__ == "__main__":

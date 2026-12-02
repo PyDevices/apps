@@ -36,7 +36,7 @@ _OMNI = _up(_LIB)
 # lib first: tests/appkit would hide the real appkit.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS,
           _join(_OMNI, "packages", "icons"),
-          _join(_OMNI, "packages", "iconkit", "lib"), _LIB]
+          _LIB]
 if sys.implementation.name != "micropython":
     _PATHS.append(_join(_OMNI, "utils"))   # ttfio over freetype-py; a board has it built in
 sys.path[:0] = _PATHS

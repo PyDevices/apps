@@ -43,7 +43,7 @@ sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _join(_ROOT, "apps", "bit_world"), _
                 _join(_OMNI, "packages", "endpointkit"),
                 _join(_OMNI, "packages", "midiports"),
                 _join(_OMNI, "packages", "icons"),
-                _join(_OMNI, "packages", "iconkit", "lib"), _LIB]
+                _LIB]
 if sys.implementation.name != "micropython":
     sys.path.append(_join(_OMNI, "utils"))  # hostnet, and ttfio over freetype-py; a board has ttfio built in
 

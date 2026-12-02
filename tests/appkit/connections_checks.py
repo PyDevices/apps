@@ -37,7 +37,7 @@ _OMNI = _up(_LIB)
 sys.path[:0] = [_join(_ROOT, "lib"), _HERE, _TESTS,
                 _join(_OMNI, "packages", "endpointkit"),
                 _join(_OMNI, "packages", "icons"),
-                _join(_OMNI, "packages", "iconkit", "lib"), _LIB, _join(_OMNI, "utils")]
+                _LIB, _join(_OMNI, "utils")]
 
 FAILS = []
 

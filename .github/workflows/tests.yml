@@ -140,15 +140,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # iconkit, which draws Ostinato's icons, lives in the omnipython repo.
-      - uses: actions/checkout@v7
-        with:
-          repository: PyDevices/omnipython
-          path: omnipython
-
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
+
+      # icons, which draws Ostinato's icons, and ttfio over freetype-py.
+      - name: Install omnipython-desktop
+        run: pip install --pre omnipython-desktop
 
       - name: Vendor PyScript
         working-directory: programs/ostinato
@@ -156,8 +154,6 @@ jobs:
 
       - name: Ostinato's tests
         working-directory: programs/ostinato
-        env:
-          ICONKIT_LIB: ${{ github.workspace }}/omnipython/packages/iconkit/lib
         run: python -m unittest discover -s tests -v
 
   # Synth Station's tests on CPython, against controlkit from lib/,

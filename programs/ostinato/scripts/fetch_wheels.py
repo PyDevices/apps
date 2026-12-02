@@ -20,6 +20,7 @@ INDEX = "https://pypi.org/pypi/%s/json"
 ABI = "cp314-cp314-pyemscripten_2026_0_wasm32"
 PACKAGES = [
     "omnipython",
+    "omnipython-desktop",
     "omnipython-audiodsp",
     "omnipython-lvgl",
     "omnipython-audioinstruments",
@@ -48,14 +49,19 @@ def pick(name):
 PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v%s/full/"
 
 
-def numpy_wheel():
-    """numpy as the vendored Pyodide's lock file names it. The instruments
-    import it, and the offline bundle leaves it out, so it comes from
-    Pyodide's own CDN, checked against the lock's hash."""
+# Pyodide's own packages the app loads: numpy, which the instruments import,
+# and Pillow, whose FreeType draws the icons (omnipython-desktop's ttfio).
+PYODIDE_PACKAGES = ("numpy", "pillow")
+
+
+def pyodide_wheel(name):
+    """Package *name* as the vendored Pyodide's lock file names it. The
+    offline bundle leaves it out, so it comes from Pyodide's own CDN, checked
+    against the lock's hash."""
     import hashlib
 
     lock = json.loads((ROOT / "vendor" / "pyscript" / "pyodide" / "pyodide-lock.json").read_text())
-    pkg = lock["packages"]["numpy"]
+    pkg = lock["packages"][name]
     release = (ROOT / "vendor" / "pyscript" / "pyodide" / "pyodide.js").read_text(errors="ignore")
     import re
 
@@ -69,16 +75,17 @@ def numpy_wheel():
             except OSError:
                 continue
     if hashlib.sha256(target.read_bytes()).hexdigest() != pkg["sha256"]:
-        raise SystemExit("numpy: %s doesn't match the lock file" % target.name)
+        raise SystemExit("%s: %s doesn't match the lock file" % (name, target.name))
     return pkg["version"], pkg["file_name"], pkg["sha256"]
 
 
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     chosen = {}
-    version, file_name, digest = numpy_wheel()
-    chosen["numpy"] = {"version": version, "file": file_name, "sha256": digest}
-    print("%-28s %-8s %s" % ("numpy", version, file_name))
+    for name in PYODIDE_PACKAGES:
+        version, file_name, digest = pyodide_wheel(name)
+        chosen[name] = {"version": version, "file": file_name, "sha256": digest}
+        print("%-28s %-8s %s" % (name, version, file_name))
     for name in PACKAGES:
         version, f = pick(name)
         target = DEST / f["filename"]
