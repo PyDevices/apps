@@ -203,7 +203,9 @@ def _main(argv: list[str] | None) -> int:
 
     import appkit
 
-    appkit.run(args.app)
+    # The apps installed with this command, wherever it's started: appkit.run's
+    # own default, "apps", is read from the current folder.
+    appkit.run(args.app, folder=str(Path(__file__).resolve().parent))
     return 0
 
 

@@ -407,6 +407,24 @@ def scan_leaves_out_an_app_this_python_lacks():
 
 
 @check
+def scan_of_a_folder_without_apps_says_so():
+    # A relative "apps" started from a folder that holds an apps checkout
+    # finds a folder, but no app in it: that must not be an empty Home.
+    try:
+        __import__("_appkit_apps")
+        return  # frozen apps fill the launcher whatever the folder holds
+    except ImportError:
+        pass
+    la = L.Launcher(_app())
+    said = None
+    try:
+        la.scan(_dir + _sep + "sample_checkout" + _sep + "apps")
+    except OSError as exc:
+        said = str(exc)
+    expect(said is not None and "no apps" in said, "a folder without apps gave %r and the launcher %r" % (said, la.names))
+
+
+@check
 def pending_app_round_trip():
     # On a board this is the real RTC memory (or /next_app), without the reset.
     expect(L.host() in ("desktop", "cpython", "board"), "host %r" % (L.host(),))

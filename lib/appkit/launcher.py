@@ -790,7 +790,9 @@ class Launcher:
 
         Raises:
             OSError: There is no *folder*, no frozen app and, on CPython, no
-                installed package of the folder's name.
+                installed package of the folder's name; or there are no apps
+                in any of them, as when *folder* is relative and the current
+                folder holds an ``apps`` folder that isn't one.
         """
         parent, package = _split_folder(folder)
         sources = []
@@ -821,6 +823,10 @@ class Launcher:
                 sources.append((frozen, [(entry, info, None) for entry, info in index.APPS]))
         if not sources:
             raise OSError("no apps: there is no folder %r and no _appkit_apps module" % (folder,))
+        if not any(entries for _, entries in sources):
+            # A folder of this name that isn't an apps folder (a checkout of
+            # the apps repository, say) would otherwise give an empty Home.
+            raise OSError("no apps: no folder in %r has an app.json, and nothing is frozen in; pass the folder that holds the apps" % (folder,))
         found = {}
         for package, entries in sources:
             for entry, info, path in entries:
