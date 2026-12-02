@@ -30,9 +30,11 @@ for _lib in audio_libs():
 
 from soundmodule import engine, run  # noqa: E402
 
-# Bank 80 is audioinstruments' own, so no SoundFont is needed; the note is
-# held, and the run ends on --idle.
-NOTE = (bytes([0xB0, 0, 80]), bytes([0xC0, 0]), bytes([0x90, 60, 127]))
+# Bank 80 is audioinstruments' own, so no SoundFont is needed; poly106 is the
+# instrument the engine contract hears too. The note is held, and the run ends
+# on --idle.
+NOTE = (bytes([0xB0, 0, engine.BANK_INSTRUMENTS]), bytes([0xC0, engine.INSTRUMENTS.index("poly106")]),
+        bytes([0x90, 60, 127]))
 
 
 class Port:
@@ -55,6 +57,7 @@ class Port:
 class Loops(unittest.TestCase):
     def play(self, awaited):
         try:
+            import audioinstruments  # noqa: F401
             module = engine.Module(run.RATE, run.CHANNELS)
         except ImportError as e:
             self.skipTest("no audio libraries: %s" % (e,))
@@ -73,16 +76,16 @@ class Loops(unittest.TestCase):
         module.close()
         played = [p.played[k][0] for p in module.parts for k in p.played]
         loudest = max(abs(int.from_bytes(data[i:i + 2], "little", signed=True)) for i in range(0, len(data), 2))
-        return total, played, loudest
+        return total, played, loudest, module.error
 
     def test_blocking_loop_plays_the_note(self):
-        total, played, loudest = self.play(False)
-        self.assertEqual((total, played), (8, [1]))
+        total, played, loudest, error = self.play(False)
+        self.assertEqual((total, played), (8, [1]), error)
         self.assertGreater(loudest, 300)
 
     def test_awaited_loop_plays_the_note(self):
-        total, played, loudest = self.play(True)
-        self.assertEqual((total, played), (8, [1]))
+        total, played, loudest, error = self.play(True)
+        self.assertEqual((total, played), (8, [1]), error)
         self.assertGreater(loudest, 300)
 
 
