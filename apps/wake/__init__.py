@@ -16,8 +16,10 @@ The model, ``hey_jarvis.json``, loads from a ``models`` folder: the SD card's
 ``/sd/models``, then ``/models`` on flash, then ``/data/models``
 (`appkit.places`). The card is mounted read-only and unmounted again at
 once: the model is read in before that. ``hey_jarvis.json`` and
-``hey_jarvis.tflite`` are downloaded from ESPHome's micro-wake-word-models; the
-links are at https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
+``hey_jarvis.tflite`` come from ESPHome's micro-wake-word-models: where none
+of those folders has them, the app fetches them once into the first that
+takes a file (``model.py``). The links are at
+https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 """
 
 import sys
@@ -26,6 +28,8 @@ import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 from appkit import places
 from touchkit import ui
+
+from . import model
 
 try:
     from . import feed
@@ -205,18 +209,35 @@ def main(scope):
         if st["ww"] is not None:
             open_mic()
 
-    def setup(t):
+    def no_model(e):
+        tell("no model", "no model: put %s in %s" % (MODEL, places.where_text(MODELS)))
+        # Again under the ring, where it wraps: a narrow status line cuts it short.
+        last.set_text("No model (%s): put %s in %s." % (e, MODEL, places.where_text(MODELS)))
+        last.remove_flag(lv.obj.FLAG.HIDDEN)
+        print("wake: model:", e)
+
+    def fetched(path, error):
+        if error is not None:
+            no_model(error)
+            return
+        print("wake: fetched the model into", path.rpartition("/")[0])
+        setup(None, fetch=False)
+
+    def setup(t, fetch=True):
         # One step per tick, so the screen draws between them.
-        t.deinit()
+        if t is not None:
+            t.deinit()
         status.set_text("loading the model")
         try:
             st["ww"] = _load_model()
         except Exception as e:
-            tell("no model", "no model: put %s in %s" % (MODEL, places.where_text(MODELS)))
-            # Again under the ring, where it wraps: a narrow status line cuts it short.
-            last.set_text("No model: put %s in %s." % (MODEL, places.where_text(MODELS)))
-            last.remove_flag(lv.obj.FLAG.HIDDEN)
+            if not fetch:
+                no_model(e)
+                return
+            # The first start: fetch it once, off the main thread.
+            tell("fetching", "fetching the model, once (%d KB)" % (model.BYTES // 1024))
             print("wake: model:", e)
+            scope.worker.submit(lambda: model.fetch(places.write_folder(MODELS)), fetched, key="wake-model")
             return
         st["chosen"] = scope.follow("audio.in", moved)
         open_mic()
