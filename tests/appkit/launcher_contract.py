@@ -288,8 +288,9 @@ def a_low_reading_with_room_to_allocate_does_not_restart():
         return
     la = _launcher()
     la.boot("clock")
-    gc.collect()
-    la.min_free = gc.mem_free() // 4
+    # A quarter of what's free, but no more than one block can hold: the
+    # check allocates it in one piece, and a small heap may be fragmented.
+    la.min_free = min(gc.mem_free() // 4, L.largest_free_block())
     la.min_block = None
     expect(la._low(la.min_free - 1) is None, "restarted with %d B there to allocate" % la.min_free)
     la.min_free = gc.mem_free() + gc.mem_alloc()  # more than the whole heap
