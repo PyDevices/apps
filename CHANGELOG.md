@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev12
+
+- `omnipython-apps` and `omnipython-apps-terminal` open Home with every installed app from any folder. Started from a folder holding a folder named `apps`, such as the parent of a checkout of this repository, they used to read that folder and open an empty Home.
+- appkit's `Launcher.scan()` raises `OSError` when neither its folder nor anything frozen in holds an app, instead of giving an empty Home.
+
 ## 0.1.4.dev11
 
 - Spotify opens on the Pyodide page as the remote, through the browser's HTTP, instead of stopping with "no sockets"; it still reads its setup files from `/data/spotify`.
