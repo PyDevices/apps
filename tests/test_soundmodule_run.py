@@ -76,7 +76,10 @@ class Loops(unittest.TestCase):
         module.close()
         played = [p.played[k][0] for p in module.parts for k in p.played]
         loudest = max(abs(int.from_bytes(data[i:i + 2], "little", signed=True)) for i in range(0, len(data), 2))
-        return total, played, loudest, module.error
+        part = module.parts[0]
+        why = "error %r; engine %s; instruments %r; channel 1 bank %r program %r, wanted %r" % (
+            module.error, engine.__file__, module.instruments, part.bank_msb, part.program, module.wanted(part))
+        return total, played, loudest, why
 
     def test_blocking_loop_plays_the_note(self):
         total, played, loudest, error = self.play(False)
