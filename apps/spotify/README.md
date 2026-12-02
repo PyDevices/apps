@@ -19,6 +19,13 @@ files in its data folder, `/data/spotify`: `sayso.local.json` and
 `tokens.json`, made once with say-so's login on a computer. The docstring in
 [`__init__.py`](__init__.py) lists everything that folder can hold.
 
+## In a browser
+
+On the Pyodide page the app is the remote, with no speaker: it reaches
+Spotify through the browser. It needs the same two files in the page's
+`/data/spotify`, and the page can't take them yet: signing in from the page
+is on [sayso's roadmap](../../lib/sayso/ROADMAP.md).
+
 ## What it shows
 
 The screen has Bluetooth Receiver's look: the cover on the left, and beside
