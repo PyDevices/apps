@@ -46,6 +46,25 @@ micropython -m soundmodule.run --pipe /tmp/sm --wav song.wav --idle 4
 The bridge stops when a file named `stop` appears in the folder, or after
 `--seconds`.
 
+## In a browser page
+
+In Pyodide or MicroPython's WebAssembly port, await `main_async` from the
+page instead of running the module. It reads every MIDI input the browser
+lists (`--port` narrows that), and the browser asks for MIDI the first
+time:
+
+```python
+from soundmodule import run
+
+await run.main_async(["--play"])
+```
+
+A page has no SoundFont unless you put one in its file system, so the
+General MIDI banks are silent there. Pick the module's own instruments with
+Bank Select MSB 80 and a Program Change, as the
+[reference](../reference/sound-module-midi.md) lists. The browser plays
+sound only after a click or key press on the page.
+
 ## Ask the module what it is
 
 Send MIDI's Identity Request (`F0 7E <id> 06 01 F7`) and the module answers
