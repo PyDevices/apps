@@ -14,7 +14,9 @@ and `default` picks the one it opens on:
 ``host``
     A synth or a sound module plugged into the board's USB host port (an
     ESP32-P4, say). Every MIDI device on the port hears it, and ones
-    plugged in later join. Needs midiports and ``usb-core``.
+    plugged in later join. Needs midiports and ``usb-core``. Never on a
+    computer: desktop MicroPython carries the USB host's module with no
+    host behind it.
 ``ble``
     The board advertises BLE-MIDI, for a computer, a phone or a tablet.
     Needs bledev and firmware with Bluetooth.
@@ -205,8 +207,11 @@ class BleLink(Link):
 
 #: The platforms that are a browser page.
 BROWSERS = ("webassembly", "emscripten")
+#: The platforms that are a computer, under CPython or desktop MicroPython. A
+#: board's MicroPython names its chip instead (esp32, rp2...).
+DESKTOPS = ("win32", "linux", "darwin")
 #: The platforms whose MIDI ports the Connections picker lists: computers and browser pages.
-CONNECTED_PLATFORMS = ("win32", "linux", "darwin") + BROWSERS
+CONNECTED_PLATFORMS = DESKTOPS + BROWSERS
 
 
 def _chosen():
@@ -274,7 +279,7 @@ class ChosenLink(Link):
 
 def choices():
     """``[(key, label), ...]``: each way out this board has. On a computer
-    its own MIDI outputs come before its USB host port and Bluetooth LE."""
+    its own MIDI outputs come before Bluetooth LE."""
     out = []
     if sys.platform in BROWSERS:
         # A page has no USB port or radio of its own: a build that carries
@@ -294,15 +299,18 @@ def choices():
         except ImportError:
             pass
     out = _connected(out)
-    try:
-        import _usbhost
+    # Desktop MicroPython carries _usbhost, but host_start() there starts
+    # nothing: a computer's MIDI goes out through its own ports.
+    if sys.platform not in DESKTOPS:
+        try:
+            import _usbhost
 
-        if hasattr(_usbhost, "host_start"):
-            from midiports import usb_host  # noqa: F401
+            if hasattr(_usbhost, "host_start"):
+                from midiports import usb_host  # noqa: F401
 
-            out.append(("host", "USB host"))
-    except ImportError:
-        pass
+                out.append(("host", "USB host"))
+        except ImportError:
+            pass
     try:
         import bledev.auto
 
@@ -336,8 +344,8 @@ def _circuitpython_usb_midi():
 def default(keys):
     """The way out to open when none was chosen, from `choices`' *keys*: the
     first. A computer opens on one of its own MIDI outputs only: with none
-    listed it opens nothing and says why (`missing`), and its USB host port
-    or Bluetooth LE is there to choose in Setup."""
+    listed it opens nothing and says why (`missing`), and Bluetooth LE, where
+    it has one, is there to choose in Setup."""
     if sys.platform in CONNECTED_PLATFORMS:
         for key in keys:
             if key == "usb" or key.startswith("out:"):
