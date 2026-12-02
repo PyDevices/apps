@@ -259,6 +259,7 @@ class PromptTest(unittest.TestCase):
             sys.modules.pop(name, None)
         self.repl = importlib.import_module("apps.repl")
         self.repl._display_keys = lambda: [self.keyboard]
+        self.as_a_page()
         self.scope = _Scope()
         self.repl.main(self.scope)
         self.scope.timers[0]()
@@ -268,6 +269,9 @@ class PromptTest(unittest.TestCase):
         self.mode.prompt.interpreter.locals = self.namespace
         self.mode.prompt._completer.namespace = self.namespace
         self.scope.ticks()
+
+    def as_a_page(self):
+        """Nothing here; `PagePromptTest` makes the prompt a page's."""
 
     def type(self, text):
         """Press the keys that type *text*: Ctrl-C for ``\\x03``, Backspace for ``\\x7f``."""
@@ -354,6 +358,32 @@ class PromptTest(unittest.TestCase):
         out = sys.stdout
         self.mode.stop()
         self.assertIs(sys.stdout, getattr(out, "_real", out))
+
+
+class PagePromptTest(PromptTest):
+    """Pyodide's page can't start a thread: what's entered runs at once on
+    the page's thread, and the prompt comes back after it."""
+
+    def as_a_page(self):
+        def no_thread(*args, **kwargs):
+            raise RuntimeError("can't start new thread")
+
+        patch = mock.patch.object(self.repl.prompt, "THREADS", False)
+        patch.start()
+        self.addCleanup(patch.stop)
+        patch = mock.patch.object(self.repl.prompt.threading, "Thread", no_thread)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_ctrl_c_stops_a_running_loop(self):
+        self.skipTest("a page's prompt runs on the page's thread: nothing can stop it")
+
+    def test_input_takes_the_next_line(self):
+        # Nothing can be typed while the page's thread waits, so input() ends.
+        self.type("name = input('who? ')\r")
+        self.settle()
+        self.assertTrue(any("EOFError" in r for r in self.screen()), self.screen())
+        self.assertEqual(self.screen()[-1], ">>>")
 
 
 if __name__ == "__main__":
