@@ -30,7 +30,9 @@ for _lib in audio_libs():
 
 from soundmodule import engine, run  # noqa: E402
 
-NOTE = (bytes([0x90, 60, 127]),)  # held: the run ends on --idle
+# Bank 80 is audioinstruments' own, so no SoundFont is needed; the note is
+# held, and the run ends on --idle.
+NOTE = (bytes([0xB0, 0, 80]), bytes([0xC0, 0]), bytes([0x90, 60, 127]))
 
 
 class Port:
@@ -75,12 +77,12 @@ class Loops(unittest.TestCase):
 
     def test_blocking_loop_plays_the_note(self):
         total, played, loudest = self.play(False)
-        self.assertEqual((total, played), (3, [1]))
+        self.assertEqual((total, played), (8, [1]))
         self.assertGreater(loudest, 300)
 
     def test_awaited_loop_plays_the_note(self):
         total, played, loudest = self.play(True)
-        self.assertEqual((total, played), (3, [1]))
+        self.assertEqual((total, played), (8, [1]))
         self.assertGreater(loudest, 300)
 
 
