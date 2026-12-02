@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4.dev10
+
+- On Windows, when Home can't start, `omnipython-apps` shows why in a message box, the error first and its traceback under it, instead of closing with nothing on screen.
+- Needs omnipython-desktop 0.8.2.dev13 or later, whose window opens on Python 3.12 (before it, Home there fell back to SDL, and without SDL2.dll didn't open) and which brings SDL2.dll on Windows.
+
 ## 0.1.4.dev9
 
 - `omnipython-apps` opens Home, or `omnipython-apps chess` one app, with no terminal window on Windows; `omnipython-apps-terminal` keeps the terminal for what the apps print.
