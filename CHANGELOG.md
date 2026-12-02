@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4.dev11
+
+- Spotify opens on the Pyodide page as the remote, through the browser's HTTP, instead of stopping with "no sockets"; it still reads its setup files from `/data/spotify`.
+- soundmodule plays from Web MIDI in a browser page (Pyodide or MicroPython's WebAssembly port), and `--play` plays through `boarddev.audio_out` on every host.
+- Bluetooth Receiver shows "TRACK 2" rather than "TRACK 2 OF 1" when the phone's track count is its queue.
+- Needs omnipython-desktop 0.8.2.dev14 or later, which says it needs Python 3.10.
+
 ## 0.1.4.dev10
 
 - On Windows, when Home can't start, `omnipython-apps` shows why in a message box, the error first and its traceback under it, instead of closing with nothing on screen.
