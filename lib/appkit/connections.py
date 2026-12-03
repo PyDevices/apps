@@ -15,8 +15,11 @@ On a board with Wi-Fi that's `wifinet`, the networks in range, joined from
 the picker. Every board also gets the sound outputs its firmware can drive:
 its own output (and its ``audio_out`` then plays wherever ``audio.out`` is
 chosen) and microphones (its ``pcm_in`` records from wherever ``audio.in``
-is chosen), the USB host port's devices, and Bluetooth speakers. What the
-firmware lacks is left out without a word. A board whose screen is drawn in
+is chosen), the USB host port's devices, Bluetooth speakers, and the
+board's own MIDI links, through midiports: the board as a USB-MIDI device to
+a computer, BLE-MIDI a computer or a phone connects to, and a MIDI socket
+where the board config has one. What the firmware lacks is left out without
+a word. A board whose screen is drawn in
 memory can be mirrored to a browser from "Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
 Rokus costs a board time on every screen, so the Cast app registers
@@ -162,6 +165,15 @@ def _bt_audio(registry):
     return True
 
 
+def _board_midi(registry):
+    from midiports import endpoints, onboard
+
+    if not onboard.links():
+        return False  # no USB device, Bluetooth LE or MIDI socket here
+    endpoints.register(registry)
+    return True
+
+
 def _ethernet(registry):
     import ethnet
 
@@ -196,6 +208,7 @@ BOARD_PROVIDERS = (
     ("usb.host", _usb_host),
     ("ethernet", _ethernet),
     ("btclassic", _bt_audio),
+    ("midiports", _board_midi),
     ("mirror", _mirror),
 )
 

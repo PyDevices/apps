@@ -73,6 +73,8 @@ elif PLANT == "never_starts_usb_host":
 
         return {} if usb.core.stats() is not None else None
     connections._usb_host_start = _never_starts
+elif PLANT == "board_without_midi":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "midiports")
 elif PLANT == "browser_gets_nothing":
     connections.WEB_PROVIDERS = ()
 elif PLANT == "browser_without_audio":
@@ -231,6 +233,26 @@ class Usb:
     host = UsbHost
 
 
+class BoardMidi:
+    """midiports.endpoints and midiports.onboard on a board: its MIDI links, registered once."""
+
+    found = ["usb-device", "ble-device"]
+    registered = []
+
+    @staticmethod
+    def links():
+        return list(BoardMidi.found)
+
+    @staticmethod
+    def register(registry=None):
+        BoardMidi.registered.append(registry)
+
+
+class BoardMidiports:
+    endpoints = BoardMidi
+    onboard = BoardMidi
+
+
 class Btclassic:
     """btclassic with its A2DP source; registering must not touch the radio."""
 
@@ -256,6 +278,9 @@ sys.modules["usb.core"] = UsbCore
 sys.modules["usb.host"] = UsbHost
 sys.modules["usb.host.endpoints"] = UsbEndpoints
 sys.modules["btclassic"] = Btclassic
+sys.modules["midiports"] = BoardMidiports
+sys.modules["midiports.endpoints"] = BoardMidi
+sys.modules["midiports.onboard"] = BoardMidi
 # An ESP32-P4, whose host port is apart from the REPL's.
 connections._board = lambda: True
 connections._machine = lambda: "ESP32P4"
@@ -266,7 +291,9 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic"], "and every sound output its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports"],
+      "and every sound output and MIDI link its firmware has: %r" % (names,))
+check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check(UsbEndpoints.registered == [reg], "the USB host port's devices are registered")
 check(UsbCore.started == [False], "and on an ESP32-P4 the port is started, at high speed: %r" % UsbCore.started)
 check(connections.usb_host() is True and UsbEndpoints.registered == [reg] and UsbCore.started == [False],
@@ -314,6 +341,8 @@ connections._machine = lambda: "ESP32P4"
 # registers none of them, and says nothing about it.
 UsbCore.host = False
 del Btclassic.AudioSource
+BoardMidi.found = []
+BoardMidi.registered[:] = []
 BoardPeripherals.FACTORY_ROLES = frozenset()
 BoardPeripherals.audio_out = ("an object, not a factory",)
 UsbEndpoints.registered[:] = []
@@ -326,6 +355,7 @@ names = connections.register(reg)
 check(names == ["wifinet"], "a board without them registers wifinet alone: %r" % (names,))
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")
+check(not BoardMidi.registered, "no MIDI link, no midiports")
 check(not heard, "and nothing is printed: %r" % heard)
 
 # A board whose screen is drawn in memory gets the browser mirror, with the
@@ -454,6 +484,7 @@ check(_Tabs.name_of is _title, "away from a browser, nothing is named")
 del sys.modules["midiports"]
 del sys.modules["midiports.endpoints"]
 del sys.modules["midiports.tabs"]
+del sys.modules["midiports.onboard"]
 if real_serial is not None:
     sys.modules["webserial"] = real_serial
 else:
