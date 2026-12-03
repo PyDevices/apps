@@ -125,6 +125,49 @@ class BrowserPorts(unittest.TestCase):
         self.assertEqual(opened, [("in", ""), ("out", "")])
 
 
+class BoardPorts(unittest.TestCase):
+    """On a board the computer plays the module over USB MIDI, and the
+    sound goes to the board's own audio_out."""
+
+    def test_a_board_opens_its_usb_midi_ports_whatever_the_name(self):
+        usb_device = types.ModuleType("midiports.usb_device")
+        usb_device.ports = lambda: ("in", "out")
+        package = types.ModuleType("midiports")
+        package.usb_device = usb_device
+        saved = {k: sys.modules.get(k) for k in ("midiports", "midiports.usb_device")}
+        sys.modules.update({"midiports": package, "midiports.usb_device": usb_device})
+        board = engine.BOARD
+        engine.BOARD = True
+        try:
+            self.assertEqual(run._open_ports(run._args([])["port"], None), ("in", "out"))
+        finally:
+            engine.BOARD = board
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+
+    def test_playing_needs_no_get_buffer(self):
+        # CircuitPython's audiocore on a board has no get_buffer.
+        saved = sys.modules.get("audiocore")
+        sys.modules["audiocore"] = types.ModuleType("audiocore")
+        try:
+            server = run._Server(None, None, None, 1, None, None, 0, out=object())
+        finally:
+            if saved is None:
+                sys.modules.pop("audiocore", None)
+            else:
+                sys.modules["audiocore"] = saved
+        self.assertFalse(hasattr(server, "get_buffer"))
+
+    def test_an_out_with_only_deinit_is_released(self):
+        # audiobusio.I2SOut, a CircuitPython board's audio_out, has no close.
+        released = []
+        out = types.SimpleNamespace(deinit=lambda: released.append(True))
+        run._stop_sound(None, out)
+        self.assertEqual(released, [True])
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--play"]:
         print(json.dumps(play(sys.argv[2] == "awaited")))

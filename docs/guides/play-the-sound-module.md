@@ -46,6 +46,39 @@ micropython -m soundmodule.run --pipe /tmp/sm --wav song.wav --idle 4
 The bridge stops when a file named `stop` appears in the folder, or after
 `--seconds`.
 
+## On a board
+
+On MicroPython or CircuitPython on a microcontroller, the board is the USB
+MIDI device: plug it into the computer, run the module on the board, and
+send to the port the board shows up as ("CircuitPython Audio", on
+CircuitPython). `--port` is ignored there, and `--play` uses the board's
+`audio_out`:
+
+```python
+from soundmodule import run
+
+run.main(["--play", "--idle", "4"])
+```
+
+A board plays General MIDI from a SoundFont in `/soundfonts`. CircuitPython
+on an ESP32-S3 needs two lines first. `boot.py` turns USB MIDI on:
+
+```python
+import usb_hid
+import usb_midi
+
+usb_hid.disable()
+usb_midi.enable()
+```
+
+and `settings.toml` gives the SoundFont code a deeper stack:
+
+```toml
+CIRCUITPY_PYSTACK_SIZE=8192
+```
+
+Reset the board after either change.
+
 ## In a browser page
 
 In Pyodide or MicroPython's WebAssembly port, await `main_async` from the
