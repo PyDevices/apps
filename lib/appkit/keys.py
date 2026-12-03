@@ -84,9 +84,13 @@ def indev():
         i = lv.indev_create()
         i.set_type(lv.INDEV_TYPE.KEYPAD)
         i.set_read_cb(_read)
-        group = _groups[-1] if _groups else lv.group_get_default()
-        if group is not None:
-            i.set_group(group)
+        home = lv.group_get_default()
+        if _groups:
+            # Made while an overlay has the keys: it goes home when they do.
+            _own.append((i, home))
+            i.set_group(_groups[-1])
+        elif home is not None:
+            i.set_group(home)
         _state["indev"] = i
     return _state["indev"]
 
