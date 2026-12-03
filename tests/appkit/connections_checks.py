@@ -91,6 +91,9 @@ elif PLANT == "page_forgets":
     connections.remember_in_page = lambda registry, storage=None: True
 elif PLANT == "data_forgets":
     connections.remember_in_data = lambda registry, path=None: True
+elif PLANT == "no_device_roles":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS
+                                        if p[0] not in ("storage", "usb.device", "btdevice"))
 elif PLANT == "net_kept":
     connections.NOT_KEPT = ()
 elif PLANT == "unnamed_tabs":
@@ -475,6 +478,62 @@ if hasattr(BoardPeripherals, "camera"):
     del BoardPeripherals.camera
 if hasattr(Rokus, "register_receivers"):
     del Rokus.register_receivers
+# A board's places under Storage, what it can be to a computer over USB, and
+# its Bluetooth keyboard, mouse and gamepad: each registers on a board that
+# has it, without touching the radio, and a firmware that can't be a USB
+# device registers nothing and says nothing.
+class UsbDeviceEndpoints:
+    registered = []
+    refuse = False
+
+    @staticmethod
+    def register(registry=None):
+        if UsbDeviceEndpoints.refuse:
+            raise OSError("this firmware can't be a USB device")
+        UsbDeviceEndpoints.registered.append(registry)
+        return ["a provider"]
+
+
+class UsbDevice:
+    endpoints = UsbDeviceEndpoints
+
+
+class _Hid:
+    KEYBOARD = MOUSE = GAMEPAD = b""
+
+
+Usb.device = UsbDevice
+sys.modules["usb.device"] = UsbDevice
+sys.modules["usb.device.endpoints"] = UsbDeviceEndpoints
+Btclassic.HIDDevice = _Hid
+from appkit import places as _places  # noqa: E402
+
+_host = _places.host
+_places.host = lambda platform=None: "board"
+del heard[:]
+del connections._done[:]
+del connections._usb[:]
+reg = endpointkit.Registry()
+names = connections.register(reg)
+for name in ("storage", "usb.device", "btdevice"):
+    check(name in names, "a board registers %s: %r" % (name, names))
+check("btnet" not in names, "Bluetooth tethering only on a Pico W: %r" % (names,))
+check("storage" in endpointkit.KINDS and [e.id for e in reg.endpoints("storage")][:1] == ["place:flash"],
+      "flash is listed under Storage")
+check(UsbDeviceEndpoints.registered == [reg], "the USB device roles are registered in the device's registry")
+check("keys.out" in endpointkit.KINDS and [e.id for e in reg.endpoints("keys.out")] == ["bt-device-keys-out:0"],
+      "the board's Bluetooth keyboard is listed")
+check(not heard, "and nothing is printed: %r" % heard)
+UsbDeviceEndpoints.refuse = True
+del connections._done[:]
+del connections._usb[:]
+names = connections.register(endpointkit.Registry())
+check("usb.device" not in names and not heard, "firmware that can't be a USB device: left out without a word")
+_places.host = _host
+del Usb.device, Btclassic.HIDDevice
+del sys.modules["usb.device"], sys.modules["usb.device.endpoints"]
+del connections._done[:]
+del connections._usb[:]
 
 # A browser page: its speakers and microphones through audiodev, Web MIDI's
 # ports through midiports, and no Wi-Fi.

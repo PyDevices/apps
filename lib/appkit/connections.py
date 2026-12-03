@@ -19,7 +19,12 @@ is chosen), the USB host port's devices, Bluetooth speakers, and the
 board's own MIDI links, through midiports: the board as a USB-MIDI device to
 a computer, BLE-MIDI a computer or a phone connects to, and a MIDI socket
 where the board config has one. What the firmware lacks is left out without
-a word. A board whose screen is drawn in
+a word. Its flash, SD card and a USB flash drive are listed under Storage
+(`appkit.storage`), what it can be to a computer over USB under "Keyboard
+to", "Network to" and the rest (``usb.device.endpoints``), its Bluetooth
+keyboard, mouse and gamepad (``btdevice``) and, on a Pico W, a paired phone's
+Bluetooth tethering (``btnet``). A phone tethered on the USB host port is a
+network like Wi-Fi. A board whose screen is drawn in
 memory can be mirrored to a browser from "Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
 Rokus costs a board time on every screen, so the Cast app registers
@@ -240,6 +245,37 @@ def _castif(registry):
     return True
 
 
+def _storage(registry):
+    from appkit import storage
+
+    return storage.register(registry) is not None
+
+
+def _usb_device(registry):
+    from usb.device import endpoints
+
+    try:
+        return bool(endpoints.register(registry))
+    except OSError:
+        return False  # firmware that can't be a USB device
+
+
+def _bt_device(registry):
+    import btdevice
+
+    btdevice.register(registry)
+    return True
+
+
+def _bt_tether(registry):
+    if sys.platform != "rp2":
+        return False  # only the Pico W's Bluetooth stack has PAN
+    import btnet
+
+    btnet.register(registry)
+    return True
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -267,6 +303,10 @@ BOARD_PROVIDERS = (
     ("mirror", _mirror),
     ("cameraif", _board_camera),
     ("castif", _castif),
+    ("storage", _storage),
+    ("usb.device", _usb_device),
+    ("btdevice", _bt_device),
+    ("btnet", _bt_tether),
 )
 
 #: A browser page's providers: the name `register` reports, and what registers it.

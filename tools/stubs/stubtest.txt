@@ -18,6 +18,7 @@ appkit.places
 appkit.userfolders
 appkit.scope
 appkit.shell
+appkit.storage
 appkit.worker
 chatclient
 chatclient.web
