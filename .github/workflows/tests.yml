@@ -47,8 +47,9 @@ env:
   AUDIOINSTRUMENTS_PANEL_REF: a32dc9891f9e2d8f12692e73fe835cdc6d54e069
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
-  # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there.
-  OMNIPYTHON_REF: aadd7ad5d081d9528f3d272a732619727a5a8440
+  # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
+  # and appdev's Touch passing every finger a board's panel reports.
+  OMNIPYTHON_REF: 20ce155864ab5d9d409fb7f6e810f3f492cec1a1
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
