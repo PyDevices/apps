@@ -193,6 +193,17 @@ def main(scope):
     def held():
         return (not pin.value()) if pin is not None else s["held"]
 
+    # A button on the screen as well, which a finger, the mouse or a knob
+    # holds: a board with a knob and no touch reaches it with a turn.
+    on_screen = [False]
+    by_pin_or_window = held
+
+    def held():
+        return on_screen[0] or by_pin_or_window()
+
+    talk, _ = ui.hold_button(scope.root, "Ring" if DOOR else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    talk.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
+
     def connect(address):
         try:
             link.connect(address)

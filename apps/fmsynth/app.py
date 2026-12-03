@@ -345,16 +345,16 @@ class App:
     # ---- closing ------------------------------------------------------------------
 
     def _two_wheels(self):
-        """On a computer, split a mouse's two wheels: the main one moves
-        between the encoders and the tilt (or thumb) wheel turns the one with
-        focus. True when that's set up."""
+        """On a computer, split a mouse's two wheels: the main one turns the
+        encoder with focus and the tilt (or thumb) wheel moves between the
+        encoders. True when that's set up."""
         if getattr(sys, "platform", "") not in ("linux", "darwin", "win32"):
             return False
         # Only the display_driver that opened this window: importing it here would open another.
         driver = sys.modules.get("display_driver")
         if driver is None or not hasattr(driver, "set_wheel_mapping"):
             return False
-        driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
+        driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
         self._wheels = driver
         return True
 

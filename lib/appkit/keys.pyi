@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Keys: one keyboard input for every keyboard, and one on-screen keyboard."""
 
-from typing import Any
+from typing import Any, Callable
 
 KEYBOARD_PCT: int
 
@@ -21,6 +21,17 @@ def release(group: Any) -> None:
     """Give the keypads and encoders up: to the overlay below, or back to their own groups."""
 def focused_group() -> Any:
     """The group keys go to now: the newest `focus`, or LVGL's default."""
+FOCUS_RING: int
+TURN_RING: int
+
+def join(obj: Any, ring: bool = True) -> Any:
+    """Put `obj`, a plain object made a control, in the focus group a knob moves through; returns `obj`."""
+def leave(obj: Any) -> None:
+    """Take `obj` out of its focus group."""
+def by_knob() -> bool:
+    """True when the input LVGL is handling now is a knob, a wheel or a keypad, not a pointer."""
+def turns(obj: Any, on_turn: Callable[[int], object], on_end: Callable[[], object] | None = None) -> Any:
+    """Let a knob press start and end turning `obj`, calling `on_turn(1)` or `on_turn(-1)` a notch."""
 def keyboard() -> Any:
     """The on-screen keyboard on `lv.layer_top()`, made hidden the first time."""
 def is_shown() -> bool: ...

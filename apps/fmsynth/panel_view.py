@@ -201,7 +201,10 @@ class Panel:
     what it reads, and ``on_volume(step)`` is called when it is turned.
     *two_wheels* is for a mouse with a second wheel that moves focus between
     the encoders (see ``display_driver.set_wheel_mapping``): the group stays
-    in edit mode, so the other wheel always turns the encoder that has focus.
+    in edit mode, so the main wheel always turns the encoder that has focus.
+    Without it, one knob or wheel does both: its press switches between
+    moving focus and turning the encoder, and the ring round the encoder
+    changes colour to say which.
     """
 
     def __init__(self, editor, screen=None, group=None, theme=None, engine_text="", engine_ok=True, channel=0,
@@ -239,6 +242,7 @@ class Panel:
         self.midi_button = None
         self._midi_lamp = None
         self._channels = None
+        self._members = {}  # a page's (or the channel pads') controls in the focus group
         self._two_wheels = two_wheels
         self._build(engine_text, engine_ok)
         if two_wheels and self.group is not None:
@@ -474,6 +478,10 @@ class Panel:
 
         self._show_title()
         self.show("bank")
+        if self.group is not None:
+            # A knob starts on the voice that's playing.
+            slot = self.editor.slot if isinstance(self.editor.slot, int) and 0 <= self.editor.slot < VOICES else 0
+            lv.group_focus_obj(self._built["pads"].pad(slot))
         self._timer = lv.timer_create(safe(self._tick), _TICK_MS, None)
 
     def _build_header(self, h, engine_text, engine_ok):
@@ -495,9 +503,9 @@ class Panel:
         right_start = x
         y = max(0, (h - cap_h - 16) // 2)
         self.fine_button = LampButton(header, x, y, button_w, cap_h, theme, legend="Fine", toggle=True,
-                                      on_press=self._on_fine)
+                                      on_press=self._on_fine, group=self.group)
         self.compare = LampButton(header, x + button_w + gap, y, button_w, cap_h, theme, legend="Compare",
-                                  on_press=self._on_compare)
+                                  on_press=self._on_compare, group=self.group)
 
         # The display, left of the buttons.
         pitch = 2 if self.scale < 0.9 else (3 if self.scale < 1.3 else 4)
@@ -549,7 +557,7 @@ class Panel:
             pad = s(6)
             self.meter = LedMeter(header, strip_x, pad, meter_w, h - 2 * pad, theme, segments=METER_SEGMENTS)
             self.midi_button = LampButton(header, strip_x + meter_w + s(8), y, midi_w, cap_h, theme, legend="MIDI",
-                                          on_press=self._on_midi_button)
+                                          on_press=self._on_midi_button, group=self.group)
             self.midi_button.set_lamp(None)
             # The cap says which channel is listened to, left of its lamp.
             text = _label(self.midi_button.cap, "", theme["button_text"], None, 0)
@@ -571,7 +579,7 @@ class Panel:
         cap_h = max(s(22), 18)
         for i, legend in enumerate(TAB_LEGENDS):
             button = LampButton(self.root, inset + i * (tab_w + gap), y, tab_w, cap_h, theme, legend=legend,
-                                on_press=lambda b, on, page=PAGES[i]: self.show(page))
+                                on_press=lambda b, on, page=PAGES[i]: self.show(page), group=self.group)
             self.tabs.append(button)
         return cap_h + 16
 
@@ -640,7 +648,7 @@ class Panel:
         button_w = w - s(8)
         cap_h = max(s(30), 22)
         return LampButton(parent, x + (w - button_w) // 2, y + (h - cap_h - 16) // 2, button_w, cap_h, self.theme,
-                          legend=legend, toggle=toggle, on_press=on_press)
+                          legend=legend, toggle=toggle, on_press=on_press, group=self.group)
 
     # ---- the pages ------------------------------------------------------------------------
 
@@ -654,7 +662,7 @@ class Panel:
         buttons_h = s(30) + 16 + s(14)
         grid_h = h - buttons_h - s(14)
         grid = PadGrid(page, inset, s(6), w, grid_h, theme, cols=4, rows=VOICES // 4, gap=s(6),
-                       on_press=self._on_pad)
+                       on_press=self._on_pad, group=self.group)
         self._built["pads"] = grid
         self._pad_lit = None
 
@@ -669,7 +677,7 @@ class Panel:
         for i, name in enumerate(names):
             x = inset + i * (button_w + gap) + (s(24) if i >= 4 else 0)
             button = LampButton(page, x, y, button_w, s(30), theme, legend=name, lamp=None,
-                                on_press=lambda b, on, fn=handlers[i]: fn())
+                                on_press=lambda b, on, fn=handlers[i]: fn(), group=self.group)
             button.set_lamp(None)
             self._built["bank_buttons"].append(button)
         self._file_index = None
@@ -746,7 +754,7 @@ class Panel:
         title.set_pos(inset, s(8))
         cols = CHANNEL_PADS // 3 if self.bluetooth is None else BLUETOOTH_COLS
         grid = PadGrid(page, inset, s(32), w, h - s(32) - s(14), self.theme, cols=cols, rows=self._pads // cols,
-                       gap=s(6), on_press=self._on_channel_pad)
+                       gap=s(6), on_press=self._on_channel_pad, group=self.group)
         self._built["channel_pads"] = grid
         return page
 
@@ -833,9 +841,11 @@ class Panel:
         """Put the channel pads where the page is."""
         if self._channels is None:
             self._channels = self._build_channels()
+            self._members["channels"] = _in_group(self._channels)
         for obj in self.pages.values():
             obj.add_flag(lv.obj.FLAG.HIDDEN)
         self._channels.remove_flag(lv.obj.FLAG.HIDDEN)
+        self._focus_only("channels")
         self._show_channel_pads()
         self._show_until = 0
         self.display.set_line(1, "MIDI CHANNEL?")
@@ -889,6 +899,7 @@ class Panel:
         if key not in self.pages:
             self.pages[key] = {"bank": self._build_bank, "algo": self._build_algo, "op": self._build_op,
                                "global": self._build_global}[key]()
+            self._members[key] = _in_group(self.pages[key])
         if self._channels is not None:
             self._channels.add_flag(lv.obj.FLAG.HIDDEN)
         for name, obj in self.pages.items():
@@ -897,9 +908,25 @@ class Panel:
             else:
                 obj.add_flag(lv.obj.FLAG.HIDDEN)
         self.page = page
+        self._focus_only(key)
         for i, tab in enumerate(self.tabs):
             tab.set_lamp(self.theme["led_on"] if PAGES[i] == page else None)
         self.sync()
+
+    def _focus_only(self, view):
+        """A knob moves through the tabs, then *view*'s controls, then the
+        header's buttons: a hidden page's controls leave the group."""
+        group = self.group
+        if group is None:
+            return
+        for name, members in self._members.items():
+            if name != view:
+                for obj in members:
+                    lv.group_remove_obj(obj)
+        header = [b.cap for b in (self.fine_button, self.compare, self.midi_button) if b is not None]
+        for obj in self._members.get(view, []) + header:
+            lv.group_remove_obj(obj)
+            group.add_obj(obj)
 
     def sync(self):
         """Repaint the open page, and the display, from the editor."""
@@ -1066,6 +1093,18 @@ class Panel:
         if self.root is not None:
             self.root.delete()
             self.root = None
+
+
+def _in_group(obj, depth=0):
+    """*obj*'s children, theirs and so on, that are in a focus group."""
+    out = []
+    for i in range(obj.get_child_count()):
+        child = obj.get_child(i)
+        if child.get_group() is not None:
+            out.append(child)
+        if depth < 6:
+            out += _in_group(child, depth + 1)
+    return out
 
 
 def build(editor, screen=None, group=None, **options):

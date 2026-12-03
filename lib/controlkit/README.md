@@ -69,14 +69,18 @@ LVGL gives a screen one pointer, so keys and pads built on it play one note
 at a time. `controlkit.multitouch.MultiTouch` follows each finger itself where
 the screen reports them all (a computer's window, a browser page, a phone),
 so a chord plays every note. Hand it to `PadGrid(touch=...)`, or `add` your
-own keys. On a board whose touch panel reports one point, the targets keep
-LVGL's one press, as before.
+own keys. A target can also follow its finger as it moves (`move=`), and
+keep it past its edge until it lifts (`lock=True`): a game's stick held
+with one thumb while the other presses buttons. On a board whose touch
+panel reports one point, the targets keep LVGL's one press, as before, and
+a knob's press on a focused target plays it too.
 
 ```python
 from controlkit.multitouch import MultiTouch
 
 touch = MultiTouch(scope.app.devices, scope.subscribe)
 touch.add(key, lambda x, y: note_on(60), lambda: note_off(60))
+touch.add(stick, stick_to, stick_centre, move=stick_to, lock=True)
 ```
 
 The ring button and the spectrum bars are for a flatter screen: one colour,
@@ -191,12 +195,17 @@ moves a playhead the way an engine would.
   makes a drag four times finer and the wheel step one at a time.
 - Click an encoder, then use the wheel or the arrow keys. Quick notches turn
   it faster. Home and End go to the ends.
-- With two wheels, one moves between the controls and the other turns the one
-  that has focus. The appkit app sets this up on a desktop: scroll to move,
-  tilt the wheel (or turn the thumb wheel) to turn. Pass `two_wheels=True` to
-  `build()` for your own two-wheel setup.
+- With two wheels, one turns the control that has focus and the other moves
+  between the controls. The appkit app sets this up on a desktop: scroll to
+  turn, tilt the wheel (or turn the thumb wheel) to move. Pass
+  `two_wheels=True` to `build()` for your own two-wheel setup.
+- With one knob, as on a board, a turn moves between the controls and a
+  press switches to turning the one that has focus; press again to move on.
+  The ring round the control is one colour while the knob moves focus and
+  another while it turns.
 - Double-click an encoder, or press Backspace, to return it to the value the
-  patch gave it. An asterisk after the patch number on the display means the
+  patch gave it. A knob's quick double press doesn't: its presses only
+  switch between moving and turning. An asterisk after the patch number on the display means the
   sound has been edited away from the patch.
 - The bank buttons A to H show another bank's pads without changing the
   sound; a pad press picks the patch.

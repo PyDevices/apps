@@ -15,11 +15,13 @@ a pad, and ``pad(index)`` is the pad's own object, to read where it is.
 
 Hand it a `MultiTouch <controlkit.multitouch.MultiTouch>` as *touch* and
 pads that play are played by every finger at once, where the screen reports
-every finger.
+every finger. Given a *group*, each pad joins it, so a knob or a keypad can
+focus a pad and press it.
 """
 
 import lvgl as lv
 
+from . import _focus
 from ._draw import box, fill, label, plain
 from ._safe import safe
 
@@ -28,7 +30,7 @@ class PadGrid:
     """A grid of *cols* x *rows* pads in *width* x *height* at (*x*, *y*) in *parent*."""
 
     def __init__(self, parent, x, y, width, height, theme, cols=8, rows=2, gap=4, on_press=None,
-                 on_down=None, on_up=None, touch=None):
+                 on_down=None, on_up=None, touch=None, group=None):
         self.theme = theme
         self.cols = cols
         self.rows = rows
@@ -64,6 +66,7 @@ class PadGrid:
                     pad.add_event_cb(safe(self._edge(index, True)), lv.EVENT.PRESSED, None)
                     pad.add_event_cb(safe(self._edge(index, False)), lv.EVENT.RELEASED, None)
                     pad.add_event_cb(safe(self._edge(index, False)), lv.EVENT.PRESS_LOST, None)
+                _focus.join(pad, group, theme)
                 self._pads.append(pad)
                 self._paint(index)
 

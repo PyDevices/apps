@@ -91,14 +91,12 @@ def main(scope):
     w = scope.worker
 
     if not conf["url"] or not conf["token"]:
-        status.set_text("Not set up")
-        msg = ui.label(root, "Put Home Assistant's address in config.json in %s:\n\n"
-                       '{"url": "http://homeassistant.local:8123"}\n\n'
-                       "and an access token in a file named token beside it. Make the token in "
-                       "Home Assistant under your profile, Security." % scope.data_dir, ui.font, ui.WHITE)  # fmt: skip
-        msg.set_width(W - 48)
-        msg.set_long_mode(lv.label.LONG_MODE.WRAP)
-        msg.align(lv.ALIGN.CENTER, 0, 0)
+        # Nothing to do here until it's set up, on a screen or with a knob:
+        # say how, with the Hide from Home button under it.
+        ui.missing(scope, "Not set up", "Put Home Assistant's address in config.json in %s:\n\n"
+                   '{"url": "http://homeassistant.local:8123"}\n\n'
+                   "and an access token in a file named token beside it. Make the token in "
+                   "Home Assistant under your profile, Security." % scope.data_dir)  # fmt: skip
         st["phase"] = "setup"
         return
 
