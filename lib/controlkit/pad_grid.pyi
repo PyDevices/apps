@@ -35,6 +35,7 @@ class PadGrid:
         on_down: Callable[[PadGrid, int], None] | None = None,
         on_up: Callable[[PadGrid, int], None] | None = None,
         touch: MultiTouch | None = None,
+        group: Any = None,
     ) -> None: ...
     def set_color(self, index: int, rgb: int | None) -> None:
         """Light pad `index` in `rgb`, or put it out with None."""

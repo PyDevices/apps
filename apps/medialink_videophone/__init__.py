@@ -26,6 +26,7 @@ What is missing is named on screen, and the rest of the call keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
+import lvgl as lv
 from appkit import connections
 from touchkit import ui
 
@@ -125,6 +126,17 @@ def main(scope):
 
         def held():
             return st["held"]
+
+    # A button on the screen as well, which a finger, the mouse or a knob
+    # holds: a board with a knob and no touch reaches it with a turn.
+    on_screen = [False]
+    by_pin_or_window = held
+
+    def held():
+        return on_screen[0] or by_pin_or_window()
+
+    talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    talk.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
 
     # Listen on PORT with sound and pictures on one link. Without a network
     # there is no call, so this one stops the app, and says why.

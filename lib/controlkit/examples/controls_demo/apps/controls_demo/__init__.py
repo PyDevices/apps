@@ -22,9 +22,9 @@ from controlkit.mock import MockAdapter
 def main(scope):
     """Run the panel as an appkit app, against ``mock.MockAdapter``.
 
-    On a desktop the mouse's two wheels split the work: the main wheel moves
-    between the controls and the tilt (or thumb) wheel turns the one that has
-    focus. The usual mapping comes back when the app closes.
+    On a desktop the mouse's two wheels split the work: the main wheel turns
+    the control that has focus and the tilt (or thumb) wheel moves between
+    the controls. The usual mapping comes back when the app closes.
     """
     import sys
 
@@ -34,8 +34,8 @@ def main(scope):
         # would open another.
         display_driver = sys.modules.get("display_driver")
         if display_driver is not None and hasattr(display_driver, "set_wheel_mapping"):
-            # Scrolling down moves to the next control; tilting right turns it up.
-            display_driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
+            # Scrolling turns the control with focus; tilting right moves to the next.
+            display_driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
             scope.on_close(
                 lambda: display_driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=False, navigate_sign=1)
             )

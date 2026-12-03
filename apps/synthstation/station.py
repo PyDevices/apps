@@ -823,7 +823,7 @@ class Station:
             # here would open another.
             driver = sys.modules.get("display_driver")
             if driver is not None and hasattr(driver, "set_wheel_mapping"):
-                driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
+                driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
                 two_wheels = True
                 self._wheels = driver
         from controlkit.multitouch import MultiTouch  # beside the panel, which draws with controlkit

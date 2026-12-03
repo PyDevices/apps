@@ -49,6 +49,16 @@ def button(
     color: Any = None,
 ) -> tuple[Any, Any]:
     """A button that calls `cb()` when tapped. Returns `(button, label)`."""
+def hold_button(
+    parent: Any,
+    text: str,
+    on_change: Callable[[bool], Any],
+    w: int | None = None,
+    h: int | None = None,
+    font: Any = None,
+    color: Any = None,
+) -> tuple[Any, Any]:
+    """A button held rather than tapped: `on_change(True)` on press, `on_change(False)` on release."""
 def box(parent: Any, x: int, y: int, w: int, h: int, color: Any = None) -> Any:
     """A plain rectangle (a card or a panel) at a fixed place."""
 def frame(parent: Any, x: int, y: int, w: int, h: int) -> Any:

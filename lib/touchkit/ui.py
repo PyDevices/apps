@@ -171,6 +171,25 @@ def button(parent, text, cb, w=None, h=None, font=None, color=None):
     return b, lbl
 
 
+def hold_button(parent, text, on_change, w=None, h=None, font=None, color=None):
+    """A button that is held, not tapped: ``on_change(True)`` when a finger,
+    the mouse or a knob presses it and ``on_change(False)`` when it lets go,
+    as a walkie-talkie's talk button. A knob reaches it as it reaches any
+    button. Returns ``(button, label)``."""
+    b, lbl = button(parent, text, lambda: None, w=w, h=h, font=font, color=color)
+
+    def edge(on):
+        def cb(_e):
+            on_change(on)
+
+        return cb
+
+    b.add_event_cb(edge(True), lv.EVENT.PRESSED, None)
+    b.add_event_cb(edge(False), lv.EVENT.RELEASED, None)
+    b.add_event_cb(edge(False), lv.EVENT.PRESS_LOST, None)
+    return b, lbl
+
+
 def box(parent, x, y, w, h, color=None):
     """A plain rectangle (a card or a panel) at a fixed place."""
     o = lv.obj(parent)
