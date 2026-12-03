@@ -280,7 +280,7 @@ class CastScreen:
 
     def _load_photos(self):
         if not getattr(self, "_card", None):  # the card's photos, read-only, while the app is open
-            self._card = places.hold_card(self.scope)
+            self._card = places.hold(self.scope)
         self.photos = [p for k, p in cam.photos(self.scope)]
         self.photo_i = 0
         self.next_photo(0)

@@ -9,9 +9,14 @@ first that has the file:
 
 | Where | Folder |
 |---|---|
+| A USB flash drive | `/usb/models` |
 | The SD card | `/sd/models` |
 | Flash | `/models` (`/flash/models` on an STM32) |
 | The data root | `/data/models` |
+
+On a computer the folder is `Documents/OmniPython/models`
+(`%USERPROFILE%\Documents\OmniPython\models` on Windows). The rest of the
+platforms are in [where files go](../../lib/appkit/README.md#where-files-go).
 
 The firmware needs the matching module too: `tflite` for the wake word, `espdl`
 (the `vision` build) for the detectors. An app that can't find its file says so
@@ -51,8 +56,8 @@ fit your use before you ship it in a product.
 
 ## Put them on the board
 
-On a computer, copy the files into a `models` folder at the top of the SD card.
-Or put them on flash with [mcuctl](https://github.com/PyDevices/mcuctl) from the
+On a computer, copy the files into a `models` folder at the top of the SD card
+or a USB flash drive. Or put them on flash with [mcuctl](https://github.com/PyDevices/mcuctl) from the
 folder you downloaded to:
 
 ```sh
@@ -60,9 +65,6 @@ mcuctl mkdir /models
 mcuctl put hey_jarvis.json /models/hey_jarvis.json
 mcuctl put hey_jarvis.tflite /models/hey_jarvis.tflite
 ```
-
-A desktop has no card or flash: its folder is `models` in the app's data root
-(`~/.local/share/appkit/models` on Linux).
 
 ## Check your copy
 

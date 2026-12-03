@@ -15,8 +15,10 @@ detector where the firmware has it, and a level gate over the room's own
 noise elsewhere. Set WAKE_WORD to a microWakeWord model's manifest and a turn
 starts only with the word, so the room's talk stays home. That needs
 firmware with tflite and audiodsp. The model is looked for in a ``models``
-folder, as the Wake app does: ``/sd/models`` on the SD card (mounted just
-while it loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
+folder, as the Wake app does, wherever `appkit.places` keeps ``models``:
+Documents/OmniPython/models on a computer; on a board ``/usb/models`` on a
+USB flash drive and ``/sd/models`` on the SD card (mounted just while it
+loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
 https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
 On a computer it uses the sound input and output chosen in the picker, and moves
@@ -54,14 +56,14 @@ LOOK_EVERY_MS = 3000  # between searches for the peer while it's gone
 
 def _wake_word(voice):
     """The wake word in front of *voice*, its model from a ``models`` folder."""
-    card = places.mount_card()
+    mounted = places.mount()
     try:
         path = places.find("models", WAKE_WORD)
         if path is None:
             raise OSError("%s is in none of %s" % (WAKE_WORD, places.where_text("models")))
         return medialink.WakeWord(path, RATE, voice=voice)
     finally:
-        places.unmount_card(card)
+        places.unmount(mounted)
 
 
 def main(scope):

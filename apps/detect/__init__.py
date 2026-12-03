@@ -16,10 +16,12 @@ in the colour of its box. On a narrow screen the list is under the picture.
 Flip, mirror, light and brightness are the Camera app's.
 
 It needs a firmware with the ``espdl`` and ``image`` modules, and the model
-file, ``yolo11n_coco.espdl``, in a ``models`` folder: ``/sd/models`` on the SD
-card (mounted while the app is open), ``/models`` on flash or
-``/data/models``, looked at in that order (`appkit.places`). It checks for
-all three, and for the camera, when it opens, and says what's missing.
+file, ``yolo11n_coco.espdl``, where `appkit.places` keeps ``models``:
+``/usb/models`` on a USB flash drive, ``/sd/models`` on the SD card (both
+mounted while the app is open), ``/models`` on flash or ``/data/models``,
+looked at in that order, or Documents/OmniPython/models on a computer. It
+checks for the model, and for the camera, when it opens, and says what's
+missing.
 Where to download the model: https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
 In a browser the page brings its own model, YOLOX-nano, and fetches it the
@@ -34,7 +36,7 @@ from appkit import places
 from touchkit import cam, ui
 
 MODEL = "yolo11n_coco.espdl"
-MODELS = "models"  # the folder name, on the card, flash and the data root
+MODELS = "models"  # the kind of file, for appkit.places
 PREVIEW = 520
 WIDE = 640  # the narrowest app area with the list beside the picture
 SCORE = 0.15  # two clear bottles in a dim room scored 0.27 and 0.18
@@ -66,7 +68,7 @@ def _rgb565(rgb):
 
 
 def _model(scope):
-    places.hold_card(scope)
+    places.hold(scope)
     return places.find(MODELS, MODEL)
 
 

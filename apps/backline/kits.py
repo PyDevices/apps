@@ -12,9 +12,9 @@
   Otherwise, installing Backline on a board with omip puts the bank in the
   app's ``soundfonts`` folder; with pip, or in a frozen firmware, Backline
   fetches it on its first start (`fetch_default`).
-  Every other ``.sf2`` in a ``soundfonts`` folder is a kit of its own:
-  ``~/soundfonts`` on a computer, or the card's, flash's or the data root's
-  on a board.
+  Every other ``.sf2`` where `appkit.places` keeps ``soundfonts`` is a kit
+  of its own: Documents/OmniPython/soundfonts on a computer, or the USB
+  drive's, the card's, flash's or the data root's on a board.
 - A drum machine from audioinstruments (`DrumMachineKit`): ``rhythm606``,
   ``rhythm78``, ``rhythm808``, ``rhythm909`` and ``electronic_drums5``.
 
@@ -58,6 +58,9 @@ FROZEN_MODULE = "backline_drums"
 #: the fetched bank there. Leaving the import of appkit to the app keeps this
 #: module, and the box, free of LVGL.
 data_folder = None
+#: `appkit.places`, which the app sets: where the other banks are. Without it
+#: a computer (the kits used alone, as the checks do) has no other banks.
+places = None
 DESKTOP = sys.implementation.name == "cpython" or sys.platform in (
     "linux", "darwin", "win32", "cygwin", "freebsd", "openbsd", "netbsd")
 
@@ -65,10 +68,6 @@ DESKTOP = sys.implementation.name == "cpython" or sys.platform in (
 def getenv(name):
     fn = getattr(os, "getenv", None)
     return fn(name) if fn is not None else None
-
-
-def home():
-    return (getenv("USERPROFILE") or getenv("HOME") or "").replace("\\", "/")
 
 
 def _here():
@@ -92,14 +91,19 @@ def _listdir(folder):
         return []
 
 
-def bank_folders():
-    """Where other SoundFonts are found: ``~/soundfonts`` on a computer, the
-    ``soundfonts`` folder on the card, flash and data root of a board."""
-    if DESKTOP:
-        return [home() + "/soundfonts"]
-    from appkit import places
+def _places():
+    if places is None and not DESKTOP:
+        from appkit import places as board_places  # every board that runs Backline has appkit
 
-    return places.folders("soundfonts")
+        return board_places
+    return places
+
+
+def bank_folders():
+    """Where other SoundFonts are found: every folder `appkit.places` keeps
+    ``soundfonts`` in; none on a computer before the app has set `places`."""
+    found = _places()
+    return found.folders("soundfonts") if found is not None else []
 
 
 def default_folders():
@@ -145,7 +149,10 @@ def frozen_bank():
 def where():
     """Where to put `DEFAULT_BANK` by hand, for a message."""
     folders = default_folders()
-    return folders[-1] if folders else "a soundfonts folder"
+    if not folders:
+        return "a soundfonts folder"
+    found = _places()
+    return found.shown(folders[-1]) if found is not None else folders[-1]
 
 
 def find_bank():
@@ -169,9 +176,7 @@ def _fetch_folder():
         if not data_folder:
             raise OSError("Backline has no data folder to fetch its bank into")
         return data_folder
-    from appkit import places
-
-    return places.write_folder("soundfonts")
+    return _places().write_folder("soundfonts")
 
 
 def _http_get(url, write):
