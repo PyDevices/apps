@@ -228,6 +228,9 @@ def _has_page_ports():
 
 HAVE_PAGE_PORTS = HAVE_KIT and (_has_page_ports() or os.getenv("MIDICONTROLLER_REQUIRE") == "1")
 NO_PAGE_PORTS = "the midiports at %s is from before a page's ports were in endpointkit" % OMNIPYTHON
+HAVE_BOARD_LINKS = HAVE_KIT and (os.path.isfile(os.path.join(_MIDIPORTS, "midiports", "onboard.py"))
+                                  or os.getenv("MIDICONTROLLER_REQUIRE") == "1")
+NO_BOARD_LINKS = "the midiports at %s is from before a board's links were in endpointkit" % OMNIPYTHON
 
 
 class _Port:
@@ -527,7 +530,7 @@ class _Link:
         self.closed = True
 
 
-@unittest.skipUnless(HAVE_KIT, NO_KIT)
+@unittest.skipUnless(HAVE_BOARD_LINKS, NO_BOARD_LINKS)
 class BoardChosenLinksTest(_Connections, unittest.TestCase):
     """On a board: its own links, as the Connections picker lists them."""
 
