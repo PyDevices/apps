@@ -23,6 +23,7 @@ pads a board with Bluetooth shows. Prints
 import sys
 
 import _headless
+import lvgl as lv
 
 save_dir = sys.argv[1]
 WIDTH, HEIGHT = 800, 480
@@ -634,6 +635,43 @@ check(app.channel == 0 and app.volume == VOLUME_STEP and app.inputs.ble is None 
       "a broken settings file gives the defaults (%r %r %r)" % (app.channel, app.volume, app.editor.slot))
 
 scope.close()
+
+# ---- two wheels on a computer: the main one moves focus, the tilt wheel turns -------------
+calls = []
+
+
+class _Wheels:
+    def set_wheel_mapping(self, **kw):
+        calls.append(kw)
+
+
+_had_driver = sys.modules.get("display_driver")
+sys.modules["display_driver"] = _Wheels()
+if lv.group_get_default() is None:
+    lv.group_create().set_default()
+scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
+app = fmsynth.main(scope)
+scope.run(10)
+group = app.panel.group
+check(calls[:1] == [dict(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)],
+      "on a computer the main wheel moves focus and the other turns (%r)" % calls)
+check(group.get_editing(), "the group starts in edit mode, so the turning wheel turns")
+group.focus_next()
+group.focus_next()
+check(group.get_editing(), "and stays in it after focus moves on")
+app.panel.show("algo")
+x, y = _headless.centre(app.panel._page_knobs["algo"][1].enc.obj)
+_headless.touch(x, y, True)
+_headless.touch(x, y, False)
+group.set_editing(False)  # as a tap on a control that doesn't edit leaves it
+lv.group_focus_obj(app.panel._page_knobs["algo"][2].enc.obj)
+check(group.get_editing(), "and goes back into it when focus lands on an encoder")
+scope.close()
+check(calls[-1]["navigate"] is False and calls[-1]["adjust_axis"] == "v", "closing puts the one wheel back (%r)" % calls)
+if _had_driver is None:
+    del sys.modules["display_driver"]
+else:
+    sys.modules["display_driver"] = _had_driver
 if failures:
     print("RESULT FAIL", len(failures))
     sys.exit(1)

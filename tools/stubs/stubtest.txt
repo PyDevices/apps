@@ -30,6 +30,7 @@ controlkit.font5x7
 controlkit.glyphs
 controlkit.lamp_button
 controlkit.meter
+controlkit.multitouch
 controlkit.mock
 controlkit.nowplaying
 controlkit.pad_grid

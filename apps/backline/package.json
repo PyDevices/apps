@@ -178,6 +178,7 @@
   "applibs": [
     "appkit",
     "chatclient",
+    "controlkit",
     "deskkit",
     "songmodel",
     "touchkit"
