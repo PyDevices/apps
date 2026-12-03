@@ -40,6 +40,7 @@ _watch = _load("watch")
 sys.path.insert(0, TESTS)
 from gamepad_fakes import FakeJoystick, FakeSdl  # noqa: E402
 LOOK_MS, Watch = _watch.LOOK_MS, _watch.Watch
+BtWatch = _watch.BtWatch
 
 
 class HatTest(unittest.TestCase):
@@ -436,6 +437,66 @@ class ScreenTest(unittest.TestCase):
                 if r.returncode == 2 and not required:
                     self.skipTest(r.stdout.strip())
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+
+class _BtState:
+    # bthid's Pad: what one chosen Bluetooth gamepad holds now.
+    def __init__(self, name="Wireless Pad"):
+        self.name = name
+        self.layout = ((1, 2, 3, 4), (0x010030, 0x010031), 1)
+        self.buttons = set()
+        self.axes = {}
+        self.hats = {}
+        self.events = 0
+
+    def press(self, *buttons, **axes):
+        self.buttons = set(buttons)
+        self.axes = {0x010030: axes.get("x", 0.0), 0x010031: axes.get("y", 0.0)}
+        self.hats = {0: axes.get("hat", -1)}
+        self.events += 1
+
+
+class _BtHid:
+    def __init__(self):
+        self.chosen = None
+
+    def pad(self, endpoint=None):
+        return self.chosen
+
+
+class BtWatchTest(unittest.TestCase):
+    def test_it_waits_until_a_pad_is_chosen(self):
+        bt = _BtHid()
+        w = BtWatch(bt)
+        self.assertFalse(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("Connections", w.waiting)
+
+    def test_the_chosen_pad_is_read(self):
+        bt = _BtHid()
+        bt.chosen = _BtState()
+        w = BtWatch(bt)
+        self.assertTrue(w.poll())
+        self.assertEqual((w.name, w.layout), ("Wireless Pad", ((1, 2, 3, 4), (0x010030, 0x010031), 1, ())))
+        self.assertFalse(w.poll(), "nothing moved")
+        bt.chosen.press(2, 4, x=-1.0, y=0.5, hat=2)
+        self.assertTrue(w.poll())
+        self.assertEqual((w.buttons, w.axes[0x010030], w.hats[0]), ({2, 4}, -1.0, 2))
+        self.assertEqual(w.pad.axes[0x010031], 63)
+
+    def test_a_pad_that_goes_is_waited_for_again(self):
+        bt = _BtHid()
+        bt.chosen = _BtState()
+        w = BtWatch(bt)
+        w.poll()
+        bt.chosen = None
+        self.assertTrue(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("went", w.status)
+        bt.chosen = _BtState("Another Pad")
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Another Pad")
 
 
 if __name__ == "__main__":
