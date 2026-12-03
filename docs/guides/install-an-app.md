@@ -104,7 +104,9 @@ Every app installs, whether or not the board can run it. One that can't says
 why when you start it, and Home can hide it. The apps take about 1.5 MB.
 What they need from the index takes up to 1.9 MB more, less whatever your
 firmware has frozen in: an `--modules all` build already has most of it. Give
-the board 4 MB free to be safe. It leaves alone any app in `/apps` that isn't
+the board 4 MB free to be safe. On a smaller drive, an app that doesn't fit is
+skipped with a message, the apps after it still install, and the last line
+lists what was left out. It leaves alone any app in `/apps` that isn't
 from this repository.
 
 Home draws its icons with `ttfio`, which is part of the firmware, not a file
