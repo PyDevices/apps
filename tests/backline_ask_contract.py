@@ -35,7 +35,7 @@ from songmodel import model  # noqa: E402
 
 PLANTS = ("no-retry", "lax", "no-fallback", "no-borrow", "copy-told", "grid-shift", "lost-plan", "quiet-failure",
           "keep-nowhere", "whole-reply", "old-song-shown", "ble-refused", "lower-style", "form-bars",
-          "no-fold", "count-ignored")
+          "no-fold", "count-ignored", "own-model-ignored", "old-fields-read")
 NEEDS_BOX = ("quiet-failure", "keep-nowhere", "old-song-shown")
 RESULTS = [0, 0]
 SKIPS = []
@@ -205,10 +205,24 @@ def once(names):
     return out
 
 
-def asker(server, **settings):
-    s = {"base_url": "http://stand-in/v1", "key_file": "", "chat_model": "song-model"}
-    s.update(settings)
-    return ask.Asker(s, KITS, starters(), server.post)
+#: The assistant server chosen for the device, as `appkit.assistants.chosen` gives it.
+STAND_IN = {"name": "Stand-in", "base_url": "http://stand-in/v1", "chat_model": "song-model"}
+
+
+def chosen(needs):
+    """`appkit.assistants.chosen` with the stand-in chosen; what was needed goes in ``ASKED_FOR``."""
+    ASKED_FOR.append(tuple(needs))
+    for n in needs:
+        if n not in STAND_IN:
+            raise ValueError("the assistant server 'Stand-in' has no %s" % n)
+    return dict(STAND_IN)
+
+
+ASKED_FOR = []
+
+
+def asker(server, model="", chooser=chosen):
+    return ask.Asker({"model": model}, KITS, starters(), server.post, chooser)
 
 
 # -- plants ----------------------------------------------------------------------------------
@@ -287,6 +301,18 @@ def plant(name):
         ask.fold = lambda spec: spec
     elif name == "ble-refused":
         ask.OTHERS = ()
+    elif name == "own-model-ignored":
+        old_client = ask.Asker._client
+
+        def own_ignored(self):
+            held, self.settings = self.settings, {"model": ""}
+            try:
+                return old_client(self)
+            finally:
+                self.settings = held
+        ask.Asker._client = own_ignored
+    elif name == "old-fields-read":
+        ask.MOVED = ()
     elif name == "whole-reply":
         old_json = chatclient.Client.chat_json
 
@@ -340,24 +366,32 @@ def check_spec():
 def check_settings(tmp):
     path = tmp + "/backline-settings.json"
     with open(path, "w") as f:
-        json.dump({"ble": "Backline", "base_url": "http://stand-in/v1", "key_file": ""}, f)
+        json.dump({"ble": "Backline", "model": "own-model"}, f)
     try:
         found = ask.load_settings(path)
     except ValueError as e:
         found = {"refused": str(e)}
     os.remove(path)
-    check("settings.json naming the box's Bluetooth name still gives the chat server",
-          found.get("base_url") == "http://stand-in/v1" and found.get("key_file") == "" and "ble" not in found,
-          repr(found))
+    check("settings.json naming the box's Bluetooth name still gives Backline's own model",
+          found.get("model") == "own-model" and "ble" not in found, repr(found))
     with open(path, "w") as f:
-        json.dump({"base_url": "http://stand-in/v1", "chat_modle": "m"}, f)
+        json.dump({"base_url": "http://old/v1", "key_file": "/old.key", "chat_model": "old-model"}, f)
+    try:
+        found = ask.load_settings(path)
+    except ValueError as e:
+        found = {"refused": str(e)}
+    os.remove(path)
+    check("a settings.json from before assistants.json still loads, and its server isn't read",
+          found == {"model": ""}, repr(found))
+    with open(path, "w") as f:
+        json.dump({"model": "m", "modle": "m"}, f)
     try:
         ask.load_settings(path)
         refused = ""
     except ValueError as e:
         refused = str(e)
     os.remove(path)
-    check("a misspelt setting is still refused, naming it", "chat_modle" in refused, repr(refused))
+    check("a misspelt setting is still refused, naming it", "modle" in refused, repr(refused))
 
 
 def check_build():
@@ -492,12 +526,32 @@ def check_asking():
         except ask.AskError as e:
             said = str(e)
         check("a server that is %s fails loudly, saying why" % what, said is not None and want in said, repr(said))
+
+    def none_chosen(needs):
+        raise ValueError("no assistant server is chosen: choose one under Assistant in Connections")
+
+    server = Server([])
     try:
-        asker(Server([]), base_url="").ask("a slow blues")
+        asker(server, chooser=none_chosen).ask("a slow blues")
         said = None
     except ask.AskError as e:
         said = str(e)
-    check("no server set up says where to set one", said is not None and "base_url" in said, repr(said))
+    check("no server chosen says where to choose one, and asks nothing",
+          said is not None and "Assistant" in said and not server.requests, repr(said))
+
+    # The chosen server's chat model, unless Backline names its own.
+    del ASKED_FOR[:]
+    server = Server([json.dumps(blues())])
+    asker(server).ask("a slow blues")
+    check("with no model of its own, Backline needs the server's and asks for it",
+          ASKED_FOR == [("chat_model",)] and server.requests[0][2]["model"] == "song-model",
+          "%r %r" % (ASKED_FOR, server.requests[0][2].get("model")))
+    del ASKED_FOR[:]
+    server = Server([json.dumps(blues())])
+    asker(server, model="own-model").ask("a slow blues")
+    check("its own model is asked for in place of the server's, which then needn't have one",
+          ASKED_FOR == [()] and server.requests[0][2]["model"] == "own-model",
+          "%r %r" % (ASKED_FOR, server.requests[0][2].get("model")))
 
 
 class FakeKit:
@@ -552,9 +606,8 @@ def check_box(tmp):
         os.remove(folder + "/" + name)
     server = Server([json.dumps(blues()), (500, "the model fell over")])
     frames = [0]
-    b = boxmod.Box(lambda: frames[0], song="rock", ask_settings={"base_url": "http://stand-in/v1", "key_file": "",
-                                                                    "chat_model": "song-model"},
-                   user_songs=folder, post=server.post)
+    b = boxmod.Box(lambda: frames[0], song="rock", ask_settings={"model": ""}, user_songs=folder, post=server.post,
+                   ask_server=chosen)
     heard = []
     b.device.event = lambda name, **data: heard.append((name, data))
     before = len(b.songs)

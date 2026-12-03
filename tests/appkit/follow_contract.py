@@ -89,11 +89,15 @@ PLANTS = (
     "mp3_deaf",  # the MP3 player ignores a new audio.out
     "midiengine_deaf",  # midiEngine ignores a new audio.out
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
+    "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
+    "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
     "cast_deaf",  # Cast ignores the chosen receiver
     "cast_finds_nothing",  # Cast leaves the Rokus unlisted on a board
     "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
+    "cast_hides_found",  # Cast keeps the receivers it finds out of castif's targets
+    "cast_ignores_streams",  # Cast ignores a chosen stream from the board
     "stompbox_deaf",  # Stompbox ignores a new audio.out
     "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
@@ -844,6 +848,123 @@ if lv is not None:
             R.select("midi.in", None)
         me_scope.close()
         R.select("audio.out", None)
+        # On a board, the board's own links chosen for midi.in (here a stand-in
+        # backend) are read beside the hub, and a new choice moves it there.
+        if PLANT == "midiengine_board_deaf":
+            midiengine.midiin.open_chosen = lambda: None
+
+        class Board:
+            platform = "esp32"
+
+        real_sys = midiengine.sys
+        midiengine.sys = Board
+        try:
+            board_scope = screen_scope("midiengine-board")
+            midiengine.main(board_scope)
+            check(midiengine.state["chosen"] is None, "midiEngine on a board reads no link before one is chosen")
+            R.select("midi.in", "fakemidi-midi-in:Pads")
+            board_port = midiengine.state["chosen"]
+            check(board_port is not None and midiengine.state["chosen_names"] == "Pads",
+                  "midiEngine on a board reads the link chosen for midi.in: %r" % (midiengine.state["chosen_names"],))
+            if "Pads" in fakemidi.ports and board_port is not None:
+                fakemidi.ports["Pads"].waiting = bytearray(b"\x90\x3e\x40")
+                got = board_port.read() if board_port.any() else None
+                check(got is not None and bytes(got) == b"\x90\x3e\x40", "a note on the chosen link reaches midiEngine: %r" % (got,))
+            R.select("midi.in", None)
+            check(midiengine.state["chosen"] is None, "and it lets go when none is chosen")
+            board_scope.close()
+
+            # The hub's USB host: on an ESP32-S3 it would take the board's one
+            # port from the computer and the REPL, so midiEngine joins a host
+            # something else runs but never starts one; on an ESP32-P4, whose
+            # host has a port of its own, it starts it.
+            class Core:
+                on = False
+                hubs = []
+
+                @staticmethod
+                def running():
+                    return Core.on
+
+                @staticmethod
+                def stats():
+                    return {}
+
+                @staticmethod
+                def stop():
+                    Core.on = False
+
+            class Hub:
+                devices = []
+
+                def any(self):
+                    return 0
+
+                def close(self):
+                    pass
+
+            class UsbHost:
+                @staticmethod
+                def all_ports():
+                    Core.on = True
+                    Core.hubs.append(Hub())
+                    return Core.hubs[-1], None
+
+            class UsbPkg:
+                core = Core
+
+            class Timer:
+                def deinit(self):
+                    pass
+
+            saved = {n: sys.modules.get(n) for n in ("usb", "usb.core", "midiports.usb_host")}
+            real_usb_host = getattr(midiports, "usb_host", None)
+            real_board, real_machine = connections._board, connections._machine
+            sys.modules["usb"], sys.modules["usb.core"], sys.modules["midiports.usb_host"] = UsbPkg, Core, UsbHost
+            midiports.usb_host = UsbHost
+            connections._board = lambda: True
+            if PLANT == "midiengine_takes_port":
+                connections.USB_HOST_APART["ESP32S3"] = False
+
+            def hub_opened(machine, running):
+                """Whether midiEngine opened the hub on *machine* with the host
+                *running* or not, and whether it then took the host as its own."""
+                Core.on, Core.hubs = running, []
+                connections._machine = lambda: machine
+                scope = screen_scope("midiengine-" + machine)
+                timers = []
+                scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback) or Timer()
+                midiengine.main(scope)
+                for tick in list(timers):
+                    if tick.__name__ == "setup":
+                        tick(Timer())
+                found = (bool(Core.hubs), midiengine.state["host"], midiengine.state.get("hostless"))
+                scope.close()
+                return found
+
+            try:
+                got = hub_opened("ESP32S3", False)
+                check(got[0] is False and Core.on is False, "on an ESP32-S3 midiEngine leaves the USB host off: %r" % (got,))
+                check(got[2] is True, "and knows its MIDI comes from Connections: %r" % (got,))
+                got = hub_opened("ESP32S3", True)
+                check(got[:2] == (True, False) and Core.on is True,
+                      "on an ESP32-S3 it joins a host something else runs, and leaves it running: %r" % (got,))
+                got = hub_opened("ESP32P4", False)
+                check(got[:2] == (True, True), "on an ESP32-P4 it starts the host, its own to stop: %r" % (got,))
+            finally:
+                connections.USB_HOST_APART.pop("ESP32S3", None)
+                connections._board, connections._machine = real_board, real_machine
+                for name, mod in saved.items():
+                    if mod is None:
+                        sys.modules.pop(name, None)
+                    else:
+                        sys.modules[name] = mod
+                if real_usb_host is None:
+                    del midiports.usb_host
+                else:
+                    midiports.usb_host = real_usb_host
+        finally:
+            midiengine.sys = real_sys
 
     # Cast: the Roku chosen for cast.target is picked, and a running cast moves to it.
     sys.modules["castif"] = Sampler
@@ -929,6 +1050,53 @@ if lv is not None:
     check(finds_rokus(), "closing Cast on a computer leaves the Rokus listed")
     for rokus in finds_rokus():
         R.unregister(rokus)
+    R.select("cast.target", None)
+
+    # With a castdisplay that lists castif's targets, Cast hands it every
+    # receiver it lists, and a chosen stream from the board is picked too.
+    class Receivers(endpointkit.Provider):
+        """castdisplay's castif targets: the board's RTSP stream, and what Cast adds."""
+
+        def __init__(self):
+            endpointkit.Provider.__init__(self, "cast.target", "castif")
+            self.added = []
+
+        def add(self, found):
+            self.added.extend(r["host"] for r in found)
+
+        def scan(self):
+            return [self.endpoint("rtsp", "RTSP from this board", caps={"host": None, "type": "rtsp"})]
+
+    class ReceiversEndpoints:
+        cached = []
+
+        @staticmethod
+        def register_receivers(registry=None, keep=None):
+            if not ReceiversEndpoints.cached:
+                ReceiversEndpoints.cached.append(R.register(Receivers()))
+            return ReceiversEndpoints.cached[0]
+
+    class Castdisplay2:
+        endpoints = ReceiversEndpoints
+
+    sys.modules["castdisplay"] = Castdisplay2
+    if PLANT == "cast_hides_found":
+        cast._targets = lambda keep: None
+        cast._find_rokus = lambda scope: None
+    elif PLANT == "cast_ignores_streams":
+        cast.STREAMS = (cast.HLS,)
+    cast_scope = screen_scope("cast")
+    cast.main(cast_scope)
+    targets = ReceiversEndpoints.register_receivers()
+    check(not finds_rokus(), "Cast starts no Roku search of its own beside castif's targets")
+    R.select("cast.target", "tv:YN1")
+    check("10.0.0.7" in targets.added, "a receiver Cast lists is listed in the picker too: %r" % (targets.added,))
+    R.select("cast.target", "castif:rtsp")
+    picked = cast_scope.store().get("host")
+    check(picked == "rtsp", "Cast picks the board's RTSP stream when it's chosen: %r" % (cast_scope.store(),))
+    cast_scope.close()
+    R.select("cast.target", None)
+    R.unregister(targets)
     if real_castdisplay is None:
         del sys.modules["castdisplay"]
     else:

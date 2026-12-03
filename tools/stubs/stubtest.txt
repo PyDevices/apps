@@ -1,6 +1,7 @@
 # Modules stubtest imports under CPython and checks. One a line.
 appkit
 appkit.assets
+appkit.assistants
 appkit.backlight
 appkit.data
 appkit.foreground
@@ -18,6 +19,7 @@ appkit.places
 appkit.userfolders
 appkit.scope
 appkit.shell
+appkit.storage
 appkit.worker
 chatclient
 chatclient.web

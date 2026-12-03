@@ -9,14 +9,13 @@ velocity, pitch bend, the mod wheel, the sustain pedal, program changes to
 pick a voice, and a 32-voice bank or a single voice as system exclusive.
 
 It listens on every MIDI channel, or on the one chosen with the header's
-MIDI button. On a board with Bluetooth the same button turns Bluetooth MIDI
-on: the board then advertises as a BLE-MIDI instrument a computer, a phone or
-a controller connects to. The first device that plays it is remembered, and
-from then on only that one may connect; BT NEW lets a different one in. The GLOBAL page's VOLUME knob sets how loud it
+MIDI button. On a board it hears the links chosen for MIDI in in Connections
+(a computer over USB, a paired device over Bluetooth, a MIDI socket), and
+moves when the choice changes. The GLOBAL page's VOLUME knob sets how loud it
 plays, with a limiter after it (see `engine`). The header also shows a light for each note that arrives, the
 level going to the audio out, what rendering costs and the underruns.
 
-The channel, Bluetooth, the volume and the bank and slot last played are
+The channel, the volume and the bank and slot last played are
 kept in the app's data folder and come back after a reboot (see `settings`).
 """
 
@@ -98,14 +97,6 @@ class App:
         self.volume = self.prefs.get("volume", VOLUME_STEP)
         if not isinstance(self.volume, int) or not 0 <= self.volume <= VOLUME_STEPS:
             self.volume = VOLUME_STEP
-        #: Whether this board can take MIDI over Bluetooth, and whether the
-        #: player has turned that on.
-        self.ble_ok = _midi.ble_available()
-        self._ble_started = False
-        #: ``(address,)`` of the device BT NEW dropped, turned away until
-        #: another is remembered, or None.
-        self._ble_turned_away = None
-        self._ble_refused = 0
         self._light = _meters.Light()
         self._bar = _meters.Bar()
         self._ignored = False
@@ -128,8 +119,6 @@ class App:
                                       volume=self.volume, volume_steps=VOLUME_STEPS,
                                       volume_default=VOLUME_STEP, volume_text=volume_text,
                                       on_volume=self.set_volume,
-                                      bluetooth=bool(self.prefs.get("ble")) if self.ble_ok else None,
-                                      on_bluetooth=self.set_ble, on_bluetooth_new=self.new_ble_device,
                                       two_wheels=self._two_wheels())
         self.parser = _midi.Parser(self)
         self._timer = scope.every(MIDI_MS, self._midi_tick)
@@ -137,6 +126,9 @@ class App:
         self._status_timer = scope.every(_meters.STATUS_MS, self._status_tick)
         self._settings_timer = scope.every(SETTINGS_MS, self._settings_tick)
         scope.after(50, self._open_midi)
+        follow = getattr(scope, "follow", None)
+        if follow is not None:
+            follow("midi.in", self._chosen_moved)
         scope.on_close(self.close)
         current = self
 
@@ -164,8 +156,7 @@ class App:
 
     def kept(self):
         """What `settings` keeps, as it is now."""
-        return {"channel": self.channel, "ble": bool(self.prefs.get("ble")), "ble_peer": self.prefs.get("ble_peer"),
-                "volume": self.volume,
+        return {"channel": self.channel, "volume": self.volume,
                 "bank": self.editor.file, "slot": self.editor.slot}
 
     def _settings_tick(self, _timer=None):
@@ -181,67 +172,14 @@ class App:
             print("fmsynth: %s" % (self.inputs.why,))
         else:
             print("fmsynth: MIDI in from", ", ".join(self.inputs.names()) or self.inputs.kind)
-        if self.ble_ok and self.prefs.get("ble") and not self._ble_started:
-            # Left on the last time the app was open.
-            self.set_ble(True)
 
-    def set_ble(self, on):
-        """Turn Bluetooth MIDI on or off, and remember it for the next time
-        the app opens. The board advertises as `midi.BLE_NAME`; what arrives
-        is played exactly as from a USB keyboard. A failure to start is
-        printed and shown on the display."""
+    def _chosen_moved(self, _endpoints):
+        """Other links were chosen for MIDI in on the board: read those instead."""
         inputs = self.inputs
-        if inputs is None or not self.ble_ok:
-            return
-        self.prefs["ble"] = bool(on)
-        self._ble_started = True
-        text = "BLUETOOTH ON" if on else "BLUETOOTH OFF"
-        try:
-            inputs.set_ble(on, self.parser, accept=self.ble_accept)
-        except Exception as e:
-            print("fmsynth: Bluetooth MIDI didn't start:", e)
-            self.prefs["ble"] = False
-            text = "NO BLUETOOTH"
-        self.panel.set_bluetooth(inputs.ble is not None, text)
-        self._status = None
-        self._status_tick()
-
-    def ble_accept(self, address):
-        """Whether the device at *address* may play over Bluetooth: the one
-        remembered, or while none is, the first that connects, which is then
-        remembered. Some controllers connect by themselves to any BLE-MIDI
-        instrument in range; this keeps them from taking the link.
-
-        A device whose address the radio didn't give (*address* None) can't be
-        remembered, so it's always turned away. The ones that connect by
-        themselves often arrive that way.
-        """
-        if address is None:
-            return False
-        peer = self.prefs.get("ble_peer")
-        if peer is not None:
-            return address == peer
-        if self._ble_turned_away is not None and address == self._ble_turned_away[0]:
-            return False
-        self.prefs["ble_peer"] = address
-        self._ble_turned_away = None
-        return True
-
-    def new_ble_device(self):
-        """Let a different controller in: forget the one remembered, drop the
-        one connected and turn it away, and remember the next that connects."""
-        inputs = self.inputs
-        if inputs is None or not self.ble_ok:
-            return
-        link = inputs.ble
-        if link is not None and link.state == "connected":
-            self._ble_turned_away = (link.peer,)
-        self.prefs["ble_peer"] = None
-        if link is not None:
-            inputs.set_ble(False, self.parser)
-        self.set_ble(True)
-        if inputs.ble is not None:
-            self.panel.flash("BT NEW DEVICE")
+        if inputs is None or inputs.kind not in ("board", "usb"):
+            return  # not open yet (it reads the choice when it opens), or a computer's own ports
+        inputs.open_chosen()
+        print("fmsynth: MIDI in from", ", ".join(inputs.names()) or inputs.why)
 
     def _midi_tick(self, _timer=None):
         if self.inputs is not None:
@@ -329,15 +267,6 @@ class App:
             return
         load, _worst, underruns = self.engine.load()
         text = _meters.status_text(load, underruns)
-        ble = self.inputs.ble_text() if self.inputs is not None else None
-        refused = self.inputs.ble_refused() if self.inputs is not None else 0
-        if refused > self._ble_refused:
-            self.panel.flash("BT REFUSED")
-        self._ble_refused = refused
-        if ble and text.startswith("LOAD "):
-            # The small print has room for a dozen letters: with Bluetooth on,
-            # its state stands where the word LOAD was.
-            text = ble + text[4:]
         if text != self._status:
             self._status = text
             self.panel.set_status(text)

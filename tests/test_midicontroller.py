@@ -228,6 +228,9 @@ def _has_page_ports():
 
 HAVE_PAGE_PORTS = HAVE_KIT and (_has_page_ports() or os.getenv("MIDICONTROLLER_REQUIRE") == "1")
 NO_PAGE_PORTS = "the midiports at %s is from before a page's ports were in endpointkit" % OMNIPYTHON
+HAVE_BOARD_LINKS = HAVE_KIT and (os.path.isfile(os.path.join(_MIDIPORTS, "midiports", "onboard.py"))
+                                  or os.getenv("MIDICONTROLLER_REQUIRE") == "1")
+NO_BOARD_LINKS = "the midiports at %s is from before a board's links were in endpointkit" % OMNIPYTHON
 
 
 class _Port:
@@ -407,10 +410,6 @@ class ComputerLinksTest(_Connections, unittest.TestCase):
         links.sys = types.SimpleNamespace(platform="esp32")
         self.assertEqual(links.default(["host", "ble"]), "host")
 
-    def test_a_board_with_nothing_offers_nothing(self):
-        links.sys = types.SimpleNamespace(platform="rp2")
-        self.assertEqual(links.choices(), [])
-        self.assertIn("midiports", links.missing())
 
 
 @unittest.skipUnless(HAVE_PAGE_PORTS, NO_PAGE_PORTS)
@@ -456,10 +455,12 @@ class BoardLinksTest(unittest.TestCase):
     """A board's own ways out: Bluetooth LE as a peripheral, USB as a device."""
 
     def setUp(self):
-        self.saved = {k: sys.modules.get(k) for k in ("machine", "_usbhost", "bledev", "midiports")}
+        self.saved = {k: sys.modules.get(k) for k in ("machine", "_usbhost", "bledev", "midiports", "endpointkit")}
         midiports = types.ModuleType("midiports")
         midiports.__path__ = []
-        sys.modules.update({"machine": None, "_usbhost": None, "bledev": None, "midiports": midiports})
+        # No endpointkit: the picker's links aren't what these tests look at.
+        sys.modules.update({"machine": None, "_usbhost": None, "bledev": None, "midiports": midiports,
+                            "endpointkit": None})
         links.sys = types.SimpleNamespace(platform="esp32")
 
     def tearDown(self):
@@ -477,47 +478,99 @@ class BoardLinksTest(unittest.TestCase):
                 mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
             self.assertEqual(links.choices(), [("host", "USB host")])
 
-    def test_ble_is_offered_only_where_the_board_can_be_a_peripheral(self):
-        for backend, offered in (("webble", False), ("bleak", False), ("mpble", True)):
+    def test_a_board_with_nothing_offers_nothing(self):
+        links.sys = types.SimpleNamespace(platform="rp2")
+        self.assertEqual(links.choices(), [])
+        self.assertIn("midiports", links.missing())
+
+    def test_a_board_offers_no_ble_of_its_own_beside_the_pickers(self):
+        # A board's Bluetooth is "Paired device over Bluetooth" in Connections.
+        bledev = types.ModuleType("bledev")
+        bledev.__path__ = []
+        bledev.auto = types.SimpleNamespace(backend_name=lambda: "mpble")
+        bledev.midi = types.ModuleType("bledev.midi")
+        with mock.patch.dict(sys.modules, {"bledev": bledev, "bledev.auto": bledev.auto, "bledev.midi": bledev.midi}):
+            self.assertNotIn("ble", [k for k, _ in links.choices()])
+
+    def test_a_computer_offers_ble_where_it_can_be_a_peripheral(self):
+        for backend, offered in (("webble", False), ("bleak", False), ("winrt", True)):
             bledev = types.ModuleType("bledev")
             bledev.__path__ = []
             bledev.auto = types.SimpleNamespace(backend_name=lambda backend=backend: backend)
             bledev.midi = types.ModuleType("bledev.midi")
+            links.sys = types.SimpleNamespace(platform="win32")
             with self.subTest(backend=backend), mock.patch.dict(
                     sys.modules, {"bledev": bledev, "bledev.auto": bledev.auto, "bledev.midi": bledev.midi}):
                 self.assertEqual(("ble", "Bluetooth LE") in links.choices(), offered)
 
-    def test_usb_device_stops_a_host_that_holds_an_s3s_one_port(self):
-        calls = []
 
-        class Core:
-            def running(self):
-                return True
+class _Link:
+    """One end of a board's two-way MIDI link: what it was sent, and what's waiting."""
 
-            def stop(self):
-                calls.append("host stopped")
+    def __init__(self):
+        self.sent = bytearray()
+        self.inbox = bytearray()
+        self.closed = False
 
-        class Dev:
-            def init(self, *args, **kw):
-                calls.append("device started")
+    def write(self, buf, nbytes=None):
+        n = len(buf) if nbytes is None else nbytes
+        self.sent += bytes(buf[:n])
+        return n
 
-        itf = types.SimpleNamespace(ports=(None, None))
-        usb = types.ModuleType("usb")
-        usb.__path__ = []
-        usb.core = Core()
-        usb.device = types.SimpleNamespace(get=lambda: Dev())
-        midiports = sys.modules["midiports"]
-        midiports.usb_device = types.SimpleNamespace(MIDIPortsInterface=lambda: itf)
-        for machine, expected in (("ESP32S3 module with ESP32S3", ["host stopped", "device started"]),
-                                  ("ESP32-P4 board with ESP32P4", ["device started"])):
-            calls.clear()
-            impl = types.SimpleNamespace(_machine=machine)
-            with self.subTest(machine=machine), mock.patch.object(links.sys, "implementation", impl, create=True), \
-                    mock.patch.dict(sys.modules, {"usb": usb, "usb.core": usb.core, "usb.device": usb.device,
-                                                  "midiports.usb_device": midiports.usb_device}):
-                links.open_link("usb")
-                self.assertEqual(calls, expected)
+    def any(self):
+        return len(self.inbox)
 
+    def readinto(self, buf, nbytes=None):
+        return _Port.readinto(self, buf, nbytes)
+
+    def take_timestamp(self):
+        return None
+
+    def close(self):
+        self.closed = True
+
+
+@unittest.skipUnless(HAVE_BOARD_LINKS, NO_BOARD_LINKS)
+class BoardChosenLinksTest(_Connections, unittest.TestCase):
+    """On a board: its own links, as the Connections picker lists them."""
+
+    platform = "esp32"
+
+    def make_backend(self):
+        from midiports import onboard
+
+        self.wire = _Link()
+        self.opened = []
+
+        def opener():
+            self.opened.append(True)
+            return self.wire, self.wire
+
+        return onboard.Link("ble-device", onboard.BLE_LABEL, opener, lambda link: link[0].close(), onboard.DEVICE)
+
+    def test_a_board_offers_its_links_from_the_picker(self):
+        self.assertEqual(links.choices(), [("out:ble-device-midi-out:0", "Paired device over Bluetooth")])
+        self.assertEqual(links.default([k for k, _ in links.choices()]), "out:ble-device-midi-out:0")
+        self.assertEqual(self.opened, [], "listing a link opens nothing")
+
+    def test_a_note_goes_out_and_comes_back_through_the_chosen_link(self):
+        link = links.open_link("out:ble-device-midi-out:0")
+        self.assertEqual(self.kit.selection("midi.out"), ["ble-device-midi-out:0"])
+        link.write(b"\x90\x3c\x64")
+        self.assertEqual(bytes(self.wire.sent), b"\x90\x3c\x64")
+        self.assertEqual(link.status(), "MIDI out: Paired device over Bluetooth")
+        self.kit.select("midi.in", "ble-device-midi-in:0")
+        self.assertEqual(len(self.opened), 1, "both ways share the one link")
+        self.wire.inbox += b"\xb0\x46\x10"
+        buf = bytearray(8)
+        self.assertEqual(link.read_into(buf), 3)
+        self.assertEqual(bytes(buf[:3]), b"\xb0\x46\x10")
+        link.close()
+        self.assertFalse(self.wire.closed, "the picker's link stays open for the next program")
+
+    def test_an_old_usb_choice_is_no_longer_a_way_out(self):
+        with self.assertRaises(ValueError):
+            links.open_link("usb")
 
 
 class BleLinkTest(unittest.TestCase):

@@ -2,10 +2,12 @@
 
 Wake word, Object detection and Camera's face and people detection run neural
 networks that the apps don't carry. You download the files once and put them in
-a `models` folder. Wake word fetches its two files itself, the first time it
-opens on a device with a network, into the first of these folders that takes a
-file. Each app looks in these places, in this order, and uses the
-first that has the file:
+a `models` folder. Wake word and Object detection fetch their files themselves,
+the first time they open on a device with a network, into the first of these
+folders that takes a file. Object detection's model is 2.8 MB, more than some
+boards have free on flash: it checks the room first, and asks for a USB drive
+or an SD card when there isn't enough. Each app looks in these places, in this
+order, and uses the first that has the file:
 
 | Where | Folder |
 |---|---|

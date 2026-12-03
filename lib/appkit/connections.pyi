@@ -12,6 +12,14 @@ BOARD_PROVIDERS: tuple[tuple[str, Callable[[Any], bool]], ...]
 HOST_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 WEB_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 USB_HOST_APART: dict[str, bool]
+BT_AUDIO: tuple[str, ...]
+
+class BoardCamera:
+    """The board's own camera under ``camera``: one endpoint, ``board-camera:csi``."""
+
+    kind: str
+    name: str
+    def scan(self) -> list[Any]: ...
 
 def name_page(name_of: Callable[[], str]) -> None:
     """In a browser, what the page's other tabs call this one."""
@@ -35,6 +43,9 @@ def bluetooth_hid(registry: Any = None) -> bool:
 
 def usb_host(registry: Any = None) -> bool:
     """Register what's plugged into the board's USB host port once; True when it's registered."""
+
+def usb_host_ours() -> bool:
+    """Whether a program may start this board's USB host port: where the host has a port of its own, or runs already."""
 
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""

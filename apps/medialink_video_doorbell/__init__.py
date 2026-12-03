@@ -70,12 +70,13 @@ def main(scope):
     status = ui.status(scope)
     status.set_text("door" if DOOR else "inside")
 
-    body = ui.label(scr, "", ui.big, ui.WHITE)
-    body.set_width(scope.size[0] - 64)
+    # Smaller text, nearer the top, on a small or round screen.
+    small = ui.compact(scope)
+    body = ui.label(scr, "", ui.font if small else ui.big, ui.WHITE)
+    body.set_width(scope.size[0] - (32 if small else 64))
     body.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-    body.align(lv.ALIGN.TOP_MID, 0, 80)
-    stats = ui.label(scr, "", ui.font, ui.MUTED)
-    stats.align(lv.ALIGN.BOTTOM_MID, 0, -16)
+    body.align(lv.ALIGN.TOP_MID, 0, 16 if small else 80)
+    stats = ui.label(scr, "", ui.small if small else ui.font, ui.MUTED)
     # Inside, the door's pictures go here.
     picture = lv.image(scr)
     picture.align(lv.ALIGN.CENTER, 0, 30)
@@ -202,7 +203,12 @@ def main(scope):
         return on_screen[0] or by_pin_or_window()
 
     talk, _ = ui.hold_button(scope.root, "Ring" if DOOR else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
-    talk.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
+    talk_top = ui.at_bottom(scope, talk)
+    # The numbers along the bottom, or above the button on a small screen.
+    if small:
+        stats.align(lv.ALIGN.BOTTOM_MID, 0, talk_top - scope.size[1] - 4)
+    else:
+        stats.align(lv.ALIGN.BOTTOM_MID, 0, -16)
 
     def connect(address):
         try:

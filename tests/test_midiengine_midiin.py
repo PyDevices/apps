@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 """midiEngine's MIDI in on a computer and in a browser page: the inputs
-chosen in Connections, or every input until some are.
+chosen in Connections, or every input until some are; on a board, the
+board's own links chosen there.
 
     python -m unittest tests.test_midiengine_midiin
 """
@@ -56,6 +57,7 @@ class BrowserTests(unittest.TestCase):
         kit.selected = lambda kind: [types.SimpleNamespace(provider=by, label=label) for label in chosen]
         endpoints = types.ModuleType("midiports.endpoints")
         endpoints.merged_in = lambda: merged
+        endpoints.register = lambda: None
         webmidi = types.ModuleType("midiports.webmidi")
 
         def page_in(name=""):
@@ -100,6 +102,45 @@ class BrowserTests(unittest.TestCase):
         (port, names), merged, pages = self._open([])
         self.assertEqual((names, pages), ("Web MIDI", [""]))
         self.assertEqual(port.read(), b"\x90\x3c\x64")
+
+
+class BoardTests(unittest.TestCase):
+    def _modules(self, chosen, register=None):
+        provider = object()
+        merged = _Port(b"\x90\x3e\x40")
+        merged.provider = provider
+        merged.providers = [provider]
+        kit = types.ModuleType("endpointkit")
+        kit.selected = lambda kind: [types.SimpleNamespace(provider=provider, label=label) for label in chosen]
+        endpoints = types.ModuleType("midiports.endpoints")
+        endpoints.merged_in = lambda: merged
+        endpoints.register = register or (lambda: None)
+        ports = types.ModuleType("midiports")
+        ports.__path__ = []
+        ports.endpoints = endpoints
+        return {"endpointkit": kit, "midiports": ports, "midiports.endpoints": endpoints}, merged
+
+    def test_a_board_reads_its_links_chosen_in_connections(self):
+        modules, merged = self._modules(["Paired device over Bluetooth"])
+        with mock.patch.dict(sys.modules, modules), \
+                mock.patch.object(midiin, "sys", types.SimpleNamespace(platform="esp32")):
+            port, names = midiin.open_chosen()
+        self.assertIs(port, merged)
+        self.assertEqual(names, "Paired device over Bluetooth")
+        self.assertEqual(port.read(), b"\x90\x3e\x40")
+
+    def test_a_board_with_no_link_reads_nothing(self):
+        def register():
+            raise OSError("no MIDI on this board")
+
+        modules, _merged = self._modules(["Paired device over Bluetooth"], register)
+        with mock.patch.dict(sys.modules, modules):
+            self.assertIsNone(midiin.open_chosen())
+
+    def test_nothing_chosen_reads_nothing(self):
+        modules, _merged = self._modules([])
+        with mock.patch.dict(sys.modules, modules):
+            self.assertIsNone(midiin.open_chosen())
 
 
 if __name__ == "__main__":

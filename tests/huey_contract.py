@@ -35,7 +35,7 @@ PLANT = os.getenv("HUEY_PLANT")
 PLANTS = (
     "deaf", "no_key", "short_wav", "forgetful", "no_act", "strict", "wrong_rate", "lost_sound",
     "odd_frames", "shut_mouth", "open_speaker", "quiet_trouble", "hot_mic", "tap_asks", "leak",
-    "no_address", "bubble_first", "late_voice", "no_rest",
+    "no_choice", "bubble_first", "late_voice", "no_rest", "own_model_ignored",
 )  # fmt: skip
 
 stagemod.CACHE_BYTES = 900 * 1024
@@ -85,8 +85,12 @@ elif PLANT == "tap_asks":
     turnmod.SHORTEST = 0.0
 elif PLANT == "leak":
     actor.Actor.close = lambda self: None
-elif PLANT == "no_address":
-    turnmod.settingsmod.DEFAULTS["base_url"] = "http://stand-in/v1"
+elif PLANT == "no_choice":
+    # with nothing chosen, quietly the first server listed
+    turnmod.assistants.chosen = lambda needs=(), registry=None, root=None: dict(huey_fakes.SERVER, base_url=ADDRESS, key_file=key_path)
+elif PLANT == "own_model_ignored":
+    _server = turnmod.settingsmod.server
+    turnmod.settingsmod.server = lambda settings, chosen: _server(dict(settings, model=""), chosen)
 elif PLANT == "bubble_first":
     huey._Show._head = lambda self: self.stage._origin()
 elif PLANT == "late_voice":
@@ -122,8 +126,9 @@ def remove(path):
 
 ADDRESS = "http://stand-in.invalid:5000/v1"
 write(key_path, huey_fakes.KEY + "\n")
-# no server named yet: the app opens all the same, and says what it needs
-write(settings_path, '{"key_file": "%s", "place": "desk", "volume": 55}' % key_path)
+write(settings_path, '{"place": "desk", "volume": 55}')
+# the server is listed but not chosen yet: the app opens all the same, and says what it needs
+huey_fakes.list_server(folder, ADDRESS, key_path)
 
 server = huey_fakes.Server()
 sound = huey_fakes.Sound()
@@ -134,8 +139,8 @@ except Exception as e:
     check(False, "the app opens with something in its way (%r)" % (e,))
 stage, show, turn = scope.huey
 worker = scope.worker
-check(show.said is not None and "base_url" in show.said and settings_path in show.said, "with no server named, the bubble says which setting and which file")
-write(settings_path, '{"base_url": "%s", "key_file": "%s", "place": "desk", "volume": 55}' % (ADDRESS, key_path))
+check(show.said is not None and "chosen" in show.said and "Assistant" in show.said, "with no server chosen, the bubble says where to choose one")
+huey_fakes.choose_server(folder, ADDRESS, key_path)
 show.say(None, False)
 show.note("Hold me to talk")
 
@@ -308,6 +313,14 @@ remove(key_path)
 hold(0.2)
 check(show.said is not None and "key" in show.said and key_path in show.said, "a missing key file is said on the screen, with its name")
 write(key_path, huey_fakes.KEY)
+# A server that lacks a model Huey needs is named, with the file to fix.
+huey_fakes.SERVER.pop("tts_model")
+huey_fakes.choose_server(folder, ADDRESS, key_path)
+hold(0.2)
+check(show.said is not None and "tts_model" in show.said and "assistants.json" in show.said, "a server with no speech model is named, with the file to fix")
+huey_fakes.SERVER["tts_model"] = "kokoro"
+huey_fakes.choose_server(folder, ADDRESS, key_path)
+write(key_path, huey_fakes.KEY)
 write(settings_path, '{"key_file": ')
 hold(0.2)
 check(show.said is not None and "settings" in show.said, "settings that aren't JSON are said on the screen")
@@ -316,8 +329,16 @@ hold(0.2)
 check(show.said is not None and "key_fill" in show.said, "a setting there isn't is named")
 check(len(server.calls) == calls and not worker.jobs, "and none of them sends anything")
 
+# Huey's own chat model is asked for in place of the server's.
+write(settings_path, '{"model": "own-model"}')
+server.replies.append('{"say": "My own words."}')
+hold(0.6)
+answer()
+asked = __import__("json").loads(server.sent("/chat/completions")[1].decode())
+check(asked["model"] == "own-model" and turn.settings["stt_model"] == "moonshine", "Huey's own model goes in place of the server's, and the rest stays the server's")
+
 # Closing lets go of the pictures, the microphone and the speaker.
-write(settings_path, '{"base_url": "%s", "key_file": "%s"}' % (ADDRESS, key_path))
+write(settings_path, "{}")
 x, y = on_huey()
 _headless.touch(x, y, True, 0)
 step(3)

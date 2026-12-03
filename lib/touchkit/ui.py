@@ -149,6 +149,61 @@ def label(parent, text="", font=None, color=None):
     return lbl
 
 
+def compact(scope):
+    """Whether *scope*'s area is small (under 480 by 320) or on a round
+    screen, where an app stacks its text in one column, in smaller fonts."""
+    w, h = scope.size
+    if w < 480 or h < 320:
+        return True
+    from appkit.shell import is_round
+
+    return is_round()
+
+
+def column(scope, y=0, h=None, scroll=False):
+    """A bare area across *scope*'s area, from *y* down *h* pixels (to the
+    bottom by default), that stacks what is put in it top to bottom.
+
+    Put text in it with `line`. It keeps a margin that suits the screen: 40
+    pixels on a large one, 8 on a small one, and on a round one enough that
+    the text stays inside the circle, centred. With *scroll*, what doesn't
+    fit can be scrolled into view.
+    """
+    w, full = scope.size
+    if h is None:
+        h = full - y
+    col = plain(lv.obj(scope.root))
+    col.set_pos(0, y)
+    col.set_size(w, h)
+    col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+    if scroll:
+        col.add_flag(lv.obj.FLAG.SCROLLABLE)
+    small_area = compact(scope)
+    side = top = 8 if small_area else 40
+    from appkit.shell import is_round
+
+    if is_round():
+        side = w // 7  # a sixth of the way in at the sides keeps lines off the rim
+        top = max(top, CAP_BOTTOM + 4 - y)
+        col.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    col.set_style_pad_left(side, 0)
+    col.set_style_pad_right(side, 0)
+    col.set_style_pad_top(max(0, top), 0)
+    col.set_style_pad_row(4 if small_area else 16, 0)
+    return col
+
+
+def line(col, text="", font=None, color=None):
+    """A label in *col* (from `column`) as wide as it, wrapping its text."""
+    lbl = label(col, text, font, color)
+    lbl.set_width(lv.pct(100))
+    from appkit.shell import is_round
+
+    if is_round():
+        lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    return lbl
+
+
 def button(parent, text, cb, w=None, h=None, font=None, color=None):
     """A button that calls ``cb()`` when tapped. Returns ``(button, label)``."""
     b = lv.button(parent)
@@ -188,6 +243,23 @@ def hold_button(parent, text, on_change, w=None, h=None, font=None, color=None):
     b.add_event_cb(edge(False), lv.EVENT.RELEASED, None)
     b.add_event_cb(edge(False), lv.EVENT.PRESS_LOST, None)
     return b, lbl
+
+
+def at_bottom(scope, obj):
+    """Put *obj*, a button, at the bottom of *scope*'s area: in the right-hand
+    corner on a large screen, in the middle on a small one, and higher up on
+    a round one so its corners stay inside the circle. Returns the y of its
+    top, where what goes above it should stop."""
+    from appkit.shell import is_round
+
+    if is_round():
+        obj.align(lv.ALIGN.BOTTOM_MID, 0, -(scope.size[0] // 8))
+    elif compact(scope):
+        obj.align(lv.ALIGN.BOTTOM_MID, 0, -8)
+    else:
+        obj.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
+    obj.update_layout()
+    return obj.get_y()
 
 
 def box(parent, x, y, w, h, color=None):

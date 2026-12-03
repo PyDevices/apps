@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 """A board's USB host as one of `midi.Inputs`' inputs: taken as it runs, so
 FM Synth opened from a launcher that started the host hears the keyboard
-already plugged in and leaves the host running when it closes.
+already plugged in and leaves the host running when it closes. On an ESP32-S2
+or S3, whose one USB port is the computer's and the REPL's, it starts no host.
 
 Run with `python -m unittest tests.test_usb_host` from the folder root.
 """
@@ -28,7 +29,7 @@ class HostTests(unittest.TestCase):
     that started it hears what's plugged in and leaves the host running when
     it closes. Only a host the app started itself is stopped."""
 
-    def _open(self, running):
+    def _open(self, running, ours=True):
         calls = []
         core = types.ModuleType("usb.core")
         core.running = lambda: running
@@ -46,7 +47,9 @@ class HostTests(unittest.TestCase):
         ports.usb_host = usb_host
         modules = {"usb": usb, "usb.core": core, "midiports": ports, "midiports.usb_host": usb_host}
         with mock.patch.dict(sys.modules, modules), \
-                mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32")):
+                mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32")), \
+                mock.patch.object(midi, "_host_ours", lambda: ours), \
+                mock.patch.object(midi, "open_chosen", lambda: None):
             inputs = Inputs().open()
             inputs.close()
         return inputs, calls
@@ -60,6 +63,13 @@ class HostTests(unittest.TestCase):
         inputs, calls = self._open(running=False)
         self.assertEqual(inputs.kind, "usb", inputs.why)
         self.assertEqual(calls, [("all_ports",), ("stop",)])
+
+    def test_a_port_the_computer_uses_is_left_alone(self):
+        # An ESP32-S3: the Shell's rule (appkit.connections.usb_host_ours) says no.
+        inputs, calls = self._open(running=False, ours=False)
+        self.assertEqual(calls, [], "no host started")
+        self.assertEqual(inputs.kind, "board")
+        self.assertEqual(inputs.why, midi.NO_LINK)
 
 
 if __name__ == "__main__":

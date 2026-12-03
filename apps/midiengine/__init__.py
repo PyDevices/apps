@@ -5,8 +5,12 @@
 pocket miniEngine. Plug a USB MIDI keyboard into the board's hub, or a
 sequencer into a desktop's MIDI ports, and every one of the 16 channels
 plays (on a desktop, the inputs chosen for ``midi.in`` in the connections
-picker when any are, and it moves to new ones as they're chosen): SoundFont instruments on 1-9 and 11-16, a drum kit on 10. Or play
-a folder of .mid files, and the keyboard on top of them.
+picker when any are, and it moves to new ones as they're chosen; on a
+board, the hub and the board's own links chosen there: a computer over
+USB, a paired device over Bluetooth, a MIDI socket): SoundFont instruments on 1-9 and 11-16, a drum kit on 10. Or play
+a folder of .mid files, and the keyboard on top of them. On an ESP32-S2 or
+S3 the hub shares the board's one USB port with the computer, so midiEngine
+hears it only while something the person chose runs the USB host.
 
 The panel is the module's face, four cards on one screen. The top one
 is what's playing: the piece's title, its composer, length and place in
@@ -19,9 +23,7 @@ channel card shows the selected channel's number, instrument and program
 channel, and a CC7 or CC10 arriving on it moves them). The master card
 has the MASTER level (the output's volume, kept as a preference), reverb
 and chorus for the whole module, and PANIC, which stops the player and
-every sound. On a board with Bluetooth LE, BT MIDI under PANIC makes the
-board a Bluetooth MIDI instrument, named midiEngine, that a controller, a
-phone or a computer connects to; it's remembered, and off until turned on.
+every sound.
 
 The Library button swaps the lower cards for the browser: the genres
 down the left, the pieces of one (or all of them) on the right, each
@@ -82,6 +84,8 @@ FILE_MIDI_EVERY = 3  # while a file plays, the port is read every third service 
 UI_MS = 40
 DECAY = 8  # a strip's meter falls this much (of 127) per UI tick: about 0.6 s from full
 SETUP_MS = 500  # how often to look for a keyboard until one is found
+#: The status line on a board whose USB port is the computer's, with no link chosen.
+NO_MIDI_HOSTLESS = "no MIDI in: choose one in Connections"
 SEP = "  \u2022  "  # between the facts of a line: a bullet, which every LVGL font has
 MIDI = "midi"  # the kind of file, for appkit.places
 
@@ -125,9 +129,9 @@ def main(scope):
     st = state = {
         "module": None, "out": None, "port": None, "host": None, "ch": 0, "level": [0] * 16,
         "seen": [0] * 16, "midi": None, "error": None, "short": None, "shown": None, "bank": None, "bank_name": "",
-        "merged": False, "midi_told": False, "ticks": 0, "ble": None, "ble_shown": None, "ble_resumed": False,
+        "merged": False, "midi_told": False, "ticks": 0, "chosen": None, "chosen_names": None,
         "since": ticks_ms(), "player": None, "player_shown": None, "browse": None, "marked": None, "widgets": {},
-        "device": None,
+        "device": None, "hostless": False,
     }
     watch = midiin.Watch()  # names the hub's MIDI devices for the status line
     prefs = scope.store()
@@ -171,7 +175,6 @@ def main(scope):
             return
         st["module"], st["out"], st["bank"] = module, out, bank
         st["bank_name"] = banks.name_of(bank)
-        resume_ble()
 
     def open_out(module):
         """The output *module* plays through, opened and playing."""
@@ -212,15 +215,6 @@ def main(scope):
 
     st["device"] = connections.device(scope.follow("audio.out", moved))
 
-    def resume_ble():
-        """Turn Bluetooth MIDI back on if it was left on, once: after the
-        sound starts, so a board short of internal RAM still plays and says
-        why Bluetooth didn't start."""
-        if ble_ok and prefs.get("ble") and not st["ble_resumed"]:
-            st["ble_resumed"] = True
-            ble_btn.add_state(lv.STATE.CHECKED)
-            set_ble(True)
-
     def stop_audio():
         out, module = st["out"], st["module"]
         st["out"] = st["module"] = None
@@ -249,9 +243,16 @@ def main(scope):
             import usb.core
             from midiports import usb_host
 
-            running = usb.core.running  # PyUSB on a desktop has no host to start
-        except (ImportError, AttributeError):
-            return open_desktop_midi()
+            running = usb.core.running
+        except (ImportError, AttributeError):  # no USB host port: the links chosen in Connections are the way in
+            return False
+        if not connections.usb_host_ours():
+            # An ESP32-S2's or S3's one USB port is the computer's and the
+            # REPL's: the hub is heard once something the person chose
+            # starts the host, and until then the links chosen in Connections.
+            st["hostless"] = True
+            return False
+        st["hostless"] = False
         # Take the host as it runs: a launcher that started it keeps its
         # speed and its devices. Only a host this app started is its own to stop.
         if st["host"] is None:
@@ -287,19 +288,38 @@ def main(scope):
             st["midi"] = None
             status.set_text("no MIDI in: plug a keyboard in")
 
+    def open_chosen():
+        """A board's own MIDI links chosen for ``midi.in`` in Connections,
+        read beside the hub; the status line names them."""
+        found = midiin.open_chosen()
+        st["chosen"], st["chosen_names"] = found if found is not None else (None, None)
+        if found is not None:
+            status.set_text("MIDI: " + st["chosen_names"])
+
+    def chosen_moved(endpoints):
+        # Other links were chosen on the board: read those instead.
+        port = st["chosen"]
+        st["chosen"] = None
+        if port is not None:
+            port.close()
+        open_chosen()
+        if st["chosen"] is None:
+            status.set_text(st["midi"] or (NO_MIDI_HOSTLESS if st["hostless"] else "no MIDI in: plug a keyboard in"))
+
     if sys.platform in DESKTOPS + midiin.BROWSERS:
         scope.follow("midi.in", midi_moved)
+    else:
+        scope.follow("midi.in", chosen_moved)
+        open_chosen()
 
     def midi(t):
-        ble = st["ble"]
-        if ble is not None:
+        chosen = st["chosen"]
+        if chosen is not None:
             try:
-                data = ble.read() if ble.any() else None
-            except Exception as e:  # the link stopped: said, and the key shows it off
-                st["ble"] = None
-                ble.close()
-                ble_btn.clear_state(lv.STATE.CHECKED)
-                status.set_text("Bluetooth MIDI stopped: %s" % (e,))
+                data = chosen.read() if chosen.any() else None
+            except Exception as e:  # the link stopped: said; choosing it again reopens it
+                st["chosen"] = None
+                status.set_text("MIDI: %s" % (e,))
                 data = None
             module = st["module"]
             if data and module is not None:
@@ -615,44 +635,9 @@ def main(scope):
             module.panic()
         st["level"] = [0] * 16
 
-    def set_ble(on):
-        """Bluetooth MIDI on or off, remembered. Off lets go of every note
-        it left sounding; a failure to start is said on the status line."""
-        prefs["ble"] = bool(on)
-        port = st["ble"]
-        if on and port is None:
-            try:
-                from midiports import ble
-
-                st["ble"] = ble.ports("midiEngine")[0]
-            except Exception as e:
-                prefs["ble"] = False
-                ble_btn.clear_state(lv.STATE.CHECKED)
-                status.set_text("Bluetooth MIDI didn't start: %s" % (e,))
-                return
-        elif not on and port is not None:
-            st["ble"] = None
-            port.close()
-            try:
-                data = port.read()  # the note-offs closing left
-            except Exception:  # the link had stopped: off either way
-                data = None
-            if data and st["module"] is not None:
-                st["module"].feed(data)
-            status.set_text(st["midi"] or "Bluetooth MIDI off")
-        st["ble_shown"] = None
-
-    ble_ok = midiin.ble_available()
     PH = LOW_H - 28 - PAD
-    if ble_ok:
-        PH = (PH - 8) // 2
     panic_btn, _ = key(mast, "PANIC", panic, PW, PH, font=ui.small, color=ui.BG)
     panic_btn.set_pos(MAST_W - PAD - PW, 28)
-    ble_btn = None
-    if ble_ok:
-        ble_btn, _ = key(mast, "BT MIDI", lambda: set_ble(ble_btn.has_state(lv.STATE.CHECKED)),
-                         PW, PH, font=ui.small, checkable=True)
-        ble_btn.set_pos(MAST_W - PAD - PW, 28 + PH + 8)
     panic_btn.set_style_border_width(2, 0)
     panic_btn.set_style_border_color(ui.BAD, 0)
     panic_btn.set_style_text_color(ui.BAD, 0)
@@ -896,10 +881,6 @@ def main(scope):
             strip[3].set_style_text_color(ui.WHITE if c == ch else ui.MUTED, 0)
 
     def tick(t):
-        ble = st["ble"]
-        if ble is not None and ble.state != st["ble_shown"]:
-            st["ble_shown"] = ble.state
-            status.set_text(midiin.ble_text(ble))
         module = st["module"]
         level, seen = st["level"], st["seen"]
         for ch, strip in enumerate(strips):
@@ -935,15 +916,15 @@ def main(scope):
             status.set_text(st["midi"])
             setup_timer.deinit()
             return
-        if not st["midi"] and not st["midi_told"] and ticks_diff(ticks_ms(), st["since"]) > 8000:
+        if not st["midi"] and st["chosen"] is None and not st["midi_told"] and ticks_diff(ticks_ms(), st["since"]) > 8000:
             st["midi_told"] = True
-            status.set_text("no MIDI in: plug a keyboard in")
+            status.set_text(NO_MIDI_HOSTLESS if st["hostless"] else "no MIDI in: plug a keyboard in")
 
     def close():
-        ble = st["ble"]
-        st["ble"] = None
-        if ble is not None:
-            ble.close()
+        chosen = st["chosen"]
+        st["chosen"] = None
+        if chosen is not None:
+            chosen.close()  # the picker's links stay open for the next program
         port = st["port"]
         st["port"] = None
         files.stop()  # its notes off reach the parts before the output goes
@@ -965,8 +946,6 @@ def main(scope):
     elif found:
         show_picker(found)
     setup_timer = scope.every(SETUP_MS, setup)
-    if not found or st["error"]:  # no sound to wait for
-        resume_ble()
     def service(t):
         """The port and the player on one timer, the port first: a key
         played never waits behind a file's backlog."""

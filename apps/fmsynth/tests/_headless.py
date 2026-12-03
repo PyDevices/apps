@@ -70,6 +70,7 @@ class Scope:
         self.now = 0
         self.timers = []
         self.closes = []
+        self.followers = []
 
     def store(self, name=None):
         """One dict per name, kept while the script runs, as appkit keeps it."""
@@ -87,6 +88,17 @@ class Scope:
 
     def on_close(self, fn):
         self.closes.append(fn)
+
+    def follow(self, kind, callback):
+        """Note *callback* for *kind*, as appkit does; `moved` calls it."""
+        self.followers.append((kind, callback))
+        return []
+
+    def moved(self, kind):
+        """What appkit does when the choice for *kind* changes."""
+        for k, callback in list(self.followers):
+            if k == kind:
+                callback([])
 
     def run(self, rounds=1):
         """Move the clock on 10 ms *rounds* times, firing what falls due."""

@@ -78,7 +78,7 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(settings.Settings(FOLDER).load()["volume"], 60)
 
     def test_save_and_load(self):
-        kept = self.values(channel=5, ble=True, volume=48, bank="fmsynth-01.syx", slot=7)
+        kept = self.values(channel=5, volume=48, bank="fmsynth-01.syx", slot=7)
         self.s.flush(kept)
         self.assertEqual(settings.Settings(FOLDER).load(), kept)
         self.assertFalse(settings.FILE + ".new" in os.listdir(FOLDER))
