@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 PyDevices
+#
+# SPDX-License-Identifier: MIT
+"""An app's package.json gives the sha256 of each file it downloads, so omip
+fetches it once.
+
+    python -m unittest tests.test_app_packages
+"""
+
+import importlib.util
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_spec = importlib.util.spec_from_file_location("app_packages", os.path.join(ROOT, "tools", "app_packages.py"))
+app_packages = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(app_packages)
+
+KIT = "https://example.com/kit.sf2"
+
+
+class DownloadHashes(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(prefix="app-packages-")
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+
+    def write_package(self, body):
+        with open(os.path.join(self.folder, "package.json"), "w", encoding="utf-8") as f:
+            json.dump(body, f)
+
+    def test_a_url_already_hashed_is_not_downloaded(self):
+        self.write_package({"urls": [["kit.sf2", KIT]], "url_hashes": [["kit.sf2", "ab" * 32]]})
+        with mock.patch.object(app_packages, "url_sha256", side_effect=AssertionError("downloaded")):
+            self.assertEqual(app_packages.download_hashes(self.folder, [("kit.sf2", KIT)]), [["kit.sf2", "ab" * 32]])
+
+    def test_a_new_or_changed_url_is_downloaded_and_hashed(self):
+        self.write_package({"urls": [["kit.sf2", KIT]], "url_hashes": [["kit.sf2", "ab" * 32]]})
+        served = mock.MagicMock()
+        served.__enter__.return_value.read.side_effect = [b"abc", b""]
+        with mock.patch.object(app_packages.urllib.request, "urlopen", return_value=served):
+            got = app_packages.download_hashes(self.folder, [("kit.sf2", "https://example.com/kit-2.sf2")])
+        self.assertEqual(got, [["kit.sf2", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]])
+
+    def test_backlines_package_gives_its_kits_sha256(self):
+        with open(os.path.join(ROOT, "apps", "backline", "package.json"), encoding="utf-8") as f:
+            body = json.load(f)
+        self.assertEqual([path for path, _ in body["url_hashes"]], ["soundfonts/backline-drums.sf2"])
