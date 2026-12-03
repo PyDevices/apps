@@ -193,4 +193,36 @@ localtime.offset_s = None
 _headless.advance(1_100)
 check(_Pin.state == 1, "no timezone yet keeps the screen on")
 
+# A board that dims: the screen comes back at the level Settings saved, not full.
+from appkit import backlight, data
+
+
+class _PWM:
+    duty = 0xFFFF
+
+    def duty_u16(self, v):
+        _PWM.duty = v
+
+
+_root = (os.getenv("TMPDIR") or "/tmp") + "/desk_contract_%d" % (os.getpid() if hasattr(os, "getpid") else 0)
+data.set_root(_root)
+_Board.backlight = _PWM()
+backlight.set_level(40)
+localtime.offset_s = 0
+localtime.is_set = lambda: True
+localtime.now = lambda: _midnight
+_headless.advance(1_100)
+check(_PWM.duty == 0, "dark at midnight on a dimming board: %r" % (_PWM.duty,))
+_headless.touch(240, 240, True, 100)
+_headless.touch(240, 240, False, 100)
+_headless.advance(1_100)
+if PLANT == "wakes_full":
+    backlight._out(1.0)
+check(_PWM.duty == int(0.4 * 0xFFFF), "a tap wakes it at the saved 40%%: %r" % (_PWM.duty,))
+try:
+    os.remove(_root + "/settings.json")
+    os.rmdir(_root)
+except OSError:
+    pass
+
 print("desk contract: ok")
