@@ -79,6 +79,19 @@ elif PLANT == "never_starts_usb_host":
     connections._usb_host_start = _never_starts
 elif PLANT == "board_without_midi":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "midiports")
+elif PLANT == "board_without_serial":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "serial")
+elif PLANT == "sink_needs_source":
+    _bt = connections._bt_audio
+
+    def _source_only(registry):
+        import btclassic
+
+        if not hasattr(btclassic, "AudioSource"):
+            return False
+        return _bt(registry)
+    connections.BOARD_PROVIDERS = tuple((n, _source_only if n == "btclassic" else add)
+                                        for n, add in connections.BOARD_PROVIDERS)
 elif PLANT == "browser_gets_nothing":
     connections.WEB_PROVIDERS = ()
 elif PLANT == "browser_without_audio":
@@ -261,13 +274,20 @@ class BoardMidiports:
 
 
 class Btclassic:
-    """btclassic with its A2DP source; registering must not touch the radio."""
+    """btclassic with its A2DP source and sink and its serial port;
+    registering must not touch the radio."""
 
     class Bluetooth:
         def __init__(self):
             raise AssertionError("registering turned the Bluetooth radio on")
 
     class AudioSource:
+        pass
+
+    class AudioSink:
+        pass
+
+    class Serial:
         pass
 
 
@@ -298,9 +318,14 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports"],
-      "and every sound output and MIDI link its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial"],
+      "and every sound output, MIDI link and serial port its firmware has: %r" % (names,))
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
+check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
+      "the board as a Bluetooth speaker is listed under audio.in: %r" % [ep.id for ep in reg.endpoints("audio.in")])
+check([ep.id for ep in reg.endpoints("serial")] == ["bt-serial:port"],
+      "its Bluetooth serial port is listed under serial, and no UART its config doesn't name: %r"
+      % [ep.id for ep in reg.endpoints("serial")])
 check(UsbEndpoints.registered == [reg], "the USB host port's devices are registered")
 check(UsbCore.started == [False], "and on an ESP32-P4 the port is started, at high speed: %r" % UsbCore.started)
 check(connections.usb_host() is True and UsbEndpoints.registered == [reg] and UsbCore.started == [False],
@@ -346,8 +371,26 @@ connections._machine = lambda: "ESP32P4"
 # A board whose firmware has a USB stack but no host port, btclassic
 # without the A2DP source, and an audio_out that isn't a factory role: it
 # registers none of them, and says nothing about it.
-UsbCore.host = False
+# A btclassic with only the sink still lists it.
 del Btclassic.AudioSource
+del Btclassic.Serial
+del connections._done[:]
+del connections._usb[:]
+_audio_endpoints._routes[:] = []
+import boardserial  # noqa: E402
+from audiodev import bt_audio  # noqa: E402
+
+bt_audio._registered[:] = []
+boardserial._providers[:] = []
+reg = endpointkit.Registry()
+names = connections.register(reg)
+check("btclassic" in names and "serial" not in names and [ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
+      "a btclassic with only the A2DP sink lists it, and no serial port: %r" % (names,))
+UsbCore.started[:] = []
+bt_audio._registered[:] = []
+
+UsbCore.host = False
+del Btclassic.AudioSink
 BoardMidi.found = []
 BoardMidi.registered[:] = []
 BoardPeripherals.FACTORY_ROLES = frozenset()

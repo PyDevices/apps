@@ -15,17 +15,21 @@ On a board with Wi-Fi that's `wifinet`, the networks in range, joined from
 the picker. Every board also gets the sound outputs its firmware can drive:
 its own output (and its ``audio_out`` then plays wherever ``audio.out`` is
 chosen) and microphones (its ``pcm_in`` records from wherever ``audio.in``
-is chosen), the USB host port's devices, Bluetooth speakers, and the
-board's own MIDI links, through midiports: the board as a USB-MIDI device to
-a computer, BLE-MIDI a computer or a phone connects to, and a MIDI socket
-where the board config has one. What the firmware lacks is left out without
-a word. Its flash, SD card and a USB flash drive are listed under Storage
-(`appkit.storage`), what it can be to a computer over USB under "Keyboard
-to", "Network to" and the rest (``usb.device.endpoints``), its Bluetooth
-keyboard, mouse and gamepad (``btdevice``) and, on a Pico W, a paired phone's
-Bluetooth tethering (``btnet``). A phone tethered on the USB host port is a
-network like Wi-Fi. A board whose screen is drawn in
-memory can be mirrored to a browser from "Cast to": it's off until chosen
+is chosen), the USB host port's devices, Bluetooth audio: speakers, the
+board as a speaker a phone plays to, a phone's calls and a headset
+(`audiodev.bt_audio`), and the board's own MIDI links, through midiports:
+the board as a USB-MIDI device to a computer, BLE-MIDI a computer or a phone
+connects to, and a MIDI socket where the board config has one. Its serial
+ports are listed under ``serial``: the UARTs its board config names, and
+Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
+the firmware lacks is left out without a word. Its flash, SD card and a USB
+flash drive are listed under Storage (`appkit.storage`), what it can be to a
+computer over USB under "Keyboard to", "Network to" and the rest
+(``usb.device.endpoints``), its Bluetooth keyboard, mouse and gamepad
+(``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
+(``btnet``). A phone tethered on the USB host port is a network like Wi-Fi.
+A board whose screen is drawn in memory can be mirrored to a browser from
+"Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
 Rokus costs a board time on every screen, so the Cast app registers
 castdisplay's Rokus itself when it opens.
@@ -165,11 +169,15 @@ def _usb_host(registry):
     return usb_host(registry)
 
 
+#: The btclassic profiles `audiodev.bt_audio` lists as audio endpoints.
+BT_AUDIO = ("AudioSource", "AudioSink", "HandsFree", "AudioGateway")
+
+
 def _bt_audio(registry):
     import btclassic
 
-    if not hasattr(btclassic, "AudioSource"):
-        return False  # btclassic without the A2DP source
+    if not any(hasattr(btclassic, name) for name in BT_AUDIO):
+        return False  # btclassic without Bluetooth audio
     from audiodev import bt_audio
 
     bt_audio.register(registry)
@@ -182,6 +190,15 @@ def _board_midi(registry):
     if not onboard.links():
         return False  # no USB device, Bluetooth LE or MIDI socket here
     endpoints.register(registry)
+    return True
+
+
+def _serial(registry):
+    import boardserial
+
+    if not boardserial.available():
+        return False  # no UART in the board config, and no Bluetooth
+    boardserial.register(registry)
     return True
 
 
@@ -300,6 +317,7 @@ BOARD_PROVIDERS = (
     ("ethernet", _ethernet),
     ("btclassic", _bt_audio),
     ("midiports", _board_midi),
+    ("serial", _serial),
     ("mirror", _mirror),
     ("cameraif", _board_camera),
     ("castif", _castif),
@@ -349,8 +367,8 @@ def register(registry=None):
     A computer's library that isn't installed is left out without a word.
     One that's installed but can't start here (no sound backend, no MIDI on
     this system) is left out with a line saying why. On a board, a
-    library the firmware has but can't use (no USB host, no A2DP source)
-    is left out without a word.
+    library the firmware has but can't use (no USB host, no Bluetooth
+    audio, no serial port) is left out without a word.
     """
     if _done:
         return _done[0]

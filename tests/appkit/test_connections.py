@@ -13,7 +13,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CHECKS = TESTS / "connections_checks.py"
-PLANTS = ("no_wifi", "board_finds_rokus", "board_skips_audio", "board_without_midi", "noisy_absence", "starts_usb_host", "never_starts_usb_host", "browser_gets_nothing", "unnamed_tabs", "browser_without_audio", "browser_without_gamepads", "browser_without_serial", "page_forgets", "no_host_camera", "board_without_camera", "board_without_cast_targets", "data_forgets", "net_kept", "no_device_roles")
+PLANTS = ("no_wifi", "board_finds_rokus", "board_skips_audio", "board_without_midi", "noisy_absence", "starts_usb_host", "never_starts_usb_host", "browser_gets_nothing", "unnamed_tabs", "browser_without_audio", "browser_without_gamepads", "browser_without_serial", "page_forgets", "no_host_camera", "board_without_camera", "board_without_cast_targets", "data_forgets", "net_kept", "no_device_roles", "board_without_serial", "sink_needs_source")
 
 
 def _run(interpreter, plant=None):
