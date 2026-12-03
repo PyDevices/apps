@@ -38,6 +38,9 @@ def register(registry: Any = None) -> list[str]:
 def usb_host(registry: Any = None) -> bool:
     """Register what's plugged into the board's USB host port once; True when it's registered."""
 
+def usb_host_ours() -> bool:
+    """Whether a program may start this board's USB host port: where the host has a port of its own, or runs already."""
+
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""
 
