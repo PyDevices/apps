@@ -573,6 +573,41 @@ finger(events.FINGERDOWN, ctl.grid.pad(12), 1)
 tab(ctl, "keys")
 check(ctl.touch.held == 0 and [e[1] & 0xF0 for e in wire()][:1] == [0x90],
       "a pad held while its view goes is let go")
+ctl.touch.close()
+
+# A board's panel that reports five fingers, each by the chip's id for it, plays the same chords.
+from appdev import Touch  # noqa: E402
+
+
+class _Panel:
+    width, height, rotation = SW, SH, 0
+
+
+def panel_at(panel, *held):
+    """One report from the panel: each (object, id) a finger is on."""
+    panel.inject_points(tuple(centre(obj) + (0, fid) for obj, fid in held))
+    panel.poll()
+
+
+check(not MultiTouch([Touch(read=lambda: (), display=_Panel())]).active,
+      "a board's panel that reports one point keeps LVGL's one press")
+panel = Touch(read=lambda: (), display=_Panel(), fingers=5)
+ctl.touch = MultiTouch([panel])
+check(ctl.touch.active, "a board's panel that reports five fingers makes the keys play together")
+tab(ctl, "pads")
+tab(ctl, "keys")
+wire()
+panel_at(panel, (ctl.keys[0], 3), (ctl.keys[4], 0), (ctl.keys[7], 1))
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x90, 64), (0x90, 67)], "three fingers on a board's panel play C major: %r" % sent)
+panel_at(panel, (ctl.keys[4], 0), (ctl.keys[7], 1))
+sent = wire()
+check([e[1:3] for e in sent] == [(0x80, 60)], "the first finger lifting lets its note go and holds the others: %r" % sent)
+panel_at(panel)
+sent = wire()
+check(sorted(e[1:3] for e in sent) == [(0x80, 64), (0x80, 67)], "lifting the rest ends the chord: %r" % sent)
+check(ctl.touch.held == 0, "nothing is held after the panel's fingers lift")
+ctl.touch.close()
 ctl.touch = MultiTouch(())
 press_label(ctl, "Oct " + lv.SYMBOL.RIGHT)  # as the keys' checks left it
 wire()

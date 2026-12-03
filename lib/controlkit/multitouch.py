@@ -5,12 +5,12 @@
 
 LVGL gives a screen one pointer, so a key that plays a note hears one finger
 at a time and a chord plays one note. Where the screen reports every finger
-(a computer's window on a touch screen, a phone, a browser page),
-`MultiTouch` follows each finger itself: it tells a target when a finger
-lands on it or slides onto it, and when that finger lifts or slides off.
-The mouse is one more finger. Where the screen reports one point (a board's
-touch panel), the targets fall back to LVGL's own press and release, and
-play one at a time as before::
+(a computer's window on a touch screen, a phone, a browser page, a board's
+panel that reports several points), `MultiTouch` follows each finger itself:
+it tells a target when a finger lands on it or slides onto it, and when that
+finger lifts or slides off. The mouse is one more finger. Where the screen
+reports one point (a board's single-touch panel), the targets fall back to
+LVGL's own press and release, and play one at a time as before::
 
     touch = MultiTouch(scope.app.devices, scope.subscribe)
     touch.add(key, lambda x, y: note_on(60), lambda: note_off(60))
@@ -54,7 +54,8 @@ class MultiTouch:
     Args:
         devices: the app's input devices (``scope.app.devices``). The ones
             that are a computer's window, a page or a phone's screen report
-            each finger.
+            each finger, and so does a board's touch panel whose ``fingers``
+            is above 1.
         subscribe: how to subscribe to a device, called as
             ``subscribe(device, callback, event_types)``. Pass an app scope's
             ``subscribe`` so the subscription ends with the app; without it,
@@ -71,7 +72,7 @@ class MultiTouch:
         kinds = (events.FINGERDOWN, events.FINGERUP, events.FINGERMOTION,
                  events.MOUSEBUTTONDOWN, events.MOUSEBUTTONUP, events.MOUSEMOTION)
         for dev in devices:
-            if getattr(dev, "type", None) != HOST:
+            if getattr(dev, "type", None) != HOST and getattr(dev, "fingers", 1) < 2:
                 continue
             self._hosts.append(dev)
             if subscribe is not None:
