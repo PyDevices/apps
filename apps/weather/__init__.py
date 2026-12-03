@@ -88,6 +88,8 @@ class _Screen:
         panel.set_style_radius(0, 0)
         panel.set_style_bg_color(lv.color_hex(background), 0)
         panel.remove_flag(lv.obj.FLAG.CLICKABLE)
+        for stop in self.stops:
+            stop.move_foreground()  # the pages stay the screen's first children
         return panel
 
     def _drop(self, attr):
@@ -280,8 +282,7 @@ class _Screen:
 
     def _held(self, _event):
         if self.pad is None:
-            # Not from inside the press: asking drops the page a knob is pressing.
-            self.scope.after(10, lambda _t=None: self.pad is None and self.ask_for_zip())
+            self.ask_for_zip()
 
     def ask_for_zip(self):
         self.notice.add_flag(lv.obj.FLAG.HIDDEN)
