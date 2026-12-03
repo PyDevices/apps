@@ -26,7 +26,6 @@ What is missing is named on screen, and the rest of the call keeps running.
 Change the settings at the top of this file and open the app again.
 """
 
-import lvgl as lv
 from appkit import connections
 from touchkit import ui
 
@@ -92,13 +91,18 @@ def main(scope):
         notes_text.append("No camera here, so pictures aren't sent.")
         print("videophone: camera:", e)
 
-    # The screen: the other side's pictures, on the left of the app's area.
+    # The screen: the other side's pictures, on the left of the app's area,
+    # or across the top of a small or round one, with the text below.
     screen = None
-    picture_w = int(rect[2] * PICTURE_SHARE)
+    small = ui.compact(scope)
+    if small:
+        picture_w, picture_h = rect[2], rect[3] * 2 // 5
+    else:
+        picture_w, picture_h = int(rect[2] * PICTURE_SHARE), rect[3]
     try:
         from board_config import display_drv
 
-        screen = medialink.Screen(display_drv, rect=(rect[0], rect[1], picture_w, rect[3]))
+        screen = medialink.Screen(display_drv, rect=(rect[0], rect[1], picture_w, picture_h))
     except Exception as e:
         notes_text.append("no display: pictures aren't shown (%s)" % (e,))
         print("videophone: screen:", e)
@@ -136,7 +140,7 @@ def main(scope):
         return on_screen[0] or by_pin_or_window()
 
     talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
-    talk.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
+    talk_top = ui.at_bottom(scope, talk)
 
     # Listen on PORT with sound and pictures on one link. Without a network
     # there is no call, so this one stops the app, and says why.
@@ -179,17 +183,23 @@ def main(scope):
         notes_text.append("no mdns, so no search: %s" % (e,))
         print("videophone: mdns:", e)
 
-    # The panel on the right: the numbers, as the console gets them.
-    left = picture_w + 16
-    info = ui.label(scr, "", ui.small, ui.WHITE)
-    info.set_pos(left, 16)
-    info.set_width(max(120, rect[2] - left - 16))
-    notes = ui.label(scr, "\n".join(notes_text), ui.tiny, ui.MUTED)
-    notes.set_pos(left, rect[3] - 80)
-    notes.set_width(max(120, rect[2] - left - 16))
+    # The panel on the right, or below on a small screen: the numbers, as
+    # the console gets them, and what's missing (the console has the why).
+    if small:
+        col = ui.column(scope, y=picture_h, h=talk_top - picture_h - 4, scroll=True)
+        info = ui.line(col, "", ui.tiny, ui.WHITE)
+        notes = ui.line(col, "\n".join(n.split(" (")[0] for n in notes_text), ui.tiny, ui.MUTED)
+    else:
+        left = picture_w + 16
+        info = ui.label(scr, "", ui.small, ui.WHITE)
+        info.set_pos(left, 16)
+        info.set_width(rect[2] - left - 16)
+        notes = ui.label(scr, "\n".join(notes_text), ui.tiny, ui.MUTED)
+        notes.set_pos(left, rect[3] - 80)
+        notes.set_width(rect[2] - left - 16)
 
-    def say(line):
-        info.set_text(line)
+    def say(line, short=None):
+        info.set_text(short if small and short else line)
         print(line)
 
     say("This is %r; looking for %r" % (NAME, PEER))
@@ -230,8 +240,10 @@ def main(scope):
         sent = video.stats["sent"]
         latency = (intercom.stats["latency_ms"] or 0) if intercom is not None else 0
         underruns = intercom.stats["underruns"] if intercom is not None else 0
+        late = video.stats["max_latency_ms"] or 0
         say("Pictures: %d sent, %d shown, %s ms late at most. Sound: %s ms late, %d underruns"
-            % (sent, total_shown, (video.stats["max_latency_ms"] or 0), latency, underruns))
+            % (sent, total_shown, late, latency, underruns),
+            "%d sent, %d shown, %s ms\nsound %s ms, %d underruns" % (sent, total_shown, late, latency, underruns))
         video.stats["max_latency_ms"] = None
 
     def close():

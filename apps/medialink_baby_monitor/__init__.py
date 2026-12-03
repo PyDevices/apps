@@ -68,7 +68,6 @@ def main(scope):
         )
         return
 
-    scr = scope.root
     status = ui.status(scope)
     status.set_text("starting")
 
@@ -77,15 +76,13 @@ def main(scope):
         role_text = "Monitor %r in the room" % NAME
     else:
         role_text = "Listening for %r" % NAME
-    role = ui.label(scr, role_text, ui.big, ui.WHITE)
-    role.set_pos(40, 40)
-    link_line = ui.label(scr, "Not connected: waiting", ui.font, ui.MUTED)
-    link_line.set_pos(40, 100)
-    sound_line = ui.label(scr, "Quiet", ui.huge, ui.ACCENT)
-    sound_line.set_pos(40, 170)
-    note = ui.label(scr, "", ui.font, ui.WARN)
-    note.set_pos(40, 300)
-    note.set_width(scope.size[0] - 80)
+    # One column of text, in smaller fonts on a small or round screen.
+    small = ui.compact(scope)
+    col = ui.column(scope)
+    role = ui.line(col, role_text, ui.font if small else ui.big, ui.WHITE)
+    link_line = ui.line(col, "Not connected: waiting", ui.small if small else ui.font, ui.MUTED)
+    sound_line = ui.line(col, "Quiet", ui.big if small else ui.huge, ui.ACCENT)
+    note = ui.line(col, "", ui.small if small else ui.font, ui.WARN)
 
     # The link and the search for the other side. Each may be missing here.
     try:
