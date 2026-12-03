@@ -39,6 +39,12 @@ def need_sockets(scope: AppScope, title: str) -> bool:
 def hide_button(scope: AppScope, reason: str, below: Any) -> Any:
     """A Hide from Home button under `below`, when there's a home screen; else None."""
 def label(parent: Any, text: str = "", font: Any = None, color: Any = None) -> Any: ...
+def compact(scope: AppScope) -> bool:
+    """Whether the app's area is small or round, where text goes in one column, in smaller fonts."""
+def column(scope: AppScope, y: int = 0, h: int | None = None, scroll: bool = False) -> Any:
+    """A bare area across the app's area that stacks what is put in it top to bottom."""
+def line(col: Any, text: str = "", font: Any = None, color: Any = None) -> Any:
+    """A label in `col` as wide as it, wrapping its text."""
 def button(
     parent: Any,
     text: str,
@@ -59,6 +65,8 @@ def hold_button(
     color: Any = None,
 ) -> tuple[Any, Any]:
     """A button held rather than tapped: `on_change(True)` on press, `on_change(False)` on release."""
+def at_bottom(scope: AppScope, obj: Any) -> int:
+    """Put a button at the bottom of the app's area, as suits the screen; the y of its top."""
 def box(parent: Any, x: int, y: int, w: int, h: int, color: Any = None) -> Any:
     """A plain rectangle (a card or a panel) at a fixed place."""
 def frame(parent: Any, x: int, y: int, w: int, h: int) -> Any:

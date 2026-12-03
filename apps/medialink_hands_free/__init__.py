@@ -69,7 +69,6 @@ def _wake_word(voice):
 def main(scope):
     if not ui.need_sockets(scope, "Hands free"):
         return
-    scr = scope.root
     status = ui.status(scope)
     status.set_text("starting")
 
@@ -97,17 +96,14 @@ def main(scope):
             link.close()
         return
 
-    heading = ui.label(scr, "Hands free", ui.big, ui.WHITE)
-    heading.set_pos(40, 40)
-    who = ui.label(scr, "", ui.font, ui.MUTED)
-    who.set_pos(40, 110)
-    turn = ui.label(scr, "Quiet", ui.huge, ui.ACCENT)
-    turn.set_pos(40, 170)
-    peer = ui.label(scr, "", ui.big, ui.WHITE)
-    peer.set_pos(40, 290)
-    note = ui.label(scr, "", ui.small, ui.MUTED)
-    note.set_pos(40, 350)
-    note.set_width(scope.size[0] - 80)
+    # One column of text, in smaller fonts on a small or round screen.
+    small = ui.compact(scope)
+    col = ui.column(scope)
+    ui.line(col, "Hands free", ui.font if small else ui.big, ui.WHITE)
+    who = ui.line(col, "", ui.small if small else ui.font, ui.MUTED)
+    turn = ui.line(col, "Quiet", ui.big if small else ui.huge, ui.ACCENT)
+    peer = ui.line(col, "", ui.font if small else ui.big, ui.WHITE)
+    note = ui.line(col, "", ui.tiny if small else ui.small, ui.MUTED)
 
     try:
         finder = medialink.MDNS()
