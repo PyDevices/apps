@@ -61,7 +61,8 @@ run.main(["--play", "--idle", "4"])
 ```
 
 A board plays General MIDI from a SoundFont in `/soundfonts`. CircuitPython
-on an ESP32-S3 needs two lines first. `boot.py` turns USB MIDI on:
+on an ESP32-S3 needs USB MIDI turned on first, in `boot.py`, and a reset
+after:
 
 ```python
 import usb_hid
@@ -71,13 +72,15 @@ usb_hid.disable()
 usb_midi.enable()
 ```
 
-and `settings.toml` gives the SoundFont code a deeper stack:
+If the notes arrive but a SoundFont part stays silent, and the run's last
+error is "pystack exhausted", the board's CircuitPython has too small a
+Python call stack for the SoundFont code: CircuitPython's own default is
+2 KB, and making a drum kit takes about 1.7 KB of it. Give it 8 KB in
+`settings.toml`, and reset the board:
 
 ```toml
 CIRCUITPY_PYSTACK_SIZE=8192
 ```
-
-Reset the board after either change.
 
 ## In a browser page
 
