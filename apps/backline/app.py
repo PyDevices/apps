@@ -16,7 +16,7 @@ except ImportError:
     from multimer import ticks_diff, ticks_ms
 
 import hmilink
-from appkit import connections
+from appkit import connections, places
 from hmilink import local, tcp
 from touchkit import ui
 
@@ -300,6 +300,8 @@ def start(scope):
     try:
         data = scope.data_dir
         kits.data_folder = data
+        kits.places = places
+        places.hold(scope)  # the drive's and the card's SoundFonts, read-only, while the app is open
         ask_settings = askmod.load_settings(data + "/settings.json")
     except (ValueError, AttributeError) as e:
         data, trouble = None, "settings: %s" % (e,)

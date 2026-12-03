@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.places mounting and unmounting the SD card, with each kind of card a
-board config hands back.
+"""appkit.places: where each kind of file lives on a board, a computer and in a
+browser, and mounting and unmounting the SD card and a USB flash drive.
 
     python -m unittest discover -s tests/appkit -p test_places.py
 
@@ -21,17 +21,29 @@ from unittest import mock
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib")
 
 
-def _places():
+def _load(name, modules):
+    spec = importlib.util.spec_from_file_location("appkit." + name, os.path.join(_LIB, "appkit", name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(sys.modules, modules):
+        spec.loader.exec_module(module)
+    return module
+
+
+def _places(data=None):
     # By its file: the appkit package brings LVGL and icons, which this needs neither of.
-    data = types.SimpleNamespace(desktop=lambda: False)
+    data = data or types.SimpleNamespace(desktop=lambda: False)
     package = types.ModuleType("appkit")
     package.__path__ = [os.path.join(_LIB, "appkit")]
     package.data = data
-    with mock.patch.dict(sys.modules, {"appkit": package, "appkit.data": data}):
-        spec = importlib.util.spec_from_file_location("appkit.places", os.path.join(_LIB, "appkit", "places.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    return module
+    userfolders = _load("userfolders", {})
+    package.userfolders = userfolders
+    return _load("places", {"appkit": package, "appkit.data": data, "appkit.userfolders": userfolders})
+
+
+def _data(desktop, root):
+    real = _load("data", {})
+    real.set_root(root)
+    return types.SimpleNamespace(desktop=lambda: desktop, root=real.root, join=real.join, makedirs=real.makedirs)
 
 
 class _SpiCard:
@@ -107,6 +119,137 @@ class CardTest(unittest.TestCase):
         self.assertIs(held, False)
         self.assertEqual(calls, [("mount", "/sd")])
         self.assertEqual(card.freed, 1)
+
+
+class WhereTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = self.tmp.name.replace("\\", "/")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _computer(self):
+        places = _places(_data(True, self.home + "/appdata"))
+        folders = {"music": self.home + "/Music", "pictures": self.home + "/Pictures",
+                   "documents": self.home + "/Documents", "videos": self.home + "/Videos"}
+        places.userfolders = types.SimpleNamespace(folder=folders.__getitem__)
+        return places
+
+    def test_a_computer_answers_the_persons_own_folders(self):
+        places = self._computer()
+        with mock.patch.object(places, "_home", lambda: self.home):
+            self.assertEqual(places.folders("music"), [self.home + "/Music"])
+            self.assertEqual(places.folders("photos"), [self.home + "/Pictures/OmniPython"])
+            self.assertEqual(places.folders("guitar-clips"), [self.home + "/Music/guitar-clips"])
+            self.assertEqual(places.folders("soundfonts"), [self.home + "/Documents/OmniPython/soundfonts"])
+            self.assertNotIn("/sd", places.where_text("music"))
+
+    def test_a_computer_still_reads_the_old_folders_and_never_writes_them(self):
+        places = self._computer()
+        os.makedirs(self.home + "/soundfonts")
+        os.makedirs(self.home + "/appdata/soundfonts")
+        with mock.patch.object(places, "_home", lambda: self.home):
+            self.assertEqual(places.labelled("soundfonts"), [
+                ("folder", self.home + "/Documents/OmniPython/soundfonts"),
+                ("old", self.home + "/soundfonts"),
+                ("old", self.home + "/appdata/soundfonts")])
+            self.assertEqual(places.write_folder("soundfonts"), self.home + "/Documents/OmniPython/soundfonts")
+            self.assertEqual(places.where_text("soundfonts"), places.shown(self.home + "/Documents/OmniPython/soundfonts"))
+
+    def test_windows_messages_use_backslashes(self):
+        places = self._computer()
+        with mock.patch.object(places.sys, "platform", "win32"):
+            self.assertEqual(places.shown("C:/Users/ana/Music"), "C:\\Users\\ana\\Music")
+
+    def test_a_board_looks_at_the_drive_only_while_one_is_mounted(self):
+        places = _places(_data(False, "/data"))
+        mounted = {"/usb"}
+        with mock.patch.object(places, "_exists", lambda p: p in mounted):
+            self.assertEqual(places.folders("music"), ["/usb/music", "/sd/music", "/music", "/data/music"])
+            mounted.clear()
+            self.assertEqual(places.folders("music"), ["/sd/music", "/music", "/data/music"])
+            self.assertEqual(places.where_text("music"), "/sd/music, /music or /data/music")
+
+    def test_a_browser_page_uses_its_own_filesystem(self):
+        places = _places(_data(False, "/data"))
+        with mock.patch.object(places.sys, "platform", "webassembly"):
+            self.assertEqual(places.folders("models"), ["/models", "/data/models"])
+            self.assertIs(places.mount_card(), False)
+
+
+class DriveTest(unittest.TestCase):
+    def _mount(self, running=True, found=True, card=None):
+        places = _places()
+        drive_dev = object()
+        core = types.SimpleNamespace(running=lambda: running,
+                                     find=lambda custom_match=None: drive_dev if found else None)
+        class Drive(tuple):
+            match = None
+
+            def __new__(cls, dev):
+                return tuple.__new__(cls, ("drive", dev))
+
+        msc = types.SimpleNamespace(Drive=Drive)
+        usb = types.ModuleType("usb")
+        host = types.ModuleType("usb.host")
+        usb.core, usb.host, host.msc = core, host, msc
+        board = types.SimpleNamespace(sdcard=lambda: card or _SpiCard())
+        calls = []
+        os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)),
+                                    mount=lambda dev, path, readonly=True: calls.append(("mount", path)),
+                                    umount=lambda path: calls.append(("umount", path)))
+        modules = {"usb": usb, "usb.core": core, "usb.host": host, "usb.host.msc": msc, "board_peripherals": board}
+        scope = _Scope()
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(places, "os", os_):
+            held = places.hold(scope)
+            scope.close()
+        return held, calls
+
+    def test_a_drive_and_a_card_mount_and_unmount_with_the_app(self):
+        held, calls = self._mount()
+        self.assertEqual(held[1][0], "drive")
+        self.assertEqual(calls, [("mount", "/sd"), ("mount", "/usb"), ("umount", "/usb"), ("umount", "/sd")])
+
+    def test_no_drive_is_looked_for_while_the_host_is_stopped(self):
+        held, calls = self._mount(running=False)
+        self.assertIs(held[1], False)
+        self.assertEqual(calls, [("mount", "/sd"), ("umount", "/sd")])
+
+    def test_a_card_that_is_the_usb_drive_isnt_mounted_twice(self):
+        class _UsbDrive(_HostCard):
+            pass
+
+        held, calls = self._mount(card=_UsbDrive())
+        self.assertIs(held[1], False)
+        self.assertEqual(calls, [("mount", "/sd"), ("umount", "/sd")])
+
+
+class UserFoldersTest(unittest.TestCase):
+    def setUp(self):
+        self.uf = _load("userfolders", {})
+
+    def test_linux_reads_user_dirs(self):
+        text = 'XDG_MUSIC_DIR="$HOME/Musik"\nXDG_VIDEOS_DIR="$HOME/"\n'
+        env = {"HOME": "/home/ana"}.get
+        self.assertEqual(self.uf.folder("music", "linux", env, lambda p: text), "/home/ana/Musik")
+        self.assertEqual(self.uf.folder("videos", "linux", env, lambda p: text), "/home/ana/Videos")
+
+    def test_linux_without_user_dirs(self):
+        def missing(path):
+            raise OSError(2)
+
+        self.assertEqual(self.uf.folder("documents", "linux", {"HOME": "/home/ana"}.get, missing), "/home/ana/Documents")
+
+    def test_macos_and_android(self):
+        self.assertEqual(self.uf.folder("videos", "darwin", {"HOME": "/Users/ana"}.get), "/Users/ana/Movies")
+        self.assertEqual(self.uf.folder("music", "android", {}.get), "/storage/emulated/0/Music")
+
+    def test_an_unknown_folder_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.uf.folder("downloads", "linux", {"HOME": "/h"}.get)
 
 
 if __name__ == "__main__":

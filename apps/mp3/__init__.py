@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: MIT
 """MP3 player: the songs in a folder, with the spectrum of what plays.
 
-On a computer the songs are in ``$MP3_DIR``, else ``~/music``. On a board
-they're in a ``music`` folder: ``/sd/music`` on the SD card, ``/music`` on
-flash and ``/data/music``, all three in one list (`appkit.places`).
+The songs are wherever `appkit.places` keeps ``music``, all in one list: a
+computer's Music folder, or on a board ``/usb/music`` on a USB flash drive,
+``/sd/music`` on the SD card, ``/music`` on flash and ``/data/music``. On a
+computer ``$MP3_DIR`` names another folder.
 
 the archived pydevices-examples' mp3_from_sd, with buttons: play and stop, previous and
 next, volume. A song that ends goes on to the next one. On a board the card is mounted
@@ -28,7 +29,7 @@ from appkit import data as appdata
 from appkit import places
 from touchkit import ui
 
-MUSIC = "music"  # the folder name, on the card, flash and the data root
+MUSIC = "music"  # the kind of file, for appkit.places
 VOLUME = 80  # ES8311 steps of 0.5 dB: 80 is -10 dB
 TOP = 132  # the spectrum's first row, in the app's area
 MIN_H = 48  # the shortest spectrum worth drawing
@@ -41,20 +42,16 @@ def _env(name):
     return fn(name) if fn is not None else None
 
 
-def _home():
-    return (_env("USERPROFILE") or _env("HOME") or "").replace("\\", "/")
-
-
 def music_folder():
-    """A computer's songs' folder: ``$MP3_DIR`` or ``~/music``."""
-    return _env("MP3_DIR") or _home() + "/music"
+    """``$MP3_DIR`` on a computer when it is set, else None."""
+    return _env("MP3_DIR") if appdata.desktop() else None
 
 
 def main(scope):
     try:
         import audiomp3
     except ImportError as e:
-        ui.missing(scope, "missing: audiomp3", "The MP3 player needs audiomp3, the board's MP3 decoder, and an SD card: %s." % (e,))
+        ui.missing(scope, "missing: audiomp3", "The MP3 player needs audiomp3, an MP3 decoder: %s." % (e,))
         return
     try:
         import board_peripherals as bp
@@ -69,15 +66,16 @@ def main(scope):
     status = ui.status(scope)
     W, H = scope.size
     hdr = getattr(scope, "header", None) or scr
-    if appdata.desktop():
-        folder = music_folder()
+    chosen = music_folder()
+    if chosen:
+        folder = places.shown(chosen)
         try:
-            names = sorted(os.listdir(folder))
+            names = sorted(os.listdir(chosen))
         except OSError:
             names = []
-        songs = [folder + "/" + n for n in names if n.lower().endswith(".mp3")]
+        songs = [chosen + "/" + n for n in names if n.lower().endswith(".mp3")]
     else:
-        places.hold_card(scope)  # read-only, while the app is open
+        places.hold(scope)  # read-only, while the app is open
         folder = places.where_text(MUSIC)
         songs = places.files(MUSIC, (".mp3",))
     global state

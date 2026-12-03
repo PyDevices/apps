@@ -28,11 +28,11 @@ down the left, the pieces of one (or all of them) on the right, each
 with its title, composer and length; tap a piece to play it. "Genre
 only" keeps next, previous and the end of a piece within the current
 genre; off, they walk the whole library. The library is a folder of
-.mid files, on a desktop ``$MIDI_DIR``, else ``~/midi``
-(``%USERPROFILE%\\midi`` on Windows). On a board it's every ``midi``
-folder: ``/sd/midi`` on the card (mounted read-only while the app is open,
-as the MP3 player does), ``/midi`` on flash and ``/data/midi``
-(`appkit.places`). A ``catalog.json`` at a folder's root names each piece's title, composer, genre
+.mid files, wherever `appkit.places` keeps ``midi``: on a computer
+Documents/OmniPython/midi (or ``$MIDI_DIR``), on a board every ``midi``
+folder, ``/usb/midi`` on a USB flash drive, ``/sd/midi`` on the card (both
+mounted read-only while the app is open, as the MP3 player does), ``/midi``
+on flash and ``/data/midi``. A ``catalog.json`` at a folder's root names each piece's title, composer, genre
 and length; without one the folder is scanned, subfolders as genres,
 the file's name as its title. With no folder or no files, the face says
 where to put them. ``player.py`` is the player, ``umidiparser.py`` the
@@ -42,9 +42,10 @@ The sound is audioinstruments' ``soundfont`` and ``soundfont_drums``,
 reading one .sf2, mixed through audioeffects' Chorus and Reverb and out
 of the 3.5 mm jack. On a computer it's the sound device chosen for
 ``audio.out`` (the connections picker), and choosing another while it plays
-moves the sound there. The bank is ``$SOUNDFONT``, else a .sf2 in
-``~/soundfonts`` on a desktop, ``/sd/soundfonts``, ``/soundfonts`` or
-``/data/soundfonts`` on a board; with more than one there, the app opens on a list of them, the
+moves the sound there. The bank is ``$SOUNDFONT``, else a .sf2 where
+`appkit.places` keeps ``soundfonts`` (Documents/OmniPython/soundfonts on a
+computer; ``/usb/soundfonts``, ``/sd/soundfonts``, ``/soundfonts`` or
+``/data/soundfonts`` on a board); with more than one there, the app opens on a list of them, the
 last one chosen lit, and the sound starts with the one tapped (``banks.py``
 finds them). With none, the face says where to put one. The bank is opened when the sound
 starts; a channel's instrument is made the first time it is played or given a program, and its
@@ -82,7 +83,7 @@ UI_MS = 40
 DECAY = 8  # a strip's meter falls this much (of 127) per UI tick: about 0.6 s from full
 SETUP_MS = 500  # how often to look for a keyboard until one is found
 SEP = "  \u2022  "  # between the facts of a line: a bullet, which every LVGL font has
-MIDI = "midi"  # the folder name, on the card, flash and the data root
+MIDI = "midi"  # the kind of file, for appkit.places
 
 state = None  # for the console
 
@@ -94,13 +95,15 @@ def pan_text(v):
 
 
 def midi_folders(scope):
-    """Where the .mid files are: ``$MIDI_DIR`` or ``~/midi`` on a desktop;
-    on a board ``/sd/midi`` (the card mounted read-only while the app is
-    open), ``/midi`` and ``/data/midi``."""
-    if banks.DESKTOP:
-        return [banks.getenv("MIDI_DIR") or banks.home() + "/midi"]
-    places.hold_card(scope)
-    return places.folders(MIDI)
+    """Where the .mid files are, and how to say so: ``$MIDI_DIR`` on a
+    computer when it is set, else every folder `appkit.places` keeps
+    ``midi`` in (a board's drive and card mounted read-only while the app
+    is open)."""
+    chosen = banks.getenv("MIDI_DIR") if banks.DESKTOP else None
+    if chosen:
+        return [chosen.replace("\\", "/")], places.shown(chosen)
+    places.hold(scope)
+    return places.folders(MIDI), places.where_text(MIDI)
 
 
 def clock_text(ms):
@@ -146,10 +149,10 @@ def main(scope):
             st["error"] = "no sampler in this firmware: %s" % (e,)
             return None
         desktop = banks.DESKTOP
-        found = banks.candidates(banks.folders(desktop), banks.getenv("SOUNDFONT"))
+        found = banks.candidates(banks.folders(), banks.getenv("SOUNDFONT"))
         if not found:
-            st["error"] = ("No SoundFont. Put a .sf2 in ~/soundfonts, or set SOUNDFONT to one." if desktop else
-                           "No SoundFont, so no sound. Put a .sf2 in %s." % (banks.where_text(),))
+            st["error"] = ("No SoundFont. Put a .sf2 in %s, or set SOUNDFONT to one." if desktop else
+                           "No SoundFont, so no sound. Put a .sf2 in %s.") % (banks.where_text(),)
             st["short"] = "no SoundFont"  # the status line is short; the Channel panel has the sentence
             return None
         return found
@@ -324,7 +327,8 @@ def main(scope):
         if module is not None:
             module.feed(data)
 
-    files = player.Player(midi_folders(scope), feed, loop=bool(prefs["loop"]), scope=prefs["scope"])
+    library, library_where = midi_folders(scope)
+    files = player.Player(library, feed, where=library_where, loop=bool(prefs["loop"]), scope=prefs["scope"])
     st["player"] = files
 
     def guarded(fn):
@@ -794,7 +798,8 @@ def main(scope):
             folder = path.rsplit("/", 1)[0]
             if folder not in where:
                 where.append(folder)
-        pick_meta.set_text("%d banks in %s%stap one to start the sound" % (len(found), " and ".join(where), SEP))
+        pick_meta.set_text("%d banks in %s%stap one to start the sound" % (
+            len(found), " and ".join(places.shown(w) for w in where), SEP))
         last = prefs.get("bank")
         for path, size in found:
             detail = banks.mb_text(size)

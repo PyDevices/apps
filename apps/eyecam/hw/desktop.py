@@ -18,7 +18,7 @@ import os
 from multimer import ticks_diff, ticks_ms
 
 import lvgl as lv
-from appkit import assets
+from appkit import assets, places
 
 try:
     import jpegio
@@ -64,6 +64,13 @@ def _exists(path):
     try:
         os.stat(path)
         return True
+    except OSError:
+        return False
+
+
+def _is_dir(path):
+    try:
+        return bool(os.stat(path)[0] & 0x4000)
     except OSError:
         return False
 
@@ -138,15 +145,27 @@ class Preview:
 
 
 class Storage:
-    """A stand-in card in the data folder's ``sd``, with the board's folder names."""
+    """A stand-in card, with the board's folder names.
+
+    Given `appkit.places`, photos and video go where it keeps ``photos`` and
+    ``videos`` (Pictures/OmniPython and Videos/OmniPython on a computer), and
+    photos an older version left in the app's data folder's ``sd`` still
+    show. Without it, both live under *root*'s ``sd`` (the browser page's
+    memory)."""
 
     PICS = "photos"
     VIDS = "videos"
 
-    def __init__(self, root):
-        self.root = root + "/sd"
-        _mkdirs(self.root + "/" + self.PICS)
-        _mkdirs(self.root + "/" + self.VIDS)
+    def __init__(self, root, places=None):
+        old = root + "/sd/" + self.PICS
+        if places is None:
+            self.pics, self.vids, self.old = old, root + "/sd/" + self.VIDS, []
+            _mkdirs(self.pics)
+            _mkdirs(self.vids)
+        else:  # write_folder makes them
+            self.pics = places.write_folder(self.PICS)
+            self.vids = places.write_folder(self.VIDS)
+            self.old = [old] if _is_dir(old) else []
         self.card_in = True
         self.full = False
 
@@ -163,14 +182,14 @@ class Storage:
         if self.full:
             return 1024 * 1024
         try:
-            st = os.statvfs(self.root)
+            st = os.statvfs(self.pics)
             return st[0] * st[4]
         except (AttributeError, OSError):
             return 8 * 1024 * 1024 * 1024
 
     def _numbers(self, folder, prefix, suffix):
         out = []
-        for name in os.listdir(self.root + "/" + folder):
+        for name in os.listdir(folder):
             if name.startswith(prefix) and name.endswith(suffix):
                 try:
                     out.append(int(name[len(prefix):-len(suffix)]))
@@ -181,16 +200,21 @@ class Storage:
     def photos(self):
         if not self.card_in:
             return []
-        nums = sorted(self._numbers(self.PICS, "pic_", ".jpg"), reverse=True)
-        return ["%s/%s/pic_%04d.jpg" % (self.root, self.PICS, n) for n in nums]
+        found = []
+        for folder in [self.pics] + self.old:
+            found.extend((n, "%s/pic_%04d.jpg" % (folder, n)) for n in self._numbers(folder, "pic_", ".jpg"))
+        found.sort(reverse=True)
+        return [path for _, path in found]
 
     def next_photo(self):
-        nums = self._numbers(self.PICS, "pic_", ".jpg")
-        return "%s/%s/pic_%04d.jpg" % (self.root, self.PICS, (max(nums) if nums else 0) + 1)
+        nums = []
+        for folder in [self.pics] + self.old:
+            nums.extend(self._numbers(folder, "pic_", ".jpg"))
+        return "%s/pic_%04d.jpg" % (self.pics, (max(nums) if nums else 0) + 1)
 
     def next_video(self):
-        nums = self._numbers(self.VIDS, "video_", ".mjpeg")
-        return "%s/%s/video_%d.mjpeg" % (self.root, self.VIDS, (max(nums) if nums else 0) + 1)
+        nums = self._numbers(self.vids, "video_", ".mjpeg")
+        return "%s/video_%d.mjpeg" % (self.vids, (max(nums) if nums else 0) + 1)
 
     def remove(self, path):
         os.remove(path)
@@ -332,7 +356,7 @@ class Detector:
 
 def build(scope):
     preview = Preview()
-    storage = Storage(scope.data_dir)
+    storage = Storage(scope.data_dir, places)
     lights = Lights()
     return Hardware(
         preview=preview,

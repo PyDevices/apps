@@ -35,7 +35,7 @@ try:
 except ImportError:
     audiopump = None
 
-FOLDER = "guitar-clips"  # the folder name, on the card, flash and the data root
+FOLDER = "guitar-clips"  # the kind of file, for appkit.places
 
 # A board can't run every chain in real time. Nothing fails, the sound just
 # arrives in fragments, so the app measures each pedal as it goes on the board,
@@ -60,17 +60,22 @@ def _env(name):
     return (fn(name) or None) if fn is not None else None
 
 
-def _home():
-    return (_env("USERPROFILE") or _env("HOME") or "").replace("\\", "/")
-
-
 def clips_folders():
-    """``$STOMPBOX_CLIPS`` or ``~/music/guitar-clips`` on a computer; on a
-    board ``/sd/guitar-clips``, ``/guitar-clips`` and ``/data/guitar-clips``
-    (`appkit.places`)."""
-    if appdata.desktop():
-        return [(_env("STOMPBOX_CLIPS") or _home() + "/music/" + FOLDER).replace("\\", "/")]
+    """``$STOMPBOX_CLIPS`` on a computer when it is set, else where
+    `appkit.places` keeps ``guitar-clips``: a computer's Music/guitar-clips,
+    or a board's ``/usb/guitar-clips``, ``/sd/guitar-clips``,
+    ``/guitar-clips`` and ``/data/guitar-clips``."""
+    chosen = _env("STOMPBOX_CLIPS") if appdata.desktop() else None
+    if chosen:
+        return [chosen.replace("\\", "/")]
     return places.folders(FOLDER)
+
+
+def clips_where(folders):
+    """Where the clips go, for a message."""
+    if len(folders) == 1:
+        return places.shown(folders[0])
+    return places.where_text(FOLDER)
 
 
 def is_dir(path):
@@ -641,7 +646,7 @@ class App:
             self.screen.clip_dd.set_selected(0)
             self.pick_clip(0)
         else:
-            self.status("No WAV files in %s" % " or ".join(self.folders))
+            self.status("No WAV files in %s" % clips_where(self.folders))
         self.set_loop(True)
         self.set_master(self.engine.master)
         if self.browser:
@@ -662,7 +667,7 @@ def _clock(seconds):
 
 def start(scope):
     global current
-    places.hold_card(scope)  # read-only, while the app is open
+    places.hold(scope)  # read-only, while the app is open
     current = App(scope)
     scope.on_close(current.close)
     current.begin()

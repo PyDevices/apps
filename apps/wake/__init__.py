@@ -12,10 +12,11 @@ asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 ``medialink``; a USB mic also needs ``usb-host-audio``. On a computer's
 CPython, ``tflite`` is omnipython-desktop's, over LiteRT
 (``pip install ai-edge-litert``), and the input is the computer's microphone.
-The model, ``hey_jarvis.json``, loads from a ``models`` folder: the SD card's
-``/sd/models``, then ``/models`` on flash, then ``/data/models``
-(`appkit.places`). The card is mounted read-only and unmounted again at
-once: the model is read in before that. ``hey_jarvis.json`` and
+The model, ``hey_jarvis.json``, loads from where `appkit.places` keeps
+``models``: Documents/OmniPython/models on a computer; on a board a USB
+flash drive's ``/usb/models``, the SD card's ``/sd/models``, then
+``/models`` on flash, then ``/data/models``. The drive and card are mounted
+read-only and unmounted again at once: the model is read in before that. ``hey_jarvis.json`` and
 ``hey_jarvis.tflite`` come from ESPHome's micro-wake-word-models: where none
 of those folders has them, the app fetches them once into the first that
 takes a file (``model.py``). The links are at
@@ -38,7 +39,7 @@ except ImportError as e:  # CPython without scipy: main() says so
     _feed_error = e
 
 MODEL = "hey_jarvis.json"
-MODELS = "models"  # the folder name, on the card, flash and the data root
+MODELS = "models"  # the kind of file, for appkit.places
 PHRASE = "Hey Jarvis"
 FLASH_MS = 1500
 TICK_MS = 20
@@ -52,14 +53,14 @@ def _load_model():
     """The detector. OSError when no ``models`` folder has the model."""
     from medialink.wakeword import MicroWakeWord
 
-    card = places.mount_card()
+    mounted = places.mount()
     try:
         path = places.find(MODELS, MODEL)
         if path is None:
             raise OSError("%s is in none of %s" % (MODEL, places.where_text(MODELS)))
         return MicroWakeWord(path)
     finally:
-        places.unmount_card(card)
+        places.unmount(mounted)
 
 
 def _input_name(chosen):
@@ -220,7 +221,7 @@ def main(scope):
         if error is not None:
             no_model(error)
             return
-        print("wake: fetched the model into", path.rpartition("/")[0])
+        print("wake: fetched the model into", places.shown(path.rpartition("/")[0]))
         setup(None, fetch=False)
 
     def setup(t, fetch=True):

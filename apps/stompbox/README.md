@@ -52,10 +52,13 @@ board, or the browser's Web MIDI. `STOMPBOX_MIDI` names one instead:
 
 ## Clips
 
-On a board the clips are in `/sd/guitar-clips`, `/guitar-clips` and
-`/data/guitar-clips`, all in one list, and the card is mounted read-only while
-the app is open. On a computer they're in `~/music/guitar-clips`, or the
-folder `STOMPBOX_CLIPS` names. Each clip is read into memory, so a board's RAM
+On a computer the clips are in the Music folder's `guitar-clips`
+(`%USERPROFILE%\Music\guitar-clips` on Windows), or the folder
+`STOMPBOX_CLIPS` names. On a board they're in `/usb/guitar-clips` on a USB
+flash drive, `/sd/guitar-clips`, `/guitar-clips` and `/data/guitar-clips`, all
+in one list, and the drive and card are mounted read-only while the app is
+open. The rest of the platforms are in
+[where files go](../../lib/appkit/README.md#where-files-go). Each clip is read into memory, so a board's RAM
 sets how long one can be.
 
 ## Live

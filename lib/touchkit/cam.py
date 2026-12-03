@@ -11,10 +11,11 @@ settings that need a sensor (light, brightness) change nothing there.
 
 Flip, mirror, light and brightness are the Camera app's, kept in its
 ``scope.store()`` while the board stays up, so Security, Detect and Cast
-see the camera as Camera left it. Photos are in a ``photos`` folder
-(`appkit.places`): ``/sd/photos`` on the card, ``/photos`` on flash and
-``/data/photos``. They're read from all three and saved to the first that
-takes a file.
+see the camera as Camera left it. Photos are where `appkit.places` keeps
+``photos``: Pictures/OmniPython on a computer; on a board ``/usb/photos`` on
+a USB flash drive, ``/sd/photos`` on the card, ``/photos`` on flash and
+``/data/photos``, read from all of them and saved to the first that takes a
+file.
 """
 
 import os
@@ -44,7 +45,7 @@ BRIGHT = 59
 # picture, with more grain. A middle step (0x1F8) made the auto exposure
 # hunt: the picture flickered.
 LIGHT = (("Normal", 0x0F8), ("Night", 0x3F8))
-PHOTOS = "photos"  # the folder name, on the card, flash and the data root
+PHOTOS = "photos"  # the kind of file, for appkit.places
 BROWSERS = ("webassembly", "emscripten")
 
 
@@ -179,27 +180,30 @@ class Preview:
 
 
 def mount_sd(readonly=True):
-    """Mount the SD card at ``/sd``: `appkit.places.mount_card`, for the camera apps."""
-    return places.mount_card(write=not readonly)
+    """Mount the SD card at ``/sd`` and a USB flash drive at ``/usb``:
+    `appkit.places.mount`, for the camera apps."""
+    return places.mount(write=not readonly)
 
 
-def unmount_sd(card):
-    places.unmount_card(card)
+def unmount_sd(mounted):
+    places.unmount(mounted)
 
 
-#: Where a photo is, in its key: the card, flash or the data root.
-TAGS = ("card", "flash", "data")
+def save_folder():
+    """Where the next photo goes, as a person on this device writes it, or
+    OSError when there's nowhere to write."""
+    return places.shown(places.write_folder(PHOTOS))
 
 
 def _tagged():
-    folders = places.folders(PHOTOS)
-    return list(zip(TAGS[-len(folders):], folders))  # a desktop has the data root alone
+    return places.labelled(PHOTOS)
 
 
 def photos(scope=None):
     """``[(key, path)]`` of every photo, newest name first. The key says
-    where it lives (``card/IMG_0001.jpg``, ``flash/...``, ``data/...``), so
-    the same name in two places is two photos."""
+    where it lives (``card/IMG_0001.jpg``, ``drive/...``, ``flash/...``,
+    ``data/...``, or ``folder/...`` and ``old/...`` on a computer), so the
+    same name in two places is two photos."""
     out = []
     for tag, d in _tagged():
         try:

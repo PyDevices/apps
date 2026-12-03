@@ -6,9 +6,10 @@
 
 Each pedal is an audioeffects effect, drawn in a style of its own, with its
 knobs and patches on screen. Live takes the board's input, a capture device
-on Windows, or the browser's. On a computer the clips are in
-``$STOMPBOX_CLIPS``, else ``~/music/guitar-clips``; on a board, in
-``/sd/guitar-clips``, ``/guitar-clips`` and ``/data/guitar-clips``. It needs
+on Windows, or the browser's. The clips are where `appkit.places` keeps
+``guitar-clips``: Music/guitar-clips on a computer (or ``$STOMPBOX_CLIPS``),
+and on a board ``/usb/guitar-clips``, ``/sd/guitar-clips``,
+``/guitar-clips`` and ``/data/guitar-clips``. It needs
 audioeffects, and a firmware or interpreter with audiodsp.
 """
 
