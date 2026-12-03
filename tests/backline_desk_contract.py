@@ -225,7 +225,8 @@ def run_size(w, h):
     other = lv.obj(None)          # the remote desk's screen: drawn into, never shown
     frames = [0]
     box = boxmod.Box(lambda: frames[0], song="rock", kit="rhythm808", now_ms=lambda: frames[0] * 1000 // RATE,
-                     ask_settings={"base_url": "http://stand-in/v1", "key_file": "", "chat_model": "m"}, post=stand_in)
+                     ask_settings={"model": ""}, post=stand_in,
+                     ask_server=lambda needs: {"name": "Stand-in", "base_url": "http://stand-in/v1", "chat_model": "m"})
     box.device._tele_ms = 0
     listener = box.device.add(local.serve())
     served = box.device.add(tcp.serve(0, bind="127.0.0.1"))

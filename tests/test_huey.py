@@ -31,7 +31,7 @@ INTERPRETER = os.getenv("HUEY_INTERPRETER")
 PLANTS = (
     "deaf", "no_key", "short_wav", "forgetful", "no_act", "strict", "wrong_rate", "lost_sound",
     "odd_frames", "shut_mouth", "open_speaker", "quiet_trouble", "hot_mic", "tap_asks", "leak",
-    "no_address", "bubble_first", "late_voice", "no_rest",
+    "no_choice", "bubble_first", "late_voice", "no_rest", "own_model_ignored",
 )  # fmt: skip
 
 
@@ -92,31 +92,6 @@ class HueyOnCPythonTest(_Both, unittest.TestCase):
     """The same contract on this Python, with the desktop LVGL and svgio."""
 
     cpython = True
-
-
-class ServersTest(unittest.TestCase):
-    """Huey's servers in the device's picker: `huey_servers_check.py` on each interpreter."""
-
-    def _check(self, command):
-        with tempfile.TemporaryDirectory() as scratch:
-            done = subprocess.run(
-                command + [os.path.join(TESTS, "huey_servers_check.py")],
-                env=dict(os.environ, HUEY_SCRATCH=scratch),
-                capture_output=True, text=True, timeout=120,
-            )
-        if done.returncode == 2 and os.getenv("HUEY_REQUIRE") != "1":
-            self.skipTest(done.stdout.strip())
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
-    def test_on_this_python(self):
-        if _cpython_has() and os.getenv("HUEY_REQUIRE") != "1":
-            self.skipTest(_cpython_has())
-        self._check([sys.executable])
-
-    def test_on_micropython(self):
-        if not INTERPRETER:
-            self.skipTest("HUEY_INTERPRETER names no interpreter with LVGL and svgio")
-        self._check([INTERPRETER, "-X", "heapsize=32M"])
 
 
 class _Server(http.server.HTTPServer):
@@ -184,8 +159,9 @@ class ClientOverHTTPTest(unittest.TestCase):
         cls.server.peers = []
         cls.server.hang_up = False
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.settings = dict(settings.DEFAULTS)
-        cls.settings["base_url"] = "http://127.0.0.1:%d/v1" % cls.server.server_address[1]
+        cls.settings = settings.server(settings.DEFAULTS, {
+            "name": "Here", "base_url": "http://127.0.0.1:%d/v1" % cls.server.server_address[1],
+            "stt_model": "moonshine", "chat_model": "gemma-4-E2B-it", "tts_model": "kokoro"})
 
     @classmethod
     def tearDownClass(cls):

@@ -19,9 +19,11 @@ from the starter song closest in style, and the play plan as the song's
 ``repeat`` and ``tempo_map``. `preview` is what a screen shows before
 anyone hears it.
 
-The settings are the server's address, a key file and the model, in
-``settings.json`` in the app's data folder (`load_settings`): the same
-three Huey takes, so one lite-assistant or DeepInfra account serves both.
+The server is the assistant chosen for the device in the picker, from the
+servers in ``assistants.json`` (`appkit.assistants`), the same list Huey
+asks, so one lite-assistant or DeepInfra account serves both. Backline's
+own ``settings.json`` may name another chat model to ask it for
+(`load_settings`).
 
 Imports on CPython and MicroPython with songmodel; asking imports chatclient. The
 calls block, so the box makes them from a worker.
@@ -33,14 +35,12 @@ from songmodel import model
 
 #: Every setting and its value when ``settings.json`` doesn't give one.
 DEFAULTS = {
-    # an OpenAI-compatible server: the address its /chat/completions is
-    # under; "" until it is set, since only you know where your server runs
-    "base_url": "",
-    # a file holding the API key on one line; "" for a server that asks for none
-    "key_file": "/lite-assistant.key",
-    # the model that writes the song
-    "chat_model": "gemma-4-E2B-it",
+    # the model that writes the song, or "" for the chosen server's chat_model
+    "model": "",
 }
+#: Settings the file held before the servers moved to ``assistants.json``:
+#: still allowed, so an old file loads, and never read.
+MOVED = ("base_url", "key_file", "chat_model")
 #: Settings the same file holds for the rest of Backline, passed over here:
 #: ``ble``, the name desks find the box by over Bluetooth (`remote.ble_name`).
 OTHERS = ("ble",)
@@ -99,7 +99,7 @@ def load_settings(path):
     if not isinstance(given, dict):
         raise ValueError("%s isn't a JSON object" % path)
     for name in given:
-        if name in OTHERS:
+        if name in OTHERS or name in MOVED:
             continue
         if name not in DEFAULTS:
             raise ValueError("%s has no setting %r" % (path, name))
@@ -701,6 +701,13 @@ def plan_text(p):
 # -- asking ------------------------------------------------------------------------
 
 
+def _chosen(needs):
+    # imported when a song is asked for, as chatclient is: a desk never asks
+    from appkit import assistants
+
+    return assistants.chosen(needs)
+
+
 def _chatclient():
     # imported when a song is asked for, not before: a desk shows songs and
     # never asks, and a browser's Python has no sockets for chatclient.web
@@ -710,32 +717,43 @@ def _chatclient():
 
 
 class Asker:
-    """Asks the server in the settings for songs.
+    """Asks the assistant server chosen for the device for songs.
 
     Args:
-        settings (dict): ``base_url``, ``key_file`` and ``chat_model``.
+        settings (dict): Backline's own, `load_settings`: ``model``, a chat
+            model in place of the server's, or "".
         kits (list): The kit names a song may choose.
         starters (list): ``[(name, project)]``, for the parts a spec leaves out.
         post: What sends a request; `chatclient.web.post` unless a test gives its own.
+        server: What gives the server to ask, called with what it must have;
+            `appkit.assistants.chosen` unless a test gives its own.
     """
 
-    def __init__(self, settings, kits, starters, post=None):
+    def __init__(self, settings, kits, starters, post=None, server=None):
         self.settings = settings
         self.kits = list(kits)
         self.starters = starters
         self.post = post
+        self.server = server if server is not None else _chosen
         self.client = None
+        #: The model the last `ask` asked for.
+        self.model = None
         #: Every try of the last `ask`: ``{"text", "errors"}``, the answer and what was wrong with it.
         self.log = []
 
     def _client(self):
-        base = self.settings["base_url"]
-        if not base:
-            raise AskError("no server to ask: set base_url in Backline's settings.json")
+        own = self.settings.get("model", "")
         try:
-            key = _chatclient().read_key(self.settings["key_file"])
+            server = self.server(() if own else ("chat_model",))
+        except ValueError as e:
+            raise AskError(str(e))
+        self.model = own or server["chat_model"]
+        base = server["base_url"]
+        try:
+            key = _chatclient().read_key(server.get("key_file", ""))
         except OSError as e:
-            raise AskError("no API key: %s (key_file in settings.json, or \"\" for a server that needs none)" % (e,))
+            raise AskError("no API key: %s (key_file in the server's entry in assistants.json, or none for a server "
+                           "that needs none)" % (e,))
         if self.client is None or self.client.base != base.rstrip("/"):
             self.client = _chatclient().Client(base, key, self.post, timeout=TIMEOUT)
         else:
@@ -755,12 +773,12 @@ class Asker:
         errors = []
         for attempt in range(TRIES):
             try:
-                text = client.chat_json(messages, self.settings["chat_model"], schema(self.kits), "song", stream=True,
+                text = client.chat_json(messages, self.model, schema(self.kits), "song", stream=True,
                                         max_tokens=MAX_TOKENS, temperature=0.6)
             except _chatclient().ServerError as e:
                 raise AskError("the server refused: %s" % (e,))
             except OSError as e:
-                raise AskError("can't reach %s: %s" % (self.settings["base_url"], e))
+                raise AskError("can't reach %s: %s" % (client.base, e))
             try:
                 spec = parse(text)
             except ValueError as e:

@@ -295,8 +295,8 @@ def start(scope):
         return
     prefs = scope.store()
     config = _config(scope)
-    # The chat server a song is asked for from: settings.json in the app's
-    # data folder, as Huey keeps its own.
+    # Backline's own settings for asking for a song: settings.json in the
+    # app's data folder. The server is the one chosen for the device.
     ask_settings, trouble = None, None
     try:
         data = scope.data_dir

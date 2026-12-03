@@ -61,6 +61,10 @@ A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
 
+Every device lists the assistant servers in its ``assistants.json``
+(`appkit.assistants`) under ``assistant``, whether or not an app that talks
+to one has run.
+
 On a board or a computer the device's choices are kept in the data root
 (`remember_in_data`), except the network's, which is whatever is up.
 
@@ -293,6 +297,12 @@ def _bt_tether(registry):
     return True
 
 
+def _assistants(registry):
+    from appkit import assistants
+
+    assistants.register(registry)
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -325,6 +335,7 @@ BOARD_PROVIDERS = (
     ("usb.device", _usb_device),
     ("btdevice", _bt_device),
     ("btnet", _bt_tether),
+    ("assistants", _assistants),
 )
 
 #: A browser page's providers: the name `register` reports, and what registers it.
@@ -333,6 +344,7 @@ WEB_PROVIDERS = (
     ("midiports", _midiports),
     ("displaydev", _displaydev),
     ("webserial", _webserial),
+    ("assistants", _assistants),
 )
 
 #: A computer's providers: the name `register` reports, and what registers it.
@@ -343,6 +355,7 @@ HOST_PROVIDERS = (
     ("displaydev", _displaydev),
     ("castdisplay", _castdisplay),
     ("hostcamera", _hostcamera),
+    ("assistants", _assistants),
 )
 
 

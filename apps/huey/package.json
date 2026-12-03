@@ -19,12 +19,12 @@
       "app.json"
     ],
     [
-      "client.py",
-      "client.py"
+      "assistants.example.json",
+      "assistants.example.json"
     ],
     [
-      "servers.py",
-      "servers.py"
+      "client.py",
+      "client.py"
     ],
     [
       "settings.example.json",

@@ -55,6 +55,12 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 - More faces on the clock, and a way to pick a face that's saved.
 
+## Settings
+
+- An Assistants card in Settings that adds, edits and removes the assistant
+  servers in `assistants.json`, so Huey's and Backline's server can be set up
+  from the screen, without copying a file to the board.
+
 ## Programs
 
 - The programs in `programs/` that run on a computer rather than a board
