@@ -180,6 +180,18 @@ class WhereTest(unittest.TestCase):
             self.assertIs(places.mount_card(), False)
 
 
+class CardMessageTest(unittest.TestCase):
+    def test_a_card_that_never_answers_says_no_card(self):
+        places = _places()
+        for code in (16, 110, 116):
+            self.assertTrue(places._card_failure(OSError(code)).startswith("No SD card answered"))
+
+    def test_other_mount_failures_keep_their_error(self):
+        places = _places()
+        self.assertEqual(places._card_failure(OSError(19)), "SD card didn't mount: 19")
+        self.assertIn("bad fs", places._card_failure(ValueError("bad fs")))
+
+
 class DriveTest(unittest.TestCase):
     def _mount(self, running=True, found=True, card=None):
         places = _places()

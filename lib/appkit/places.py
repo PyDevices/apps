@@ -261,6 +261,19 @@ def write_folder(name):
     raise OSError("nowhere to write %s: %s" % (name, "; ".join(tried) or "no folders"))
 
 
+# What a card that never finishes init comes back as: FatFs's "not ready" is
+# errno 16 (EBUSY) on MicroPython's ESP32 port, and a timeout 110 or 116.
+_NO_CARD_ERRNOS = (16, 110, 116)
+
+
+def _card_failure(e):
+    """The message for a card that wouldn't mount: "no card" when none answered."""
+    code = e.args[0] if isinstance(e, OSError) and e.args else None
+    if code in _NO_CARD_ERRNOS:
+        return "No SD card answered: the slot is empty, or the card can't be read."
+    return "SD card didn't mount: %s" % e
+
+
 def mount_card(write=False):
     """Mount the SD card at `SD`.
 
@@ -284,7 +297,7 @@ def mount_card(write=False):
     try:
         os.mount(card, SD, readonly=not write)
     except Exception as e:  # noqa: BLE001
-        print("SD card didn't mount:", e)
+        print(_card_failure(e))
         try:
             _release(card)
         except Exception:  # noqa: BLE001
