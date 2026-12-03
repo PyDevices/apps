@@ -17,6 +17,7 @@ except ImportError:
 
 import hmilink
 from appkit import connections, places
+from controlkit.multitouch import MultiTouch
 from hmilink import local, tcp
 from touchkit import ui
 
@@ -371,7 +372,10 @@ def start(scope):
             servicing[0] = False
 
     stop_redraws = art.redraws(service)
-    views = Views(lambda on_switch: floormod.Floor(scope.root, (W, H), panel, on_switch=on_switch),
+    # Where the screen reports every finger, each pedal follows its own.
+    host = getattr(scope, "app", None)
+    touch = MultiTouch(host.devices, scope.subscribe) if host is not None else MultiTouch(())
+    views = Views(lambda on_switch: floormod.Floor(scope.root, (W, H), panel, on_switch=on_switch, touch=touch),
                   make_desk if can_desk else None, on_show, service,
                   lambda: box.engine.transport["playing"])
     floor = views.floor

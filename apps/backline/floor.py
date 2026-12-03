@@ -103,10 +103,11 @@ class Floor:
     """The floor view on ``root``, ``size`` = (width, height), showing ``panel``.
 
     With ``on_switch``, a button in the corner calls it: the app shows the
-    desk view there instead.
+    desk view there instead. With ``touch`` (a controlkit `MultiTouch`), each
+    pedal follows its own finger, so one can be held while the other taps.
     """
 
-    def __init__(self, root, size, panel, on_switch=None):
+    def __init__(self, root, size, panel, on_switch=None, touch=None):
         self.root = root
         self.panel = panel
         w, h = size
@@ -219,9 +220,12 @@ class Floor:
             pad.set_size(2 * gr, 2 * gr)
             pad.set_pos(px - gr, lay.pedal_y - gr)
             pad.add_flag(lv.obj.FLAG.CLICKABLE)
-            pad.add_event_cb(self._pad(i, True), lv.EVENT.PRESSED, None)
-            pad.add_event_cb(self._pad(i, False), lv.EVENT.RELEASED, None)
-            pad.add_event_cb(self._pad(i, False), lv.EVENT.PRESS_LOST, None)
+            if touch is not None:
+                touch.add(pad, lambda x, y, i=i: self.pedal(i, True), lambda i=i: self.pedal(i, False))
+            else:
+                pad.add_event_cb(self._pad(i, True), lv.EVENT.PRESSED, None)
+                pad.add_event_cb(self._pad(i, False), lv.EVENT.RELEASED, None)
+                pad.add_event_cb(self._pad(i, False), lv.EVENT.PRESS_LOST, None)
 
         # Where the screen can show the desk instead, a button for it in the
         # corner above the ring.
