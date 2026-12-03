@@ -12,10 +12,14 @@ and a lamp that lights in the colour the host gives it.
 
 The lamp shows its colour while the button is on, or always for a momentary
 button. ``set_lamp(rgb)`` sets the colour, and ``None`` darkens the lamp.
+
+Given a *group*, the cap joins it, so a knob or a keypad can focus it and
+press it.
 """
 
 import lvgl as lv
 
+from . import _focus
 from ._draw import Lamp, box, fill, label, plain
 from ._safe import safe
 
@@ -26,7 +30,8 @@ _LAMP_R = 3
 class LampButton:
     """A button at (*x*, *y*) in *parent*, *width* x *height* of cap."""
 
-    def __init__(self, parent, x, y, width, height, theme, legend="", toggle=False, lamp=None, on_press=None):
+    def __init__(self, parent, x, y, width, height, theme, legend="", toggle=False, lamp=None, on_press=None,
+                 group=None):
         self.theme = theme
         self.toggle = toggle
         self.on = False
@@ -58,6 +63,7 @@ class LampButton:
         cap.set_style_translate_y(1, lv.STATE.PRESSED)
         cap.set_style_shadow_offset_y(0, lv.STATE.PRESSED)
         cap.add_event_cb(safe(self._on_clicked), lv.EVENT.CLICKED, None)
+        _focus.join(cap, group, theme)
         self.cap = cap
 
         self.lamp = Lamp(cell, width - _LAMP_R - 4, legend_h + _LAMP_R + 4, _LAMP_R, theme)

@@ -1238,7 +1238,13 @@ class Stage:
 
     def tap(self, x, y):
         """A finger at (*x*, *y*): True when it was on the chameleon, who answers."""
-        if self._loader is not None or not self.hit(x, y):
+        if not self.hit(x, y):
+            return False
+        return self.poke()
+
+    def poke(self):
+        """A touch on the chameleon wherever he is: he answers. False while his place is still being drawn."""
+        if self._loader is not None or self._shown is None:
             return False
         self._life = self._react()
         self._wait = 0

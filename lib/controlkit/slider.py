@@ -18,6 +18,7 @@ it; a slider built without ``led=True`` has no lamp and ignores the call.
 
 import lvgl as lv
 
+from . import _focus
 from ._draw import Lamp, box, fill, label, plain
 from ._safe import safe
 
@@ -93,6 +94,10 @@ class Slider:
         cell.add_event_cb(safe(self._on_key), lv.EVENT.KEY, None)
         cell.add_event_cb(safe(self._on_focus), lv.EVENT.FOCUSED, None)
         cell.add_event_cb(safe(self._on_defocus), lv.EVENT.DEFOCUSED, None)
+        # One knob both moves focus and turns: its press switches, and the
+        # ring's colour says which it does now.
+        _focus.ring(cell, theme)
+        _focus.knob_toggles(cell)
         self._show(max(0, min(MAX, int(value))))
 
     def _groove(self, cell, groove):

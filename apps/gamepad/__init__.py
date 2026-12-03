@@ -6,8 +6,14 @@
 On a board with a USB device port (an ESP32-S2, S3 or P4), the screen is a
 gamepad: a d-pad, a stick, A, B, X and Y, two shoulder buttons, Select and
 Start. Plug the port into a computer or into another board's host port and
-it's a game controller with sixteen buttons, a hat and four axes. The touch
-panel reads one finger, so one control moves at a time.
+it's a game controller with sixteen buttons, a hat and four axes. Where the
+screen reports every finger (a phone, a browser page, a computer's touch
+screen), the stick, the d-pad and each button follow a finger of their own,
+so a thumb can hold the stick while the other presses A; a board's touch
+panel reads one finger, so there one control moves at a time. With a knob,
+a turn moves between the controls and a press holds a button; on the stick
+or the d-pad a press starts steering it, a turn points it round the compass,
+and a press again lets go.
 
 On a board with a USB host port, it shows the gamepad plugged into it as it
 changes: each button lights while it's held, the sticks and the hat move,
@@ -29,6 +35,8 @@ tester ``usb-host-hid``, which ``omip.install("usb-host-hid")`` puts in
 import sys
 
 import lvgl as lv
+from appkit import keys
+from controlkit.multitouch import MultiTouch
 from multimer import ticks_diff, ticks_ms
 from touchkit import ui
 
@@ -52,6 +60,9 @@ WAITING = "Plug a gamepad into the USB host port.\nPlugged in? Press its Home bu
 #: The smallest a stick's square is drawn before the axes go in two columns, in pixels.
 SQUARE_MIN = 96
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+#: The stick at full reach toward each of `COMPASS`, as (dx, dy) with y down.
+STICK_COMPASS = ((0, -1), (0.7071, -0.7071), (1, 0), (0.7071, 0.7071), (0, 1), (-0.7071, 0.7071), (-1, 0),
+                 (-0.7071, -0.7071))
 
 
 #: The platforms that are a browser page.
@@ -171,38 +182,34 @@ def _missing(scope, short, text):
 
 
 def _zone(parent, x, y, size, color=None):
-    """A round, touchable area that keeps the press while the finger slides off it."""
+    """A round, touchable area, in the knob's focus group."""
     o = ui.plain(lv.obj(parent))
     o.set_pos(x, y)
     o.set_size(size, size)
     o.set_style_radius(lv.RADIUS_CIRCLE, 0)
     o.set_style_bg_color(color or ui.PANEL, 0)
     o.set_style_bg_opa(lv.OPA.COVER, 0)
-    o.add_flag(lv.obj.FLAG.CLICKABLE)
-    o.add_flag(lv.obj.FLAG.PRESS_LOCK)
-    o.remove_flag(lv.obj.FLAG.GESTURE_BUBBLE)
+    keys.join(o)
     return o
 
 
-def _touch_offset(obj):
-    """Where the finger is, from *obj*'s centre."""
-    p = lv.point_t()
-    lv.indev_active().get_point(p)
+def _offset(obj, x, y):
+    """(*x*, *y*) on the screen, from *obj*'s centre."""
     a = lv.area_t()
     obj.get_coords(a)
-    return p.x - (a.x1 + a.x2) // 2, p.y - (a.y1 + a.y2) // 2
+    return x - (a.x1 + a.x2) // 2, y - (a.y1 + a.y2) // 2
 
 
-def _on_press(obj, cb):
-    """Call ``cb(True)`` while *obj* is pressed or the finger moves on it, and
-    ``cb(False)`` when it lets go."""
+def _steer(touch, obj, at, off, turn):
+    """*obj* follows a finger of its own: ``at(dx, dy)`` from its centre as
+    the finger lands and moves, even past its edge, and ``off()`` when it
+    lifts. A knob steers it a notch at a time: ``turn(step)``."""
 
-    def ev(e):
-        code = e.get_code()
-        cb(code == lv.EVENT.PRESSED or code == lv.EVENT.PRESSING)
+    def follow(x, y):
+        at(*_offset(obj, x, y))
 
-    for code in (lv.EVENT.PRESSED, lv.EVENT.PRESSING, lv.EVENT.RELEASED, lv.EVENT.PRESS_LOST):
-        obj.add_event_cb(ev, code, None)
+    touch.add(obj, follow, off, move=follow, lock=True)
+    keys.turns(obj, turn, off)
 
 
 def _pad_button(parent, text, x, y, w, h, color, radius, number, st, font=None):
@@ -222,7 +229,7 @@ def _pad_button(parent, text, x, y, w, h, color, radius, number, st, font=None):
             st["pad"].release(number)
         st["send"]()
 
-    _on_press(b, held)
+    st["touch"].add(b, lambda x_, y_: held(True), lambda: held(False))
     st["buttons"][number] = b
     return b
 
@@ -245,7 +252,10 @@ def be_gamepad(scope):
 
     pad = Pad()
     sender = Sender(pad, usb_hid.Device.GAMEPAD)
-    st = {"pad": pad, "sender": sender, "shown": None, "buttons": {}}
+    # Each control follows a finger of its own, where the screen reports them.
+    app = getattr(scope, "app", None)
+    touch = MultiTouch(app.devices, scope.subscribe) if app is not None else MultiTouch(())
+    st = {"pad": pad, "sender": sender, "shown": None, "buttons": {}, "touch": touch}
 
     def send():
         sender.send()
@@ -279,14 +289,17 @@ def be_gamepad(scope):
         a.align(align, dx, dy)
         arrows.append(a)
 
-    def dpad_moved(down):
-        pad.hat = hat_at(*_touch_offset(dpad), s // 2) if down else None
+    def hat(direction):
+        pad.hat = direction
         lit = LIT[pad.hat] if pad.hat is not None else (0, 0, 0, 0)
         for a, on in zip(arrows, lit):
             a.set_style_text_color(ui.ACCENT if on else ui.MUTED, 0)
         send()
 
-    _on_press(dpad, dpad_moved)
+    def hat_turned(step):
+        hat(0 if pad.hat is None else (pad.hat + step) % 8)
+
+    _steer(touch, dpad, lambda dx, dy: hat(hat_at(dx, dy, s // 2)), lambda: hat(None), hat_turned)
     st["dpad"] = dpad
 
     stick = _zone(root, (W - s) // 2, y0, s)
@@ -300,13 +313,24 @@ def be_gamepad(scope):
     knob.center()
     reach = (s - knob_d) // 2
 
-    def stick_moved(down):
-        pad.x, pad.y = stick_at(*_touch_offset(stick), reach) if down else (0, 0)
+    def stick_to(x, y, held=True):
+        pad.x, pad.y = x, y
         knob.align(lv.ALIGN.CENTER, pad.x * reach // 127, pad.y * reach // 127)
-        knob.set_style_bg_color(ui.ACCENT if down else ui.KEY, 0)
+        knob.set_style_bg_color(ui.ACCENT if held else ui.KEY, 0)
         send()
 
-    _on_press(stick, stick_moved)
+    compass = [None]
+
+    def stick_turned(step):
+        # A knob points the stick all the way, round the compass from north.
+        compass[0] = 0 if compass[0] is None else (compass[0] + step) % 8
+        stick_to(*stick_at(*STICK_COMPASS[compass[0]], 1))
+
+    def stick_off():
+        compass[0] = None
+        stick_to(0, 0, False)
+
+    _steer(touch, stick, lambda dx, dy: stick_to(*stick_at(dx, dy, reach)), stick_off, stick_turned)
     st["stick"] = stick
 
     fx = W - m - s

@@ -112,6 +112,17 @@ def main(scope):
         def held():
             return pad["held"]
 
+    # A button on the screen as well, which a finger, the mouse or a knob
+    # holds: a board with a knob and no touch reaches it with a turn.
+    on_screen = [False]
+    by_pin_or_window = held
+
+    def held():
+        return on_screen[0] or by_pin_or_window()
+
+    talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    talk.align(lv.ALIGN.BOTTOM_RIGHT, -16, -16)
+
     try:
         finder = medialink.Hotspot(HOTSPOT_PASSWORD) if HOTSPOT_PASSWORD else medialink.MDNS()
     except Exception as e:

@@ -19,8 +19,15 @@ class MultiTouch:
     @property
     def held(self) -> int:
         """How many fingers (the mouse among them) are on a target now."""
-    def add(self, obj: Any, down: Callable[[int, int], None], up: Callable[[], None]) -> None:
-        """Play `obj`: `down(x, y)` when a finger lands or slides onto it, `up()` when it lifts or slides off."""
+    def add(
+        self,
+        obj: Any,
+        down: Callable[[int, int], None],
+        up: Callable[[], None],
+        move: Callable[[int, int], None] | None = None,
+        lock: bool = False,
+    ) -> None:
+        """Play `obj`: `down(x, y)` when a finger lands or slides onto it, `move(x, y)` as it moves there, `up()` when it lifts or slides off."""
     def clear(self) -> None:
         """Forget every target, letting go of what's held first."""
     def close(self) -> None:

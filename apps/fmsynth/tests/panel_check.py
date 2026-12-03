@@ -653,8 +653,8 @@ scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
 scope.run(10)
 group = app.panel.group
-check(calls[:1] == [dict(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)],
-      "on a computer the main wheel moves focus and the other turns (%r)" % calls)
+check(calls[:1] == [dict(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)],
+      "on a computer the main wheel turns and the tilt wheel moves focus (%r)" % calls)
 check(group.get_editing(), "the group starts in edit mode, so the turning wheel turns")
 group.focus_next()
 group.focus_next()

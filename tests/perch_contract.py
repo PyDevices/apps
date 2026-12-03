@@ -174,14 +174,14 @@ step(12)
 check(stage.pose == ("happy",), "touched, the chameleon is pleased")
 check(dock.left == 0, "a touch on the chameleon doesn't bring the buttons")
 tap(6, 6)
-check(dock.left > 0 and not dock.bar.has_flag(lv.obj.FLAG.HIDDEN), "a touch anywhere else brings the buttons")
+check(not dock.away and dock.bar.get_style_opa(0) == 255, "a touch anywhere else brings the buttons")
 area = lv.area_t()
 dock.buttons[0].get_coords(area)
 tap((area.x1 + area.x2) // 2, (area.y1 + area.y2) // 2)
 settle()
 check(stage.place == "bench", "the first button goes to the next place")
 step(4500 // stagemod.TICK_MS)
-check(dock.bar.has_flag(lv.obj.FLAG.HIDDEN), "the buttons go away again, left alone")
+check(dock.away and dock.bar.get_style_opa(0) == 0, "the buttons go away again, left alone")
 
 # Closer views draw only what the screen shows, and old poses make room for new.
 # the allowance, and beside it the pose on screen and the one just drawn

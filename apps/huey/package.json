@@ -53,11 +53,16 @@
       "latest"
     ],
     [
+      "icons",
+      "latest"
+    ],
+    [
       "github:PyDevices/apps/apps/perch",
       "main"
     ]
   ],
   "applibs": [
+    "appkit",
     "chatclient"
   ],
   "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"

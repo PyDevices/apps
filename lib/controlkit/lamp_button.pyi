@@ -33,6 +33,7 @@ class LampButton:
         toggle: bool = False,
         lamp: int | None = None,
         on_press: Callable[[LampButton, bool], None] | None = None,
+        group: Any = None,
     ) -> None: ...
     def set_lamp(self, rgb: int | None) -> None:
         """Set the lamp's colour; None darkens it. A toggle's lamp shows only while it is on."""
