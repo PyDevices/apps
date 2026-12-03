@@ -12,19 +12,20 @@ comes:
   ``_display._tcp`` (Rokus do, and most smart TVs); about two seconds.
 * **Listening.** A Windows PC with its Wireless Display app open announces
   itself only over Wi-Fi Direct, which this board can't hear, but it listens
-  on Miracast's port, 7250. ``sweep()`` knocks on that port at every address
-  on the subnet, a few at a time (the firmware has ten sockets), and asks
-  each one that answers for its NetBIOS name.
+  on Miracast's port, 7250. `Knock` knocks on that port at every address
+  on the subnet, a few at a time (the firmware has ten sockets), and `name`
+  asks each one that answers for its NetBIOS name.
 
 A receiver is a dict: ``name``, ``host`` (its IPv4 address) and ``kind``,
 "roku" for a Roku (it answers Roku's control port, 8060, and wants MICE's
 session request) and "windows" for anything else.
 """
 
+import errno
+import select
 import socket
 import struct
 
-from touchkit.clock import sleep_ms
 from multimer import ticks_diff, ticks_ms
 
 REMEMBER = "receivers.json"
@@ -116,53 +117,77 @@ def netbios_name(host, ms=1200, tries=2):
     return None
 
 
-def _listening(hosts):
-    """``(those of *hosts* that accept a connection on 7250, how many were
-    tried)``: fewer than asked when the firmware runs out of sockets."""
-    import errno
-    import select
+class Knock:
+    """Knock on Miracast's port at each of *hosts*, a few at a time, without
+    waiting: call `step` from a timer on the main thread until `done`.
 
-    poll = select.poll()
-    socks = {}
-    tried = 0
-    for h in hosts:
-        try:
-            s = socket.socket()
-        except OSError:
-            break  # out of sockets: the rest wait for the next batch
-        s.setblocking(False)
-        try:
-            s.connect(socket.getaddrinfo(h, MICE)[0][-1])
-        except OSError:
-            pass  # EINPROGRESS: the answer comes through poll
-        poll.register(s, select.POLLOUT)
-        socks[id(s)] = (s, h)
-        tried += 1
-    found = []
-    start = ticks_ms()
-    try:
-        while socks:
-            left = WAIT_MS - ticks_diff(ticks_ms(), start)
-            if left <= 0:
-                break
-            for obj, _ in poll.poll(left):
-                s, h = socks.pop(id(obj), (None, None))
-                if s is None:
-                    continue
-                poll.unregister(s)
-                # Refused shows as writable too; a live connection has
-                # nothing to read yet, a refused one is reset.
-                try:
-                    s.recv(1)
+    It never sleeps or blocks, so it belongs on the main thread. On an ESP32
+    a background thread that waits (a sleep, or ``poll`` with a timeout) also
+    runs WebREPL's socket callback, and two threads reading the WebREPL
+    stream at once garble it: a long paste ends the session, and the board
+    can crash.
+    """
+
+    def __init__(self, hosts):
+        self.hosts = list(hosts)
+        self.next = 0
+        self.open = {}  # id(socket): (socket, host, when it was opened)
+        self.poll = select.poll()
+
+    @property
+    def done(self):
+        return self.next >= len(self.hosts) and not self.open
+
+    def step(self):
+        """Open sockets up to BATCH, and return the hosts that answered since."""
+        now = ticks_ms()
+        while len(self.open) < BATCH and self.next < len(self.hosts):
+            h = self.hosts[self.next]
+            try:
+                s = socket.socket()
+            except OSError:
+                if not self.open:
+                    self.next += 1  # every socket busy elsewhere: go on regardless
+                break  # out of sockets: the rest wait for the next step
+            self.next += 1
+            s.setblocking(False)
+            try:
+                s.connect(socket.getaddrinfo(h, MICE)[0][-1])
+            except OSError:
+                pass  # EINPROGRESS: the answer comes through poll
+            self.poll.register(s, select.POLLOUT)
+            self.open[id(s)] = (s, h, now)
+        found = []
+        for obj, _ in self.poll.poll(0):
+            s, h, _ = self.open.pop(id(obj), (None, None, None))
+            if s is None:
+                continue
+            self.poll.unregister(s)
+            # Refused shows as writable too; a live connection has
+            # nothing to read yet, a refused one is reset.
+            try:
+                s.recv(1)
+                found.append(h)
+            except OSError as e:
+                if e.args and e.args[0] == errno.EAGAIN:
                     found.append(h)
-                except OSError as e:
-                    if e.args and e.args[0] == errno.EAGAIN:
-                        found.append(h)
-                s.close()
-    finally:
-        for s, _ in socks.values():
             s.close()
-    return found, tried
+        for k, (s, h, t) in list(self.open.items()):
+            if ticks_diff(now, t) >= WAIT_MS:
+                del self.open[k]
+                self.poll.unregister(s)
+                s.close()
+        return found
+
+    def close(self):
+        for s, _, _ in self.open.values():
+            try:
+                self.poll.unregister(s)
+            except (KeyError, ValueError, OSError):
+                pass
+            s.close()
+        self.open = {}
+        self.next = len(self.hosts)
 
 
 def subnet_hosts(skip=()):
@@ -174,20 +199,10 @@ def subnet_hosts(skip=()):
     return [h for h in ("%s.%d" % (base, i) for i in range(1, 255)) if h != me and h not in skip]
 
 
-def sweep(hosts):
-    """Receivers among *hosts* that listen on Miracast's port, named."""
-    out = []
-    i = 0
-    while i < len(hosts):
-        found, tried = _listening(hosts[i : i + BATCH])
-        if not tried:  # every socket busy: give them a moment, then go on regardless
-            sleep_ms(300)
-            found, tried = _listening(hosts[i : i + 1])
-            tried = max(tried, 1)
-        i += tried
-        for h in found:
-            roku = _is_roku(h)
-            name = None if roku else netbios_name(h)
-            out.append({"name": name or ("Roku at " if roku else "Computer at ") + h, "host": h,
-                        "kind": "roku" if roku else "windows"})
-    return out
+def name(host):
+    """The receiver at *host*, which listens on Miracast's port, named. It
+    waits on the network for up to a few seconds: call it from the worker."""
+    roku = _is_roku(host)
+    found = None if roku else netbios_name(host)
+    return {"name": found or ("Roku at " if roku else "Computer at ") + host, "host": host,
+            "kind": "roku" if roku else "windows"}

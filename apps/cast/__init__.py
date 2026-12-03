@@ -392,7 +392,7 @@ def main(scope):
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
-    st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False}
+    st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False, "naming": False, "knock": None}
     kept = scope.store()  # the receiver last cast to, while the board stays up
     w = scope.worker
 
@@ -476,27 +476,54 @@ def main(scope):
         st["looking"] = True
         add(receivers.remembered(folder))
         msg.set_text("Looking for receivers...")
-        rest = []
+        naming = []  # hosts that answered, waiting for a name
 
-        def swept(value, error):
-            if error is None:
-                add(value)
-            if rest:
-                part = rest[:36]
-                del rest[:36]
-                w.submit(lambda: receivers.sweep(part), swept, key="sweep")
-                say_found(True)
-            else:
+        def name_next():
+            # One name at a time on the worker; when none is left and the
+            # sweep is over, the search is done.
+            if st["naming"]:
+                return
+            if naming:
+                st["naming"] = True
+                h = naming.pop(0)
+                w.submit(lambda: receivers.name(h), named)
+            elif st.get("knock") is None:
                 st["looking"] = False
                 say_found(False)
+
+        def named(value, error):
+            st["naming"] = False
+            if error is None:
+                add([value])
+            else:
+                print("cast: naming:", error)
+            name_next()
+
+        def knock(t):
+            # The subnet sweep runs here, on the main thread, a step at a
+            # time; only the naming of what answered waits on the worker.
+            k = st.get("knock")
+            if k is None:
+                t.deinit()
+                return
+            have = {r["host"] for r in st["targets"]}
+            fresh = [h for h in k.step() if h not in have]
+            naming.extend(fresh)
+            if k.done:
+                st["knock"] = None
+                t.deinit()
+            name_next()
+            if fresh and st["looking"]:
+                say_found(True)
 
         def heard(value, error):
             if error is None:
                 add(value)
             else:
                 print("cast: mDNS:", error)
-            rest.extend(receivers.subnet_hosts(skip=[r["host"] for r in st["targets"]]))
-            swept([], None)
+            st["knock"] = receivers.Knock(receivers.subnet_hosts(skip=[r["host"] for r in st["targets"]]))
+            scope.every(50, knock)
+            say_found(True)
 
         w.submit(receivers.announced, heard, key="announced")
 
@@ -588,6 +615,9 @@ def main(scope):
                 pass
 
     def close():
+        k, st["knock"] = st.get("knock"), None
+        if k is not None:
+            k.close()
         if st["sink"] is not None:
             stop()
 
