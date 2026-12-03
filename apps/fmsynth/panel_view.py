@@ -199,11 +199,14 @@ class Panel:
     step, 0 to *volume_steps*, or None for a panel with no such knob;
     *volume_default* is where a double-click sends it, ``volume_text(step)``
     what it reads, and ``on_volume(step)`` is called when it is turned.
+    *two_wheels* is for a mouse with a second wheel that moves focus between
+    the encoders (see ``display_driver.set_wheel_mapping``): the group stays
+    in edit mode, so the other wheel always turns the encoder that has focus.
     """
 
     def __init__(self, editor, screen=None, group=None, theme=None, engine_text="", engine_ok=True, channel=0,
                  on_channel=None, bluetooth=None, on_bluetooth=None, on_bluetooth_new=None, volume=None, volume_steps=1,
-                 volume_default=0, volume_text=None, on_volume=None):
+                 volume_default=0, volume_text=None, on_volume=None, two_wheels=False):
         self.editor = editor
         self.screen = screen if screen is not None else lv.screen_active()
         self.group = group if group is not None else lv.group_get_default()
@@ -236,7 +239,10 @@ class Panel:
         self.midi_button = None
         self._midi_lamp = None
         self._channels = None
+        self._two_wheels = two_wheels
         self._build(engine_text, engine_ok)
+        if two_wheels and self.group is not None:
+            self.group.set_editing(True)
         editor.on_change = self._changed_outside
 
     # ---- sizes --------------------------------------------------------------------
@@ -254,6 +260,8 @@ class Panel:
         return _to_enc(self._read(knob, self.editor.stored), knob.top)
 
     def _focused(self, enc):
+        if self._two_wheels and self.group is not None:
+            self.group.set_editing(True)  # the turning wheel turns whichever encoder focus lands on
         knob = self.knobs[enc.index]
         self._light_stage(knob)
         self._show_value(knob)

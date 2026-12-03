@@ -20,6 +20,8 @@ The channel, Bluetooth, the volume and the bank and slot last played are
 kept in the app's data folder and come back after a reboot (see `settings`).
 """
 
+import sys
+
 from . import meters as _meters
 from . import midi as _midi
 from . import panel_view
@@ -127,7 +129,8 @@ class App:
                                       volume_default=VOLUME_STEP, volume_text=volume_text,
                                       on_volume=self.set_volume,
                                       bluetooth=bool(self.prefs.get("ble")) if self.ble_ok else None,
-                                      on_bluetooth=self.set_ble, on_bluetooth_new=self.new_ble_device)
+                                      on_bluetooth=self.set_ble, on_bluetooth_new=self.new_ble_device,
+                                      two_wheels=self._two_wheels())
         self.parser = _midi.Parser(self)
         self._timer = scope.every(MIDI_MS, self._midi_tick)
         self._meter_timer = scope.every(_meters.TICK_MS, self._meter_tick)
@@ -341,10 +344,28 @@ class App:
 
     # ---- closing ------------------------------------------------------------------
 
+    def _two_wheels(self):
+        """On a computer, split a mouse's two wheels: the main one moves
+        between the encoders and the tilt (or thumb) wheel turns the one with
+        focus. True when that's set up."""
+        if getattr(sys, "platform", "") not in ("linux", "darwin", "win32"):
+            return False
+        # Only the display_driver that opened this window: importing it here would open another.
+        driver = sys.modules.get("display_driver")
+        if driver is None or not hasattr(driver, "set_wheel_mapping"):
+            return False
+        driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
+        self._wheels = driver
+        return True
+
     def close(self):
         global current
         if current is self:
             current = None
+        driver = getattr(self, "_wheels", None)
+        if driver is not None:
+            self._wheels = None
+            driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=False, navigate_sign=1)
         if self.inputs is not None:
             self.inputs.close()
             self.inputs = None
