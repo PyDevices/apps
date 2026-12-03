@@ -21,6 +21,12 @@ Explorer) under its name, where a double click opens its WebREPL page. It's on
 by default. The card is left out where the board can't be listed: firmware
 without OmniPython's ``ssdp`` module, and CircuitPython.
 
+Brightness is how bright the screen is, saved for every start after and
+kept when a desk app's screen goes dark at night and comes back. The card is
+only there on a board whose backlight can dim: one on a PWM output, or a panel
+that takes a brightness command. A backlight on a plain pin, and a computer's
+window, only go on and off.
+
 Each card is built by one function in `CARDS`, so another setting is
 another function there.
 """
@@ -29,7 +35,7 @@ import sys
 
 import lvgl as lv
 
-from appkit import keys
+from appkit import backlight, keys
 from touchkit import net, settings, ui
 
 try:
@@ -193,8 +199,33 @@ def network_folder(scope, parent):
     return card
 
 
+def brightness(scope, parent):
+    """The Brightness card: a slider, saved when the finger lifts."""
+    card = _card(parent, "Brightness")
+    slider = lv.slider(card)
+    slider.set_width(lv.pct(100))
+    slider.set_range(backlight.LOW, backlight.FULL)
+    slider.set_value(backlight.level(), False)
+    slider.set_ext_click_area(12)
+    said = ui.label(card, "", ui.small, ui.MUTED)
+    said.add_flag(lv.obj.FLAG.HIDDEN)  # only for a level that couldn't be saved
+
+    def moved(e):
+        backlight.set_level(slider.get_value(), save=False)
+
+    def released(e):
+        failed = backlight.set_level(slider.get_value())
+        if failed:
+            said.set_text(failed)
+            said.remove_flag(lv.obj.FLAG.HIDDEN)
+
+    slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
+    slider.add_event_cb(released, lv.EVENT.RELEASED, None)
+    return card
+
+
 #: The cards, top to bottom: each a function of (scope, parent) that adds one.
-CARDS = [device_name, power_saving, network_folder]
+CARDS = [device_name, brightness, power_saving, network_folder]
 
 
 def main(scope):
@@ -214,6 +245,8 @@ def main(scope):
     cards.set_style_pad_gap(GAP, 0)
     cards.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     for card in CARDS:
+        if card is brightness and not backlight.can_dim():
+            continue
         if card is power_saving and not hasattr(wifi_manager, "set_power_save"):
             continue
         if card is network_folder and (ssdp is None or sys.implementation.name == "circuitpython"):

@@ -27,7 +27,7 @@ import sys
 
 import lvgl as lv
 
-from . import data, glass, hover
+from . import backlight, data, glass, hover
 
 #: How far a round screen's Home button keeps in from the circle's edge, in pixels.
 ROUND_MARGIN = 4
@@ -134,6 +134,7 @@ class Shell:
             data.set_root(data_root)
         apply_theme()
         hover.apply()
+        backlight.apply()  # the level Settings saved, where the board can dim
         # Made before any app starts, so no app's close() deletes them.
         if bar:
             self.bar = self.make_bar()
