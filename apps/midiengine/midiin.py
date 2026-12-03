@@ -5,39 +5,16 @@
 
 Instruments and the midiEngine hear every USB MIDI device at once, through
 ``midiports.usb_host.all_ports()``; on a computer or in a browser page,
-the MIDI inputs chosen in Connections, or every input until some are. `Watch` names the ones open now,
-for the status line, and notices when one comes or goes.
-`ble_available` says whether a board can take Bluetooth MIDI too.
+the MIDI inputs chosen in Connections, or every input until some are. On a
+board, the board's own links chosen in Connections (a computer over USB, a
+paired device over Bluetooth, a MIDI socket) are heard beside the hub. `Watch`
+names the ones open now, for the status line, and notices when one comes or goes.
 """
 
 import sys
 
 #: The platforms that are a browser page, whose MIDI inputs are Web MIDI's.
 BROWSERS = ("webassembly", "emscripten")
-
-
-def ble_available():
-    """True on a board whose firmware has Bluetooth LE, as
-    ``midiports.ble.available()`` says, without importing the port: that
-    waits until the player turns it on. Starts nothing."""
-    if sys.implementation.name not in ("micropython", "circuitpython"):
-        return False
-    if sys.platform in ("webassembly", "emscripten"):
-        return False
-    for mod in ("bluetooth", "_bleio"):
-        try:
-            __import__(mod)
-            return True
-        except ImportError:
-            pass
-    return False
-
-
-def ble_text(port):
-    """The status line for a Bluetooth MIDI input."""
-    if port.state == "connected":
-        return "MIDI: Bluetooth"
-    return "Bluetooth MIDI: waiting as %s" % (port.name,)
 
 
 def name(dev):
@@ -97,16 +74,18 @@ def open_chosen():
     """``(port, names)`` of the inputs chosen for ``midi.in`` (the connections
     picker, or ``endpointkit.select``), read as one port through
     ``midiports.endpoints``, which opened them; None when none is chosen, or
-    endpointkit or the computer's MIDI ports aren't registered."""
+    endpointkit isn't installed, or there's no MIDI here to register (a
+    computer with no MIDI system, a board with no link)."""
     try:
         import endpointkit
         from midiports import endpoints
     except ImportError:
         return None
     try:
-        port = endpoints.merged_in()
-    except KeyError:  # the computer's MIDI ports aren't registered
+        endpoints.register()  # the Shell's picker registers them too: whichever is first
+    except OSError:
         return None
+    port = endpoints.merged_in()
     # A browser's port reads the page's Web MIDI ports and the other tabs.
     mine = getattr(port, "providers", (port.provider,))
     chosen = [ep for ep in endpointkit.selected("midi.in") if ep.provider in mine]

@@ -89,6 +89,7 @@ PLANTS = (
     "mp3_deaf",  # the MP3 player ignores a new audio.out
     "midiengine_deaf",  # midiEngine ignores a new audio.out
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
+    "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "cast_deaf",  # Cast ignores the chosen receiver
     "cast_finds_nothing",  # Cast leaves the Rokus unlisted on a board
     "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
@@ -846,6 +847,33 @@ if lv is not None:
             R.select("midi.in", None)
         me_scope.close()
         R.select("audio.out", None)
+        # On a board, the board's own links chosen for midi.in (here a stand-in
+        # backend) are read beside the hub, and a new choice moves it there.
+        if PLANT == "midiengine_board_deaf":
+            midiengine.midiin.open_chosen = lambda: None
+
+        class Board:
+            platform = "esp32"
+
+        real_sys = midiengine.sys
+        midiengine.sys = Board
+        try:
+            board_scope = screen_scope("midiengine-board")
+            midiengine.main(board_scope)
+            check(midiengine.state["chosen"] is None, "midiEngine on a board reads no link before one is chosen")
+            R.select("midi.in", "fakemidi-midi-in:Pads")
+            board_port = midiengine.state["chosen"]
+            check(board_port is not None and midiengine.state["chosen_names"] == "Pads",
+                  "midiEngine on a board reads the link chosen for midi.in: %r" % (midiengine.state["chosen_names"],))
+            if "Pads" in fakemidi.ports and board_port is not None:
+                fakemidi.ports["Pads"].waiting = bytearray(b"\x90\x3e\x40")
+                got = board_port.read() if board_port.any() else None
+                check(got is not None and bytes(got) == b"\x90\x3e\x40", "a note on the chosen link reaches midiEngine: %r" % (got,))
+            R.select("midi.in", None)
+            check(midiengine.state["chosen"] is None, "and it lets go when none is chosen")
+            board_scope.close()
+        finally:
+            midiengine.sys = real_sys
 
     # Cast: the Roku chosen for cast.target is picked, and a running cast moves to it.
     sys.modules["castif"] = Sampler
