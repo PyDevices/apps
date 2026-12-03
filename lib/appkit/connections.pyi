@@ -12,6 +12,7 @@ BOARD_PROVIDERS: tuple[tuple[str, Callable[[Any], bool]], ...]
 HOST_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 WEB_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 USB_HOST_APART: dict[str, bool]
+BT_AUDIO: tuple[str, ...]
 
 class BoardCamera:
     """The board's own camera under ``camera``: one endpoint, ``board-camera:csi``."""
