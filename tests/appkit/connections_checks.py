@@ -318,8 +318,8 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial"],
-      "and every sound output, MIDI link and serial port its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "assistants"],
+      "and every sound output, MIDI link, serial port and assistant server its firmware has: %r" % (names,))
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
       "the board as a Bluetooth speaker is listed under audio.in: %r" % [ep.id for ep in reg.endpoints("audio.in")])
@@ -402,7 +402,8 @@ del connections._usb[:]
 _audio_endpoints._routes[:] = []
 reg = endpointkit.Registry()
 names = connections.register(reg)
-check(names == ["wifinet"], "a board without them registers wifinet alone: %r" % (names,))
+check(names == ["wifinet", "assistants"], "a board without them registers wifinet and its assistant servers alone: %r"
+      % (names,))
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")
 check(not BoardMidi.registered, "no MIDI link, no midiports")

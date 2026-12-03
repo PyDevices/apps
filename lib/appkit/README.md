@@ -381,6 +381,48 @@ On a board, `device` is None and the board's `audio_out` follows the
 choice itself, so opening it again in `moved` plays on the new output.
 Until a chosen speaker is connected, the board's own output plays.
 
+## Assistant servers
+
+An app that talks to an OpenAI-compatible server, such as Huey or Backline,
+asks for the one chosen for the device under Assistant in the picker. The
+servers are listed in `assistants.json` in the data root (`/data` on a
+board), and the picker shows every one of them, whether or not an app that
+uses one has ever run:
+
+```json
+{
+  "servers": [
+    {"name": "Desk box", "base_url": "http://192.168.0.10:5000/v1", "key_file": "/lite-assistant.key", "chat_model": "gemma-4-E2B-it", "stt_model": "moonshine", "tts_model": "kokoro", "voice": "am_puck"},
+    {"name": "DeepInfra", "base_url": "https://api.deepinfra.com/v1/openai", "key_file": "/deepinfra.key", "chat_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506"}
+  ]
+}
+```
+
+Each server needs a `name` and a `base_url`, and may give `key_file`,
+`chat_model`, `stt_model`, `tts_model`, `voice` and `speech_rate`. The API
+key goes in the file `key_file` names, on one line, never in
+`assistants.json`; a server that asks for none leaves `key_file` out. An app
+asks for the chosen server, naming what it can't work without, and gets a
+dict of its settings:
+
+```python
+from appkit import assistants
+
+server = assistants.chosen(needs=("chat_model",))
+print(server["name"], server["base_url"], server["chat_model"])
+```
+
+When no server is chosen, the chosen one isn't listed any more, or it lacks
+one of `needs`, `chosen` raises `assistants.AssistantError`, whose message
+says what's missing and where to fix it. An app may keep a model of its own
+in its settings and ask the chosen server for that one instead.
+
+The first time the device starts without `assistants.json`, the servers in
+Huey's and Backline's own `settings.json` are written into it, with a line
+saying so. A server Huey had chosen in the picker stays chosen, and with none
+chosen the first one moved is. From
+then on those apps' old server settings aren't read.
+
 ## Typing
 
 Hand a text field to `keys.attach` and it takes typing from any keyboard: the
