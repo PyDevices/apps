@@ -14,18 +14,6 @@ has handled it, heard or ignored by channel, so ``ble_phrase.py`` on the
 computer can time the round trip through the app's own input. ``e.off()``
 puts the app back as it was; ``e.counts`` is the notes echoed and the
 echoes that couldn't be sent.
-"""Echo each note fmsynth plays back over Bluetooth MIDI, board side.
-
-A bench aid for timing, not part of the app. With fmsynth open in Home and
-its Bluetooth on, from a held REPL (``mcuctl hold ask --file``):
-
-    import ble_echo_board as e; e.on()
-
-Every note-on then goes back to whatever is connected once the app has
-handled it, heard or ignored by channel, so ``ble_phrase.py`` on the
-computer can time the round trip through the app's own input. ``e.off()``
-puts the app back as it was; ``e.counts`` is the notes echoed and the
-echoes that couldn't be sent.
 """
 
 import sys
