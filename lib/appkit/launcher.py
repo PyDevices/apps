@@ -258,16 +258,18 @@ def _identifier(name):
 
 
 def _ensure_init(folder, package):
-    """Make *folder*'s ``__init__.py`` if it has none; OSError, saying what
-    to do, when it can't (a read-only filesystem). True when it made one."""
+    """Make *folder*'s ``__init__.py`` if it has none, compiled or not;
+    OSError, saying what to do, when it can't (a read-only filesystem). True
+    when it made one."""
     import os
 
     path = folder + "/__init__.py"
-    try:
-        os.stat(path)
-        return False
-    except OSError:
-        pass
+    for have in (path, path[:-3] + ".mpy"):
+        try:
+            os.stat(have)
+            return False
+        except OSError:
+            pass
     try:
         with open(path, "w") as f:
             f.write(INIT_TEXT % (package,))
