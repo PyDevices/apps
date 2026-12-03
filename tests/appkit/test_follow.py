@@ -24,6 +24,7 @@ PLANTS = (
     "midiengine_deaf",
     "midiengine_midi_deaf",
     "midiengine_board_deaf",
+    "midiengine_takes_port",
     "cast_deaf",
     "cast_finds_nothing",
     "cast_keeps_searching",

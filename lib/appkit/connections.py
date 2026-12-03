@@ -537,6 +537,15 @@ def _usb_host_start():
     return None
 
 
+def usb_host_ours():
+    """Whether a program may start this board's USB host port: True where the
+    host has a port of its own (`USB_HOST_APART`) or is running already.
+    False on a computer, on firmware without a USB host, and on an ESP32-S2
+    or S3, whose one port belongs to the computer and the REPL until a person
+    chooses the host there."""
+    return _usb_host_start() is not None
+
+
 def usb_host(registry=None):
     """Register what's plugged into this board's USB host port
     (`usb.host.endpoints`), once, starting the port when it has a

@@ -8,7 +8,9 @@ plays (on a desktop, the inputs chosen for ``midi.in`` in the connections
 picker when any are, and it moves to new ones as they're chosen; on a
 board, the hub and the board's own links chosen there: a computer over
 USB, a paired device over Bluetooth, a MIDI socket): SoundFont instruments on 1-9 and 11-16, a drum kit on 10. Or play
-a folder of .mid files, and the keyboard on top of them.
+a folder of .mid files, and the keyboard on top of them. On an ESP32-S2 or
+S3 the hub shares the board's one USB port with the computer, so midiEngine
+hears it only while something the person chose runs the USB host.
 
 The panel is the module's face, four cards on one screen. The top one
 is what's playing: the piece's title, its composer, length and place in
@@ -82,6 +84,8 @@ FILE_MIDI_EVERY = 3  # while a file plays, the port is read every third service 
 UI_MS = 40
 DECAY = 8  # a strip's meter falls this much (of 127) per UI tick: about 0.6 s from full
 SETUP_MS = 500  # how often to look for a keyboard until one is found
+#: The status line on a board whose USB port is the computer's, with no link chosen.
+NO_MIDI_HOSTLESS = "no MIDI in: choose one in Connections"
 SEP = "  \u2022  "  # between the facts of a line: a bullet, which every LVGL font has
 MIDI = "midi"  # the kind of file, for appkit.places
 
@@ -127,7 +131,7 @@ def main(scope):
         "seen": [0] * 16, "midi": None, "error": None, "short": None, "shown": None, "bank": None, "bank_name": "",
         "merged": False, "midi_told": False, "ticks": 0, "chosen": None, "chosen_names": None,
         "since": ticks_ms(), "player": None, "player_shown": None, "browse": None, "marked": None, "widgets": {},
-        "device": None,
+        "device": None, "hostless": False,
     }
     watch = midiin.Watch()  # names the hub's MIDI devices for the status line
     prefs = scope.store()
@@ -242,6 +246,13 @@ def main(scope):
             running = usb.core.running
         except (ImportError, AttributeError):  # no USB host port: the links chosen in Connections are the way in
             return False
+        if not connections.usb_host_ours():
+            # An ESP32-S2's or S3's one USB port is the computer's and the
+            # REPL's: the hub is heard once something the person chose
+            # starts the host, and until then the links chosen in Connections.
+            st["hostless"] = True
+            return False
+        st["hostless"] = False
         # Take the host as it runs: a launcher that started it keeps its
         # speed and its devices. Only a host this app started is its own to stop.
         if st["host"] is None:
@@ -293,7 +304,7 @@ def main(scope):
             port.close()
         open_chosen()
         if st["chosen"] is None:
-            status.set_text(st["midi"] or "no MIDI in: plug a keyboard in")
+            status.set_text(st["midi"] or (NO_MIDI_HOSTLESS if st["hostless"] else "no MIDI in: plug a keyboard in"))
 
     if sys.platform in DESKTOPS + midiin.BROWSERS:
         scope.follow("midi.in", midi_moved)
@@ -907,7 +918,7 @@ def main(scope):
             return
         if not st["midi"] and st["chosen"] is None and not st["midi_told"] and ticks_diff(ticks_ms(), st["since"]) > 8000:
             st["midi_told"] = True
-            status.set_text("no MIDI in: plug a keyboard in")
+            status.set_text(NO_MIDI_HOSTLESS if st["hostless"] else "no MIDI in: plug a keyboard in")
 
     def close():
         chosen = st["chosen"]
