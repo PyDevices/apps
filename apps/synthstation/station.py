@@ -132,6 +132,7 @@ class Station:
         self.adapter = None
         self.panel = None
         self.name = None
+        self.touch = None  # made with the first panel
         #: The instruments, by MIDI channel counted from 0, and the channel
         #: the panel shows.
         self.parts = {}
@@ -825,9 +826,30 @@ class Station:
                 driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
                 two_wheels = True
                 self._wheels = driver
-        return panel_view.build(
+        from controlkit.multitouch import MultiTouch  # beside the panel, which draws with controlkit
+
+        if self.touch is None:
+            # Where the screen reports every finger, the note pads play chords.
+            app = getattr(self.scope, "app", None)
+            self.touch = MultiTouch(app.devices, self.scope.subscribe) if app is not None else MultiTouch(())
+        self.touch.clear()
+        panel = panel_view.build(
             adapter, screen=self.root, title=title, subtitle=None if self.has_midi() else "No MIDI",
             two_wheels=two_wheels)
+        if self.touch.active and isinstance(adapter, _pads.NotePads):
+            self._touch_pads(panel, adapter)
+        return panel
+
+    def _touch_pads(self, panel, shown):
+        """Every finger on bank A's pads plays its note; the pad LVGL's one
+        pointer pressed is still picked as before, without a second note."""
+        shown.touched = True
+        for k, entry in enumerate(panel.pads[: len(shown.notes)]):
+            def down(x, y, k=k):
+                if panel.bank == 0:
+                    self._pad_note(shown.notes[k][0])
+
+            self.touch.add(entry[0], down, lambda: None)
 
     def _pad_note(self, note):
         adapter = self.adapter
