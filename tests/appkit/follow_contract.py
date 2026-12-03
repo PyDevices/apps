@@ -90,6 +90,7 @@ PLANTS = (
     "midiengine_deaf",  # midiEngine ignores a new audio.out
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
+    "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
     "cast_deaf",  # Cast ignores the chosen receiver
     "cast_finds_nothing",  # Cast leaves the Rokus unlisted on a board
     "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
@@ -872,6 +873,96 @@ if lv is not None:
             R.select("midi.in", None)
             check(midiengine.state["chosen"] is None, "and it lets go when none is chosen")
             board_scope.close()
+
+            # The hub's USB host: on an ESP32-S3 it would take the board's one
+            # port from the computer and the REPL, so midiEngine joins a host
+            # something else runs but never starts one; on an ESP32-P4, whose
+            # host has a port of its own, it starts it.
+            class Core:
+                on = False
+                hubs = []
+
+                @staticmethod
+                def running():
+                    return Core.on
+
+                @staticmethod
+                def stats():
+                    return {}
+
+                @staticmethod
+                def stop():
+                    Core.on = False
+
+            class Hub:
+                devices = []
+
+                def any(self):
+                    return 0
+
+                def close(self):
+                    pass
+
+            class UsbHost:
+                @staticmethod
+                def all_ports():
+                    Core.on = True
+                    Core.hubs.append(Hub())
+                    return Core.hubs[-1], None
+
+            class UsbPkg:
+                core = Core
+
+            class Timer:
+                def deinit(self):
+                    pass
+
+            saved = {n: sys.modules.get(n) for n in ("usb", "usb.core", "midiports.usb_host")}
+            real_usb_host = getattr(midiports, "usb_host", None)
+            real_board, real_machine = connections._board, connections._machine
+            sys.modules["usb"], sys.modules["usb.core"], sys.modules["midiports.usb_host"] = UsbPkg, Core, UsbHost
+            midiports.usb_host = UsbHost
+            connections._board = lambda: True
+            if PLANT == "midiengine_takes_port":
+                connections.USB_HOST_APART["ESP32S3"] = False
+
+            def hub_opened(machine, running):
+                """Whether midiEngine opened the hub on *machine* with the host
+                *running* or not, and whether it then took the host as its own."""
+                Core.on, Core.hubs = running, []
+                connections._machine = lambda: machine
+                scope = screen_scope("midiengine-" + machine)
+                timers = []
+                scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback) or Timer()
+                midiengine.main(scope)
+                for tick in list(timers):
+                    if tick.__name__ == "setup":
+                        tick(Timer())
+                found = (bool(Core.hubs), midiengine.state["host"], midiengine.state.get("hostless"))
+                scope.close()
+                return found
+
+            try:
+                got = hub_opened("ESP32S3", False)
+                check(got[0] is False and Core.on is False, "on an ESP32-S3 midiEngine leaves the USB host off: %r" % (got,))
+                check(got[2] is True, "and knows its MIDI comes from Connections: %r" % (got,))
+                got = hub_opened("ESP32S3", True)
+                check(got[:2] == (True, False) and Core.on is True,
+                      "on an ESP32-S3 it joins a host something else runs, and leaves it running: %r" % (got,))
+                got = hub_opened("ESP32P4", False)
+                check(got[:2] == (True, True), "on an ESP32-P4 it starts the host, its own to stop: %r" % (got,))
+            finally:
+                connections.USB_HOST_APART.pop("ESP32S3", None)
+                connections._board, connections._machine = real_board, real_machine
+                for name, mod in saved.items():
+                    if mod is None:
+                        sys.modules.pop(name, None)
+                    else:
+                        sys.modules[name] = mod
+                if real_usb_host is None:
+                    del midiports.usb_host
+                else:
+                    midiports.usb_host = real_usb_host
         finally:
             midiengine.sys = real_sys
 
