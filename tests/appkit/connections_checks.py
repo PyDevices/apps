@@ -56,6 +56,10 @@ if PLANT == "no_wifi":
     connections._wifi = lambda: False
 elif PLANT == "board_finds_rokus":
     connections.BOARD_PROVIDERS = (("castdisplay", connections._castdisplay),)
+elif PLANT == "board_without_camera":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "cameraif")
+elif PLANT == "board_without_cast_targets":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castif")
 elif PLANT == "no_host_camera":
     connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
 elif PLANT == "board_skips_audio":
@@ -396,6 +400,81 @@ del connections._done[:]
 del connections._usb[:]
 check("mirror" not in connections.register(endpointkit.Registry()), "an older castdisplay has no mirror")
 del sys.modules["board_config"]
+
+# An ESP32-P4 with its own camera and castif: the camera is listed under
+# camera, and what castif sends to under cast.target, from the Cast app's
+# remembered receivers. A board without the camera role, or a cameraif that
+# isn't for this chip, lists no camera; a castdisplay from before castif's
+# targets lists none; each says nothing.
+
+
+class Cameraif:
+    ok = True
+
+    @staticmethod
+    def available():
+        return Cameraif.ok
+
+
+class Castif:
+    class Cast:
+        pass
+
+    class Rtsp:
+        pass
+
+
+receivers = []
+
+
+def _register_receivers(registry=None, keep=None):
+    receivers.append(keep)
+    registry.register(endpointkit.fake.FakeProvider("cast.target", "castif", [("rtsp", "RTSP from this board")]))
+
+
+def p4_names(camera=True, chip=True, targets=True):
+    Cameraif.ok = chip
+    if camera:
+        BoardPeripherals.camera = staticmethod(lambda **kw: "the camera")
+    elif hasattr(BoardPeripherals, "camera"):
+        del BoardPeripherals.camera
+    if targets:
+        Rokus.register_receivers = staticmethod(_register_receivers)
+    elif hasattr(Rokus, "register_receivers"):
+        del Rokus.register_receivers
+    del receivers[:]
+    del heard[:]
+    del connections._done[:]
+    del connections._usb[:]
+    r = endpointkit.Registry()
+    got = [n for n in connections.register(r) if n in ("cameraif", "castif")]
+    return got, r
+
+
+sys.modules["cameraif"] = Cameraif
+sys.modules["castif"] = Castif
+got, r = p4_names()
+check(got == ["cameraif", "castif"], "a P4 with a camera and castif registers both: %r" % (got,))
+check([(ep.id, ep.label, ep.caps.get("type")) for ep in r.endpoints("camera")] == [("board-camera:csi", "Board camera", "csi")],
+      "the board's camera is listed under camera: %r" % ([ep.id for ep in r.endpoints("camera")],))
+check([ep.id for ep in r.endpoints("cast.target")] == ["castif:rtsp"], "castif's targets under cast.target")
+check(len(receivers) == 1 and receivers[0].endswith("/cast/receivers.json"),
+      "from the Cast app's remembered receivers: %r" % (receivers,))
+check(not heard, "and nothing is printed: %r" % heard)
+got, r = p4_names(camera=False)
+check(got == ["castif"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))
+got, r = p4_names(chip=False)
+check(got == ["castif"], "a cameraif that isn't for this chip, no camera: %r" % (got,))
+got, r = p4_names(targets=False)
+check(got == ["cameraif"] and not heard, "an older castdisplay, no cast targets: %r" % (got,))
+del sys.modules["cameraif"]
+del sys.modules["castif"]
+got, r = p4_names()
+check(got == [] and not heard, "a firmware without cameraif or castif registers neither: %r" % (got,))
+if hasattr(BoardPeripherals, "camera"):
+    del BoardPeripherals.camera
+if hasattr(Rokus, "register_receivers"):
+    del Rokus.register_receivers
 
 # A browser page: its speakers and microphones through audiodev, Web MIDI's
 # ports through midiports, and no Wi-Fi.

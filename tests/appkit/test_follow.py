@@ -28,6 +28,8 @@ PLANTS = (
     "cast_keeps_searching",
     "cast_finds_once",
     "cast_drops_desktop",
+    "cast_hides_found",
+    "cast_ignores_streams",
     "stompbox_deaf",
     "spotify_deaf",
     "spotify_leaks",

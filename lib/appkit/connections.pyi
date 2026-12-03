@@ -13,6 +13,13 @@ HOST_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 WEB_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 USB_HOST_APART: dict[str, bool]
 
+class BoardCamera:
+    """The board's own camera under ``camera``: one endpoint, ``board-camera:csi``."""
+
+    kind: str
+    name: str
+    def scan(self) -> list[Any]: ...
+
 def name_page(name_of: Callable[[], str]) -> None:
     """In a browser, what the page's other tabs call this one."""
 

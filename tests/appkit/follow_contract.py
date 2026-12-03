@@ -94,6 +94,8 @@ PLANTS = (
     "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
     "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
+    "cast_hides_found",  # Cast keeps the receivers it finds out of castif's targets
+    "cast_ignores_streams",  # Cast ignores a chosen stream from the board
     "stompbox_deaf",  # Stompbox ignores a new audio.out
     "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
@@ -929,6 +931,53 @@ if lv is not None:
     check(finds_rokus(), "closing Cast on a computer leaves the Rokus listed")
     for rokus in finds_rokus():
         R.unregister(rokus)
+    R.select("cast.target", None)
+
+    # With a castdisplay that lists castif's targets, Cast hands it every
+    # receiver it lists, and a chosen stream from the board is picked too.
+    class Receivers(endpointkit.Provider):
+        """castdisplay's castif targets: the board's RTSP stream, and what Cast adds."""
+
+        def __init__(self):
+            endpointkit.Provider.__init__(self, "cast.target", "castif")
+            self.added = []
+
+        def add(self, found):
+            self.added.extend(r["host"] for r in found)
+
+        def scan(self):
+            return [self.endpoint("rtsp", "RTSP from this board", caps={"host": None, "type": "rtsp"})]
+
+    class ReceiversEndpoints:
+        cached = []
+
+        @staticmethod
+        def register_receivers(registry=None, keep=None):
+            if not ReceiversEndpoints.cached:
+                ReceiversEndpoints.cached.append(R.register(Receivers()))
+            return ReceiversEndpoints.cached[0]
+
+    class Castdisplay2:
+        endpoints = ReceiversEndpoints
+
+    sys.modules["castdisplay"] = Castdisplay2
+    if PLANT == "cast_hides_found":
+        cast._targets = lambda keep: None
+        cast._find_rokus = lambda scope: None
+    elif PLANT == "cast_ignores_streams":
+        cast.STREAMS = (cast.HLS,)
+    cast_scope = screen_scope("cast")
+    cast.main(cast_scope)
+    targets = ReceiversEndpoints.register_receivers()
+    check(not finds_rokus(), "Cast starts no Roku search of its own beside castif's targets")
+    R.select("cast.target", "tv:YN1")
+    check("10.0.0.7" in targets.added, "a receiver Cast lists is listed in the picker too: %r" % (targets.added,))
+    R.select("cast.target", "castif:rtsp")
+    picked = cast_scope.store().get("host")
+    check(picked == "rtsp", "Cast picks the board's RTSP stream when it's chosen: %r" % (cast_scope.store(),))
+    cast_scope.close()
+    R.select("cast.target", None)
+    R.unregister(targets)
     if real_castdisplay is None:
         del sys.modules["castdisplay"]
     else:

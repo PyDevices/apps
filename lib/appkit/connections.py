@@ -25,6 +25,12 @@ there, and the browser asks for the board's WebREPL password. Looking for
 Rokus costs a board time on every screen, so the Cast app registers
 castdisplay's Rokus itself when it opens.
 
+A board with its own camera (cameraif, and a ``camera`` role in its
+``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castif
+lists what it casts to under ``cast.target``: the Miracast receivers the
+Cast app found before, and the board's own HLS and RTSP streams; the Cast
+app adds the receivers it finds while it's open.
+
 The USB host port's devices come from `usb_host`. On a board whose host
 port is its own, apart from the port the REPL uses (an ESP32-P4, an
 ESP32-S31, the GIGA), it starts the port, so a keyboard there types into
@@ -185,6 +191,55 @@ def _ethernet(registry):
     return True
 
 
+if endpointkit is not None:
+
+    class BoardCamera(endpointkit.Provider):
+        """The board's own camera under ``camera``: one endpoint, ``board-camera:csi``.
+
+        Its ``caps["type"]`` is ``"csi"``. Choosing it opens nothing: an app
+        opens the camera with ``board_peripherals.camera()``, as before.
+        """
+
+        kind = "camera"
+        name = "board-camera"
+
+        def scan(self):
+            return [self.endpoint("csi", "Board camera", caps={"type": "csi"})]
+
+
+def _board_camera(registry):
+    try:
+        import cameraif
+    except ImportError:
+        return False  # a firmware without cameraif
+    import board_peripherals
+
+    if not hasattr(board_peripherals, "camera"):
+        return False  # no camera on this board
+    available = getattr(cameraif, "available", None)
+    if available is not None and not available():
+        return False  # cameraif built in, but not for this chip
+    registry.register(BoardCamera())
+    return True
+
+
+def _castif(registry):
+    try:
+        import castif  # noqa: F401
+    except ImportError:
+        return False  # only an ESP32-P4 has castif
+    from castdisplay import endpoints
+
+    register = getattr(endpoints, "register_receivers", None)
+    if register is None:
+        return False  # a castdisplay from before castif's targets
+    from appkit import data
+
+    # The Cast app keeps the receivers it cast to in its data folder.
+    register(registry, keep=data.join(data.root(), "cast", "receivers.json"))
+    return True
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -210,6 +265,8 @@ BOARD_PROVIDERS = (
     ("btclassic", _bt_audio),
     ("midiports", _board_midi),
     ("mirror", _mirror),
+    ("cameraif", _board_camera),
+    ("castif", _castif),
 )
 
 #: A browser page's providers: the name `register` reports, and what registers it.
