@@ -394,42 +394,75 @@ class FakeMonitor:
 
 if engine.monitor is not None:
     # Real sound on a real audio out: a note moves the meter and the load is read.
+    # The audio runs on the wall clock, so each step waits until the meter
+    # gets there, up to a deadline: a voice's release tail, or a busy
+    # machine, can take longer than any fixed wait.
     import time
 
-    def wait(seconds):
-        end = time.time() + seconds
-        while time.time() < end:
+    def wait_for(ready, seconds, hold=0):
+        """Run the scope until *ready()* has held for *hold* seconds, at most
+        *seconds*; return when it last became true, from the start."""
+        start = since = time.time()
+        while time.time() - start < seconds:
+            now = time.time()
+            if not ready():
+                since = now
+            elif now - since >= hold:
+                break
             scope.run(1)
             time.sleep(0.01)
+        return since - start
 
-    wait(0.5)
+    # The notes the MIDI checks played can still be sounding: what's
+    # silence here is a meter that stays empty for half a second.
+    quiet = wait_for(lambda: panel.meter.level == 0.0, 5, hold=0.5)
     check(panel.meter.level == 0.0, "the meter is empty in silence (%r)" % panel.meter.level)
     play([0x90, 60, 110])
-    wait(0.6)
+    rise = wait_for(lambda: panel.meter.level >= 0.5, 3)
     up = panel.meter.level
     check(up >= 0.5, "a note moves the meter with real sound (%r)" % up)
+    wait_for(lambda: engine.load()[0] is not None, 3)
+    wait_for(lambda: panel.subtitle.get_text() != "LOAD --", 3)
     load = engine.load()
     check(load[0] is not None and 0 <= load[0] < 100, "the load is measured (%r)" % (load,))
     check(panel.subtitle.get_text().startswith("LOAD ") and panel.subtitle.get_text() != "LOAD --",
           "the readout shows it (%r)" % panel.subtitle.get_text())
     play([0x80, 60, 0, 0xB0, 120, 0])
-    wait(2.5)
+    fall = wait_for(lambda: panel.meter.level == 0.0, 5, hold=0.5)
     check(panel.meter.level == 0.0, "the meter falls back to empty (%r)" % panel.meter.level)
-    print("real sound: meter %.2f, load %r, readout %r" % (up, load, panel.subtitle.get_text()))
+    print("real sound: meter %.2f, load %r, readout %r; quiet in %.2f s, up in %.2f s, empty in %.2f s"
+          % (up, load, panel.subtitle.get_text(), quiet, rise, fall))
     engine.monitor.detach()
 real_monitor = engine.monitor
 fake = engine.monitor = FakeMonitor()
 why, engine.why = engine.why, None
+
+
+def meter_ticks(count):
+    """Run the scope until the meter's timer has fired *count* more times.
+
+    The waits above run on the wall clock, which leaves the timer's phase
+    anywhere: a fixed number of rounds can hold one tick or two.
+    """
+    timer = app._meter_timer
+    for _ in range(count):
+        while scope.now + 10 < timer.due:
+            scope.run(1)
+        scope.run(1)
+
+
 scope.run(60)
 check(panel.meter.level == 0.0, "the meter is empty with no sound")
 check(panel.subtitle.get_text() == "LOAD --", "the readout waits for a measure (%r)" % panel.subtitle.get_text())
 fake.peak = 0.5
-scope.run(11)
+meter_ticks(1)
 check(panel.meter.level == 17 / 20, "a -6 dB peak shows 17 of 20 steps (%r)" % panel.meter.level)
 fake.peak = 0.0
-scope.run(11)
+meter_ticks(1)
 check(panel.meter.level == 15 / 20, "it falls two steps a tick (%r)" % panel.meter.level)
-scope.run(100)
+meter_ticks(1)
+check(panel.meter.level == 13 / 20, "and two more the next (%r)" % panel.meter.level)
+meter_ticks(10)
 check(panel.meter.level == 0.0, "and reaches empty")
 fake.readout = (37, 52, 4)
 scope.run(51)
