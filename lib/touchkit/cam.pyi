@@ -12,7 +12,6 @@ BRIGHT: int
 LIGHT: tuple[tuple[str, int], ...]
 PHOTOS: str
 BROWSERS: tuple[str, ...]
-TAGS: tuple[str, ...]
 
 class NoCameraPort(OSError):
     """The board has no CSI camera port at all, as opposed to a port with no camera on it."""
@@ -27,9 +26,11 @@ def apply_controls(c: Any, opts: dict[str, Any]) -> None:
     """Brightness and the light level (the AE target, the gain ceiling)."""
 def preview_size(cam: Any, longest: int) -> tuple[int, int]:
     """The preview's `(width, height)`, its longer side `longest`."""
-def mount_sd(readonly: bool = True) -> Any:
-    """Mount the SD card at `/sd`."""
-def unmount_sd(card: Any) -> None: ...
+def mount_sd(readonly: bool = True) -> tuple[Any, Any]:
+    """Mount the SD card at `/sd` and a USB flash drive at `/usb`: `appkit.places.mount`."""
+def unmount_sd(mounted: tuple[Any, Any]) -> None: ...
+def save_folder() -> str:
+    """Where the next photo goes, as a person on this device writes it."""
 def photos(scope: AppScope | None = None) -> list[tuple[str, str]]:
     """`[(key, path)]` of every photo, newest name first."""
 def next_name(scope: AppScope | None = None) -> str:
