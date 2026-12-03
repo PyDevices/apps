@@ -12,6 +12,8 @@
 
 import sys
 
+import multimer
+
 from .foreground import serve
 from .launcher import Launcher, host, run_pending_script, run_supervised
 from .scope import AppScope
@@ -48,7 +50,13 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     launcher.scan(folder)
     if name is None:
         _use_home(launcher)
-    launcher.shell = Shell(launcher, bar=bar)
+    # A window closed while the program starts is read from a timer, and
+    # closes the display. The shell is built under a hold, so the quit
+    # waits for it to finish, and isn't built at all once the display has
+    # gone; `Launcher.switch` does the same for the app.
+    with multimer.hold():
+        if not app.quit_requested:
+            launcher.shell = Shell(launcher, bar=bar)
     launcher.boot(name)
     if host() != "browser":
         serve(app)

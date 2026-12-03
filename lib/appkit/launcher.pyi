@@ -95,7 +95,7 @@ class Launcher:
         """Start app `name`; the same as `switch`."""
     def request(self, name: str) -> None:
         """Switch to `name` at the next safe point, after the current callback."""
-    def switch(self, name: str) -> Literal['start', 'switch', 'restart']:
+    def switch(self, name: str) -> Literal['start', 'switch', 'restart'] | None:
         """Close the running app and start app `name`."""
     def stop(self) -> list[str]:
         """Close the running app and cancel a pending switch."""

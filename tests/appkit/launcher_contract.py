@@ -51,6 +51,7 @@ APPS = {
     "leaky": "sample_apps.leaky",
     "hoarder": "sample_apps.hoarder",
     "badclose": "sample_apps.badclose",
+    "slowstart": "sample_apps.slowstart",
     "broken": "sample_apps.nonexistent",
 }
 
@@ -657,6 +658,36 @@ def browser_fallback_uses_the_query_string():
         expect(loc.search == "theme=dark&app=counter&app_restarts=1", "search %r" % (loc.search,))
         expect(L.take_next() == ("counter", 1), "boot did not read the query")
         expect(js.replaced == ["/page.html?theme=dark"], "query not cleaned: %r" % (js.replaced,))
+
+
+@check
+def a_quit_while_an_app_starts_waits_for_it():
+    # A window closed while an app starts is read from a timer. The start
+    # finishes first, and the quit then closes a whole app; nothing starts
+    # after it. Last of the checks, on an App of its own, which it quits.
+    app = App()
+    la = L.Launcher(app, APPS)
+    quit_timer = multimer.Timer(-1, name="contract.quit")
+
+    def arm():
+        quit_timer.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=lambda t: app.request_quit())
+
+    shared.last_started = shared.started_open = None
+    shared.at_import = arm
+    try:
+        how = la.switch("slowstart")
+    finally:
+        shared.at_import = None
+        quit_timer.deinit()
+    expect(how == "start", "the start returned %r" % (how,))
+    expect(shared.started_open, "main() ran on a scope the quit had closed")
+    expect(shared.last_started == "slowstart", "main() did not finish")
+    expect(app.quit_requested, "the quit was lost")
+    expect(la.scope is None or la.scope.closed, "the quit left the app open")
+    expect("sample_apps.slowstart" not in sys.modules, "the quit left the app imported")
+    shared.last_started = None
+    expect(la.switch("clock") is None, "an app started after the quit")
+    expect(shared.last_started is None, "clock started after the quit")
 
 
 # -- the switch run ---------------------------------------------------------------
