@@ -21,6 +21,10 @@ and every axis has a bar. Any HID gamepad or joystick works, whatever its
 layout, apart from the ones that need a start-up message first (a DualShock
 4, a Switch Pro controller).
 
+A Bluetooth gamepad chosen in Connections is shown the same way, on a
+board that can pair one (an ESP32 or ESP32-S31 over Bluetooth Classic or
+LE, other ESP32s over LE).
+
 In a browser page, it shows the same for the gamepad chosen in
 Connections, or the first the browser shows the page; a browser shows one
 once a button is pressed on it. On a computer, it shows the first gamepad
@@ -42,7 +46,7 @@ from touchkit import ui
 
 from .pad import A, B, L, R, SELECT, START, X, Y, Pad, Sender, hat_at, stick_at
 from .watch import (AXIS_NAMES, BUTTON_NAMES, CENTRED, COMPUTER_WAITING, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF,  # noqa: F401
-                    PageWatch, SdlWatch, Watch)
+                    BtWatch, PageWatch, SdlWatch, Watch)
 
 #: How often the screen catches up with the pad or the tester, in ms.
 TICK_MS = 20
@@ -719,8 +723,35 @@ def test_computer_gamepad(scope):
     return test_gamepad(scope, watch)
 
 
+def _bluetooth():
+    """``"chosen"`` when a Bluetooth gamepad is chosen in Connections,
+    ``"pairable"`` when this board could pair one, or None."""
+    try:
+        import bthid
+    except ImportError:
+        return None
+    if not bthid.registered():
+        return None
+    for link in bthid.links():
+        if link.chosen.get("gamepad"):
+            return "chosen"
+    return "pairable"
+
+
+def test_bt_gamepad(scope):
+    """The Bluetooth gamepad chosen in Connections, live."""
+    return test_gamepad(scope, BtWatch())
+
+
 def main(scope):
+    bluetooth = _bluetooth()
+    if bluetooth == "chosen":
+        test_bt_gamepad(scope)
+        return
     can = sides()
+    if not can and bluetooth:
+        test_bt_gamepad(scope)  # says how to pair one
+        return
     if not can and _computer():
         test_computer_gamepad(scope)  # says why SDL2 can't read the pads
         return

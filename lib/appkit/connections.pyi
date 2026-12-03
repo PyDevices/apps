@@ -36,6 +36,11 @@ def remember_in_page(registry: Any, storage: Any = None) -> bool:
 def register(registry: Any = None) -> list[str]:
     """Register the device's providers once; returns the names registered."""
 
+BTHID_FILE: str
+
+def bluetooth_hid(registry: Any = None) -> bool:
+    """Register the Bluetooth keyboards, mice and gamepads this board can pair with (`bthid`), once."""
+
 def usb_host(registry: Any = None) -> bool:
     """Register what's plugged into the board's USB host port once; True when it's registered."""
 

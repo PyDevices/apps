@@ -8,7 +8,8 @@ and finds it again after it's unplugged. It takes ``usb.core`` and
 ``usb.host.hid_generic`` as arguments, so the tests hand it stand-ins.
 `PageWatch` is the same for a browser page: the pad chosen for ``gamepad``
 in Connections, or the first the browser shows, read through the Gamepad
-API.
+API. `BtWatch` is a Bluetooth gamepad chosen in Connections, read through
+``bthid``.
 """
 
 #: How often the tester looks for a gamepad while it has none, in ms.
@@ -472,3 +473,80 @@ class SdlWatch:
         if self._started:
             self._started = False
             self.sdl.SDL_QuitSubSystem(self.sdl.SDL_INIT_JOYSTICK)
+
+
+#: What the tester says while no Bluetooth gamepad is connected.
+BT_WAITING = "Pair a Bluetooth gamepad in Connections\nand choose it there; wake it to connect."
+
+
+class _BtPad:
+    """What the tester reads of a pad besides its state: ``axes``, the raw values."""
+
+    def __init__(self):
+        self.axes = {}
+
+
+class BtWatch:
+    """A Bluetooth gamepad chosen for ``gamepad`` in Connections, read like
+    `Watch` reads one on the USB host port, through ``bthid``. It connects
+    when it's chosen, and again when it wakes.
+
+    Args:
+        bthid: the ``bthid`` module, or a stand-in with its ``pad()``.
+    """
+
+    waiting = BT_WAITING
+
+    def __init__(self, bthid=None):
+        if bthid is None:
+            import bthid
+        self.bt = bthid
+        self.pad = None
+        self.name = None
+        self.layout = None
+        self.buttons = set()
+        self.axes = {}
+        self.hats = {}
+        self.extras = []
+        self.events = 0
+        self.status = "no gamepad yet: pair one in Connections"
+        self._source = None
+        self._seen = -1
+
+    def poll(self, now_ms=None, since=None):
+        """Read the chosen pad now. Returns True when anything changed."""
+        pad = self.bt.pad()
+        if pad is None:
+            if self.pad is None:
+                return False
+            self.close()
+            self.status = "the gamepad went: wake it and it connects again"
+            return True
+        changed = False
+        if pad is not self._source:
+            self._source = pad
+            self.pad = _BtPad()
+            self.name = pad.name
+            buttons, axes, hats = pad.layout
+            self.layout = (tuple(buttons), tuple(axes), hats, ())
+            self.status = pad.name
+            self._seen = -1
+            changed = True
+        if pad.events != self._seen:
+            self._seen = pad.events
+            self.buttons = set(pad.buttons)
+            self.axes = dict(pad.axes)
+            self.hats = dict(pad.hats)
+            self.pad.axes = {code: int(v * 127) for code, v in self.axes.items()}
+            self.events = pad.events
+            changed = True
+        return changed
+
+    def close(self):
+        self.pad = None
+        self._source = None
+        self.name = None
+        self.layout = None
+        self.buttons = set()
+        self.axes = {}
+        self.hats = {}

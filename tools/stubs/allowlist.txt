@@ -5,6 +5,9 @@
 # neither imports under CPython here; mypy checks their stubs.
 \w+\.manifest
 appkit\.hostkeys
+# appkit.btinput reads Bluetooth keyboards through omnipython's bthid, which the
+# omnipython installed for this check may not carry.
+appkit\.btinput
 # songmodel.link imports where hmilink is installed, and not elsewhere. Its stub names
 # hmilink's Model base and the Host protocol for type checkers only; neither is a name
 # the module itself defines.

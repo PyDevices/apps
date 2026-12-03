@@ -144,6 +144,9 @@ class Shell:
         #: Typing from a keyboard on the board's USB host port
         #: (`appkit.hostkeys.HostKeys`), or None where there's no such port.
         self.host_keys = self.make_host_keys()
+        #: Typing and pointing with Bluetooth keyboards and mice
+        #: (`appkit.btinput.BtInput`), or None where there's no Bluetooth for them.
+        self.bt_input = self.make_bt_input()
 
     def make_bar(self):
         """The status bar, made once when the shell is, with Home on it when
@@ -183,6 +186,22 @@ class Shell:
 
         # The bar polls endpointkit once a second; without it, this looks as often.
         return HostKeys(endpointkit.registry, look_ms=None if self.bar is not None else 1000)
+
+    def make_bt_input(self):
+        """A Bluetooth keyboard chosen in the picker types into the focused
+        field, and a mouse moves a pointer: the `appkit.btinput.BtInput`
+        that reads them, made once when the shell is, or None on a device
+        whose connections don't include ``bthid`` (`appkit.connections`)."""
+        from . import connections
+
+        if not connections.bluetooth_hid():
+            return None
+        import endpointkit
+
+        from .btinput import BtInput
+
+        # The bar polls endpointkit once a second; without it, this looks as often.
+        return BtInput(endpointkit.registry, look_ms=None if self.bar is not None else 1000)
 
     def bar_mode(self, scope):
         """What the app's ``app.json`` asks for: ``"shell"`` (the default),

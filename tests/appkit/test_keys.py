@@ -15,7 +15,8 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "keys_contract.py"
-PLANTS = ("keyboard_eats_keys", "no_shift", "keyboard_stays", "focus_ignored", "encoder_cant_type", "keyboard_holds_dead_field")
+PLANTS = ("keyboard_eats_keys", "no_shift", "keyboard_stays", "focus_ignored", "encoder_cant_type", "keyboard_holds_dead_field",
+          "late_keypad_stranded")
 
 
 def _run(case, interpreter, plant=None):

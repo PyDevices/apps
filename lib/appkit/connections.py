@@ -25,7 +25,8 @@ Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`appkit.storage`), what it can be to a
 computer over USB under "Keyboard to", "Network to" and the rest
-(``usb.device.endpoints``), its Bluetooth keyboard, mouse and gamepad
+(``usb.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
+(`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
 (``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
 (``btnet``). A phone tethered on the USB host port is a network like Wi-Fi.
 A board whose screen is drawn in memory can be mirrored to a browser from
@@ -188,6 +189,10 @@ def _bt_audio(registry):
     return True
 
 
+def _bthid(registry):
+    return bluetooth_hid(registry)
+
+
 def _board_midi(registry):
     from midiports import endpoints, onboard
 
@@ -326,6 +331,7 @@ BOARD_PROVIDERS = (
     ("usb.host", _usb_host),
     ("ethernet", _ethernet),
     ("btclassic", _bt_audio),
+    ("bthid", _bthid),
     ("midiports", _board_midi),
     ("serial", _serial),
     ("mirror", _mirror),
@@ -605,6 +611,46 @@ def usb_host(registry=None):
             endpoints.register(reg, start=False)
             ok = True
     _usb.append(ok)
+    return ok
+
+
+#: Where the Bluetooth keyboards, mice and gamepads paired here are kept:
+#: this file in the data root.
+BTHID_FILE = ".bluetooth-hid.json"
+
+_bt = []
+
+
+def bluetooth_hid(registry=None):
+    """Register the Bluetooth keyboards, mice and gamepads this board can
+    pair with (``bthid``), once; returns True when they're registered.
+
+    The ones paired before are listed from `BTHID_FILE` in the data root,
+    and the radio stays off until something scans or one is chosen. False
+    on a computer or in a browser, whose own system pairs them, on firmware
+    with neither Bluetooth Classic nor Bluetooth LE, and where endpointkit
+    or bthid isn't installed.
+    """
+    if _bt:
+        return _bt[0]
+    ok = False
+    try:
+        import bthid
+    except ImportError:
+        bthid = None
+    if endpointkit is not None and bthid is not None and (bthid.classic_available() or bthid.ble_available()):
+        from appkit import data
+
+        store = None
+        root = data.root()
+        try:
+            data.makedirs(root)
+            store = data.join(root, BTHID_FILE)
+        except OSError as exc:
+            print("appkit.connections: Bluetooth devices paired here won't be kept: %s" % exc)
+        bthid.register(registry if registry is not None else endpointkit.registry, store=store)
+        ok = True
+    _bt.append(ok)
     return ok
 
 
