@@ -3,11 +3,8 @@ FM Synth
 Code adapted from other parts of this repository (github.com/PyDevices/apps),
 all MIT:
 
-  - midi.py: the `Inputs` class, with its Bluetooth MIDI input (`set_ble`
-    and `ble_available`), is adapted from Synth Station's
+  - midi.py: the `Inputs` class is adapted from Synth Station's
     apps/synthstation/midi.py.
-  - app.py: `App.set_ble`, which turns Bluetooth MIDI on and remembers the
-    choice, is adapted from Synth Station's apps/synthstation/station.py.
   - meters.py: the level, load and underrun readings and the meter's fall
     are adapted from Synth Station's apps/synthstation/audio.py and
     apps/synthstation/meters.py.

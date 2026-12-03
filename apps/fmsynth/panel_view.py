@@ -19,9 +19,7 @@
 The header also has what shows on every page: a meter of the level going to
 the audio out, a MIDI button whose lamp flashes for each note that arrives
 and whose cap names the channel listened to, and under the name the render
-load and the underruns. The MIDI button opens 18 pads to choose the channel,
-and on a board with Bluetooth three more: BT OFF and BT ON turn Bluetooth MIDI
-off and on, and BT NEW lets a different controller in.
+load and the underruns. The MIDI button opens 18 pads to choose the channel.
 
 A page is built the first time it is opened. The six operators share one
 page, which shows whichever operator is chosen.
@@ -73,14 +71,6 @@ ENC_MAX = 127
 METER_SEGMENTS = 10
 CHANNELS = 16
 CHANNEL_PADS = CHANNELS + 2
-#: With Bluetooth there are three more pads, BT OFF, BT ON and BT NEW, before
-#: the one that goes back, in rows of this many.
-BLUETOOTH_PADS = 21
-BLUETOOTH_COLS = 7
-#: The Bluetooth pads, by where they are in the grid.
-BT_OFF = CHANNELS + 1
-BT_ON = CHANNELS + 2
-BT_NEW = CHANNELS + 3
 
 # What the encoders edit. Each row is (parameter, legend, name on the display,
 # ring mode, how the value reads). The legend carries the value too, so it is
@@ -192,10 +182,7 @@ class Panel:
     (the default group). *theme* is a controlkit theme name or dict.
     *engine_text* is the small print under the name. *channel* is the MIDI
     channel listened to, 1 to 16 or 0 for all, and ``on_channel(channel)`` is
-    called when another is chosen on the panel. *bluetooth* is None on a
-    board with no Bluetooth MIDI, or whether it's on; ``on_bluetooth(on)`` is
-    called when its pads turn it on or off, and ``on_bluetooth_new()`` when
-    BT NEW is pressed. *volume* is the VOLUME knob's
+    called when another is chosen on the panel. *volume* is the VOLUME knob's
     step, 0 to *volume_steps*, or None for a panel with no such knob;
     *volume_default* is where a double-click sends it, ``volume_text(step)``
     what it reads, and ``on_volume(step)`` is called when it is turned.
@@ -208,7 +195,7 @@ class Panel:
     """
 
     def __init__(self, editor, screen=None, group=None, theme=None, engine_text="", engine_ok=True, channel=0,
-                 on_channel=None, bluetooth=None, on_bluetooth=None, on_bluetooth_new=None, volume=None, volume_steps=1,
+                 on_channel=None, volume=None, volume_steps=1,
                  volume_default=0, volume_text=None, on_volume=None, two_wheels=False):
         self.editor = editor
         self.screen = screen if screen is not None else lv.screen_active()
@@ -227,15 +214,12 @@ class Panel:
         self._built = {}
         self.channel = channel
         self.on_channel = on_channel
-        self.bluetooth = bluetooth
-        self.on_bluetooth = on_bluetooth
-        self.on_bluetooth_new = on_bluetooth_new
         self.volume = volume
         self.volume_steps = volume_steps
         self.volume_default = volume_default
         self._volume_text = volume_text
         self.on_volume = on_volume
-        self._pads = CHANNEL_PADS if bluetooth is None else BLUETOOTH_PADS
+        self._pads = CHANNEL_PADS
         #: The level meter and the MIDI button, or None on a display with no
         #: room for them in the header.
         self.meter = None
@@ -752,7 +736,7 @@ class Panel:
         h = self.height - self.top
         title = _label(page, "MIDI CHANNEL", self.theme["legend"], None, 1)
         title.set_pos(inset, s(8))
-        cols = CHANNEL_PADS // 3 if self.bluetooth is None else BLUETOOTH_COLS
+        cols = CHANNEL_PADS // 3
         grid = PadGrid(page, inset, s(32), w, h - s(32) - s(14), self.theme, cols=cols, rows=self._pads // cols,
                        gap=s(6), on_press=self._on_channel_pad, group=self.group)
         self._built["channel_pads"] = grid
@@ -766,14 +750,6 @@ class Panel:
             if i == last:
                 text = "BACK"
                 chosen = False
-            elif i == BT_NEW:
-                text = "BT NEW"
-                chosen = False
-            elif i > CHANNELS:
-                # Two pads, the lit one saying which it is now.
-                on = i == BT_ON
-                text = "BT ON" if on else "BT OFF"
-                chosen = on == bool(self.bluetooth)
             else:
                 text = "%d" % i if i else "OMNI"
                 chosen = i == self.channel
@@ -824,14 +800,6 @@ class Panel:
             if knob is not None:
                 self._show_knob(knob)
 
-    def set_bluetooth(self, on, text=None):
-        """Show that Bluetooth MIDI is on or off; *text* is put on the display."""
-        self.bluetooth = bool(on)
-        if self.channels_open:
-            self._show_channel_pads()
-        if text:
-            self.flash(text)
-
     @property
     def channels_open(self):
         """True while the channel pads are showing."""
@@ -865,18 +833,6 @@ class Panel:
         self.close_channels()
         last = self._pads - 1
         if index >= last or index == self.channel:
-            return
-        if index == BT_NEW:
-            if self.on_bluetooth_new is not None:
-                self.on_bluetooth_new()
-            return
-        if index > CHANNELS:
-            on = index == BT_ON
-            if on != bool(self.bluetooth):
-                if self.on_bluetooth is not None:
-                    self.on_bluetooth(on)
-                else:
-                    self.set_bluetooth(on)
             return
         if self.on_channel is not None:
             self.on_channel(index)
@@ -1111,8 +1067,7 @@ def build(editor, screen=None, group=None, **options):
     """Build the panel for *editor* and return it.
 
     *options* are the keywords `Panel` takes: ``theme``, ``engine_text``,
-    ``engine_ok``, ``channel``, ``on_channel``, ``bluetooth``,
-    ``on_bluetooth`` and the five for the volume.
+    ``engine_ok``, ``channel``, ``on_channel`` and the five for the volume.
     """
     _require()
     return Panel(editor, screen=screen, group=group, **options)

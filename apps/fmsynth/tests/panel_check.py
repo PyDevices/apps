@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Drive the whole panel with no window: every knob, button, pad and MIDI message.
 
-    python panel_check.py SAVE_DIR [SHOT_DIR]
-    micropython panel_check.py SAVE_DIR [SHOT_DIR]
+    python panel_check.py SAVE_DIR
+    micropython panel_check.py SAVE_DIR
 
 Run it from outside the folder, with fmsynth's folder and controlkit on the
 path. SAVE_DIR is an empty folder the SAVE button writes into. It turns
@@ -13,11 +13,11 @@ parameter's offset and nowhere else, presses every button, taps pads and
 operator boxes with a pointer, and plays MIDI at the parser. It then picks
 MIDI channels with the header's button, checks each kind of message is
 played or ignored by channel, and watches the MIDI light, the meter and the
-load readout, turns the VOLUME, plays over Bluetooth MIDI through a stand-in for
-the radio, turned on with its pad, and last reopens the app after a pretend
-reboot to check the settings file brought everything back. With SHOT_DIR it saves a picture of the
-pads a board with Bluetooth shows. Prints
-``RESULT OK``, or ``FAIL`` lines and exit status 1.
+load readout, turns the VOLUME, plays on a board over a link chosen in
+Connections through a stand-in for the board's links, with no Bluetooth MIDI
+of the app's own, and last reopens the app after a pretend reboot to check
+the settings file brought everything back. Prints ``RESULT OK``, or
+``FAIL`` lines and exit status 1.
 """
 
 import sys
@@ -479,14 +479,27 @@ scope.run(10)
 check(app.channel == 11 and app.panel._channel_text.get_text() == "CH 11",
       "the app opens on the channel it was left on")
 check(not app.hears(0) and app.hears(10), "and listens only there")
-check(app.panel._pads == 18, "with no Bluetooth there are 18 pads")
+check(app.panel._pads == 18, "there are 18 pads")
 
-# ---- Bluetooth MIDI, on a board that has it: a stand-in for the radio -----------------------------
-import _fake_ble  # noqa: E402
+# ---- a board: the links chosen for MIDI in in Connections, and no Bluetooth of its own ---------------
+import _fake_links  # noqa: E402
 from fmsynth import midi as midi_module  # noqa: E402
 
-fake_ble = _fake_ble.install()
+
+class Board:
+    """``sys`` on a board with no USB host to hear."""
+
+    platform = "esp32"
+
+
+fake_links = _fake_links.install()
+real_midi_sys = midi_module.sys
+midi_module.sys = Board
+# A board whose firmware has Bluetooth LE, with Bluetooth MIDI left on in the
+# settings from before: the board's Bluetooth MIDI is the link chosen in
+# Connections, and a second one opened here would fight it for the radio.
 midi_module.ble_available = lambda: True
+scope.store()["ble"] = True
 scope.close()
 scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
@@ -494,38 +507,22 @@ scope.run(10)
 panel = app.panel
 editor = app.editor
 engine = app.engine
-check(app.ble_ok and app.inputs.ble is None and not fake_ble.made, "Bluetooth is off until it's turned on")
+check(not fake_links.made, "a board opens no Bluetooth MIDI of its own (%d opened)" % len(fake_links.made))
 _headless.tap(*_headless.centre(panel.midi_button.cap))
 grid = panel._built["channel_pads"]
-check(len(grid.colors) == 21, "with Bluetooth there are 21 pads (%d)" % len(grid.colors))
-check(grid._labels[19].get_text() == "BT NEW" and grid._labels[20].get_text() == "BACK", "BT NEW, then BACK")
-check(grid.colors[11] is not None and grid.colors[17] is not None and grid.colors[18] is None,
-      "pad 11 and BT OFF are lit")
-if len(sys.argv) > 2:
-    _headless.save_raw("%s/channels-bluetooth-%dx%d.raw" % (sys.argv[2], WIDTH, HEIGHT))
-_headless.tap(*_headless.centre(grid.pad(18)))
-check(not panel.channels_open, "BT ON closes the pads")
-check(len(fake_ble.made) == 1 and app.inputs.ble is fake_ble.made[0], "and turns Bluetooth MIDI on")
-link = fake_ble.made[0]
-check(link.name == "fmsynth", "advertised as fmsynth (%r)" % (link.name,))
-check(panel.display.text(1).strip() == "BLUETOOTH ON", "the display says so (%r)" % panel.display.text(1))
+check(len(grid.colors) == 18, "and its MIDI button has the 18 channel pads (%d)" % len(grid.colors))
+_headless.tap(*_headless.centre(grid.pad(17)))
+check(app.inputs.kind == "board" and app.inputs.why == midi_module.NO_LINK,
+      "with nothing chosen it says where to choose (%r)" % (app.inputs.why,))
+link, = fake_links.choose("Paired device over Bluetooth")
+scope.moved("midi.in")
+check(app.inputs.names() == ["Paired device over Bluetooth"], "a link chosen in Connections is read (%r)"
+      % (app.inputs.names(),))
 check(app.channel == 11, "the channel is left alone")
-engine.load = lambda: (12, 20, 0)
-engine.why = None  # the readout is the engine's reason while it has one
-scope.run(51)
-check(panel.subtitle.get_text() == "BT? 12% U0", "the readout shows it waiting (%r)"
-      % panel.subtitle.get_text())
-check(not link.connect(None), "a device whose address the radio didn't give is refused, "
-      "even before one is remembered")
-check(scope.store().get("ble_peer") is None, "and isn't remembered")
-check(link.connect("aa:bb:cc:00:00:01"), "the first device to connect is let in")
-scope.run(51)
-check(panel.subtitle.get_text() == "BT 12% U0", "and connected (%r)" % panel.subtitle.get_text())
-check(scope.store().get("ble_peer") == "aa:bb:cc:00:00:01", "and remembered (%r)" % scope.store().get("ble_peer"))
 
 
-def over_ble(*messages):
-    """Send *messages* over the stand-in link; return what reached the engine."""
+def over_link(*messages):
+    """Send *messages* over the chosen link; return what reached the engine."""
     calls = []
     saved = engine.press, engine.release, engine.mod_wheel, engine.pitch_bend
     engine.press = lambda note, velocity=100: calls.append(("press", note, velocity))
@@ -540,99 +537,51 @@ def over_ble(*messages):
 
 
 theme = panel.theme
-got = over_ble((0x9A, 60, 100), (0xBA, 1, 64), (0xEA, 0, 96), (0x8A, 60, 0))
+got = over_link((0x9A, 60, 100), (0xBA, 1, 64), (0xEA, 0, 96), (0x8A, 60, 0))
 check(got == [("press", 60, 100), ("mod_wheel",), ("pitch_bend",), ("release", 60)],
-      "channel 11 over Bluetooth plays on channel 11 (%r)" % (got,))
+      "channel 11 over the link plays on channel 11 (%r)" % (got,))
 check(panel.midi_button.lamp.rgb == theme["led_on"], "and lights the MIDI light (%r)" % (panel.midi_button.lamp.rgb,))
 scope.run(40)
 check(panel.midi_button.lamp.rgb is None, "which goes out")
 slot = editor.slot
-got = over_ble((0x90, 60, 100), (0xB0, 1, 64), (0xE0, 0, 96), (0xC0, (slot + 3) % 32), (0x80, 60, 0))
-check(not got and editor.slot == slot, "channel 1 over Bluetooth is ignored on channel 11 (%r)" % (got,))
+got = over_link((0x90, 60, 100), (0xB0, 1, 64), (0xE0, 0, 96), (0xC0, (slot + 3) % 32), (0x80, 60, 0))
+check(not got and editor.slot == slot, "channel 1 over the link is ignored on channel 11 (%r)" % (got,))
 check(panel.midi_button.lamp.rgb == theme["amber"], "and lights the MIDI light amber (%r)"
       % (panel.midi_button.lamp.rgb,))
 other = Bank()
-other[editor.slot].name = "BLUE BANK"
+other[editor.slot].name = "LINK BANK"
 link.send(other.to_sysex())
 scope.run(4)
-check(editor.voice.name == "BLUE BANK", "a bank sent as SysEx over Bluetooth loads whatever the channel (%r)"
+check(editor.voice.name == "LINK BANK", "a bank sent as SysEx over the link loads whatever the channel (%r)"
       % (editor.voice.name,))
 app.set_channel(0)
-got = over_ble((0x93, 62, 90))
+got = over_link((0x93, 62, 90))
 check(got == [("press", 62, 90)], "on OMNI every channel plays")
-
-# A note held when the link drops, and one held when Bluetooth is turned off, are let go.
-released = []
-release = engine.release
-engine.release = released.append
-link.drop()
-scope.run(2)
-check(released == [62], "a dropped link releases what it held (%r)" % (released,))
-# A controller that connects by itself to any BLE-MIDI device is turned away,
-# and so is one whose address the radio didn't give; the one remembered isn't.
-check(not link.connect("9a:3a:d0:f4:1c:03"), "another device is refused")
-check(not link.connect(None), "so is one with no address")
-check(link.state == "advertising" and link.refused == 3, "and the board keeps advertising (%r)" % (link.state,))
-scope.run(51)
-check(panel.display.text(1).strip() == "BT REFUSED", "the display says so (%r)" % panel.display.text(1))
-check(link.connect("aa:bb:cc:00:00:01"), "the remembered one is let back in")
-link.send((0x90, 65, 90))
-scope.run(2)
-_headless.tap(*_headless.centre(panel.midi_button.cap))
-check(grid.colors[18] is not None and grid.colors[17] is None, "BT ON is lit while it's on")
-_headless.tap(*_headless.centre(grid.pad(17)))
-check(link.closed and app.inputs.ble is None, "BT OFF turns Bluetooth MIDI off")
-check(released == [62, 65], "and releases what it held (%r)" % (released,))
-engine.release = release
-scope.run(51)
-check(panel.subtitle.get_text() == "LOAD 12% U0", "the readout drops BT (%r)" % panel.subtitle.get_text())
-
-# BT NEW drops the device connected, forgets it and turns it away, and the
-# next device to connect is the one remembered.
-app.set_ble(True)
-link = fake_ble.made[-1]
-check(link.connect("aa:bb:cc:00:00:01"), "the remembered device connects")
-_headless.tap(*_headless.centre(panel.midi_button.cap))
-_headless.tap(*_headless.centre(grid.pad(19)))
-check(link.closed and app.inputs.ble is fake_ble.made[-1] and not app.inputs.ble.closed,
-      "BT NEW drops the link and advertises again")
-link = fake_ble.made[-1]
-check(scope.store().get("ble_peer") is None, "it forgets the device")
-check(panel.display.text(1).strip() == "BT NEW DEVICE", "the display says so (%r)" % panel.display.text(1))
-check(not link.connect("aa:bb:cc:00:00:01"), "the device dropped is turned away")
-check(link.connect("aa:bb:cc:00:00:02"), "a new one is let in")
-check(scope.store().get("ble_peer") == "aa:bb:cc:00:00:02", "and remembered")
-link.drop()
-check(link.connect("aa:bb:cc:00:00:01") is False, "and only it plays from then on")
-app.set_ble(False)
-
-# Left on, it comes back on when the app opens again; a radio that won't start is said.
-app.set_ble(True)
-check(scope.store().get("ble") is True, "the choice is kept")
+# Another link chosen: FM Synth moves there and lets go of the port it read.
+first = fake_links.merged[-1]
+link, = fake_links.choose("MIDI socket")
+scope.moved("midi.in")
+check(first.closed and app.inputs.names() == ["MIDI socket"], "a new choice moves it (%r)" % (app.inputs.names(),))
+got = over_link((0x95, 64, 80))
+check(got == [("press", 64, 80)], "and the new link plays (%r)" % (got,))
+fake_links.choose()
+scope.moved("midi.in")
+check(app.inputs.names() == [], "letting it go leaves nothing to read")
+check(not fake_links.made, "and Bluetooth MIDI of its own was never opened")
 app.set_volume(VOLUME_STEP - 9)
-made = len(fake_ble.made)
 scope.close()
-check(fake_ble.made[-1].closed, "closing the app turns the radio off")
+check(fake_links.merged[-1].closed, "closing the app lets go of the port it read")
+midi_module.sys = real_midi_sys
+
+# ---- a reboot: nothing in RAM, only settings.json is left -------------------------------
 scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
 scope.run(10)
-check(len(fake_ble.made) == made + 1 and app.inputs.ble is fake_ble.made[-1], "the app opens with Bluetooth MIDI on again")
-check(app.panel.bluetooth is True, "and its pad lit")
-check(app.volume == VOLUME_STEP - 9 and app.engine.volume == 3, "and at the volume it was left at (%r)" % app.engine.volume)
+check(app.volume == VOLUME_STEP - 9 and app.engine.volume == 3, "the app opens at the volume it was left at (%r)"
+      % app.engine.volume)
 app.panel.show("global")
 check(app.panel._page_knobs["global"][-1].enc.legend.get_text() == "VOL +3DB", "which its knob shows")
-app.set_ble(False)
-fake_ble.refuse.append(MemoryError("no room"))
-app.set_ble(True)
-check(app.inputs.ble is None and scope.store().get("ble") is False and app.panel.bluetooth is False,
-      "a radio that won't start leaves Bluetooth off")
-check(app.panel.display.text(1).strip() == "NO BLUETOOTH", "and the display says so (%r)"
-      % app.panel.display.text(1))
-
-# ---- a reboot: nothing in RAM, only settings.json is left -------------------------------
-fake_ble.refuse.clear()
 app.set_channel(5)
-app.set_ble(True)
 app.set_volume(VOLUME_STEP - 6)
 app.editor.select(3)
 bank_file = app.editor.file
@@ -642,29 +591,19 @@ scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
 scope.run(10)
 check(app.channel == 5 and app.panel.channel == 5, "after a reboot the channel is back (%r)" % app.channel)
-check(app.inputs.ble is not None and app.panel.bluetooth is True, "and Bluetooth MIDI is on again")
 check(app.volume == VOLUME_STEP - 6 and app.engine.volume == 6, "and the volume (%r)" % app.engine.volume)
 check(app.editor.file == bank_file and app.editor.slot == 3, "and the bank and slot (%r, %r)"
       % (app.editor.file, app.editor.slot))
-check(app.prefs.get("ble_peer") == "aa:bb:cc:00:00:02", "and the device remembered (%r)" % app.prefs.get("ble_peer"))
-check(not app.inputs.ble.connect("9a:3a:d0:f4:1c:03"), "which alone may connect")
-app.set_ble(False)
-scope.close()
-_headless._stores.clear()
-scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
-app = fmsynth.main(scope)
-scope.run(10)
-check(app.inputs.ble is None and app.panel.bluetooth is False, "left off, Bluetooth stays off after a reboot")
 scope.close()
 
-# A broken file: the defaults, and nothing turned on.
+# A broken file: the defaults.
 with open(save_dir.rstrip("/") + "/settings.json", "w") as f:
     f.write('{"channel": 5, "ble": tr')
 _headless._stores.clear()
 scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
 app = fmsynth.main(scope)
 scope.run(10)
-check(app.channel == 0 and app.volume == VOLUME_STEP and app.inputs.ble is None and app.editor.slot == 0,
+check(app.channel == 0 and app.volume == VOLUME_STEP and app.editor.slot == 0,
       "a broken settings file gives the defaults (%r %r %r)" % (app.channel, app.volume, app.editor.slot))
 
 scope.close()
