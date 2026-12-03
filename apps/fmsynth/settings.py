@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: MIT
 """What the app keeps across a reboot, in ``settings.json`` in its data folder.
 
-The MIDI channel, Bluetooth on or off and the device let in over it, the
-VOLUME knob, and the bank file and slot last played. appkit gives each app a
+The MIDI channel, the VOLUME knob, and the bank file and slot last played. appkit gives each app a
 data folder (``/data/fmsynth`` on a board, appkit's data root on a computer)
 but no settings file, so this is a small JSON one there. A missing or
 unreadable file means the defaults, with a line printed to say so.
@@ -35,7 +34,7 @@ FILE = "settings.json"
 #: How long a change has to stand before it is written.
 SETTLE_MS = 2000
 #: What is kept, and what it is when nothing was.
-DEFAULTS = {"channel": 0, "ble": False, "ble_peer": None, "volume": None, "bank": None, "slot": 0}
+DEFAULTS = {"channel": 0, "volume": None, "bank": None, "slot": 0}
 
 
 def _join(folder, name):

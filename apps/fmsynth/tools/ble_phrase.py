@@ -8,8 +8,9 @@ Runs under Windows Python with bleak, bledev on PYTHONPATH:
     PYTHONPATH=<omnipython>/lib python.exe ble_phrase.py [NAME] [--fast]
         [--channel N] [--short] [--program N] [--sysex FILE]
 
-On the board, open fmsynth and turn Bluetooth on (the MIDI button, then
-BT ON): it advertises as ``fmsynth``, which is NAME's default. The phrase: a
+On the board, choose "Paired device over Bluetooth" for MIDI in in
+Connections and open fmsynth: the board advertises under its own name, which
+is NAME (the first BLE-MIDI device found when it's left out). The phrase: a
 scale at rising velocities, a held chord, pitch bend up and back, the mod
 wheel up and down, the sustain pedal over a broken chord, and program
 changes between voices. ``--short`` plays 9 seconds instead: C4 E4 G4 C5
@@ -47,7 +48,7 @@ CHANNEL = int(_option("--channel", "1"))
 SYSEX = _option("--sysex")
 PROGRAM = _option("--program")
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-NAME = ARGS[0] if ARGS else "fmsynth"
+NAME = ARGS[0] if ARGS else None
 FAST = "--fast" in sys.argv
 SHORT = "--short" in sys.argv
 if not 1 <= CHANNEL <= 16:

@@ -8,7 +8,7 @@ What each app in `apps/` does. These are the apps Home lists and appkit runs; th
 | App | What it does |
 |---|---|
 | [Synth Station](../../apps/synthstation) | Pick an audioinstruments instrument and play it from a MIDI keyboard, with a front panel for its knobs and patches. |
-| [FM Synth](../../apps/fmsynth) | A six-operator FM synthesizer played from a MIDI keyboard, with every parameter of a voice on the screen, 32-voice banks in the classic bulk-dump format to load and save, and Bluetooth MIDI on a board that has it. Needs a screen of at least 800 x 480, so Home leaves it out on a smaller one, and audiodsp's `audiofm`. |
+| [FM Synth](../../apps/fmsynth) | A six-operator FM synthesizer played from a MIDI keyboard, with every parameter of a voice on the screen, 32-voice banks in the classic bulk-dump format to load and save, and on a board the MIDI links chosen in Connections (a computer over USB, a paired Bluetooth device, a MIDI socket). Needs a screen of at least 800 x 480, so Home leaves it out on a smaller one, and audiodsp's `audiofm`. |
 | [Spotify](../../apps/spotify) | The board is a Spotify Connect speaker, and the screen is its remote. |
 | [Clock](../../apps/clock), [Weather](../../apps/weather) | An analog clock and a five-day forecast for a round screen on a desk. [Set one up](../guides/put-a-clock-on-your-desk.md). |
 | [Roku remote](../../apps/roku) | A TV remote over the LAN: d-pad, OK, Back, playback, volume and power. |
