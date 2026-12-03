@@ -218,9 +218,11 @@ def _display_size():
             import lvgl as lv
         except ImportError:
             return None
-        if not lv.is_initialized():
-            return None
-    disp = lv.display_get_default() if lv is not None else None
+    # Not initialised yet, or not any more: a window closed while the
+    # program starts takes LVGL down with it.
+    if lv is None or not lv.is_initialized():
+        return None
+    disp = lv.display_get_default()
     if disp is None:
         return None
     return disp.get_horizontal_resolution(), disp.get_vertical_resolution()
@@ -1053,12 +1055,18 @@ class Launcher:
         In-process unless the heap check or the old app's close() says
         otherwise; then the program restarts into *name* (see the module
         docstring). Returns ``"start"``, ``"switch"`` or ``"restart"``
-        (the last only where a restart returns at all: a browser).
+        (the last only where a restart returns at all: a browser), or None
+        once the program has quit: nothing starts after that.
         """
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         if self._restarting:
             return "restart"
+        if self._quit():
+            # The window closed while the program was starting: there is
+            # nothing left to start on.
+            self._cancel_request()
+            return None
         self._cancel_request()
         if name in self._scripts:
             return self._run_script(name)
@@ -1086,7 +1094,8 @@ class Launcher:
             if self._restart(name, reason):
                 return "restart"
         try:
-            self._start(name)
+            if not self._start(name):
+                return None
         except MemoryError as exc:
             if self._restart(name, "%s starting %r" % (type(exc).__name__, name)):
                 return "restart"
@@ -1150,6 +1159,8 @@ class Launcher:
 
     def _restart(self, name, reason):
         """Restart into *name*; False (and carry on in-process) when that isn't allowed."""
+        if self._quit():
+            return False  # and `_start` starts nothing
         if self._streak >= self.max_restarts:
             _say("%s; not restarting (%d restarts in a row)" % (reason, self._streak))
             return False
@@ -1165,24 +1176,38 @@ class Launcher:
         return True
 
     def _start(self, name):
+        """Start app *name*; False when the program has quit and nothing starts."""
         modname = self._apps[name]
-        scope = AppScope(self.app, name, modules=(modname,))
-        scope.launcher = self
-        self.scope = scope
-        self.current = name
-        try:
-            if self.shell is not None:
-                self.shell.prepare(scope)
-            main = _import(modname).main
-            # Its own timers wait until main() has finished building.
-            with multimer.hold():
+        # No timer runs until the app is built: not its own, and not the one
+        # that reads a closed window. A quit read in the middle would close
+        # the scope under the import (taking the module out of sys.modules)
+        # or close the display under main(); it waits for the hold's end,
+        # and then closes a finished app.
+        with multimer.hold():
+            if self._quit():
+                return False
+            scope = AppScope(self.app, name, modules=(modname,))
+            scope.launcher = self
+            self.scope = scope
+            self.current = name
+            try:
+                if self.shell is not None:
+                    self.shell.prepare(scope)
+                main = _import(modname).main
                 main(scope)
-        except BaseException:
-            self.scope = None
-            self.current = None
-            main = None
-            scope.close()
-            raise
+                # Not held here when a quit closes the app at the hold's end.
+                main = None
+            except BaseException:
+                self.scope = None
+                self.current = None
+                main = None
+                scope.close()
+                raise
+        return True
+
+    def _quit(self):
+        """True once the program has quit: its display is gone."""
+        return self.app is not None and self.app.quit_requested
 
     def stop(self):
         """Close the running app and cancel a pending switch."""

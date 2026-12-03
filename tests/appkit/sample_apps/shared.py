@@ -6,6 +6,9 @@
 parked = []
 hoard = []
 last_started = None
+started_open = None
+#: Called by sample_apps.slowstart in the middle of its import, when set.
+at_import = None
 
 
 def lvgl_display():
