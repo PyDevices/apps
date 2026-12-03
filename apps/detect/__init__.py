@@ -19,9 +19,11 @@ It needs a firmware with the ``espdl`` and ``image`` modules, and the model
 file, ``yolo11n_coco.espdl``, where `appkit.places` keeps ``models``:
 ``/usb/models`` on a USB flash drive, ``/sd/models`` on the SD card (both
 mounted while the app is open), ``/models`` on flash or ``/data/models``,
-looked at in that order, or Documents/OmniPython/models on a computer. It
-checks for the model, and for the camera, when it opens, and says what's
-missing.
+looked at in that order, or Documents/OmniPython/models on a computer. The
+first time it opens without one, on a network, it fetches the model (2.8 MB)
+into the first of those that takes a file and has room, showing how far it
+has got (``model.py``); it says so when none has room. It checks for the
+camera when it opens, and says what's missing.
 Where to download the model: https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
 In a browser the page brings its own model, YOLOX-nano, and fetches it the
@@ -33,7 +35,9 @@ import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
 from appkit import places
-from touchkit import cam, ui
+from touchkit import cam, net, ui
+
+from . import model
 
 MODEL = "yolo11n_coco.espdl"
 MODELS = "models"  # the kind of file, for appkit.places
@@ -72,28 +76,85 @@ def _model(scope):
     return places.find(MODELS, MODEL)
 
 
+def _missing(scope, text):
+    ui.missing(scope, text.split(":")[0], text)
+
+
+def _fetch(scope, status, then):
+    """Fetch the model once, saying how far it has got, then ``then(path)``."""
+    if not net.up():
+        _missing(scope, "No model: connect to Wi-Fi and open the app again, and it fetches %s (%d KB) itself, "
+                 "or put it in %s." % (MODEL, model.BYTES // 1024, places.where_text(MODELS)))
+        return
+    try:
+        folder = places.write_folder(MODELS)
+    except OSError as e:
+        _missing(scope, "No model, and nowhere to put it: %s" % (e,))
+        return
+    have = model.free(folder)
+    if have is not None and have < model.BYTES + model.SPARE:
+        _missing(scope, "No model: %s" % (model.room_text(places.shown(folder), have),))
+        return
+    status.set_text("fetching the model")
+    msg = ui.label(scope.root, "", ui.font, ui.WHITE)
+    msg.set_width(scope.size[0] - 48)
+    msg.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    msg.align(lv.ALIGN.CENTER, 0, 0)
+    got = [0]
+
+    def show(t=None):
+        msg.set_text("Fetching the model, once: %d of %d KB into %s"
+                     % (got[0] // 1024, model.BYTES // 1024, places.shown(folder)))
+
+    def progress(done, total):
+        got[0] = done  # on the worker: the timer shows it
+
+    def fetched(path, error):
+        timer.deinit()
+        msg.delete()
+        if error is not None:
+            print("detect: model:", error)
+            _missing(scope, "The model didn't download: %s" % (error,))
+            return
+        print("detect: fetched the model into", places.shown(folder))
+        then(path)
+
+    show()
+    timer = scope.every(500, show)
+    scope.worker.submit(lambda: model.fetch(folder, progress), fetched, key="detect-model")
+
+
 def main(scope):
-    global state
-    root = scope.root
     status = ui.status(scope)
+    try:
+        import espdl  # noqa: F401
+        import image  # noqa: F401
+        import pygraphics  # noqa: F401
+    except ImportError as e:
+        _missing(scope, "No vision modules: %s. Object detection needs the board's espdl, image and pygraphics modules." % (e,))
+        return
+    path = _model(scope)
+    if path is None:
+        # The first start: fetch it once, off the main thread.
+        _fetch(scope, status, lambda p: _run(scope, status, p))
+        return
+    _run(scope, status, path)
+
+
+def _run(scope, status, path):
+    global state
+    import espdl
+    import image
+    from pygraphics import RGB565, FrameBuffer
+
+    root = scope.root
     W, H = scope.size
     RX, RY = scope.rect[:2]
     st = state = {"cam": None, "det": None, "found": [], "ms": 0, "frames": 0, "t0": ticks_ms()}
 
     def missing(text):
-        ui.missing(scope, text.split(":")[0], text)
+        _missing(scope, text)
 
-    try:
-        import espdl
-        import image
-        from pygraphics import RGB565, FrameBuffer
-    except ImportError as e:
-        missing("No vision modules: %s. Object detection needs the board's espdl, image and pygraphics modules." % (e,))
-        return
-    path = _model(scope)
-    if path is None:
-        missing("No model: put %s in %s." % (MODEL, places.where_text(MODELS)))
-        return
     opts = cam.options(scope)
     try:
         c0 = cam.open_camera(opts)
