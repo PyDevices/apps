@@ -18,7 +18,10 @@ that app as well.
 
 A file an app needs that isn't kept here, such as Backline's drum bank, goes in
 its app.json as ``"downloads": {"<path in the app>": "<https URL>"}``, and omip
-fetches it from there with the rest.
+fetches it from there with the rest. Its package.json gives the file's sha256
+under ``url_hashes``, so omip leaves a copy that matches alone on the next
+install. The sha256 is read from the package.json already there while the URL
+is the same, and downloaded once when the URL is new.
 
 Two more files install every app at once: ``apps/package.json``, the bundle,
 so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
@@ -45,9 +48,11 @@ app's own modules. A new name stops the script until it's added to a table.
 """
 
 import ast
+import hashlib
 import json
 import os
 import sys
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "apps")
@@ -324,18 +329,54 @@ def needs_and_libraries(folder):
     return deps, [[package, "latest"] for package in sorted(upstream)], [[name, "latest"] for name in bundle], libraries
 
 
+def url_sha256(url):
+    """The sha256 of the file at *url*."""
+    digest = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                digest.update(chunk)
+    except OSError as exc:
+        raise SystemExit("can't read %s to hash it: %s" % (url, exc))
+    return digest.hexdigest()
+
+
+def download_hashes(folder, downloads):
+    """``[path, sha256]`` for each of the app's downloads, as ``url_hashes`` gives them.
+
+    A URL the app's package.json already has keeps the sha256 written beside
+    it, so only a new or changed URL is downloaded.
+    """
+    known = {}
+    try:
+        with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
+            old = json.load(f)
+        urls = dict(old.get("urls", ()))
+        known = {urls.get(path): sha for path, sha in old.get("url_hashes", ())}
+    except (OSError, ValueError):
+        pass
+    return [[path, known.get(url) or url_sha256(url)] for path, url in downloads]
+
+
 def render(folder):
     """The text of the package.json for the app in *folder*."""
     name = os.path.basename(folder)
     with open(os.path.join(folder, "app.json"), encoding="utf-8") as f:
         info = json.load(f)
     deps, upstream, circuitpython, libraries = needs_and_libraries(folder)
+    downloads = sorted(info.get("downloads", {}).items())
     body = {
         "description": "%s, an app for Home" % info.get("title", name),
         "target": "apps/" + name,
-        "urls": [[path, path] for path in app_files(folder)] + sorted(info.get("downloads", {}).items()),
-        "deps": deps,
+        "urls": [[path, path] for path in app_files(folder)] + downloads,
     }
+    # omip leaves a downloaded file alone when its copy matches; mip ignores this key.
+    if downloads:
+        body["url_hashes"] = download_hashes(folder, downloads)
+    body["deps"] = deps
     # Which of applibs' libraries the app uses. omip and mip read only deps,
     # which name applibs whole; the index publishes each library on its own
     # and gives the app these in place of applibs.
