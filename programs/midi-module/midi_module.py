@@ -10,9 +10,10 @@ key, the touch screen or the Boot button silences every note, and a display,
 if the board has one, shows what's playing.
 
 The SoundFont is the one ``bank`` names in the settings, or else the first
-``.sf2`` by name in ``/sd/soundfonts`` on the board's SD card, or else in
+``.sf2`` by name in ``/usb/soundfonts`` on a USB flash drive (while one is
+mounted), or else in ``/sd/soundfonts`` on the board's SD card, or else in
 ``/soundfonts`` on its flash, or else in ``/data/soundfonts`` (``/flash/...``
-on an STM32). Settings go in ``/midi_module.json``; ``rx``, the pin the
+on an STM32): the folders the apps keep SoundFonts in. Settings go in ``/midi_module.json``; ``rx``, the pin the
 optocoupler drives, is the one you must give::
 
     {"uart": 1, "rx": 13}
@@ -99,6 +100,11 @@ if board.has("sdcard"):
             print("midi_module: no SD card:", e)
     folders.insert(0, "/sd/soundfonts")
     sys.path.insert(0, "/sd/lib")
+try:
+    os.stat("/usb")  # a USB flash drive, mounted by whatever runs the board's USB host
+    folders.insert(0, "/usb/soundfonts")
+except OSError:
+    pass
 from midiports import uart
 from soundmodule import engine
 

@@ -60,7 +60,9 @@ from soundmodule import run
 run.main(["--play", "--idle", "4"])
 ```
 
-A board plays General MIDI from a SoundFont in `/soundfonts`. CircuitPython
+A board plays General MIDI from the first SoundFont in `/usb/soundfonts` (a
+USB flash drive, while one is mounted), `/sd/soundfonts`, `/soundfonts` or
+`/data/soundfonts`, the folders the apps keep SoundFonts in. CircuitPython
 on an ESP32-S3 needs USB MIDI turned on first, in `boot.py`, and a reset
 after:
 

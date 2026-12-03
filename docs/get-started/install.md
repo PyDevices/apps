@@ -82,7 +82,9 @@ The sound module plays General MIDI from a SoundFont, which the apps repo does n
 ship. Download a General MIDI `.sf2`, such as
 [GeneralUser GS](https://schristiancollins.com/generaluser.php), and either
 pass it with `--bank`, set the `SOUNDFONT` environment variable, or put it in
-`~/soundfonts` (`%USERPROFILE%\soundfonts` on Windows). Without one, the
+`Documents/OmniPython/soundfonts`, in your own Documents folder wherever the
+system keeps it, where the apps look for SoundFonts too. A bank in the older
+`~/soundfonts` (`%USERPROFILE%\soundfonts` on Windows) is still found. Without one, the
 General MIDI parts stay silent and the run prints `no SoundFont found`.
 
 ## What else a program needs

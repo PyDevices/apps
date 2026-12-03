@@ -17,7 +17,7 @@ pauses the sequencer with no lookahead, the fault the lookahead exists for:
 the check must fail.
 
 It also reports what a SoundFont track's preload read, when a bank is found
-($SOUNDFONT or ~/soundfonts).
+($SOUNDFONT, Documents/OmniPython/soundfonts or ~/soundfonts).
 
 Runs on CPython with the PyDevices audio stack (a venv with the audio packages, or the
 desktop app's venv).
