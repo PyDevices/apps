@@ -64,30 +64,40 @@ def _key(r):
     return r["host"] or r["kind"]
 
 
-def _targets(scope, keep):
-    """castdisplay's list of what this board casts to, for ``cast.target``:
-    the one the Shell registered, or one registered now. None without it.
+def _find_rokus(scope):
+    """Have an older castdisplay list the Rokus for ``cast.target`` while Cast is open.
 
-    Before castdisplay listed castif's targets, Cast had castdisplay look
-    for Rokus while it was open; it still does with an older castdisplay.
+    A computer's connections registered them already, and they stay. On a
+    board Cast registers them, and stops the search when it closes, since it
+    sends one every 10 s.
     """
     try:
         import endpointkit
         from castdisplay import endpoints
     except ImportError:
-        return None  # no endpointkit: Cast finds its own
-    register = getattr(endpoints, "register_receivers", None)
-    if register is not None:
-        return register(keep=keep)
+        return  # an older castdisplay, or no endpointkit: Cast finds its own
     registry = endpointkit.registry
     there = registry.providers("cast.target")
     rokus = endpoints.register()  # the same finder every time Cast opens
     if rokus in there:
-        return None
+        return
     if rokus not in registry.providers("cast.target"):
         registry.register(rokus)  # back after an earlier close took it out
     scope.on_close(lambda: registry.unregister(rokus))
-    return None
+
+
+def _targets(keep):
+    """castdisplay's list of what this board casts to, for ``cast.target``:
+    the one the Shell registered, or one registered now with *keep* as its
+    remembered receivers. None with a castdisplay from before it, or no
+    endpointkit.
+    """
+    try:
+        from castdisplay import endpoints
+    except ImportError:
+        return None
+    register = getattr(endpoints, "register_receivers", None)
+    return register(keep=keep) if register is not None else None
 
 
 def _encoder_room():
@@ -403,12 +413,14 @@ def main(scope):
 
     conf = settings.config(scope, DEFAULTS)
     folder = scope.data_dir
-    targets = _targets(scope, folder + "/" + receivers.REMEMBER)
+    targets = _targets(folder + "/" + receivers.REMEMBER)
+    if targets is None:
+        _find_rokus(scope)  # Cast's search lists them in targets otherwise
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
     st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False, "naming": False, "knock": None}
-    kept = scope.store()  # the receiver last cast to, while the board stays up
+    kept = scope.store()  # the receiver last cast to (its host, or a stream's kind), while the board stays up
     w = scope.worker
 
     rx = W // 2 + 16
@@ -451,7 +463,7 @@ def main(scope):
         t = st["targets"] + list(STREAMS)
         keep = dd.get_selected() if st.get("shown") else None
         shown = st.get("shown") or []
-        picked = _key(shown[keep]) if keep is not None and keep < len(shown) else kept.get("key")
+        picked = _key(shown[keep]) if keep is not None and keep < len(shown) else kept.get("host")
         st["shown"] = t
         dd.set_options("\n".join(r["name"] for r in t))
         for i, r in enumerate(t):
@@ -546,7 +558,7 @@ def main(scope):
 
     def start():
         r = st["shown"][dd.get_selected()]
-        kept["key"] = _key(r)
+        kept["host"] = _key(r)
         have, need = _encoder_room()
         if have < need:
             msg.set_text(
@@ -656,7 +668,7 @@ def main(scope):
             if host:
                 add([{"name": ep.label, "host": host, "kind": kind}])
             key = host or kind
-            kept["key"] = key
+            kept["host"] = key
             for i, r in enumerate(st.get("shown") or ()):
                 if _key(r) == key:
                     dd.set_selected(i)
