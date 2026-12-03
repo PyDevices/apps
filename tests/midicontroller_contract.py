@@ -490,6 +490,93 @@ drag(ctl.parts["mod"].cap, -50)
 sent = wire()
 check(sent and sent[-1][:3] == (0xB, 0xB0, 1), "the mod wheel sends CC 1: %r" % sent[-2:])
 
+# -- Chords: a screen that reports every finger --------------------------------------------
+
+import events  # noqa: E402
+from appdev import HOST  # noqa: E402
+from controlkit.multitouch import MultiTouch  # noqa: E402
+
+
+class _Host:
+    """A computer's window, a page or a phone: every finger, and the mouse."""
+
+    type = HOST
+
+    def __init__(self):
+        self.cbs = []
+
+    def subscribe(self, cb, kinds=None):
+        self.cbs.append(cb)
+
+    def unsubscribe(self, cb, kinds=None):
+        self.cbs.remove(cb)
+
+    def send(self, e):
+        for cb in list(self.cbs):
+            cb(e)
+
+
+def finger(kind, obj, fid, dx=0, dy=0):
+    x, y = centre(obj)
+    host.send(events.Finger(kind, (x + dx, y + dy), fid, None))
+
+
+def mouse(kind, obj, touch=False):
+    host.send(events.Button(kind, centre(obj), 1, touch, None))
+
+
+host = _Host()
+ctl.touch = MultiTouch([host])
+check(ctl.touch.active, "a screen that reports every finger makes the keys play together")
+press_label(ctl, lv.SYMBOL.LEFT + " Oct")
+wire()
+finger(events.FINGERDOWN, ctl.keys[0], 1)
+finger(events.FINGERDOWN, ctl.keys[4], 2)
+finger(events.FINGERDOWN, ctl.keys[7], 3)
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x90, 64), (0x90, 67)], "three fingers play a C major chord: %r" % sent)
+check(ctl.keys[0].has_state(lv.STATE.PRESSED) and ctl.keys[7].has_state(lv.STATE.PRESSED),
+      "each key a finger holds is lit")
+finger(events.FINGERMOTION, ctl.keys[2], 1)
+sent = wire()
+check([e[1:3] for e in sent] == [(0x80, 60), (0x90, 62)], "a finger sliding on lets C go and plays D: %r" % sent)
+check(not ctl.keys[0].has_state(lv.STATE.PRESSED), "the key it slid off goes dark")
+for fid in (1, 2, 3):
+    host.send(events.Finger(events.FINGERUP, (0, 0), fid, None))
+sent = wire()
+check(sorted(e[1:3] for e in sent) == [(0x80, 62), (0x80, 64), (0x80, 67)], "lifting the fingers ends every note: %r" % sent)
+check(ctl.touch.held == 0, "nothing is held after")
+mouse(events.MOUSEBUTTONDOWN, ctl.keys[2], touch=True)
+check(wire() == [], "the mouse a host makes of the first finger plays nothing of its own")
+mouse(events.MOUSEBUTTONDOWN, ctl.keys[0])
+mouse(events.MOUSEBUTTONUP, ctl.keys[0])
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x80, 60)], "the mouse plays a key too: %r" % sent)
+finger(events.FINGERDOWN, ctl.tabs["keys"], 4)
+finger(events.FINGERMOTION, ctl.keys[0], 4)
+host.send(events.Finger(events.FINGERUP, (0, 0), 4, None))
+check(wire() == [], "a finger that lands off the keys plays nothing by sliding on")
+tab(ctl, "pads")
+wire()
+finger(events.FINGERDOWN, ctl.grid.pad(12), 1)
+finger(events.FINGERDOWN, ctl.grid.pad(13), 2)
+sent = wire()
+check(len(sent) == 2 and all(e[1] & 0xF0 == 0x90 for e in sent) and sent[0][2] != sent[1][2],
+      "two fingers play two pads: %r" % sent)
+finger(events.FINGERDOWN, ctl.tabs["keys"], 3)
+host.send(events.Finger(events.FINGERUP, (0, 0), 1, None))
+host.send(events.Finger(events.FINGERUP, (0, 0), 2, None))
+sent = wire()
+check(len(sent) == 2 and all(e[1] & 0xF0 == 0x80 for e in sent), "and lifting them lets both go: %r" % sent)
+host.send(events.Finger(events.FINGERUP, (0, 0), 3, None))
+finger(events.FINGERDOWN, ctl.grid.pad(12), 1)
+tab(ctl, "keys")
+check(ctl.touch.held == 0 and [e[1] & 0xF0 for e in wire()][:1] == [0x90],
+      "a pad held while its view goes is let go")
+ctl.touch = MultiTouch(())
+press_label(ctl, "Oct " + lv.SYMBOL.RIGHT)  # as the keys' checks left it
+wire()
+
 # -- Setup: the channel, the velocity, the way out ---------------------------------------
 
 tab(ctl, "setup")

@@ -5,6 +5,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from .multitouch import MultiTouch
 from .theme import _Theme
 
 class PadGrid:
@@ -17,6 +18,7 @@ class PadGrid:
     on_down: Callable[[PadGrid, int], None] | None
     on_up: Callable[[PadGrid, int], None] | None
     colors: list[int | None]
+    point: tuple[int, int] | None
     obj: Any
     def __init__(
         self,
@@ -32,6 +34,7 @@ class PadGrid:
         on_press: Callable[[PadGrid, int], None] | None = None,
         on_down: Callable[[PadGrid, int], None] | None = None,
         on_up: Callable[[PadGrid, int], None] | None = None,
+        touch: MultiTouch | None = None,
     ) -> None: ...
     def set_color(self, index: int, rgb: int | None) -> None:
         """Light pad `index` in `rgb`, or put it out with None."""

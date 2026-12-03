@@ -65,6 +65,20 @@ grid = PadGrid(screen, 20, 260, 320, 120, BLACK, cols=8, rows=2,
 grid.set_color(3, 0x00FF00)
 ```
 
+LVGL gives a screen one pointer, so keys and pads built on it play one note
+at a time. `controlkit.multitouch.MultiTouch` follows each finger itself where
+the screen reports them all (a computer's window, a browser page, a phone),
+so a chord plays every note. Hand it to `PadGrid(touch=...)`, or `add` your
+own keys. On a board whose touch panel reports one point, the targets keep
+LVGL's one press, as before.
+
+```python
+from controlkit.multitouch import MultiTouch
+
+touch = MultiTouch(scope.app.devices, scope.subscribe)
+touch.add(key, lambda x, y: note_on(60), lambda: note_off(60))
+```
+
 The ring button and the spectrum bars are for a flatter screen: one colour,
 thin lines, nothing filled until it's pressed. The ring button's icon is any
 LVGL image source drawn in white, and the ring tints it.
