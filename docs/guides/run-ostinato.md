@@ -21,7 +21,8 @@ run it from an apps checkout.
 
 The two SoundFont instruments, **SOUNDFONT** and **SOUNDFONT DRUMS**, play
 whatever `.sf2` they find: the `SOUNDFONT` environment variable, else the
-first one in `%USERPROFILE%\soundfonts` (`~/soundfonts` elsewhere). Without
+first one in `Documents/OmniPython/soundfonts`, else in the older
+`%USERPROFILE%\soundfonts` (`~/soundfonts` elsewhere). Without
 one the track stays silent and the status line says so.
 [`programs/ostinato/songs/sketches/soundfont_check.json`](../../programs/ostinato/songs/sketches/soundfont_check.json)
 plays all four tracks on them.

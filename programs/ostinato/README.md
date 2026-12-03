@@ -75,6 +75,7 @@ venv above unless `PY315` names another interpreter.
 The two SoundFont instruments, **SOUNDFONT** (General MIDI's 128 programs)
 and **SOUNDFONT DRUMS** (its kits), play whatever `.sf2` they find: the
 `SOUNDFONT` environment variable, else the first one in
+`Documents/OmniPython/soundfonts`, else in the older
 `%USERPROFILE%\soundfonts` (`~/soundfonts` elsewhere). Without a bank the
 track stays silent and the status line says so. `songs/sketches/soundfont_check.json`
 plays all four tracks on them.

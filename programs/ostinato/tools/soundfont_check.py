@@ -10,7 +10,7 @@ tracks stay silent while the status line says so.
 
 The song puts soundfont_drums on Drums and soundfont on Bass, Keys and
 Lead, each a General MIDI program from the bank the machine has
-(%USERPROFILE%\\soundfonts, or $SOUNDFONT). The export is measured per
+(Documents\\OmniPython\\soundfonts or %USERPROFILE%\\soundfonts, or $SOUNDFONT). The export is measured per
 track, as tools/demo_check.py does, and six seconds of live playback are
 listened to. ``--no-bank`` restarts the app with SOUNDFONT pointing at a
 file that isn't there: the project must still open, the app must still

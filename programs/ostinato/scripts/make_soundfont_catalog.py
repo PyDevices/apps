@@ -15,7 +15,8 @@ with a Python that has audiodsp (with audiosampler) and the audioinstruments
 that carries soundfont.py.
 
 The bank is the one soundfont.find_bank() would use (``--bank``, else
-$SOUNDFONT, else the first .sf2 in ~/soundfonts); the catalog records which.
+$SOUNDFONT, else the first .sf2 in Documents/OmniPython/soundfonts or
+~/soundfonts); the catalog records which.
 """
 
 import argparse

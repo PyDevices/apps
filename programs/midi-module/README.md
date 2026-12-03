@@ -51,7 +51,9 @@ mcuctl put programs/midi-module/midi_module.py /midi_module.py
 ```
 
 Put a General MIDI SoundFont (`.sf2`) in `/sd/soundfonts` on the SD card, or
-in `/soundfonts` or `/data/soundfonts` on the board, looked at in that order.
+in `/soundfonts` or `/data/soundfonts` on the board. A USB flash drive's
+`/usb/soundfonts` comes first while one is mounted. These are the folders the
+apps keep SoundFonts in, looked at in that order.
 The first by name is used, unless `"bank"` in the settings names one, such as
 `{"bank": "/soundfonts/GeneralUser.sf2"}`. When there is more than one, the
 program says which it plays. Then say which pin the optocoupler drives, in `/midi_module.json`:
