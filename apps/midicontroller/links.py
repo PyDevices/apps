@@ -6,11 +6,18 @@
 `choices` lists what this board can do, in the order the app offers them,
 and `default` picks the one it opens on:
 
-``usb``
-    The board is a USB MIDI device on its native USB port (an ESP32-S2, S3
-    or P4, or any CircuitPython board with ``usb_midi``), for a computer, a
-    phone or a host board. Needs midiports, and micropython-lib's
-    ``usb-device-midi`` on MicroPython.
+``out:<endpoint id>``
+    One of the MIDI outputs the Connections picker lists under MIDI out. On
+    a computer or in a browser page that's a synth, a DAW's virtual port, a
+    loopback, or what Web MIDI offers. On a board it's the board's own
+    links: "Computer over USB" (the board as a USB MIDI device), "Paired
+    device over Bluetooth" (BLE-MIDI a computer or a phone connects to) and
+    "MIDI socket" where the board's config names one. Choosing one here
+    chooses it there, for the whole device, and a choice made there is what
+    the controller plays, every output chosen at once. What comes back is
+    the MIDI ins chosen there. Needs midiports and endpointkit. In a browser
+    the person allows MIDI first: until then the one choice is "Allow MIDI",
+    and choosing it has the browser ask, then plays the first output.
 ``host``
     A synth or a sound module plugged into the board's USB host port (an
     ESP32-P4, say). Every MIDI device on the port hears it, and ones
@@ -18,17 +25,9 @@ and `default` picks the one it opens on:
     computer: desktop MicroPython carries the USB host's module with no
     host behind it.
 ``ble``
-    The board advertises BLE-MIDI, for a computer, a phone or a tablet.
-    Needs bledev and firmware with Bluetooth.
-``out:<endpoint id>``
-    On a computer or in a browser page, one of the MIDI outputs the
-    Connections picker lists under MIDI out: a synth, a DAW's virtual port,
-    a loopback, or what Web MIDI offers. Choosing one here chooses it there,
-    for the whole device, and a choice made there is what the controller
-    plays, every output chosen at once. What comes back is the MIDI ins
-    chosen there. Needs midiports and endpointkit. In a browser the person
-    allows MIDI first: until then the one choice is "Allow MIDI", and
-    choosing it has the browser ask, then plays the first output.
+    A computer advertises BLE-MIDI, for a phone or a tablet, where its
+    Bluetooth can be a peripheral (Windows can). Needs bledev. A board's
+    Bluetooth is "Paired device over Bluetooth" among the outputs instead.
 
 `open_link` opens one and hands back a `Link`: ``write`` for the output,
 ``read_into`` for what comes back (CC feedback), a status line, ``close``.
@@ -82,33 +81,6 @@ class Link:
             self._closer()
 
 
-class UsbLink(Link):
-    """The board as a USB MIDI device."""
-
-    def __init__(self, ports, itf, closer):
-        Link.__init__(self, "usb", "USB", ports[1], ports[0], closer)
-        self.itf = itf
-
-    def status(self):
-        is_open = getattr(self.itf, "is_open", None)
-        if is_open is None:
-            is_open = _usb_connected
-        if is_open is not None and not is_open():
-            return "USB: waiting for a computer"
-        return "USB: connected"
-
-
-def _usb_connected():
-    """Whether a computer has the board's USB, on CircuitPython, which says
-    so through ``supervisor``; None where nothing says."""
-    try:
-        import supervisor
-
-        return supervisor.runtime.usb_connected
-    except (ImportError, AttributeError):
-        return None
-
-
 class HostLink(Link):
     """Every MIDI device on the board's USB host port."""
 
@@ -132,7 +104,7 @@ async def _yield():
 
 
 class BleLink(Link):
-    """BLE-MIDI, served from this board; a central connects to it.
+    """BLE-MIDI, served from this computer; a central connects to it.
 
     bledev runs on asyncio, and appkit runs no event loop, so `poll` runs
     the loop's ready tasks for one pass each time it's called. MicroPython
@@ -210,16 +182,12 @@ BROWSERS = ("webassembly", "emscripten")
 #: The platforms that are a computer, under CPython or desktop MicroPython. A
 #: board's MicroPython names its chip instead (esp32, rp2...).
 DESKTOPS = ("win32", "linux", "darwin")
-#: The platforms whose MIDI ports the Connections picker lists: computers and browser pages.
-CONNECTED_PLATFORMS = DESKTOPS + BROWSERS
 
 
 def _chosen():
     """``(endpointkit, midiports.endpoints)`` with this device's MIDI ports
-    registered, or None where the picker lists none (a board, or neither
-    library installed)."""
-    if sys.platform not in CONNECTED_PLATFORMS:
-        return None
+    registered, or None where neither library is installed or there's no
+    MIDI here (a computer with no MIDI system, a board with no link)."""
     try:
         import endpointkit
         from midiports import endpoints
@@ -227,7 +195,7 @@ def _chosen():
         return None
     try:
         endpoints.register()  # the Shell's picker registers them too: whichever is first
-    except OSError:  # no MIDI ports on this computer's system
+    except OSError:  # no MIDI ports on this computer, or no MIDI link on this board
         return None
     return endpointkit, endpoints
 
@@ -278,67 +246,38 @@ class ChosenLink(Link):
 
 
 def choices():
-    """``[(key, label), ...]``: each way out this board has. On a computer
-    its own MIDI outputs come before Bluetooth LE."""
-    out = []
+    """``[(key, label), ...]``: each way out this board has. The outputs
+    the Connections picker lists come first."""
+    out = _connected([])
     if sys.platform in BROWSERS:
         # A page has no USB port or radio of its own: a build that carries
         # the USB host's module for boards still reaches no device from here.
-        return _connected(out)
-    if _circuitpython_usb_midi():
-        out.append(("usb", "USB device"))
-    else:
+        return out
+    if sys.platform in DESKTOPS:
+        # A computer's Bluetooth, where it can be the peripheral a phone
+        # connects to: a browser's and bleak's (webble, bleak) are central only.
         try:
-            import machine
+            import bledev.auto
 
-            if hasattr(machine, "USBDevice"):
-                import usb.device.midi  # noqa: F401 - usb-device-midi is what the link needs
-                from midiports import usb_device  # noqa: F401
+            if bledev.auto.backend_name() not in (None, "webble", "bleak"):
+                import bledev.midi  # noqa: F401
 
-                out.append(("usb", "USB device"))
+                out.append(("ble", "Bluetooth LE"))
         except ImportError:
             pass
-    out = _connected(out)
+        return out
     # Desktop MicroPython carries _usbhost, but host_start() there starts
     # nothing: a computer's MIDI goes out through its own ports.
-    if sys.platform not in DESKTOPS:
-        try:
-            import _usbhost
-
-            if hasattr(_usbhost, "host_start"):
-                from midiports import usb_host  # noqa: F401
-
-                out.append(("host", "USB host"))
-        except ImportError:
-            pass
     try:
-        import bledev.auto
+        import _usbhost
 
-        # A browser's and a desktop's BLE (webble, bleak) are central only,
-        # and the controller has to be the peripheral a computer connects to.
-        if bledev.auto.backend_name() not in (None, "webble", "bleak"):
-            import bledev.midi  # noqa: F401
+        if hasattr(_usbhost, "host_start"):
+            from midiports import usb_host  # noqa: F401
 
-            out.append(("ble", "Bluetooth LE"))
+            out.append(("host", "USB host"))
     except ImportError:
         pass
     return out
-
-
-def _circuitpython_usb_midi():
-    """True where CircuitPython's ``usb_midi`` has ports, which ``boot.py``
-    leaves on unless it turns them off, and midiports is there to use them."""
-    try:
-        import usb_midi
-    except ImportError:
-        return False
-    if not usb_midi.ports:
-        return False
-    try:
-        from midiports import usb_device  # noqa: F401
-    except ImportError:
-        return False
-    return True
 
 
 def default(keys):
@@ -346,9 +285,9 @@ def default(keys):
     first. A computer opens on one of its own MIDI outputs only: with none
     listed it opens nothing and says why (`missing`), and Bluetooth LE, where
     it has one, is there to choose in Setup."""
-    if sys.platform in CONNECTED_PLATFORMS:
+    if sys.platform in DESKTOPS + BROWSERS:
         for key in keys:
-            if key == "usb" or key.startswith("out:"):
+            if key.startswith("out:"):
                 return key
         return None
     return keys[0] if keys else None
@@ -376,8 +315,8 @@ def missing():
         return "No MIDI out here: plug in a MIDI device or start a synth, then choose it in Connections or Setup."
     if sys.platform in BROWSERS:
         return "No Web MIDI here: this page needs midiports and endpointkit."
-    return ("No way out for MIDI here: this needs a USB device or host port with midiports, "
-            "Bluetooth LE with bledev, or a computer's MIDI ports with endpointkit.")
+    return ("No way out for MIDI here: this needs midiports and endpointkit, with a USB device "
+            "or host port, Bluetooth LE with bledev, or a computer's MIDI ports.")
 
 
 def _start_host():
@@ -395,44 +334,8 @@ def _start_host():
     return usb.core
 
 
-def _free_port():
-    """Stop a USB host that holds the one USB port of an ESP32-S2 or S3.
-
-    The device has to start after the host stops: started while a host
-    runs, it never enumerates, and stopping the host afterwards doesn't
-    bring it back until the board resets.
-    """
-    if not any(chip in getattr(sys.implementation, "_machine", "") for chip in ("ESP32S2", "ESP32S3")):
-        return
-    try:
-        import usb.core
-    except ImportError:
-        return
-    if usb.core.running():
-        usb.core.stop()
-        print("midicontroller: stopped the USB host, which shares this board's USB port")
-
-
 def open_link(key):
     """Open the way out named *key*, one of `choices`' keys."""
-    if key == "usb" and _circuitpython_usb_midi():
-        from midiports import usb_device
-
-        # CircuitPython made the interface in boot.py: there's nothing to start or give back.
-        return UsbLink(usb_device.ports(), None, None)
-    if key == "usb":
-        import usb.device
-        from midiports import usb_device
-
-        _free_port()
-        itf = usb_device.MIDIPortsInterface()
-        usb.device.get().init(itf, builtin_driver=True)
-
-        def give_back():
-            # The port is the board's serial port alone again.
-            usb.device.get().init(builtin_driver=True)
-
-        return UsbLink(itf.ports, itf, give_back)
     if key == "host":
         from midiports import usb_host
 

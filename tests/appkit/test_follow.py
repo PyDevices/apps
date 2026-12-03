@@ -23,6 +23,7 @@ PLANTS = (
     "mp3_deaf",
     "midiengine_deaf",
     "midiengine_midi_deaf",
+    "midiengine_board_deaf",
     "cast_deaf",
     "cast_finds_nothing",
     "cast_keeps_searching",
