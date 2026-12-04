@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Connections: pick a board's MIDI links (UART, Bluetooth, USB), its Bluetooth keyboards, mice and gamepads, a phone's audio and calls, the board's serial ports, storage places, an ESP32-P4's cast targets and a board's own camera. MIDI Controller, midiEngine and FM Synth use the links you chose, and Gamepad reads Bluetooth pads.
+- Settings has a Brightness slider on boards whose backlight can dim. Songs, photos, models and SoundFonts each live in one place on every device, and an app's downloads carry their sha256 so `omip` fetches them once. `mcuctl omip` installs an app from a computer.
+- MIDI Controller, Synth Station and Backline play keys, pads and pedals together; a knob reaches every control; Gamepad follows each finger and MultiTouch plays chords.
+- Medialink apps fit a 240 x 240 or round screen, Detect and Wake word fetch their model the first time they open, and the Cast receiver sweep no longer ends a WebREPL session. Huey and Backline share one list of assistant servers.
+- Closing the window while Home starts ends quietly, and on an ESP32-S2 or S3 midiEngine leaves the one USB port to the computer.
+- REPL, Shell, Gamepad and Wake word open on a computer, and Home on desktop MicroPython opens a script app and comes back after it.
 ## 0.1.4
 
 - `pip install omnipython-apps` installs every app, the libraries they share and everything else they need on a computer, so `omnipython-apps` opens Home, or `omnipython-apps chess` one app, from any folder. On Windows it opens no terminal window, shows why in a message box when Home can't start, and `--add-shortcut` puts OmniPython Apps in the Start menu. It needs omnipython-desktop 0.8.2.dev14 or later.
