@@ -7,7 +7,7 @@
     .venv/bin/python tools/offline_check.py
 
 Loads index.html once (the service worker caches everything the app and its
-workers fetch, the lvgl-bindings fonts too), cuts the network, reloads, and
+workers fetch, the omnipython-lvgl fonts too), cuts the network, reloads, and
 fails unless the app comes up with every font loaded.
 """
 

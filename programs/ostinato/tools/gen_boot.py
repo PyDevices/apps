@@ -59,7 +59,7 @@ def main():
     # install: workers fetch most of it before the worker controls the page.
     pyodide = ["vendor/pyscript/pyodide/" + f for f in ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
                                                        "python_stdlib.zip", "pyodide-lock.json")]
-    fonts = ["https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_%d.bin" % n
+    fonts = ["https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_%d.bin" % n
              for n in (12, 14, 16, 20, 24, 28, 36, 48)]
     assets = sorted("assets/" + f.name for f in (ROOT / "assets").iterdir() if f.suffix in (".bin", ".json"))
     files = sorted(set(ui["packages"] + engine["packages"] + list(ui["files"]) + list(engine["files"])))

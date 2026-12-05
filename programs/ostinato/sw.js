@@ -3,7 +3,7 @@
 //
 // Network first, then the cache: online you always get the current files
 // (no stale copies while editing), offline you get the last good ones. The
-// lvgl-bindings fonts on raw.githubusercontent.com are cached the same way.
+// omnipython-lvgl fonts on raw.githubusercontent.com are cached the same way.
 const CACHE = "ostinato-1";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png",
   "./workers/host.js", "./workers/python_worker.js", "./workers/audio_worklet.js", "./app/boot_config.js"];
