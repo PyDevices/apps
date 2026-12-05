@@ -224,9 +224,13 @@ sys.modules["_audioif"] = None
 TEST_DIR = os.getenv("APPKIT_TEST_DIR") or "."
 
 
+_MADE = []  # what the checks created here, removed again at the end
+
+
 def _mkdir(path):
     try:
         os.mkdir(path)
+        _MADE.append(path)
     except OSError:
         pass
     return path
@@ -235,7 +239,18 @@ def _mkdir(path):
 def _touch(path):
     with open(path, "wb") as f:
         f.write(b"\x00" * 16)
+    _MADE.append(path)
     return path
+
+
+def _clean_up():
+    for path in reversed(_MADE):
+        for remove in (os.remove, os.rmdir):
+            try:
+                remove(path)
+                break
+            except OSError:
+                pass
 
 
 # -- AppScope.follow, on a registry of its own ----------------------------------
@@ -1382,6 +1397,7 @@ if stomp_app is not None:
     check(len(probe.engine.outputs) == 1, "a closed Stompbox doesn't follow")
     R.select("audio.out", None)
 
+_clean_up()
 if PLANT and PLANT not in PLANTS:
     print("unknown plant:", PLANT)
     sys.exit(2)
