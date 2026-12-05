@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Fonts: Montserrat from lvgl-bindings.
+"""Fonts: Montserrat from omnipython-lvgl.
 
-Text fonts come from lvgl-bindings' ``fonts/`` folder, at the tag pinned for
+Text fonts come from omnipython-lvgl's ``fonts/`` folder, at the tag pinned for
 the running LVGL's major.minor (the same rule as pydevices-examples'
 lv_dynamic_fonts): the .bin format follows LVGL's version. The service
 worker caches them after the first visit, so they load offline too (the
@@ -16,8 +16,8 @@ import lvgl as lv
 
 import page
 
-FONT_REFS = {(9, 5): "v9.5.22"}
-TEXT_URL = "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/%s/fonts/montserrat_%d.bin"
+FONT_REFS = {(9, 5): "v9.5.54"}
+TEXT_URL = "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/%s/fonts/montserrat_%d.bin"
 TEXT_SIZES = (12, 14, 16, 20, 24, 28, 36, 48)
 
 _keep = []          # font buffers must outlive the fonts made from them

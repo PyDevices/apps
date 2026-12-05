@@ -7,7 +7,7 @@
     .venv/bin/python tools/desktop_offline_check.py --desktop processes|threads|threads-ft
 
 The only thing the app fetches from the web is its text fonts (from
-lvgl-bindings), kept in its data folder after the first start, as the
+omnipython-lvgl), kept in its data folder after the first start, as the
 service worker keeps them for the browser version. The network is cut by
 pointing the app's proxies at a closed port.
 

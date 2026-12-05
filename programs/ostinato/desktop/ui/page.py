@@ -16,7 +16,7 @@ it is this module, in the UI's own process and thread:
   local storage;
 - **shortcuts, Shift and the wheel**, from the window's events
   (``see_event``) before LVGL gets them, as the page's key listeners do;
-- **fonts and assets**: read from the checkout; the lvgl-bindings fonts are
+- **fonts and assets**: read from the checkout; the omnipython-lvgl fonts are
   downloaded once and kept in the data folder;
 - **the control socket's replies** (desktop/control.py): the answers the
   browser checks read from ``window.__geom`` and friends.

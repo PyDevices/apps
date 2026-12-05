@@ -75,12 +75,12 @@
  "vendor/wheels/omnipython_desktop-0.8.2.dev15-py3-none-any.whl",
  "vendor/wheels/omnipython_lvgl-9.6.3.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
  "vendor/wheels/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_12.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_14.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_16.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_20.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_24.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_28.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_36.bin",
- "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_48.bin"
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_12.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_14.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_16.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_20.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_24.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_28.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_36.bin",
+ "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_48.bin"
 ]
