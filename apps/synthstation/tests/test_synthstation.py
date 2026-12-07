@@ -33,6 +33,9 @@ REPO_LIB = str(PYDEVICES / "lib")
 
 sys.path[:0] = [str(LIB)]
 
+sys.path.insert(0, str(TESTS))
+
+import _fake_links  # noqa: E402
 from synthstation import midi  # noqa: E402
 from synthstation.midi import Parser  # noqa: E402
 
@@ -151,102 +154,89 @@ class WebInputs(unittest.TestCase):
         self.assertEqual(inputs.why, "midiports isn't installed")
 
 
-class _FakeBle:
-    """``midiports.ble``'s input as Inputs sees it: messages queued, a
-    note-off for each held note on close, an error once the queue is read."""
-
-    def __init__(self, name):
-        self.name = name
-        self.state = "advertising"
-        self.queue = []
-        self.error = None
-        self.closed = False
-
-    def readinto(self, buf):
-        if self.queue:
-            msg = self.queue.pop(0)
-            buf[:len(msg)] = msg
-            return len(msg)
-        if self.error is not None:
-            raise self.error
-        return None
-
-    def close(self):
-        self.closed = True
-        self.state = "closed"
-        self.queue.append(b"\x80\x3c\x00")  # the note the test leaves held
-
-
-class BleInputs(unittest.TestCase):
-    """Bluetooth MIDI as one more input, with midiports.ble stood in for."""
+class BoardLinks(unittest.TestCase):
+    """A board's MIDI is the links chosen for ``midi.in`` in Connections,
+    stood in for here, and no Bluetooth or USB device of Synth Station's own."""
 
     def setUp(self):
-        self.opened = []
-
-        def ports(name):
-            port = _FakeBle(name)
-            self.opened.append(port)
-            return port, object()
-
-        self.ble = types.SimpleNamespace(ports=ports)
-        package = types.ModuleType("midiports")
-        package.ble = self.ble
-        patcher = mock.patch.dict(sys.modules, {"midiports": package, "midiports.ble": self.ble})
+        self.fake = _fake_links.install()
+        self.sink = Sink()
+        self.parser = Parser(self.sink)
+        patcher = mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32"))
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_off_until_turned_on_and_never_offered_off_a_board(self):
-        inputs = midi.Inputs()
-        self.assertIsNone(inputs.ble)
-        self.assertIsNone(inputs.ble_text())
-        self.assertEqual(self.opened, [])
-        self.assertFalse(midi.ble_available())  # CPython: a computer's paired devices are its MIDI ports
+    def _open(self, running=None, ours=True):
+        """Inputs().open() on a board; *running* None has no usb.core at all."""
+        modules = {}
+        calls = []
+        if running is not None:
+            core = types.ModuleType("usb.core")
+            core.running = lambda: running
+            core.stop = lambda: calls.append("stop")
+            usb = types.ModuleType("usb")
+            usb.__path__ = []
+            usb.core = core
+            port = types.SimpleNamespace(devices=[], close=lambda: None)
+            host = types.ModuleType("midiports.usb_host")
+            host.all_ports = lambda: calls.append("all_ports") or (port, None)
+            modules = {"usb": usb, "usb.core": core, "midiports.usb_host": host}
+            sys.modules["midiports"].usb_host = host
+        for patcher in (mock.patch.dict(sys.modules, modules), mock.patch.object(midi, "_host_ours", lambda: ours)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return midi.Inputs().open(), calls
 
-    def test_on_it_advertises_and_its_notes_reach_the_parser(self):
-        inputs = midi.Inputs()
-        inputs.set_ble(True)
-        port = self.opened[0]
-        self.assertEqual(port.name, "Synth Station")
-        self.assertEqual(inputs.ble_text(), "Bluetooth: waiting as Synth Station")
+    def test_nothing_chosen_says_where_to_choose(self):
+        inputs, _ = self._open()
+        self.assertEqual(inputs.kind, "board")
+        self.assertEqual(inputs.why, midi.NO_LINK)
         self.assertEqual(inputs.names(), [])
-        port.state = "connected"
-        self.assertEqual(inputs.names(), ["Bluetooth"])
-        port.queue += [b"\x90\x3c\x64", b"\x91\x40\x50"]
-        sink = Sink()
-        inputs.poll(Parser(sink))
-        self.assertEqual(sink.got, [("on", 60, 100, 0), ("on", 64, 80, 1)])
 
-    def test_off_lets_go_of_the_notes_it_left(self):
-        inputs = midi.Inputs()
-        inputs.set_ble(True)
-        sink = Sink()
-        inputs.set_ble(False, Parser(sink))
-        self.assertTrue(self.opened[0].closed)
-        self.assertIsNone(inputs.ble)
-        self.assertEqual(sink.got, [("off", 60, 0)])
+    def test_the_link_chosen_is_read_and_a_new_choice_moves_it(self):
+        port, = self.fake.choose("Paired device over Bluetooth")
+        inputs, _ = self._open()
+        self.assertEqual(inputs.names(), ["Paired device over Bluetooth"])
+        port.send((0x90, 60, 100))
+        port.send((0x81, 64, 0))
+        inputs.poll(self.parser)
+        self.assertEqual(self.sink.got, [("on", 60, 100, 0), ("off", 64, 1)])
+        first = self.fake.merged[-1]
+        self.fake.choose("MIDI socket")
+        inputs.open_chosen()
+        self.assertTrue(first.closed)
+        self.assertEqual(inputs.names(), ["MIDI socket"])
 
-    def test_a_stopped_link_is_said_after_its_last_notes(self):
-        inputs = midi.Inputs()
-        inputs.set_ble(True)
-        port = self.opened[0]
-        port.queue.append(b"\x80\x40\x00")
-        port.error = OSError("radio gone")
-        sink = Sink()
-        inputs.poll(Parser(sink))
-        self.assertEqual(sink.got[0], ("off", 64, 0))
-        self.assertIsNone(inputs.ble)
-        self.assertEqual(inputs.ble_text(), "Bluetooth MIDI stopped: radio gone")
+    def test_a_link_that_stops_is_said(self):
+        port, = self.fake.choose("Paired device over Bluetooth")
+        inputs, _ = self._open()
+        port.fail(OSError("radio gone"))
+        inputs.poll(self.parser)
+        self.assertIsNone(inputs.chosen)
+        self.assertEqual(inputs.why, "MIDI: radio gone")
 
-    def test_a_failure_to_start_is_raised_and_kept(self):
-        def broken(name):
-            raise OSError("no radio")
+    def test_no_bluetooth_or_usb_device_of_its_own(self):
+        self.assertFalse(hasattr(midi.Inputs, "set_ble"))
+        inputs, _ = self._open()
+        inputs.close()
+        self.assertEqual(self.fake.made, [])
 
-        self.ble.ports = broken
-        inputs = midi.Inputs()
-        with self.assertRaises(OSError):
-            inputs.set_ble(True)
-        self.assertIsNone(inputs.ble)
-        self.assertEqual(inputs.ble_text(), "Bluetooth MIDI stopped: no radio")
+    def test_a_running_host_is_joined_and_left_running(self):
+        inputs, calls = self._open(running=True)
+        self.assertEqual(inputs.kind, "usb", inputs.why)
+        inputs.close()
+        self.assertEqual(calls, ["all_ports"])
+
+    def test_a_host_it_started_is_stopped_on_close(self):
+        inputs, calls = self._open(running=False)
+        inputs.close()
+        self.assertEqual(calls, ["all_ports", "stop"])
+
+    def test_the_one_usb_port_of_an_s2_or_s3_is_left_alone(self):
+        inputs, calls = self._open(running=False, ours=False)
+        self.assertEqual(calls, [], "no host started")
+        self.assertEqual(inputs.kind, "board")
+        self.assertEqual(inputs.why, midi.NO_LINK)
 
 
 class _FakePumpOwner:

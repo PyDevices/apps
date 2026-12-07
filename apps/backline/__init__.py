@@ -27,9 +27,11 @@ The desk view can also go to a TV or a PC across the room, drawn at
 ``roku:HOST`` (a Roku's Screen mirroring). The sound stays on the box
 (``cast.py``).
 
-A MIDI foot controller can be the pedals, over USB, Bluetooth LE, a 5-pin
-cable or a computer's MIDI ports: set ``midi_in`` in the app's settings, or
-``$BACKLINE_MIDI`` (``midipedal.open_input`` lists the choices). In the
+A MIDI foot controller can be the pedals, over the links chosen for MIDI in
+in Connections (USB, Bluetooth), a 5-pin cable or a computer's MIDI ports:
+with nothing set, Backline reads the chosen links; ``midi_in`` in the app's
+settings, or ``$BACKLINE_MIDI``, names one instead (``midipedal.open_input``
+lists the choices). In the
 desk view's editor, the Pedals button shows the four switches: tap one's
 button and press the switch to learn it, then make it pedal A or B (it must
 send a release: a momentary controller change or a note) or one action:

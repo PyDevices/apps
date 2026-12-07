@@ -139,6 +139,15 @@ def _one_port():
     return "ESP32S2" in m or "ESP32S3" in m
 
 
+def _host_ours():
+    """Whether the Shell lets a program start the USB host:
+    `appkit.connections.usb_host_ours`. True where the host has a port of its
+    own or runs already; False on an ESP32-S2 or S3 until it's chosen."""
+    from appkit import connections
+
+    return connections.usb_host_ours()
+
+
 def _free_port():
     """Stop a USB host that holds the port the gamepad needs. Returns True
     if one was running."""
@@ -496,6 +505,13 @@ def test_gamepad(scope, watch=None):
             print("gamepad:", e)
             _missing(scope, "missing: usb-host-hid", 'The tester needs usb-host-hid:\nomip.install("usb-host-hid")')
             return None
+    if watch is None and not _host_ours():
+        # An ESP32-S2's or S3's one USB port is the computer's and the REPL's:
+        # starting the host would take it, so wait until it's chosen in Connections.
+        print("gamepad: left the USB port alone: the host isn't chosen in Connections")
+        _missing(scope, "USB host not chosen", "This board's one USB port is the computer's and the REPL's, "
+                 "so Gamepad leaves the USB host off.\nChoose a USB host in Connections to test a gamepad here.")
+        return None
     status, row = _status_row(scope)
     if watch is None:
         # Take the host as it runs: a launcher that started it keeps its

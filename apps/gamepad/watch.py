@@ -107,6 +107,9 @@ class Watch:
     def look(self):
         """Look for a gamepad now. Returns True when one was found."""
         hid = self.hid
+        running = getattr(self.core, "running", None)
+        if running is not None and not running():
+            return False  # find() would start the host, and the port may not be this app's
         dev = self.core.find(custom_match=hid.Gamepad.match)
         if dev is None:
             return False

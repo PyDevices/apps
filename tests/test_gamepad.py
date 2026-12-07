@@ -204,6 +204,17 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(w.name, "Logitech Dual Action")
         self.assertEqual(w.layout, ((1, 2, 3), (0x010030, 0x010031), 1, ()))
 
+    def test_it_never_asks_a_stopped_host_to_look(self):
+        # find() starts the host, and on an ESP32-S2 or S3 the port may not be the app's.
+        core = _Core()
+        core.running = lambda: False
+        core.dev = _Dev()
+        w = Watch(core, _hid)
+        self.assertFalse(w.poll(0, _since))
+        self.assertEqual(core.finds, 0)
+        core.running = lambda: True
+        self.assertTrue(w.poll(LOOK_MS, _since))
+
     def test_events_become_what_is_held(self):
         core = _Core()
         core.dev = _Dev()

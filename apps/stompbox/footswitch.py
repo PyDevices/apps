@@ -246,10 +246,12 @@ def open_input(spec=None):
     ``([], "")`` where there are none.
 
     *spec*, else ``$STOMPBOX_MIDI``, names one, as ``windows:NAME`` or
-    ``linux:NAME`` (a computer's port whose name holds NAME), ``usb_host``
-    (every USB MIDI device on the board) or ``ble:NAME`` (the board
-    advertises Bluetooth LE MIDI as NAME). Without one: the inputs chosen in
-    the device picker, else every input there is.
+    ``linux:NAME`` (a computer's port whose name holds NAME) or ``usb_host``
+    (every USB MIDI device on the board, where the board's USB host is the
+    app's to start). Without one: the inputs chosen in the device picker,
+    else every input there is. A board's Bluetooth MIDI is a link chosen in
+    the picker: Stompbox opens none of its own, which would fight it for the
+    radio.
     """
     spec = spec or _getenv("STOMPBOX_MIDI")
     if spec:
@@ -282,14 +284,22 @@ def _named(spec):
             raise OSError("no MIDI input named %r" % (name,))
         return [port], name
     if kind == "usb_host":
+        _host_ours()
         from midiports import usb_host
 
         return list(usb_host.all_ports()), "USB MIDI"
-    if kind == "ble":
-        from midiports import ble
+    raise ValueError("STOMPBOX_MIDI is windows:NAME, linux:NAME or usb_host, not %r "
+                     "(Bluetooth MIDI is chosen in Connections)" % (spec,))
 
-        return [ble.ports(name or "Stompbox")[0]], "Bluetooth MIDI"
-    raise ValueError("STOMPBOX_MIDI is windows:NAME, linux:NAME, usb_host or ble:NAME, not %r" % (spec,))
+
+def _host_ours():
+    """Raise OSError unless the board's USB host is the app's to start
+    (`appkit.connections.usb_host_ours`): an ESP32-S2's or S3's one USB port
+    is the computer's and the REPL's."""
+    from appkit import connections
+
+    if not connections.usb_host_ours():
+        raise OSError("the USB host isn't Stompbox's to start here: choose it in Connections")
 
 
 def _every():
@@ -324,6 +334,7 @@ def _every():
                 names.append(info.name)
         return ports, " + ".join(names)
     try:
+        _host_ours()
         from midiports import usb_host
 
         return list(usb_host.all_ports()), "USB MIDI"
