@@ -1135,8 +1135,14 @@ if lv is not None:
     if PLANT == "cast_skips_renderers":
         cast._find_renderers = lambda scope: None
     cast_scope = screen_scope("cast")
+    timers = []
+    cast_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
     cast.main(cast_scope)
     check(finds_renderers(), "opening Cast on a board lists the DLNA renderers")
+    for timer in timers:
+        timer(None)
+    shown = [r["name"] for r in cast.state.get("shown") or ()]
+    check("DLNA: Den" in shown, "Cast lists the DLNA renderer found: %r" % (shown,))
     R.select("cast.target", "dlna:den")
     picked = cast_scope.store().get("host")
     check(picked == "10.0.0.9", "Cast picks the DLNA renderer chosen: %r" % (cast_scope.store(),))

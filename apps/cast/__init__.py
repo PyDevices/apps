@@ -92,23 +92,35 @@ def _find_renderers(scope):
     A computer's connections registered them already, and they stay. On a
     board Cast registers them, and stops the search when it closes, as it
     does the Rokus'.
+
+    Returns:
+        A function that returns the renderers found so far, as Cast lists
+        receivers, or None with a castdisplay from before DLNA.
     """
     try:
         import endpointkit
         from castdisplay import endpoints
     except ImportError:
-        return
+        return None
     register = getattr(endpoints, "register_renderers", None)
     if register is None:
-        return  # a castdisplay from before DLNA
+        return None
     registry = endpointkit.registry
     there = registry.providers("cast.target")
     renderers = register()
-    if renderers in there:
-        return
-    if renderers not in registry.providers("cast.target"):
-        registry.register(renderers)  # back after an earlier close took it out
-    scope.on_close(lambda: registry.unregister(renderers))
+    if renderers not in there:
+        if renderers not in registry.providers("cast.target"):
+            registry.register(renderers)  # back after an earlier close took it out
+        scope.on_close(lambda: registry.unregister(renderers))
+
+    def found():
+        return [
+            {"name": ep.label, "host": ep.caps.get("host"), "kind": "dlna", "location": ep.caps.get("location")}
+            for ep in registry.endpoints("cast.target")
+            if ep.provider is renderers and ep.caps.get("host")
+        ]
+
+    return found
 
 
 def _targets(keep):
@@ -441,7 +453,7 @@ def main(scope):
     targets = _targets(folder + "/" + receivers.REMEMBER)
     if targets is None:
         _find_rokus(scope)  # Cast's search lists them in targets otherwise
-    _find_renderers(scope)
+    renderers = _find_renderers(scope)
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
@@ -675,6 +687,12 @@ def main(scope):
             look()
 
     def tick(t=None):
+        if renderers is not None:
+            # the renderers castdisplay's search found join the list
+            have = [r["host"] for r in st["targets"]]
+            new = [r for r in renderers() if r["host"] not in have]
+            if new:
+                add(new)
         screen, sink = st["screen"], st["sink"]
         if screen is not None:
             screen.tick()
