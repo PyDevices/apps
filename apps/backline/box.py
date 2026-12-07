@@ -37,6 +37,14 @@ Commands, from any panel:
   among the songs (saved in the box's own songs folder), or let it go and
   have back the song from before.
 
+From an OSC app (`hmilink.osc` turns ``/cmd/<name> <value>`` into the
+command ``name`` with ``{"args": [value]}``), the commands take a button's
+value instead: ``/cmd/pedal_a`` and ``/cmd/pedal_b`` press on 1 and
+release on 0; ``/cmd/start``, ``/cmd/fill``, ``/cmd/next``, ``/cmd/outro``,
+``/cmd/stop`` and ``/cmd/tap_tempo`` act when the value isn't 0; and
+``/cmd/kit`` and ``/cmd/song`` step by the value (1 or -1). A fader at
+``/tempo`` or ``/tracks/0/volume`` is an edit like any other.
+
 Edits are songmodel ops on the document, and they reach the sound while it
 plays: a step added or removed plays from its next pass, a new tempo keeps
 the playhead where it is, ``/tracks/0/volume`` is the kit's level and
@@ -339,8 +347,26 @@ class Box:
     def _pedals_changed(self):
         self.device.event("pedals", **self.midi.describe())
 
+    def osc(self, name, values):
+        """A command from an OSC app's button: ``/cmd/<name>`` with its
+        value (`hmilink.osc` hands it over as ``{"args": values}``)."""
+        v = values[0] if values else 1
+        if name in midipedal.PEDALS:
+            self.pedal(midipedal.PEDALS[name], bool(v))
+            return None
+        if not v:
+            return None  # a button let go
+        if name in ("kit", "song"):
+            return self.command(name, {"step": int(v)})
+        if name in midipedal.BINDINGS:
+            did = self.action(name)
+            return {"name": "action", "action": name, "did": did}
+        raise ValueError("unknown command %r" % name)
+
     def command(self, name, args):
         e = self.engine
+        if isinstance(args.get("args"), list):
+            return self.osc(name, args["args"])
         if name == "pedal":
             self.pedal(int(args.get("pedal", 0)), bool(args.get("down")))
             return None

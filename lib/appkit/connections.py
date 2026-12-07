@@ -64,6 +64,11 @@ A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
 
+A board with Wi-Fi and a computer list "OSC on port 8000" under ``osc``
+(`hmilink.endpoints`): choosing it listens for an OSC app such as TouchOSC,
+and the app that's open drives from it when it hands its hmilink device to
+`control`, as Backline does.
+
 Every device lists the assistant servers in its ``assistants.json``
 (`appkit.assistants`) under ``assistant``, whether or not an app that talks
 to one has run.
@@ -334,6 +339,28 @@ def _assistants(registry):
     assistants.register(registry)
 
 
+def _osc(registry):
+    from hmilink import endpoints
+
+    if sys.platform not in HOSTS and not _wifi():
+        return False  # a board with no Wi-Fi has no network for OSC
+    endpoints.register(registry)
+    return True
+
+
+def control(scope, device):
+    """Let what Connections offers for control drive *device*, the
+    `hmilink.Device` of the app *scope* belongs to, until it closes: OSC,
+    when it's chosen, from an OSC app such as TouchOSC. Returns True when
+    this hmilink can, and False where it's too old to."""
+    try:
+        from hmilink import endpoints
+    except ImportError:
+        return False
+    scope.on_close(endpoints.serve(device))
+    return True
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -369,6 +396,7 @@ BOARD_PROVIDERS = (
     ("usb.device", _usb_device),
     ("btdevice", _bt_device),
     ("btnet", _bt_tether),
+    ("osc", _osc),
     ("assistants", _assistants),
 )
 
@@ -390,6 +418,7 @@ HOST_PROVIDERS = (
     ("castdisplay", _castdisplay),
     ("hostcamera", _hostcamera),
     ("medialink", _medialink),
+    ("osc", _osc),
     ("assistants", _assistants),
 )
 

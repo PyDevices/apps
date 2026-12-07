@@ -145,8 +145,10 @@ def rows(registry, kind):
     *chosen* is True for the device's choice (not a pin's), and *detail* is
     the state worth saying ("Connected", "Needs pairing") with the provider's
     last error after it. An endpoint can say more through its ``caps``: an
-    unavailable one's ``why`` replaces "Unavailable", and a connected one's
-    ``url`` (a mirror's address) is shown as the place to open. A chosen
+    unavailable one's ``why`` replaces "Unavailable", as a ``grant`` one's
+    (tapped to ask or to look) replaces "Needs pairing", and a connected
+    one's ``url`` (a mirror's address) is shown as the place to open, or
+    its ``detail`` (OSC's "Send to <address>, port 8000") as it is. A chosen
     endpoint that isn't found yet is left out: `summary` says "Waiting for it".
     """
     chosen = registry.chosen(kind)
@@ -155,10 +157,12 @@ def rows(registry, kind):
         detail = _STATES.get(ep.state, ep.state)
         why = ep.caps.get("why")
         url = ep.caps.get("url")
-        if ep.state == endpointkit.UNAVAILABLE and why:
+        if why and (ep.state == endpointkit.UNAVAILABLE or ep.caps.get("grant")):
             detail = why
         elif ep.state == endpointkit.CONNECTED and url:
             detail = "Open %s%s" % (url, ", someone is viewing" if ep.caps.get("viewing") else "")
+        elif ep.state == endpointkit.CONNECTED and ep.caps.get("detail"):
+            detail = ep.caps["detail"]
         if ep.error:
             detail = ("%s: %s" % (detail, ep.error)) if detail else ep.error
         out.append((ep, ep.id in chosen, detail))

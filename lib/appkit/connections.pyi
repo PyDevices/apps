@@ -37,6 +37,9 @@ def remember_in_page(registry: Any, storage: Any = None) -> bool:
 def register(registry: Any = None) -> list[str]:
     """Register the device's providers once; returns the names registered."""
 
+def control(scope: Any, device: Any) -> bool:
+    """Let OSC, when it's chosen in Connections, drive *device* until the app closes."""
+
 BTHID_FILE: str
 
 def bluetooth_hid(registry: Any = None) -> bool:
