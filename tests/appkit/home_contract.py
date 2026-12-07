@@ -147,13 +147,13 @@ def _plant_home_word():
 
 def _plant_name_not_saved():
     # Save says it saved, and doesn't.
-    settings.save_name = lambda text: "Saved"
+    settings.device.save_name = lambda text: "Saved"
 
 
 def _plant_why_unsaid():
     # The switch shows on or off, and never says whether that's the default.
-    real = settings.power_save_state
-    settings.power_save_state = lambda: (real()[0], "")
+    real = settings.network.power_save_state
+    settings.network.power_save_state = lambda: (real()[0], "")
 
 
 def _plant_no_category():
@@ -552,6 +552,20 @@ del scope, tv, tabs, c
 la.switch("settings")
 settle()
 check(la.current == "settings", "Settings opens: %r" % (la.current,))
+listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants")]
+check(listed == ["Device", "Network"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
+shot("settings_pages")
+
+
+def settings_page(title):
+    """Open Settings' page *title* from its list."""
+    got = find(la.scope.root, title)
+    if got is not None:
+        tap(got.get_parent())
+        settle()
+
+
+settings_page("Device")
 fields = walk(la.scope.root, lv.textarea_class)
 field = fields[0] if fields else None
 check(field is not None and field.get_text() == before, "Device name shows the board's name: %r" % (field and field.get_text(),))
@@ -576,6 +590,13 @@ if field is not None and save is not None:
     check(field.get_text() == before, "and the field shows it: %r" % (field.get_text(),))
 
 # Wi-Fi power saving, on every screen size.
+back = [b for b in walk(la.scope.root, lv.button_class) if b.get_child_count() == 1 and b.get_child(0).check_type(lv.image_class)]
+if back:
+    tap(back[0])
+    settle()
+check(find(la.scope.root, "Network") is not None and not walk(la.scope.root, lv.textarea_class),
+      "back goes to the list: %r" % (texts(la.scope.root),))
+settings_page("Network")
 switches = walk(la.scope.root, lv.switch_class)
 sw = switches[0] if switches else None
 check(sw is not None and find(la.scope.root, "Wi-Fi power saving") is not None, "Settings has the Wi-Fi power saving switch")
@@ -607,6 +628,7 @@ if sw is not None:
     wm.bluetooth = True
     la.switch("settings")
     settle()
+    settings_page("Network")
     sw = walk(la.scope.root, lv.switch_class)[0]
     check(sw.has_state(lv.STATE.CHECKED) and said() == ["On by default: Bluetooth is running."],
           "while Bluetooth runs it's on, by default: %r" % (said(),))
@@ -614,6 +636,7 @@ if sw is not None:
     wm.battery = True
     la.switch("settings")
     settle()
+    settings_page("Network")
     sw = walk(la.scope.root, lv.switch_class)[0]
     check(sw.has_state(lv.STATE.CHECKED) and said() == ["On by default: a battery is fitted."],
           "with a battery it's on, by default: %r" % (said(),))
