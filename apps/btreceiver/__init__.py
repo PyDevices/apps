@@ -69,6 +69,7 @@ MAP_WAIT_MS = 4000
 MAP_TRIES = 3
 MAP_PENDING_MS = 40000
 MAP_BYTES = 4096  # the replies kept: only the phone's answer to notify()
+USER = "btreceiver"  # what the app counts as, among the shared sink's users
 
 state = None  # the open app's state, for the console
 # What Android sends for a field it doesn't know, the title included when
@@ -90,9 +91,25 @@ def _said(text):
     return "" if text == UNSAID else text
 
 
+def _sink_provider():
+    """The Connections provider that runs the board's Bluetooth sink
+    (``bt-in``, audiodev's ``BluetoothIn``), or None where none is
+    registered. The board has one sink: a second ``AudioSink`` takes over the
+    running one, and closing it stops the sink for everyone."""
+    try:
+        import endpointkit
+    except ImportError:
+        return None
+    for provider in endpointkit.registry.providers("audio.in"):
+        if provider.name == "bt-in" and hasattr(provider, "start"):
+            return provider
+    return None
+
+
 def _open_sink():
     """``(radio, sink, bits, radio_was_on)``: btclassic's, or the demo's on a
-    computer. None on a board without btclassic."""
+    computer. None on a board without btclassic. Where Connections runs the
+    sink, the app uses that one, as one of its users."""
     try:
         import btclassic
     except ImportError:
@@ -103,7 +120,22 @@ def _open_sink():
         return demo.DemoRadio(), demo.DemoSink(), demo, True
     bt = btclassic.Bluetooth()
     was_on = bt.active()
+    provider = _sink_provider()
+    if provider is not None:
+        return bt, provider.start(USER), btclassic, was_on
     return bt, btclassic.AudioSink(bt, buffer_ms=BUFFER_MS), btclassic, was_on
+
+
+def _close_sink(sink):
+    """Let *sink* go: give it back to Connections where it came from there,
+    which stops it only when nothing else uses it; else stop it. Returns
+    whether it stopped."""
+    provider = _sink_provider()
+    if provider is not None and provider.sink is sink:
+        provider.release(USER)
+        return provider.sink is None
+    sink.deinit()
+    return True
 
 
 def _open_handsfree(bt, sink, bits):
@@ -662,8 +694,7 @@ def main(scope):
         # opens again. The radio goes back off if it was off.
         if hf is not None:
             hf.deinit()
-        sink.deinit()
-        if not was_on:
+        if _close_sink(sink) and not was_on:
             bt.active(False)
         glyphs.forget()
 
