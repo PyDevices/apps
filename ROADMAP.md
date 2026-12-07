@@ -51,6 +51,13 @@ keyboard sends it over MIDI, the way a hardware tone module does.
   computer's browser: the board answers the page over WebSocket beside UDP,
   so a browser can be the other end. Video doorbell and Videophone follow.
 
+## Home
+
+- An app store in Home: browse the apps on lib.omnipython.org, install and
+  remove them from the screen, and open an app's page from a link.
+- Notifications: an app or a background service posts a message, and it waits
+  in a drawer you pull down from any app.
+
 ## Clock
 
 - More faces on the clock, and a way to pick a face that's saved.
@@ -60,6 +67,8 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 - An Assistants card in Settings that adds, edits and removes the assistant
   servers in `assistants.json`, so Huey's and Backline's server can be set up
   from the screen, without copying a file to the board.
+- An app lists its settings in `app.json` (name, kind, default) and Settings
+  draws the page for it, so an app needs no settings code.
 
 ## Programs
 
