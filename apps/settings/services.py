@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Settings' cards for the things the device keeps running for every app.
+
+Each service in `appkit.services` that this device can run gets a card on
+the page its ``page`` names (the Bluetooth speaker's is on Bluetooth): a
+switch that turns it on, and one for each of its options. A device that can
+run none of a page's services has no such card there.
+"""
+
+import lvgl as lv
+
+import appkit.services
+from touchkit import ui
+
+from . import pages
+
+#: The page a service goes on when its ``page`` isn't one of Settings'.
+FALLBACK = "Device"
+
+
+def _page(name):
+    page = getattr(appkit.services.service_class(name), "page", FALLBACK)
+    return page if page in [p[0] for p in pages.PAGES] else FALLBACK
+
+
+def on_page(page):
+    """The names of the services this device can run whose card is on *page*."""
+    return [name for name in appkit.services.known() if _page(name) == page]
+
+
+def _switch(parent, on, text):
+    r = pages.row(parent)
+    sw = lv.switch(r)
+    sw.set_ext_click_area(8)
+    if on:
+        sw.add_state(lv.STATE.CHECKED)
+    why = ui.label(r, text, ui.small, ui.MUTED)
+    why.set_flex_grow(1)
+    why.set_long_mode(lv.label.LONG_MODE.WRAP)
+    return sw
+
+
+def service_card(scope, parent, name):
+    """The card for the service *name*: its switch, its options' switches,
+    and why it didn't start, when it didn't. Returns the card."""
+    svc = appkit.services
+    cls = svc.service_class(name)
+    card = pages.box(parent, cls.title)
+    now = svc.settings(name)
+    main = _switch(card, now.get("on"), cls.about)
+    said = pages.note(card, "")
+    said.add_flag(lv.obj.FLAG.HIDDEN)  # only when it couldn't start
+
+    def turned(e):
+        on = main.has_state(lv.STATE.CHECKED)
+        try:
+            if on and not svc.ready():
+                launcher = getattr(scope, "launcher", None)
+                svc.boot(getattr(launcher, "app", None) or scope)
+            svc.enable(name, on)
+        except Exception as exc:  # noqa: BLE001 - say why; it stays off
+            main.remove_state(lv.STATE.CHECKED)
+            said.set_text(str(exc))
+            said.remove_flag(lv.obj.FLAG.HIDDEN)
+            return
+        said.add_flag(lv.obj.FLAG.HIDDEN)
+
+    main.add_event_cb(turned, lv.EVENT.VALUE_CHANGED, None)
+    for key, text in cls.options:
+        sw = _switch(card, now.get(key), text)
+
+        def flipped(e, key=key, sw=sw):
+            svc.set_setting(name, key, sw.has_state(lv.STATE.CHECKED))
+
+        sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+    return card
+
+
+def _register(page):
+    @pages.card(page, has=lambda: bool(on_page(page)))
+    def cards(scope, parent):
+        for name in on_page(page):
+            service_card(scope, parent, name)
+
+    return cards
+
+
+for _title, _icon in pages.PAGES:
+    _register(_title)

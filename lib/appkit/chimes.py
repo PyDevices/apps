@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Two-note chimes for a ringing call and a new text, over the music.
 
+The Bluetooth speaker (`appkit.btspeaker`) plays them.
+
 `Chimes.mix` puts the music into one voice of an `audiomixer.Mixer`, which
 the speaker plays in place of the music, and keeps the other voice for a
 small synthio synthesizer. A chime is two sine notes pressed a moment apart,
@@ -64,7 +66,7 @@ class Chimes:
         except ImportError as e:
             if not self._missing:
                 self._missing = True
-                print("btreceiver: no chimes:", e)
+                print("appkit.chimes: no chimes:", e)
             return music
         if self._wave is None:
             self._wave = array("h", [int(32767 * math.sin(2 * math.pi * i / WAVE_POINTS)) for i in range(WAVE_POINTS)])
@@ -130,6 +132,11 @@ class Chimes:
             self._level(DUCK, DUCK_MS)
             self._timer = after(DUCK_MS, start)
         return True
+
+    @property
+    def sounding(self):
+        """True from a chime's start until the music is back up after it."""
+        return self._sounding or self._timer is not None
 
     def close(self):
         """Let the mixer and its synthesizer go, with the speaker that played

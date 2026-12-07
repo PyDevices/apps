@@ -1,0 +1,425 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Services: what the device keeps running for whatever app is open, or for none.
+
+A service is turned on in Settings, and from then on it runs beside the apps:
+the Bluetooth speaker plays a phone through Home, Clock and every app in
+between. Each service has a setting (on or off, and its options), kept in the
+data root's ``.services.json`` (a browser page's ``localStorage``) and read at
+boot, so a restart brings it back.
+
+The Shell calls `boot` once, after Connections is registered. Code that wants a
+service asks for it by name:
+
+    from appkit import services
+
+    speaker = services.get("btspeaker")   # None while it's off
+    services.enable("btspeaker", True)    # what Settings' switch does
+
+To add one, subclass `Service` and `register` it. A service:
+
+- takes its timers from the App (`Service.every`), never from an app's scope,
+  so switching apps leaves it alone;
+- does nothing until it's needed, and gives back what it can after a quiet
+  spell (`Service.shed`), which the launcher also asks for before it restarts
+  for a low heap;
+- counts its users (`Service.use`, `Service.release`) rather than having an
+  owner: an app that shows a service takes it as a user and lets go when it
+  closes.
+"""
+
+import json
+import sys
+
+from . import data
+
+#: Where the settings are kept, in the data root.
+FILE = ".services.json"
+#: Where they're kept in a browser page's ``localStorage``.
+PAGE_KEY = "omnipython-services"
+
+#: The services this device can run: name -> ``(module, class name)``. A
+#: module is imported only when its service is on, or asked about.
+KNOWN = {"btspeaker": ("appkit.btspeaker", "Speaker")}
+
+_app = None
+_settings = None  # name -> the settings saved for it, defaults left out
+_running = {}  # name -> Service
+_subscribers = []
+_storage = None  # stands in for localStorage, in tests
+
+
+class Service:
+    """A thing the device runs beside the apps. Subclass it, set `name`,
+    `title` and `defaults`, and override `start`, `stop` and the rest.
+
+    `services.start` makes it with the App whose timers it uses, and its
+    settings (`defaults`, then what was saved).
+
+    Args:
+        app: the App (``launcher.app``), or anything with ``every`` and ``after``.
+        settings (dict): its settings, ``on`` among them.
+    """
+
+    #: What `services.get` and ``.services.json`` call it.
+    name = ""
+    #: What Settings calls it.
+    title = ""
+    #: The Settings page its card is on: Device, Network, Bluetooth, Sound,
+    #: Second screen, Storage, USB or Assistants.
+    page = "Device"
+    #: Its settings when nothing is saved. ``on`` is whether it runs, and
+    #: it's always False: a service runs only once someone turns it on.
+    defaults = {"on": False}
+    #: What Settings says beside its switch: what it does, for a person.
+    about = ""
+    #: Its other settings that are on or off, as Settings shows them:
+    #: ``(key, what it does)`` pairs, each a switch under the first.
+    options = ()
+
+    def __init__(self, app, settings):
+        self.app = app
+        self.settings = settings
+        #: Who uses it now: an app's name, or a word of the service's own.
+        self.users = []
+        #: True between `start` and `stop`.
+        self.running = False
+        self._timers = []
+        self._listeners = []
+
+    @classmethod
+    def available(cls):
+        """Whether this device can run it at all: False hides it in Settings."""
+        return True
+
+    def start(self):
+        """Start: list its endpoints, and whatever it needs at once."""
+        self.running = True
+
+    def stop(self):
+        """Stop and give everything back. Its timers end here."""
+        self.running = False
+        for t in self._timers:
+            t.deinit()
+        self._timers = []
+        self._listeners = []
+
+    def shed(self):
+        """Give back what it can now, without stopping. Returns True when
+        it freed something. The launcher asks before restarting for a low
+        heap."""
+        return False
+
+    def changed(self, key, value):
+        """One of its settings changed while it runs."""
+
+    # -- users ---------------------------------------------------------------
+
+    def use(self, user):
+        """Count *user* (an app's name) as using it; returns the service."""
+        if user not in self.users:
+            self.users.append(user)
+        return self
+
+    def release(self, user):
+        """*user* is done with it. Its listeners go with it."""
+        self.users = [u for u in self.users if u != user]
+        self._listeners = [entry for entry in self._listeners if entry[0] != user]
+
+    # -- listeners -----------------------------------------------------------
+
+    def listen(self, user, callback):
+        """Call ``callback(event, value)`` when something changes; *user* is
+        whose it is, and `release` drops it."""
+        self._listeners.append((user, callback))
+
+    def tell(self, event, value=None):
+        """Call every listener with *event* and *value*."""
+        for entry in list(self._listeners):
+            entry[1](event, value)
+
+    # -- timers --------------------------------------------------------------
+
+    def every(self, ms, callback):
+        """A timer on the App calling ``callback(timer)`` every *ms*, ended by `stop`."""
+        self._timers = [t for t in self._timers if t.running]
+        t = self.app.every(ms, callback)
+        self._timers.append(t)
+        return t
+
+    def after(self, ms, callback):
+        """A one-shot timer on the App, ended by `stop` if it hasn't fired."""
+        self._timers = [t for t in self._timers if t.running]
+        make = getattr(self.app, "after", None)
+        if make is None:
+            import multimer
+
+            t = multimer.after(int(ms), callback)
+        else:
+            t = make(ms, callback)
+        self._timers.append(t)
+        return t
+
+    # -- settings ------------------------------------------------------------
+
+    def set(self, key, value):
+        """Change one of its settings, save it, and act on it."""
+        set_setting(self.name, key, value)
+
+
+# -- the module --------------------------------------------------------------
+
+
+def register(name, module, cls="Service"):
+    """Let the device run a service of your own: *module*'s class *cls*,
+    under *name*. Call it before `boot`."""
+    KNOWN[name] = (module, cls)
+
+
+def boot(app, storage=None):
+    """Start every service whose setting is on. The Shell calls it once.
+
+    Args:
+        app: the App the services' timers run on (``launcher.app``).
+        storage: stands in for a page's ``localStorage``.
+
+    Returns:
+        list: the names started.
+    """
+    global _app, _storage
+    _app = app
+    if storage is not None:
+        _storage = storage
+    _load()
+    started = []
+    for name in KNOWN:
+        # Every service is off until it's turned on, so only a saved "on"
+        # starts one, and a service that's off isn't even imported.
+        if _settings.get(name, {}).get("on") and name not in _running:
+            try:
+                start(name)
+            except Exception as exc:  # noqa: BLE001 - one service can't keep the others off
+                print("appkit.services: %s didn't start: %s" % (name, exc))
+                continue
+            started.append(name)
+    return started
+
+
+def ready():
+    """Whether `boot` has run, so a service can start."""
+    return _app is not None
+
+
+def known():
+    """The names of the services this device can run, in Settings' order."""
+    return [name for name in KNOWN if available(name)]
+
+
+def service_class(name):
+    """The `Service` class for *name*, imported now.
+
+    Raises:
+        KeyError: no such service.
+        ImportError: its module can't load here.
+    """
+    module, cls = KNOWN[name]
+    __import__(module)
+    return getattr(sys.modules[module], cls)
+
+
+def available(name):
+    """Whether this device can run *name*."""
+    try:
+        return service_class(name).available()
+    except (KeyError, ImportError):
+        return False
+
+
+def settings(name):
+    """*name*'s settings: its defaults, then what was saved."""
+    if _settings is None:
+        _load()
+    out = {"on": False}
+    try:
+        out.update(service_class(name).defaults)
+    except (KeyError, ImportError):
+        pass
+    out.update(_settings.get(name, {}))
+    return out
+
+
+def enabled(name):
+    """Whether *name* is on."""
+    return bool(settings(name).get("on"))
+
+
+def get(name):
+    """The running service *name*, or None while it's off."""
+    return _running.get(name)
+
+
+def enable(name, on=True):
+    """Turn *name* on or off, save that, and start or stop it. Returns the
+    running service, or None."""
+    set_setting(name, "on", bool(on))
+    return _running.get(name)
+
+
+def set_setting(name, key, value):
+    """Save one of *name*'s settings and act on it: ``on`` starts or stops
+    the service, anything else goes to its `Service.changed`.
+
+    Raises:
+        OSError: turning it on failed (the message says why); it stays off,
+            and its setting with it.
+    """
+    if _settings is None:
+        _load()
+    if key == "on" and value and name not in _running:
+        start(name)
+    saved = _settings.setdefault(name, {})
+    try:
+        default = service_class(name).defaults.get(key)
+    except (KeyError, ImportError):
+        default = None
+    if value == default:
+        saved.pop(key, None)
+    else:
+        saved[key] = value
+    if not saved:
+        del _settings[name]
+    _save()
+    if key == "on":
+        if not value:
+            stop(name)
+        _tell(name)
+        return
+    svc = _running.get(name)
+    if svc is not None:
+        svc.settings[key] = value
+        svc.changed(key, value)
+    _tell(name)
+
+
+def start(name):
+    """Start *name* now, whatever its setting. Returns the service.
+
+    Raises:
+        RuntimeError: `boot` hasn't run.
+        OSError: it can't run now; what it took is given back.
+    """
+    svc = _running.get(name)
+    if svc is not None:
+        return svc
+    if _app is None:
+        raise RuntimeError("appkit.services: boot() hasn't run: there's no App for its timers")
+    svc = service_class(name)(_app, settings(name))
+    try:
+        svc.start()
+    except BaseException:
+        svc.stop()
+        raise
+    _running[name] = svc
+    return svc
+
+
+def stop(name):
+    """Stop *name* if it runs."""
+    svc = _running.pop(name, None)
+    if svc is not None:
+        svc.stop()
+
+
+def shed():
+    """Ask every running service to give back what it can. Returns True when
+    any freed something."""
+    freed = False
+    for svc in list(_running.values()):
+        try:
+            freed = svc.shed() or freed
+        except Exception as exc:  # noqa: BLE001
+            print("appkit.services: %s couldn't shed: %s" % (svc.name, exc))
+    return freed
+
+
+def subscribe(callback):
+    """Call ``callback(name)`` when a service turns on or off, or a setting
+    changes. Returns *callback*, for `unsubscribe`."""
+    _subscribers.append(callback)
+    return callback
+
+
+def unsubscribe(callback):
+    """Stop calling *callback*."""
+    while callback in _subscribers:
+        _subscribers.remove(callback)
+
+
+def _tell(name):
+    for callback in list(_subscribers):
+        callback(name)
+
+
+def _page_storage():
+    if _storage is not None:
+        return _storage
+    if sys.platform not in ("emscripten", "webassembly"):
+        return None
+    try:
+        import js
+
+        return js.localStorage
+    except Exception:  # noqa: BLE001 - no js, or storage refused
+        return None
+
+
+def _path():
+    root = data.root()
+    data.makedirs(root)
+    return data.join(root, FILE)
+
+
+def _load():
+    global _settings
+    _settings = {}
+    storage = _page_storage()
+    try:
+        if storage is not None:
+            text = storage.getItem(PAGE_KEY) or "{}"
+        else:
+            with open(_path()) as f:
+                text = f.read()
+    except OSError:
+        return
+    try:
+        kept = json.loads(text)
+    except ValueError:
+        print("appkit.services: %s isn't JSON; every service starts off" % FILE)
+        return
+    if isinstance(kept, dict):
+        _settings = {k: v for k, v in kept.items() if isinstance(v, dict)}
+
+
+def _save():
+    text = json.dumps(_settings)
+    storage = _page_storage()
+    try:
+        if storage is not None:
+            storage.setItem(PAGE_KEY, text)
+            return
+        with open(_path(), "w") as f:
+            f.write(text)
+    except Exception as exc:  # noqa: BLE001 - the service still runs; the choice isn't kept
+        print("appkit.services: couldn't keep the settings: %s" % exc)
+
+
+def _reset():
+    """Forget everything, for tests: stops every service."""
+    global _app, _settings, _storage
+    for name in list(_running):
+        stop(name)
+    _app = None
+    _settings = None
+    _storage = None
+    _subscribers[:] = []

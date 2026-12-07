@@ -10,6 +10,8 @@ appkit.home
 appkit.hover
 appkit.index
 appkit.bar
+appkit.btspeaker
+appkit.chimes
 appkit.connections
 appkit.keys
 appkit.launcher
@@ -18,6 +20,7 @@ appkit.picker
 appkit.places
 appkit.userfolders
 appkit.scope
+appkit.services
 appkit.shell
 appkit.storage
 appkit.synth

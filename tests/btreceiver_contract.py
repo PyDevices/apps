@@ -71,6 +71,20 @@ except OSError:
 forget_settings()
 
 
+class _Timer:
+    """What ``every`` hands back: ``deinit`` ends it."""
+
+    def __init__(self, scope, cb):
+        self.scope = scope
+        self.cb = cb
+        self.running = True
+
+    def deinit(self):
+        self.running = False
+        if self.cb in self.scope.timers:
+            self.scope.timers.remove(self.cb)
+
+
 class Scope:
     """What the launcher's shell hands an app: a root under the header, timers."""
 
@@ -92,6 +106,7 @@ class Scope:
 
     def every(self, ms, cb):
         self.timers.append(cb)
+        return _Timer(self, cb)
 
     def on_close(self, fn):
         self.closers.append(fn)
@@ -506,7 +521,7 @@ if CAN_MIX:
     from array import array
 
     import audiocore
-    from apps.btreceiver import chime
+    from appkit import chimes as chime
 
     music = audiocore.RawSample(array("h", [0] * 256), sample_rate=44100, channel_count=2)
     chimes = chime.Chimes()

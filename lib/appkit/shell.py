@@ -147,6 +147,9 @@ class Shell:
         #: Typing and pointing with Bluetooth keyboards and mice
         #: (`appkit.btinput.BtInput`), or None where there's no Bluetooth for them.
         self.bt_input = self.make_bt_input()
+        #: The services that were on when the shell started
+        #: (`appkit.services`): the names `start_services` started.
+        self.services = self.start_services()
 
     def make_bar(self):
         """The status bar, made once when the shell is, with Home on it when
@@ -172,6 +175,17 @@ class Shell:
         if name is None or name == launcher.home:
             return "Home"
         return getattr(launcher, "info", {}).get(name, {}).get("title", name)
+
+    def start_services(self):
+        """Start what the device keeps running for every app, such as the
+        Bluetooth speaker, where its setting is on (`appkit.services`), on
+        the launcher's App. Returns the names started."""
+        from . import services
+
+        app = getattr(self.launcher, "app", None)
+        if app is None:
+            return []
+        return services.boot(app)
 
     def make_host_keys(self):
         """A keyboard on the board's USB host port types into the focused

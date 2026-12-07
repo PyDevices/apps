@@ -39,11 +39,14 @@ class Shell:
     bar: Bar | None
     host_keys: HostKeys | None
     bt_input: BtInput | None
+    services: list[str]
     def __init__(self, launcher: Launcher, *, data_root: str | None = None, bar: bool = False) -> None: ...
     def make_bar(self) -> Bar:
         """The status bar, made once, with Home on it when there's a home screen."""
     def page_name(self) -> str:
         """What the page's other tabs call this one: the running app's title, or "Home"."""
+    def start_services(self) -> list[str]:
+        """Start what the device keeps running for every app, where its setting is on."""
     def make_host_keys(self) -> HostKeys | None:
         """What reads a keyboard on the board's USB host port, made once, or None without one."""
     def make_bt_input(self) -> BtInput | None:

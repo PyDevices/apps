@@ -416,6 +416,70 @@ leaves the inputs to it. On a computer the SoundFont can be the computer's
 own General MIDI synth instead, and `$SOUNDFONT` is the first choice. The
 details are in [`synth.py`](synth.py).
 
+## Services
+
+A service is something the device keeps running whatever app is open, or
+with none: the Bluetooth speaker plays a phone through Home, Clock and every
+app in between. Each one is off until someone turns it on in Settings, and a
+restart brings it back. Its setting lives in the data root's
+`.services.json` (a browser page's `localStorage`).
+
+```python
+from appkit import services
+
+services.enable("btspeaker", True)    # what Settings' switch does
+speaker = services.get("btspeaker")   # the running service, or None while it's off
+```
+
+An app that shows a service takes it as a user and lets go when it closes,
+so the service never belongs to one app:
+
+```python
+def main(scope):
+    speaker = services.get("btspeaker")
+    if speaker is None:
+        return                        # offer to turn it on instead
+    speaker.use("myapp")
+    speaker.listen("myapp", lambda event, value: redraw(event))
+    scope.on_close(lambda: speaker.release("myapp"))   # its listeners go with it
+```
+
+To add one, subclass `services.Service` and register it before the Shell
+starts:
+
+```python
+from appkit import services
+
+class Lamp(services.Service):
+    name = "lamp"
+    title = "Desk lamp"
+    page = "Device"                   # the Settings page its card is on
+    about = "Light the lamp at dusk, whatever app is open."
+    defaults = {"on": False, "dim": True}
+    options = (("dim", "Dim it after midnight."),)
+
+    def start(self):
+        services.Service.start(self)
+        self.every(60000, self.check)   # on the launcher's App, not an app's scope
+
+    def check(self, timer=None):
+        ...
+
+services.register("lamp", "mylamp", "Lamp")
+```
+
+Settings shows a card for each service the device can run (`available()`),
+on the page its `page` names, with a switch for it and one for each of its `options`. The Shell starts the
+ones that are on (`services.boot`) after Connections is registered. A service
+takes its timers from the App (`self.every`, `self.after`), so switching apps
+leaves it alone, and `stop` ends them. `changed(key, value)` hears an option
+change while it runs. `shed()` gives back what it can without stopping (the
+Bluetooth speaker closes its audio output while nothing plays), and the
+launcher asks for it before it restarts for a low heap. A service tells
+whoever listens what changed with `tell(event, value)`. If `start` raises,
+the service stays off and `stop` is called to give back what it took, so a
+`stop` has to cope with a `start` that got part of the way.
+
 ## Assistant servers
 
 An app that talks to an OpenAI-compatible server, such as Huey or Backline,
@@ -558,8 +622,10 @@ parked in a shared list), making timers or subscriptions on `scope.app`
 instead of `scope`, and helper modules outside the app's own package.
 
 If an app leaks anyway, the launcher notices. After each close it checks
-free heap and the largest free block. When either is below its threshold,
-or the app's `close()` failed, it restarts the program straight into the
+free heap and the largest free block. When either is below its threshold, it
+first asks the running [services](#services) to give back what they can, and
+checks again. When either is still low, or the app's `close()` failed, it
+restarts the program straight into the
 next app: a soft reset on a board, a fresh process on the desktop, a reload
 in the browser. On desktop MicroPython, `appkit.run()` does those restarts
 itself: it runs the program again as a child, with the same heap, and starts
