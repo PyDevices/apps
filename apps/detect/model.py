@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Fetch Object detection's model once, from Espressif's esp-vision.
+"""Fetch Object detection's model once.
 
 ``yolo11n_coco.espdl`` (YOLO11n at 160 x 160, the 80 COCO classes) comes from
 a fixed commit, is checked against its SHA-256, and goes in the first
@@ -9,6 +9,11 @@ a fixed commit, is checked against its SHA-256, and goes in the first
 card's, flash's, or the data root's. It is 2.8 MB, more than some boards have
 free on flash, so the room is checked before a byte is fetched. The file takes
 its name only once its bytes match, so a failed download leaves nothing behind.
+
+On a computer without ``espdl`` the app runs Megvii's YOLOX-nano instead,
+through onnxruntime (``onnxdet.py``): ``yolox_nano.onnx`` (3.7 MB, Apache-2.0)
+from YOLOX's 0.1.1rc0 release, the model the browser page runs. `ONNX` names
+it for `fetch` and `free`'s room check.
 """
 
 import hashlib
@@ -22,6 +27,13 @@ URL = (
 SHA256 = "5978bf70d1464f09ad8f4907b4c59178482c780e7e30a1b3ce0a7d405a5eb62f"
 #: How much there is to fetch, for the screen and the room check.
 BYTES = 2861408
+#: YOLOX-nano: (file name, URL, SHA-256, bytes).
+ONNX = (
+    "yolox_nano.onnx",
+    "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+    "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+    3659407,
+)
 SPARE = 64 * 1024  # left free on the filesystem once the model is in
 
 
@@ -34,10 +46,10 @@ def free(folder):
     return st[0] * st[4]
 
 
-def room_text(folder, have):
+def room_text(folder, have, total=BYTES):
     """Why the model can't go in *folder*, which has *have* bytes free."""
     return "The model is %d KB and %s has %d KB free. Put in a USB drive or an SD card, or make room, then open the app again." % (
-        BYTES // 1024,
+        total // 1024,
         folder,
         have // 1024,
     )
@@ -64,7 +76,7 @@ def _http_get(url, write):
         r.close()
 
 
-def fetch(folder, progress=None, get=None):
+def fetch(folder, progress=None, get=None, which=None):
     """Download the model into *folder* and return its path.
 
     Args:
@@ -73,15 +85,18 @@ def fetch(folder, progress=None, get=None):
             runs on the thread that fetches.
         get: ``get(url, write)`` streams the body into ``write`` and returns
             the HTTP status; by default ``requests`` through `appkit.net`.
+        which: ``(name, url, sha256, bytes)`` of the model; `ONNX` for
+            YOLOX-nano, the board's model by default.
 
     Raises:
         OSError: No room, no network, an HTTP error, or the wrong bytes.
         ImportError: No HTTP client; the message says how to get one.
     """
+    name, url, sha256, total = which or (NAME, URL, SHA256, BYTES)
     have = free(folder)
-    if have is not None and have < BYTES + SPARE:
-        raise OSError(room_text(folder, have))
-    path = folder + "/" + NAME
+    if have is not None and have < total + SPARE:
+        raise OSError(room_text(folder, have, total))
+    path = folder + "/" + name
     part = path + ".part"
     digest = hashlib.sha256()
     done = [0]
@@ -93,14 +108,14 @@ def fetch(folder, progress=None, get=None):
                 f.write(chunk)
                 done[0] += len(chunk)
                 if progress is not None:
-                    progress(done[0], BYTES)
+                    progress(done[0], total)
 
-            status = (get or _http_get)(URL, write)
+            status = (get or _http_get)(url, write)
         if status != 200:
-            raise OSError("HTTP %s from %s" % (status, URL))
+            raise OSError("HTTP %s from %s" % (status, url))
         got = "".join("%02x" % b for b in digest.digest())
-        if got != SHA256:
-            raise OSError("%s is not the detection model: its SHA-256 is %s" % (URL, got))
+        if got != sha256:
+            raise OSError("%s is not the detection model: its SHA-256 is %s" % (url, got))
         try:
             os.remove(path)
         except OSError:

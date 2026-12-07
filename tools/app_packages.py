@@ -144,6 +144,12 @@ BOARD = {
 #: gamepads through SDL2.
 COMPUTER = {"hostcamera", "usdl2"}
 
+#: A module only CPython on a computer has, that pip installs as an extra of
+#: omnipython-apps instead of with it: module -> (extra, pip requirement).
+#: An app that imports one says so on the screen when it's missing, with
+#: the pip line.
+EXTRAS = {"onnxruntime": ("detect", "onnxruntime")}
+
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
@@ -285,7 +291,7 @@ def needs_and_libraries(folder):
     for module in imported(python_files(folder)):
         if module in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[module])
-        if module in local or module in BOARD or module in FIRMWARE or module in COMPUTER:
+        if module in local or module in BOARD or module in FIRMWARE or module in COMPUTER or module in EXTRAS:
             continue
         if module == "apps":
             continue  # another app, which Home brings up on its own
@@ -588,7 +594,14 @@ def render_pyproject():
         "dependencies = [",
     ]
     lines += ["    %s," % json.dumps(r) for r in pip_requirements()]
-    lines += ["]", "", "[project.gui-scripts]"]
+    lines += ["]", "", "# What one app uses when it's there: pip install \"omnipython-apps[detect]\"", "[project.optional-dependencies]"]
+    extras = {}
+    for name in apps():
+        for module in imported(python_files(os.path.join(APPS, name))):
+            if module in EXTRAS:
+                extras.setdefault(EXTRAS[module][0], set()).add(EXTRAS[module][1])
+    lines += ["%s = [%s]" % (extra, ", ".join(json.dumps(r) for r in sorted(reqs))) for extra, reqs in sorted(extras.items())]
+    lines += ["", "[project.gui-scripts]"]
     lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(GUI_SCRIPTS.items())]
     lines += ["", "[project.scripts]"]
     lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(CONSOLE_SCRIPTS.items())]

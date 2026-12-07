@@ -15,7 +15,13 @@ framebuffer, or on a panel with none redraws the LVGL image that shows it
 in the colour of its box. On a narrow screen the list is under the picture.
 Flip, mirror, light and brightness are the Camera app's.
 
-It needs a firmware with the ``espdl`` and ``image`` modules, and the model
+On a computer without ``espdl``, CPython runs YOLOX-nano instead, through
+``onnxruntime`` (``onnxdet.py``): ``pip install "omnipython-apps[detect]"``
+adds it. It fetches ``yolox_nano.onnx`` (3.7 MB) the same way, and shows the
+same boxes and names the page does. MicroPython on a computer has no
+onnxruntime and says so.
+
+On a board it needs a firmware with the ``espdl`` and ``image`` modules, and the model
 file, ``yolo11n_coco.espdl``, where `appkit.places` keeps ``models``:
 ``/usb/models`` on a USB flash drive, ``/sd/models`` on the SD card (both
 mounted while the app is open), ``/models`` on flash or ``/data/models``,
@@ -31,15 +37,18 @@ first time the app opens, so its boxes can differ a little from a board's.
 The status line names the model that runs.
 """
 
+import sys
+
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
-from appkit import places
+from appkit import data, places
 from touchkit import cam, net, ui
 
 from . import model
 
 MODEL = "yolo11n_coco.espdl"
+ONNX = model.ONNX[0]  # YOLOX-nano, for a computer with onnxruntime
 MODELS = "models"  # the kind of file, for appkit.places
 PREVIEW = 520
 WIDE = 640  # the narrowest app area with the list beside the picture
@@ -71,20 +80,23 @@ def _rgb565(rgb):
     return ((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F)
 
 
-def _model(scope):
+def _model(scope, name=MODEL):
     places.hold(scope)
-    return places.find(MODELS, MODEL)
+    return places.find(MODELS, name)
 
 
 def _missing(scope, text):
     ui.missing(scope, text.split(":")[0], text)
 
 
-def _fetch(scope, status, then):
-    """Fetch the model once, saying how far it has got, then ``then(path)``."""
+def _fetch(scope, status, then, which=None):
+    """Fetch the model once, saying how far it has got, then ``then(path)``.
+
+    *which* is `model.ONNX` for YOLOX-nano; None is the board's model."""
+    name, total = (which[0], which[3]) if which else (MODEL, model.BYTES)
     if not net.up():
         _missing(scope, "No model: connect to Wi-Fi and open the app again, and it fetches %s (%d KB) itself, "
-                 "or put it in %s." % (MODEL, model.BYTES // 1024, places.where_text(MODELS)))
+                 "or put it in %s." % (name, total // 1024, places.where_text(MODELS)))
         return
     try:
         folder = places.write_folder(MODELS)
@@ -92,8 +104,8 @@ def _fetch(scope, status, then):
         _missing(scope, "No model, and nowhere to put it: %s" % (e,))
         return
     have = model.free(folder)
-    if have is not None and have < model.BYTES + model.SPARE:
-        _missing(scope, "No model: %s" % (model.room_text(places.shown(folder), have),))
+    if have is not None and have < total + model.SPARE:
+        _missing(scope, "No model: %s" % (model.room_text(places.shown(folder), have, total),))
         return
     status.set_text("fetching the model")
     msg = ui.label(scope.root, "", ui.font, ui.WHITE)
@@ -104,7 +116,7 @@ def _fetch(scope, status, then):
 
     def show(t=None):
         msg.set_text("Fetching the model, once: %d of %d KB into %s"
-                     % (got[0] // 1024, model.BYTES // 1024, places.shown(folder)))
+                     % (got[0] // 1024, total // 1024, places.shown(folder)))
 
     def progress(done, total):
         got[0] = done  # on the worker: the timer shows it
@@ -121,7 +133,16 @@ def _fetch(scope, status, then):
 
     show()
     timer = scope.every(500, show)
-    scope.worker.submit(lambda: model.fetch(folder, progress), fetched, key="detect-model")
+    scope.worker.submit(lambda: model.fetch(folder, progress, which=which), fetched, key="detect-model")
+
+
+def _onnx_missing(err):
+    """What to say on a computer that can't run the ONNX path, or None when it can."""
+    if sys.implementation.name == "micropython":
+        return ("No vision modules: %s. Object detection on MicroPython needs the espdl module; "
+                "on a computer, CPython runs it with onnxruntime." % (err,))
+    return ("No vision modules: %s. Object detection on a computer needs onnxruntime and numpy: "
+            'pip install "omnipython-apps[detect]", then open the app again.' % (err,))
 
 
 def main(scope):
@@ -131,7 +152,21 @@ def main(scope):
         import image  # noqa: F401
         import pygraphics  # noqa: F401
     except ImportError as e:
-        _missing(scope, "No vision modules: %s. Object detection needs the board's espdl, image and pygraphics modules." % (e,))
+        # No espdl: on a computer CPython can run the page's model with onnxruntime.
+        if not data.desktop():
+            _missing(scope, "No vision modules: %s. Object detection needs the board's espdl, image and pygraphics modules." % (e,))
+            return
+        try:
+            from . import onnxdet  # noqa: F401
+            import pygraphics  # noqa: F401
+        except ImportError as e2:
+            _missing(scope, _onnx_missing(e2))
+            return
+        path = _model(scope, ONNX)
+        if path is None:
+            _fetch(scope, status, lambda p: _run(scope, status, p, onnxdet), model.ONNX)
+            return
+        _run(scope, status, path, onnxdet)
         return
     path = _model(scope)
     if path is None:
@@ -141,11 +176,19 @@ def main(scope):
     _run(scope, status, path)
 
 
-def _run(scope, status, path):
+def _run(scope, status, path, onnx=None):
     global state
-    import espdl
-    import image
     from pygraphics import RGB565, FrameBuffer
+
+    if onnx is None:
+        import espdl
+        import image
+
+        detector = espdl.YOLO11
+        frame = lambda buf, w, h: image.Image(w, h, image.RGB565, buffer=buf)  # noqa: E731
+    else:
+        detector = onnx.YOLO11
+        frame = onnx.Frame
 
     root = scope.root
     W, H = scope.size
@@ -164,7 +207,7 @@ def _run(scope, status, path):
 
     st["cam"] = c0
     try:
-        det = espdl.YOLO11(path, score=SCORE)
+        det = detector(path, score=SCORE)
     except Exception as e:
         c0.deinit()
         st["cam"] = None
@@ -185,7 +228,7 @@ def _run(scope, status, path):
     pv = cam.Preview(root, x0, y0, pw, ph, (RX, RY), own=True)
     buf = pv.buf
     canvas = FrameBuffer(buf, pw, ph, RGB565)
-    img = image.Image(pw, ph, image.RGB565, buffer=buf)
+    img = frame(buf, pw, ph)
     if pv.fb is not None:
         from board_config import display_drv as d
 
