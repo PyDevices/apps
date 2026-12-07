@@ -342,6 +342,8 @@ The choices are endpointkit's, for the whole device, so every app and script
 sees them at once. The network, keyboards, mice and gamepads, storage, what
 the board is to a computer over USB, and the assistant are set from the
 Settings app's pages, which open the picker at them; back there closes it.
+On a device with nothing else to connect, Connections says so and has a
+button to Settings.
 A kind that takes one endpoint (the network) moves its
 choice to what you tap; one that takes many (audio out, MIDI) adds or drops
 it. Something that needs pairing pairs first: a Wi-Fi network asks for its

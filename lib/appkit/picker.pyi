@@ -8,6 +8,9 @@ from typing import Any
 
 OTHER_ICON: str
 GROUP_ICONS: dict[str, str]
+GROUP_FIRST: dict[str, tuple[str, ...]]
+NOTHING: str
+IN_SETTINGS: str
 POLL_MS: int
 
 def title(kind: str) -> str:
@@ -15,7 +18,7 @@ def title(kind: str) -> str:
 def icon(kind: str) -> str:
     """The icon name of `kind`'s icon: endpointkit's, or `OTHER_ICON` when icons hasn't it."""
 def kinds(registry: Any, group: str | None = None) -> list[str]:
-    """The kinds `registry` has providers for, in the order endpointkit knows them: every one, or those in `group`."""
+    """The kinds `registry` has providers for, in the order endpointkit knows them: every one, or those in `group`, its `GROUP_FIRST` kinds leading."""
 def groups(registry: Any) -> list[str]:
     """Connections' groups `registry` has providers in, in their order."""
 def group_icon(group: str) -> str:
@@ -38,9 +41,10 @@ class Picker:
     group: Any
     asking: Any
     typing: Any | None
+    said: str | None
     root: Any
     list: Any
-    def __init__(self, registry: Any = None, parent: Any = None, poll_ms: int = ...) -> None: ...
+    def __init__(self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None) -> None: ...
     def is_open(self) -> bool: ...
     def open(self, kind: str | None = None) -> None:
         """Show the picker over everything, at `kind`'s page or the list of groups."""
@@ -54,5 +58,7 @@ class Picker:
         """Draw `group`'s kinds, or the list of groups when None."""
     def go_back(self) -> None:
         """What the back button does: to the kind's group, the groups, or closed for a kind in Settings."""
+    def open_settings(self) -> None:
+        """Close the picker and open Settings, from an empty Connections."""
     def choose(self, endpoint_id: str, confirm: bool = False) -> None:
         """Tap `endpoint_id` on the kind on show; a conflict opens a question first."""
