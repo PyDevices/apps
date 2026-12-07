@@ -21,6 +21,10 @@
     [
       "pages.py",
       "pages.py"
+    ],
+    [
+      "sound.py",
+      "sound.py"
     ]
   ],
   "deps": [

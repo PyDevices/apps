@@ -665,6 +665,19 @@ def run_pending_script(data_root=None):
     return True
 
 
+def _shed_services():
+    """Have the services that hold memory between apps give back what they
+    can before a restart for a low heap; True when one did."""
+    synth = sys.modules.get("appkit.synth")
+    if synth is None:
+        return False
+    try:
+        return bool(synth.shed())
+    except Exception as exc:  # noqa: BLE001 - a restart still frees it
+        _print_exc(exc)
+        return False
+
+
 # -- the launcher ---------------------------------------------------------------
 
 
@@ -1089,6 +1102,9 @@ class Launcher:
             free = mem_free()
         self._measure_baseline()
         if reason is None:
+            reason = self._low(free)
+        if reason is not None and _shed_services():
+            free = mem_free()
             reason = self._low(free)
         if reason is not None:
             if self._restart(name, reason):
