@@ -9,8 +9,9 @@ through the sound module.
 [play the sound module from a DAW](guides/play-the-sound-module.md),
 [run Ostinato](guides/run-ostinato.md),
 [give Backline its drums](guides/give-backline-its-drums.md),
-[put a clock and the weather on your desk](guides/put-a-clock-on-your-desk.md), and
-[share the board's files with your computer](guides/share-files-over-usb.md).
+[put a clock and the weather on your desk](guides/put-a-clock-on-your-desk.md),
+[share the board's files with your computer](guides/share-files-over-usb.md), and
+[play through a Bluetooth speaker](guides/play-through-a-bluetooth-speaker.md).
 
 **Reference.** [The apps, and what each does](reference/apps.md). [What an appkit app must provide](reference/app-requirements.md). [The icons an app can use](https://github.com/PyDevices/omnipython/tree/main/packages/icons). [The model files](reference/models.md) that Wake word, Object detection and Camera need. [The sound module's MIDI](reference/sound-module-midi.md): banks,
 controllers, System Exclusive, and the `soundmodule.run` options.
