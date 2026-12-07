@@ -1,254 +1,137 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings: what you can change about this board, one card per setting.
+"""Settings: what you can change about this device, a page for each part of it.
 
-Device name is the name the board shows everywhere: its hostname on the
-network, its Bluetooth and BLE names, and the USB sound card's name on a
-computer. It is saved with ``boarddev.name``, where the board keeps its Wi-Fi
-networks, and the radios take it up from the next start. An empty name puts
-the board back on its default, ``omnipython-`` and the end of its unique ID.
+The pages are Device, Network, Bluetooth, Sound, Second screen, Storage, USB
+and Assistants, and only the ones this device has a setting on are listed.
+On a narrow screen the list comes first and a page opens over it, with a
+back button; on a wide one the list stays on the left and the page is on the
+right. A device with one page opens on it.
 
-Wi-Fi power saving lets the radio sleep between the access point's beacons:
-it saves battery, and every reply to the board waits for the radio to wake.
-It is on by default when a battery is fitted, and while Bluetooth runs, which
-needs the radio to sleep to share its antenna; otherwise it's off. A choice
-made here is remembered by ``wifi_manager``, and Default forgets it. The card
-says which it is. A board without ``wifi_manager`` has no such card.
-
-Network folder lists the board in computers' Network folder (Windows' File
-Explorer) under its name, where a double click opens its WebREPL page. It's on
-by default. The card is left out where the board can't be listed: firmware
-without OmniPython's ``ssdp`` module, and CircuitPython.
-
-Brightness is how bright the screen is, saved for every start after and
-kept when a desk app's screen goes dark at night and comes back. The card is
-only there on a board whose backlight can dim: one on a PWM output, or a panel
-that takes a brightness command. A backlight on a plain pin, and a computer's
-window, only go on and off.
-
-Each card is built by one function in `CARDS`, so another setting is
-another function there.
+Each page is a column of cards, and each card is a function registered on
+its page in `pages`, in the module for that page (`device`, `network`).
+Another setting is another card function there, or a new module imported
+below.
 """
 
-import sys
-
+import icons
 import lvgl as lv
+from icons import lvgl as lvicons
 
-from appkit import backlight, keys
-from touchkit import net, settings, ui
+from touchkit import ui
 
-try:
-    import boarddev
-except ImportError:
-    boarddev = None
+from . import pages
+from . import device, network  # noqa: F401  each registers its cards
 
-try:
-    import wifi_manager
-except ImportError:
-    wifi_manager = None  # no Wi-Fi here: no power saving card
+#: A screen at least this wide shows the list and the page side by side.
+WIDE = 600
+#: The list's width on a wide screen.
+LIST_W = 220
+GAP = pages.GAP
 
-try:
-    import ssdp
-except ImportError:
-    ssdp = None  # firmware older than the module: no Network folder card
-
-GAP = 12
-CARD = 0x121826  # Home's card colour
-NAME_HINT = "Letters, digits and hyphens, up to %d. Empty goes back to the default. The network and Bluetooth use it from the next start."
+#: The view on show, for a script or a test: its ``page`` and ``open(page)``.
+view = None
 
 
-def _card(parent, title):
-    """A card in the list, with *title* at its top. Returns the card."""
-    card = ui.plain(lv.obj(parent))
-    card.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    card.set_style_bg_color(lv.color_hex(CARD), 0)
-    card.set_style_bg_opa(lv.OPA.COVER, 0)
-    card.set_style_radius(12, 0)
-    card.set_style_pad_all(GAP, 0)
-    card.set_style_pad_row(8, 0)
-    card.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-    ui.label(card, title, ui.font, ui.WHITE)
-    return card
+def _icon(name):
+    return name if icons.has(name) else "settings"
 
 
-def save_name(text):
-    """Save *text* as the board's name, or go back to the default when it's
-    empty. Returns what to tell the user; a name the board can't take says why."""
-    text = text.strip()
-    try:
-        boarddev.name(text or None)
-    except ValueError as e:
-        return str(e)
-    except OSError as e:  # CircuitPython, with CIRCUITPY mounted on a computer
-        return "Not saved: %s" % (e,)
-    return "Saved: %s. Restart the board to use it everywhere." % (boarddev.name(),)
+class View:
+    """The list of pages and the page on show, filling *parent* (*w* by *h*)."""
 
-
-def device_name(scope, parent):
-    """The Device name card: the name in a field, and Save."""
-    card = _card(parent, "Device name")
-    row = ui.plain(lv.obj(card))
-    row.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    row.set_flex_flow(lv.FLEX_FLOW.ROW)
-    row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    row.set_style_pad_column(GAP, 0)
-    field = lv.textarea(row)
-    field.set_one_line(True)
-    field.set_max_length(boarddev.NAME_MAX)
-    field.set_accepted_chars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
-    field.set_text(boarddev.name())
-    field.set_flex_grow(1)
-    keys.attach(field)
-    said = ui.label(card, NAME_HINT % boarddev.NAME_MAX, ui.small, ui.MUTED)
-    said.set_width(lv.pct(100))
-    said.set_long_mode(lv.label.LONG_MODE.WRAP)
-
-    def save():
-        said.set_text(save_name(field.get_text()))
-        field.set_text(boarddev.name())
-        keys.hide()
-
-    ui.button(row, "Save", save, color=ui.PANEL)
-    # Enter on any keyboard saves too.
-    field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
-    return card
-
-
-def _wifi_call(name):
-    """``wifi_manager``'s *name* called, or None where this version hasn't it."""
-    fn = getattr(wifi_manager, name, None)
-    try:
-        return fn() if fn is not None else None
-    except Exception:  # a reading that fails says nothing either way
-        return None
-
-
-def power_save_state():
-    """``(on, why)``: whether Wi-Fi power saving is on, and why: "Set by you",
-    or what makes it the default ("On by default: a battery is fitted")."""
-    chosen = (_wifi_call("_settings") or {}).get("power_save")
-    bluetooth = _wifi_call("_bluetooth_on")
-    if chosen is not None:
-        if not chosen and bluetooth:
-            return True, "On while Bluetooth runs: it shares the antenna. Off is kept for after."
-        return bool(chosen), "Set by you."
-    if bluetooth:
-        return True, "On by default: Bluetooth is running."
-    if wifi_manager.power_save():
-        return True, "On by default: a battery is fitted."
-    return False, "Off by default: no battery is fitted."
-
-
-def power_saving(scope, parent):
-    """The Wi-Fi power saving card: a switch, why it's on or off, and Default."""
-    card = _card(parent, "Wi-Fi power saving")
-    row = ui.plain(lv.obj(card))
-    row.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    row.set_flex_flow(lv.FLEX_FLOW.ROW)
-    row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    row.set_style_pad_column(GAP, 0)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    why = ui.label(row, "", ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-
-    def show():
-        on, said = power_save_state()
-        if on:
-            sw.add_state(lv.STATE.CHECKED)
+    def __init__(self, scope, parent, w, h):
+        self.scope = scope
+        self.page = None
+        self.wide = w >= WIDE
+        self.titles = [p[0] for p in pages.pages()]
+        self.rows = {}
+        if self.wide:
+            parent.set_flex_flow(lv.FLEX_FLOW.ROW)
+            self.list = self._column(parent, LIST_W, h)
+            self.list.set_style_bg_color(ui.PANEL, 0)
+            self.list.set_style_bg_opa(lv.OPA.COVER, 0)
+            self.body = self._column(parent, w - LIST_W, h)
         else:
-            sw.remove_state(lv.STATE.CHECKED)
-        why.set_text(said)
+            self.list = self._column(parent, w, h)
+            self.body = self._column(parent, w, h)
+            self.body.add_flag(lv.obj.FLAG.HIDDEN)
+        for title in self.titles:
+            self.rows[title] = self._row(title)
+        if self.wide or len(self.titles) == 1:
+            if self.titles:
+                self.open(self.titles[0])
 
-    def flipped(e):
-        wifi_manager.set_power_save(sw.has_state(lv.STATE.CHECKED))
-        show()
+    def _column(self, parent, w, h):
+        col = ui.plain(lv.obj(parent))
+        col.set_size(w, h)
+        col.set_style_pad_all(GAP, 0)
+        col.set_style_pad_gap(GAP, 0)
+        col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        col.add_flag(lv.obj.FLAG.SCROLLABLE)
+        col.set_scroll_dir(lv.DIR.VER)
+        return col
 
-    def default():
-        wifi_manager.set_power_save(None)
-        show()
+    def _row(self, title):
+        b = lv.button(self.list)
+        b.set_size(lv.pct(100), 48)
+        b.set_style_bg_color(lv.color_hex(pages.CARD), 0)
+        b.set_style_radius(12, 0)
+        b.set_flex_flow(lv.FLEX_FLOW.ROW)
+        b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+        b.set_style_pad_column(GAP, 0)
+        lvicons.image(b, _icon(pages.icon(title)), 24, ui.WHITE)
+        ui.label(b, title, ui.font, ui.WHITE)
+        b.add_event_cb(lambda e: self.open(title), lv.EVENT.CLICKED, None)
+        return b
 
-    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
-    ui.button(row, "Default", default, color=ui.PANEL)
-    show()
-    return card
+    def open(self, title):
+        """Show the page *title*: beside the list on a wide screen, over it on a narrow one."""
+        self.page = title
+        self.body.clean()
+        for name, b in self.rows.items():
+            b.set_style_bg_color(ui.ACCENT if (self.wide and name == title) else lv.color_hex(pages.CARD), 0)
+        if not self.wide:
+            head = pages.row(self.body)
+            if len(self.titles) > 1:
+                back = lv.button(head)
+                back.set_size(48, 40)
+                back.set_style_bg_color(ui.KEY, 0)
+                lvicons.image(back, "arrow_back", 24, ui.WHITE).center()
+                back.add_event_cb(lambda e: self.back(), lv.EVENT.CLICKED, None)
+            ui.label(head, title, ui.font, ui.WHITE)
+            self.list.add_flag(lv.obj.FLAG.HIDDEN)
+            self.body.remove_flag(lv.obj.FLAG.HIDDEN)
+        for card in pages.cards(title):
+            card(self.scope, self.body)
+        self.body.scroll_to_y(0, False)
 
-
-def network_folder(scope, parent):
-    """The Network folder card: a switch, and what it does."""
-    card = _card(parent, "Network folder")
-    row = ui.plain(lv.obj(card))
-    row.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    row.set_flex_flow(lv.FLEX_FLOW.ROW)
-    row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    row.set_style_pad_column(GAP, 0)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if settings.get("network_folder", True):
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(row, "Show this board in computers' Network folder, where a double click opens its WebREPL page.", ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-
-    def flipped(e):
-        net.network_folder(sw.has_state(lv.STATE.CHECKED))
-
-    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
-    return card
-
-
-def brightness(scope, parent):
-    """The Brightness card: a slider, saved when the finger lifts."""
-    card = _card(parent, "Brightness")
-    slider = lv.slider(card)
-    slider.set_width(lv.pct(100))
-    slider.set_range(backlight.LOW, backlight.FULL)
-    slider.set_value(backlight.level(), False)
-    slider.set_ext_click_area(12)
-    said = ui.label(card, "", ui.small, ui.MUTED)
-    said.add_flag(lv.obj.FLAG.HIDDEN)  # only for a level that couldn't be saved
-
-    def moved(e):
-        backlight.set_level(slider.get_value(), save=False)
-
-    def released(e):
-        failed = backlight.set_level(slider.get_value())
-        if failed:
-            said.set_text(failed)
-            said.remove_flag(lv.obj.FLAG.HIDDEN)
-
-    slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
-    slider.add_event_cb(released, lv.EVENT.RELEASED, None)
-    return card
-
-
-#: The cards, top to bottom: each a function of (scope, parent) that adds one.
-CARDS = [device_name, brightness, power_saving, network_folder]
+    def back(self):
+        """Back to the list of pages, on a narrow screen."""
+        if self.wide:
+            return
+        self.page = None
+        self.body.clean()
+        self.body.add_flag(lv.obj.FLAG.HIDDEN)
+        self.list.remove_flag(lv.obj.FLAG.HIDDEN)
 
 
 def main(scope):
-    if boarddev is None:
+    global view
+    if device.boarddev is None:
         ui.missing(scope, "no boarddev here", "Settings saves through boarddev,\nwhich comes with OmniPython.")
         return
     W, H = scope.size
     root = scope.root
     root.set_style_bg_color(ui.BG, 0)
     root.set_style_bg_opa(lv.OPA.COVER, 0)
-    cards = lv.obj(root)
-    cards.set_size(W, H)
-    cards.set_style_bg_opa(lv.OPA.TRANSP, 0)
-    cards.set_style_border_width(0, 0)
-    cards.set_style_radius(0, 0)
-    cards.set_style_pad_all(GAP, 0)
-    cards.set_style_pad_gap(GAP, 0)
-    cards.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-    for card in CARDS:
-        if card is brightness and not backlight.can_dim():
-            continue
-        if card is power_saving and not hasattr(wifi_manager, "set_power_save"):
-            continue
-        if card is network_folder and (ssdp is None or sys.implementation.name == "circuitpython"):
-            continue
-        card(scope, cards)
+    frame = ui.plain(lv.obj(root))
+    frame.set_size(W, H)
+    view = View(scope, frame, W, H)
+    scope.on_close(_forget)
+
+
+def _forget():
+    global view
+    view = None

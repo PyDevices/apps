@@ -9,6 +9,18 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "device.py",
+      "device.py"
+    ],
+    [
+      "network.py",
+      "network.py"
+    ],
+    [
+      "pages.py",
+      "pages.py"
     ]
   ],
   "deps": [
