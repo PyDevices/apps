@@ -30,6 +30,11 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
+# endpointkit is a package of omnipython's, beside the lib the harness names.
+_omni_lib = os.getenv("OMNIPYTHON_LIB")
+if _omni_lib:
+    sys.path.append(_omni_lib.rstrip("/\\").rsplit(_sep, 1)[0] + _sep + "packages" + _sep + "endpointkit")
+
 import endpointkit
 from appkit import data, services
 
@@ -312,6 +317,14 @@ def alone_off_stops_the_sink_and_the_radio():
     expect(sink.stopped, "the sink still runs")
     expect(provider.sink is None and provider.users == [], "users left: %r" % provider.users)
     expect(not bc.radio.on, "the radio stayed on")
+
+
+@check
+def a_tick_that_fires_as_it_stops_does_nothing():
+    board()
+    svc = services.enable("btspeaker", True)
+    services.enable("btspeaker", False)
+    svc._tick()  # a timer that had already gone off when it stopped
 
 
 @check

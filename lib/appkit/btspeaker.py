@@ -388,6 +388,8 @@ class Speaker(services.Service):
     # -- the reader ------------------------------------------------------------
 
     def _tick(self, t=None):
+        if self.sink is None:
+            return  # fired as it stopped: its timer had already gone off
         st = self.st
         bits = self.bits
         if st["hf"] is not None:
