@@ -43,6 +43,7 @@ class AppScope:
     at: str | None
     root: Any
     bar: Any
+    control: Any
     size: tuple[int, int] | None
     rect: tuple[int, int, int, int] | None
     status: Any
@@ -114,6 +115,8 @@ class AppScope:
         """Ask the launcher to switch to app `name`, after this callback returns, opening it `at` a place it knows."""
     def screen(self, load: bool = True) -> Any:
         """A new LVGL screen for this app, loaded unless `load` is False."""
+    def watch_display(self, disp: Any) -> None:
+        """Count what the app adds to `disp`'s top and system layers as its own, for close() to delete."""
     def close(self) -> list[str]:
         """Release everything this app made; return what couldn't be released."""
     def __enter__(self) -> AppScope: ...

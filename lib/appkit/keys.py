@@ -240,7 +240,38 @@ def turns(obj, on_turn, on_end=None):
 
 # -- the on-screen keyboard -----------------------------------------------------
 
-_kb = {"board": None, "field": None}
+_kb = {"board": None, "field": None, "room": None}
+
+
+def room(obj):
+    """Where the keyboard opens for a field that isn't on the board's screen:
+    over *obj*, an object on the board's screen, rather than along its
+    bottom. In Split (`appkit.split`) the app is on the second screen and
+    *obj* is the controller's room, so the keyboard takes the board's whole
+    screen while you type. None goes back to the bottom of the screen."""
+    _kb["room"] = obj
+
+
+def _far(field):
+    """Whether *field* is on another display than the board's own."""
+    try:
+        disp = field.get_display()
+    except Exception:  # noqa: BLE001 - a field LVGL can't place
+        return False
+    return disp is not None and not shell.same_display(disp, shell.board_display())
+
+
+def _place(kb, field):
+    where = _kb["room"]
+    if where is not None and _far(field):
+        area = lv.area_t()
+        where.get_coords(area)
+        # align, not set_pos: set_pos keeps the bottom alignment from before.
+        kb.align(lv.ALIGN.TOP_LEFT, area.x1, area.y1)
+        kb.set_size(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1)
+    else:
+        kb.set_size(lv.pct(100), lv.pct(KEYBOARD_PCT))
+        kb.align(lv.ALIGN.BOTTOM_MID, 0, 0)
 
 
 def keyboard():
@@ -255,6 +286,7 @@ def keyboard():
         kb.add_event_cb(lambda e: hide(), lv.EVENT.READY, None)
         kb.add_event_cb(lambda e: hide(), lv.EVENT.CANCEL, None)
         kb.add_event_cb(_typed_on_board, lv.EVENT.KEY, None)
+        kb.add_event_cb(_kb_defocused, lv.EVENT.DEFOCUSED, None)
         # It outlives the app running when it was first needed.
         from . import scope
 
@@ -269,9 +301,12 @@ def is_shown():
 
 
 def show(field):
-    """Open the on-screen keyboard on *field*, an ``lv.textarea``."""
+    """Open the on-screen keyboard on *field*, an ``lv.textarea``. It opens
+    on the board's screen even when *field* is on a second screen: over the
+    `room` there when one is set."""
     kb = keyboard()
     _kb["field"] = field
+    _place(kb, field)
     kb.set_textarea(field)
     kb.remove_flag(lv.obj.FLAG.HIDDEN)
     kb.move_foreground()
@@ -357,6 +392,12 @@ def _typed_on_board(e):
     if _kb["field"] is None:
         return
     push(key)  # closes the on-screen keyboard, which gives the field its focus back
+
+
+def _kb_defocused(e):
+    # The app moved the focus off the keyboard, to something not its field.
+    if _kb["field"] is not None:
+        _later(_hide_if_left)
 
 
 def _hide_if_left():

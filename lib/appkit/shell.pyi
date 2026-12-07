@@ -13,6 +13,7 @@ from .launcher import Launcher
 from .picker import Picker
 from .scope import AppScope
 from .secondscreen import SecondScreen
+from .split import Control
 
 ROUND_MARGIN: int
 SMALL: int
@@ -34,6 +35,8 @@ def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
 def theme(disp: Any) -> None:
     """Put the board's look on `disp`, another LVGL display such as a TV's."""
+def same_display(a: Any, b: Any) -> bool:
+    """Whether `a` and `b` are the same LVGL display."""
 def board_display() -> Any:
     """The board's own LVGL display, which stays the default while a second screen runs."""
 def layer_top() -> Any:
@@ -79,6 +82,10 @@ class Shell:
     def built(self, scope: AppScope) -> None:
         """After the app's `main` has run: the board's display is the default again."""
     def second_screen(self, scope: AppScope) -> SecondScreen | None:
-        """The second screen the app opens on in Cast only, or None to stay on the board."""
+        """The second screen the app opens on in Cast only or Split, or None to stay on the board."""
     def cast_card(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
         """The board's card while the app is on the TV: Stop goes Home, then stops the cast."""
+    def split_room(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
+        """In Split, the room on `root` the app's controller fills: all of it."""
+    def control(self, scope: AppScope, tv: SecondScreen, room: Any) -> Control:
+        """Make the app's controller in Split, `scope.control`, on `room`."""

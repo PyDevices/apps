@@ -487,15 +487,24 @@ the service stays off and `stop` is called to give back what it took, so a
 
 ## A second screen
 
-On an ESP32-P4, the second screen service keeps a TV showing while you go
-Home and open apps. Turn it on in Settings under Second screen, and choose
-the TV under Cast to. In Mirror the TV shows the board's screen, scaled to
-fill it. In Cast only each app opens on the TV at 1280 x 720, and the
-board's screen keeps a card with Stop and the TV's volume.
+The second screen service keeps a TV or a second display showing while you
+go Home and open apps. Turn it on in Settings under Second screen, and choose
+the screen under Cast to: a TV needs an ESP32-P4 to stream to it, and on a
+computer a second window is offered too. In Mirror the TV shows the board's
+screen, scaled to fill it. In Cast only each app opens on the TV at
+1280 x 720, and the board's screen keeps a card with Stop and the TV's
+volume. In Split each app opens on the TV the same way, and the board's
+screen becomes a trackpad for it: slide to move a pointer on the TV, tap to
+click, and scroll with two fingers or down the right edge. When a text field
+on the TV takes the focus, the keyboard fills the board's screen until you
+press Enter.
 
-An app doesn't need to do anything for Cast only: `scope.root` and
-`scope.size` are the TV's. An app that belongs on the board, such as one
-that's all touch, says so in its `app.json`:
+An app doesn't need to do anything for Cast only or Split: `scope.root` and
+`scope.size` are the TV's. In Split, `scope.control` is what the board's
+screen is (it's None otherwise), and `scope.control.show(name)` switches it
+to another surface while the app runs; `appkit.split` lists them. An app
+that belongs on the board, such as one that's all touch, says so in its
+`app.json`:
 
 ```json
 {"second_screen": false}
@@ -503,7 +512,7 @@ that's all touch, says so in its `app.json`:
 
 The on-screen keyboard and the picker always open on the board.
 `services.get("secondscreen")` is the running service, and its `display`
-is the TV's LVGL display while Cast only is sending; the docstring in
+is the TV's LVGL display in Cast only and Split; the docstring in
 `secondscreen.py` has the rest.
 
 ## Assistant servers

@@ -35,6 +35,8 @@ def turns(obj: Any, on_turn: Callable[[int], object], on_end: Callable[[], objec
 def keyboard() -> Any:
     """The on-screen keyboard on the board's top layer, made hidden the first time."""
 def is_shown() -> bool: ...
+def room(obj: Any) -> None:
+    """Open the keyboard over `obj`, on the board's screen, for a field on another display; None for the bottom."""
 def show(field: Any) -> None:
     """Open the on-screen keyboard on `field`, an `lv.textarea`."""
 def hide() -> None:
