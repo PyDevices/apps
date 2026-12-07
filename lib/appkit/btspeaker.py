@@ -148,7 +148,30 @@ def _open_handsfree(bt, sink, bits):
         print("btspeaker: this btclassic has no HandsFree: no battery, signal or calls")
         return None
     # Stereo frames, the shape the speaker plays. It follows the sink's phone.
+    share = _call_share()
+    if share is not None:
+        return share(USER, channels=2)
     return make(bt, channels=2)
+
+
+def _call_share():
+    """Connections' share of the board's one hands-free unit (audiodev's
+    phone-call providers), or None where none is registered. A second
+    ``HandsFree`` takes over the running one, and closing either stops it
+    for both, so the speaker uses that one as one of its users."""
+    provider = _provider("audio.in", "bt-call-in")
+    return getattr(getattr(provider, "role", None), "share", None)
+
+
+def _close_handsfree(hf):
+    """Let *hf* go: give it back to Connections where it came from there,
+    which stops it only when nothing else uses it; else stop it."""
+    provider = _provider("audio.in", "bt-call-in")
+    role = getattr(provider, "role", None)
+    if role is not None and getattr(role, "share", None) is not None and role.unit is hf:
+        role.stop(USER)
+        return
+    hf.deinit()
 
 
 def _open_messages(bt, sink, bits):
@@ -295,7 +318,7 @@ class Speaker(services.Service):
         hf = st["hf"]
         st["hf"] = None
         if hf is not None:
-            hf.deinit()
+            _close_handsfree(hf)
         self._unpin()
         sink = self.sink
         self.sink = st["sink"] = None
@@ -533,7 +556,7 @@ class Speaker(services.Service):
             return
         self.drop_call()
         st["hf"] = None
-        hf.deinit()
+        _close_handsfree(hf)
         st["muted"] = False
         st["rang"] = None
         self.route()
