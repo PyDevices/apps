@@ -7,7 +7,8 @@ The pages are Device, Network, Bluetooth, Sound, Second screen, Storage, USB
 and Assistants, and only the ones this device has a setting on are listed.
 On a narrow screen the list comes first and a page opens over it, with a
 back button; on a wide one the list stays on the left and the page is on the
-right. A device with one page opens on it.
+right. A device with one page opens on it. Another app can open Settings at
+a page by its title: ``scope.switch("settings", at="Bluetooth")``.
 
 Each page is a column of cards, and each card is a function registered on
 its page in `pages`, in the module for that page (`device`, `network`,
@@ -44,9 +45,10 @@ def _icon(name):
 
 
 class View:
-    """The list of pages and the page on show, filling *parent* (*w* by *h*)."""
+    """The list of pages and the page on show, filling *parent* (*w* by *h*),
+    open at the page *at* when this device has it."""
 
-    def __init__(self, scope, parent, w, h):
+    def __init__(self, scope, parent, w, h, at=None):
         self.scope = scope
         self.page = None
         self.wide = w >= WIDE
@@ -64,7 +66,9 @@ class View:
             self.body.add_flag(lv.obj.FLAG.HIDDEN)
         for title in self.titles:
             self.rows[title] = self._row(title)
-        if self.wide or len(self.titles) == 1:
+        if at in self.titles:
+            self.open(at)
+        elif self.wide or len(self.titles) == 1:
             if self.titles:
                 self.open(self.titles[0])
 
@@ -133,7 +137,7 @@ def main(scope):
     root.set_style_bg_opa(lv.OPA.COVER, 0)
     frame = ui.plain(lv.obj(root))
     frame.set_size(W, H)
-    view = View(scope, frame, W, H)
+    view = View(scope, frame, W, H, at=getattr(scope, "at", None))
     scope.on_close(_forget)
 
 

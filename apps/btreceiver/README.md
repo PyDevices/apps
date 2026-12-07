@@ -36,11 +36,12 @@ cover is too small to give up room, so it shows no spectrum. The cover and its b
 
 ![Bluetooth Receiver at 480 x 320: a small cover with tall spectrum bars under it beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
 
-![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen: the track beside its cover, the Phone calls and battery switch on at the top right, and the phone's signal bars and battery above the title](docs/images/board.png)
+![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen, under the status bar with Calls and texts and a Settings button at the top: the track beside its cover, and the phone's name, signal bars and battery above the title](docs/images/board.png)
 
-Here it runs on an ESP32-S31 board with a 4.3-inch screen, with Phone calls
-and battery turned on. The phone had no mobile service when this was
-taken, so the status reads No service.
+Here it runs on an ESP32-S31 board with a 4.3-inch screen, with the
+speaker's calls turned on in Settings, which the button at the top opens.
+The phone had no mobile service when this was taken, so the status reads
+No service.
 
 ## Use it
 

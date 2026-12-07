@@ -47,6 +47,8 @@ def audio_item(registry: Any, on_click: Callable[[], object] | None = None) -> I
     """Where sound goes."""
 def cast_item(registry: Any, on_click: Callable[[], object] | None = None) -> Item:
     """The cast icon while the screen goes somewhere, with "viewing" while someone watches."""
+def ringing_item(on_click: Callable[[], object] | None = None, caller: bool = True) -> Item:
+    """A phone, with who's calling, while a call rings on the board's Bluetooth speaker."""
 def battery_item(source: Any) -> Item:
     """The battery from the board's `battery()`."""
 def battery_percent(source: Any) -> int | None:
@@ -59,6 +61,7 @@ class Bar:
 
     registry: Any
     on_picker: Callable[[str | None], object] | None
+    on_ringing: Callable[[], object] | None
     compact: bool
     height: int
     icon: int
@@ -83,6 +86,7 @@ class Bar:
         compact: bool | None = None,
         items: list[Item] | None = None,
         tick_ms: int = ...,
+        on_ringing: Callable[[], object] | None = None,
     ) -> None: ...
     def open(self, title: str, status: bool = True, icon: str | None = None) -> tuple[Any, Any]:
         """Set the bar up for the app being opened: its title after `icon`, and a fresh status line."""

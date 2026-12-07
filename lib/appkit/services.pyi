@@ -8,6 +8,7 @@ from typing import Any, Callable
 FILE: str
 PAGE_KEY: str
 KNOWN: dict[str, tuple[str, str]]
+ON_BY_DEFAULT: list[str]
 
 class Service:
     """A thing the device runs beside the apps."""
@@ -49,9 +50,9 @@ class Service:
     def set(self, key: str, value: Any) -> None:
         """Change one of its settings, save it, and act on it."""
 
-def register(name: str, module: str, cls: str = "Service") -> None:
-    """Let the device run a service of your own."""
-def boot(app: Any, storage: Any = None) -> list[str]:
+def register(name: str, module: str, cls: str = "Service", on: bool = False) -> None:
+    """Let the device run a service of your own, running until it's turned off when *on*."""
+def boot(app: Any, storage: Any = None, names: tuple[str, ...] | list[str] | None = None) -> list[str]:
     """Start every service whose setting is on."""
 def ready() -> bool:
     """Whether `boot` has run, so a service can start."""

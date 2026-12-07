@@ -14,7 +14,8 @@ leaves and lets go, not the sound.
 """
 
 import contextlib
-import importlib.util
+import importlib
+import json
 import os
 import sys
 import tempfile
@@ -42,8 +43,14 @@ class _Timer:
     def __init__(self, ms, fn):
         self.ms, self.fn, self.live = ms, fn, True
 
-    def cancel(self):
+    @property
+    def running(self):
+        return self.live
+
+    def deinit(self):
         self.live = False
+
+    cancel = deinit
 
 
 class _App:
@@ -196,19 +203,21 @@ class _Case(unittest.TestCase):
         })
         patch.start()
         self.addCleanup(patch.stop)
-        spec = importlib.util.spec_from_file_location("appkit.synth", os.path.join(_LIB, "appkit", "synth.py"))
-        synth = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(synth)
+        # The stand-in package's path is lib/appkit, so appkit.services and
+        # appkit.synth are this checkout's, sharing its data and places.
+        synth = importlib.import_module("appkit.synth")
+        services = importlib.import_module("appkit.services")
         self.clock = [1000]
         synth.ticks_ms = lambda: self.clock[0]
         synth.ticks_diff = lambda a, b: a - b
-        synth._settings_path = lambda: os.path.join(self.tmp.name, synth.SETTINGS_FILE)
-        self.synth = synth
+        synth.REGISTRY = self.registry
+        self.synth, self.services = synth, services
         self.app = _App()
-        self.addCleanup(synth.unregister)
+        self.addCleanup(services._reset)
 
     def start(self):
-        service = self.synth.register(self.app, self.registry)
+        self.assertEqual(self.services.boot(self.app, names=("synth",)), ["synth"])
+        service = self.services.get("synth")
         self.assertIsNotNone(service)
         return service
 
@@ -290,13 +299,13 @@ class SynthTest(_Case):
 
     def test_shed_gives_the_bank_back_when_nothing_sounds(self):
         service = self.start()
-        self.assertFalse(self.synth.shed())
+        self.assertFalse(self.services.shed())
         self.play_note()
         service.module.voice_pool.now = 2
-        self.assertFalse(self.synth.shed())
+        self.assertFalse(self.services.shed())
         self.assertIsNotNone(service.module)
         service.module.voice_pool.now = 0
-        self.assertTrue(self.synth.shed())
+        self.assertTrue(self.services.shed())
         self.assertIsNone(service.module)
 
     def test_budget_is_the_boards_unless_settings_say(self):
@@ -347,11 +356,35 @@ class SynthTest(_Case):
         self.assertTrue(module.closed)
         self.assertFalse(self.synth.settings()["on"])
         self.assertIsNone(self.synth.get())
-        real = self.synth.register
-        # Turning it on registers it with endpointkit's own registry; here, with this one.
-        with mock.patch.object(self.synth, "register", lambda: real(self.app, self.registry)):
-            self.synth.save({"on": True})
+        self.synth.save({"on": True})
         self.assertIsNotNone(self.registry.find("synth:board"))
+        self.assertIs(self.synth.get(), self.services.get("synth"))
+
+    def test_on_until_turned_off_and_off_is_kept(self):
+        self.assertTrue(self.synth.settings()["on"])
+        self.start()
+        self.synth.save({"on": False, "midi_in": False})
+        with open(os.path.join(self.tmp.name, self.services.FILE)) as f:
+            self.assertEqual(json.load(f), {"synth": {"on": False, "midi_in": False}})
+        self.services._reset()
+        self.assertEqual(self.services.boot(self.app), [])
+        self.assertIsNone(self.registry.find("synth:board"))
+
+    def test_settings_a_board_already_kept_still_read(self):
+        # Before it was a service the synth kept every key, its defaults too.
+        kept = {"synth": {"on": True, "soundfont": None, "budget": 1048576, "midi_in": True}}
+        with open(os.path.join(self.tmp.name, ".services.json"), "w") as f:
+            json.dump(kept, f)
+        self.start()
+        self.play_note()
+        self.assertEqual(_Module.made[0].cache_bytes, 1048576)
+
+    def test_a_low_heap_restart_sheds_it(self):
+        service = self.start()
+        self.play_note()
+        launcher = importlib.import_module("appkit.launcher")
+        self.assertTrue(launcher._shed_services())
+        self.assertIsNone(service.module)
 
 
 @unittest.skipIf(not _has_add_backend(), "needs midiports with add_backend from an omnipython checkout")
@@ -399,7 +432,7 @@ class MidiInTest(_Case):
 
     def test_off_stops_listening(self):
         self.start()
-        self.synth.unregister()
+        self.services.stop("synth")
         self.registry.select("midi.in", "keys:k1")
         self.assertEqual(self.reading(), [])
 

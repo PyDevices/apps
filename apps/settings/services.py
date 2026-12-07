@@ -6,7 +6,9 @@
 Each service in `appkit.services` that this device can run gets a card on
 the page its ``page`` names (the Bluetooth speaker's is on Bluetooth): a
 switch that turns it on, and one for each of its options. A device that can
-run none of a page's services has no such card there.
+run none of a page's services has no such card there. A service with more
+to choose than switches brings its own card (`card_for`): the synth's, on
+Sound, has its SoundFont and memory lists.
 """
 
 import lvgl as lv
@@ -18,6 +20,9 @@ from . import pages
 
 #: The page a service goes on when its ``page`` isn't one of Settings'.
 FALLBACK = "Device"
+#: A service's own card function, ``(scope, parent, name)``, by its name;
+#: the rest get `service_card`.
+CARDS = {}
 
 
 def _page(name):
@@ -28,6 +33,17 @@ def _page(name):
 def on_page(page):
     """The names of the services this device can run whose card is on *page*."""
     return [name for name in appkit.services.known() if _page(name) == page]
+
+
+def card_for(name):
+    """Register the decorated function as the card for the service *name*,
+    in place of `service_card`, on the page its ``page`` names."""
+
+    def register(fn):
+        CARDS[name] = fn
+        return fn
+
+    return register
 
 
 def _switch(parent, on, text):
@@ -99,7 +115,7 @@ def _register(page):
     @pages.card(page, has=lambda: bool(on_page(page)))
     def cards(scope, parent):
         for name in on_page(page):
-            service_card(scope, parent, name)
+            CARDS.get(name, service_card)(scope, parent, name)
 
     return cards
 

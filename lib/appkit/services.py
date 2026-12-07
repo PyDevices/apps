@@ -9,8 +9,8 @@ between. Each service has a setting (on or off, and its options), kept in the
 data root's ``.services.json`` (a browser page's ``localStorage``) and read at
 boot, so a restart brings it back.
 
-The Shell calls `boot` once, after Connections is registered. Code that wants a
-service asks for it by name:
+The Shell calls `boot` as it starts: for the synth, then for the rest once
+Connections is registered. Code that wants a service asks for it by name:
 
     from appkit import services
 
@@ -41,7 +41,10 @@ PAGE_KEY = "omnipython-services"
 
 #: The services this device can run: name -> ``(module, class name)``. A
 #: module is imported only when its service is on, or asked about.
-KNOWN = {"btspeaker": ("appkit.btspeaker", "Speaker")}
+KNOWN = {"synth": ("appkit.synth", "Synth"), "btspeaker": ("appkit.btspeaker", "Speaker")}
+#: The services that run until someone turns them off: the board's synth.
+#: The rest are off until someone turns them on.
+ON_BY_DEFAULT = ["synth"]
 
 _app = None
 _settings = None  # name -> the settings saved for it, defaults left out
@@ -69,8 +72,8 @@ class Service:
     #: The Settings page its card is on: Device, Network, Bluetooth, Sound,
     #: Second screen, Storage, USB or Assistants.
     page = "Device"
-    #: Its settings when nothing is saved. ``on`` is whether it runs, and
-    #: it's always False: a service runs only once someone turns it on.
+    #: Its settings when nothing is saved. ``on`` is whether it runs: False,
+    #: unless the service is in `ON_BY_DEFAULT`.
     defaults = {"on": False}
     #: What Settings says beside its switch: what it does, for a person.
     about = ""
@@ -171,18 +174,24 @@ class Service:
 # -- the module --------------------------------------------------------------
 
 
-def register(name, module, cls="Service"):
+def register(name, module, cls="Service", on=False):
     """Let the device run a service of your own: *module*'s class *cls*,
-    under *name*. Call it before `boot`."""
+    under *name*, running until it's turned off when *on*. Call it before
+    `boot`."""
     KNOWN[name] = (module, cls)
+    if on and name not in ON_BY_DEFAULT:
+        ON_BY_DEFAULT.append(name)
 
 
-def boot(app, storage=None):
+def boot(app, storage=None, names=None):
     """Start every service whose setting is on. The Shell calls it once.
 
     Args:
         app: the App the services' timers run on (``launcher.app``).
         storage: stands in for a page's ``localStorage``.
+        names: start only these, when they're on; the rest wait for the
+            next call. The Shell starts the synth before Connections lists
+            the board's links, so it's first under MIDI out.
 
     Returns:
         list: the names started.
@@ -191,12 +200,15 @@ def boot(app, storage=None):
     _app = app
     if storage is not None:
         _storage = storage
-    _load()
+    if _settings is None or names is None:
+        _load()
     started = []
     for name in KNOWN:
-        # Every service is off until it's turned on, so only a saved "on"
+        if names is not None and name not in names:
+            continue
+        # Only a saved "on", or one of ON_BY_DEFAULT with nothing saved,
         # starts one, and a service that's off isn't even imported.
-        if _settings.get(name, {}).get("on") and name not in _running:
+        if _settings.get(name, {}).get("on", name in ON_BY_DEFAULT) and name not in _running:
             try:
                 start(name)
             except Exception as exc:  # noqa: BLE001 - one service can't keep the others off
@@ -240,7 +252,7 @@ def settings(name):
     """*name*'s settings: its defaults, then what was saved."""
     if _settings is None:
         _load()
-    out = {"on": False}
+    out = {"on": name in ON_BY_DEFAULT}
     try:
         out.update(service_class(name).defaults)
     except (KeyError, ImportError):

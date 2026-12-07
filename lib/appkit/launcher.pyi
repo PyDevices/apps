@@ -93,7 +93,7 @@ class Launcher:
         """Start the app a restart asked for, else `default`, else `home`; returns its name."""
     def start(self, name: str) -> None:
         """Start app `name`; the same as `switch`."""
-    def request(self, name: str) -> None:
+    def request(self, name: str, at: str | None = None) -> None:
         """Switch to `name` at the next safe point, after the current callback."""
     def switch(self, name: str) -> Literal['start', 'switch', 'restart'] | None:
         """Close the running app and start app `name`."""

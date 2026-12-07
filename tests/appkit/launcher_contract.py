@@ -161,6 +161,20 @@ def request_defers_to_a_safe_point():
     la.stop()
 
 
+@check
+def a_request_opens_the_app_at_a_place():
+    la = _launcher()
+    la.boot("clock")
+    expect(la.scope.at is None, "an app opened plainly has at %r" % (la.scope.at,))
+    la.scope.switch("counter", at="Bluetooth")
+    multimer.sleep_ms(10)
+    expect(la.current == "counter" and la.scope.at == "Bluetooth", "at didn't reach the app: %r" % (la.scope.at,))
+    la.request("clock")
+    multimer.sleep_ms(10)
+    expect(la.current == "clock" and la.scope.at is None, "at outlived its request: %r" % (la.scope.at,))
+    la.stop()
+
+
 class _SlowTimer(multimer.Timer):
     """A timer whose arming takes 3 ms, as on a machine that pauses the
     program there: the timer is due by the time ``init()`` returns."""

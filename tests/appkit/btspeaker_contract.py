@@ -391,8 +391,79 @@ def a_restart_brings_it_back():
     services._running.clear()
     services._settings = None
     provider.stop()
-    expect(services.boot(App()) == ["btspeaker"], "boot didn't start it")
+    started = services.boot(App())
+    expect("btspeaker" in started, "boot didn't start it: %r" % (started,))
     expect(services.get("btspeaker").running, "it isn't running")
+
+
+class HandsFree:
+    def __init__(self, bt, buffer_ms=0, channels=1):
+        self.channel_count = channels
+        self.stopped = False
+
+    def deinit(self):
+        self.stopped = True
+
+
+class CallRole:
+    """Stands in for audiodev's shared hands-free unit."""
+
+    def __init__(self):
+        self.unit = None
+        self.users = []
+
+    def share(self, user, channels=2):
+        if self.unit is None:
+            self.unit = HandsFree(None, channels=channels)
+        self.users.append(user)
+        return self.unit
+
+    def stop(self, kind, local_id=None):
+        self.users = [u for u in self.users if u != kind]
+        if not self.users and self.unit is not None:
+            self.unit.deinit()
+            self.unit = None
+
+
+class CallIn(endpointkit.Provider):
+    def __init__(self, role):
+        endpointkit.Provider.__init__(self, "audio.in", "bt-call-in")
+        self.role = role
+
+    def scan(self):
+        return [self.endpoint("phone", "Phone calls over Bluetooth")]
+
+    def apply(self, endpoint, chosen):
+        pass
+
+
+@check
+def it_shares_the_hands_free_unit_connections_runs():
+    bc, reg, provider, app = board()
+    role = CallRole()
+    reg.register(CallIn(role))
+    bc.HandsFree = HandsFree
+    import appkit.btspeaker as bs
+
+    hf = bs._open_handsfree(bc.radio, None, bc)
+    expect(hf is role.unit, "the speaker made a hands-free unit of its own")
+    expect(hf.channel_count == 2, "a shared unit started with %d channels" % hf.channel_count)
+    role.users.append("audio.in")  # Connections chose the phone too
+    bs._close_handsfree(hf)
+    expect(not hf.stopped, "closing the speaker's link stopped the unit audio.in chose")
+    expect(role.users == ["audio.in"], "users left: %r" % role.users)
+
+
+@check
+def with_no_call_provider_it_makes_its_own_hands_free_unit():
+    bc, reg, provider, app = board()
+    bc.HandsFree = HandsFree
+    import appkit.btspeaker as bs
+
+    hf = bs._open_handsfree(bc.radio, None, bc)
+    expect(isinstance(hf, HandsFree) and hf.channel_count == 2, "no stereo unit of its own")
+    bs._close_handsfree(hf)
+    expect(hf.stopped, "closing its own unit didn't stop it")
 
 
 @check
