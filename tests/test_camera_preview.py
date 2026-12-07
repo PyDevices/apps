@@ -143,7 +143,7 @@ class PreviewTest(unittest.TestCase):
         cls.headless = _headless
         cls.frame = _headless.display(SIZE, SIZE)
 
-    def run_app(self, name, display, extra=None):
+    def run_app(self, name, display, extra=None, loop=True):
         """Open app *name* on *display*, run three frames and draw the screen."""
         cam = FakeCamera()
         net = types.SimpleNamespace(ip=lambda: None, hostname=lambda: None)
@@ -163,13 +163,17 @@ class PreviewTest(unittest.TestCase):
             tcam.mount_sd = lambda readonly=True: None
             tcam.unmount_sd = lambda card: None
             sys.modules.pop("apps." + name, None)
+            sys.modules.pop("apps." + name + ".onnxdet", None)  # it binds onnxruntime at import
             app = __import__("apps." + name, None, None, ["main"])
             if name == "detect":
-                app._model = lambda scope: "/models/yolo11n_coco.espdl"
+                app._model = lambda scope, name=None: "/models/" + (name or "yolo11n_coco.espdl")
             screen = self.screen = lv.obj(None)
             lv.screen_load(screen)
             scope = Scope(screen)
             app.main(scope)
+            if not loop:
+                self.headless.refresh()
+                return cam
             self.assertIsNotNone(scope.loop, "%s stopped before its preview started" % name)
             for _ in range(3):
                 scope.loop()
@@ -250,6 +254,57 @@ class PreviewTest(unittest.TestCase):
         texts = self.texts()
         self.assertTrue(any(t.startswith("YOLOX-") for t in texts), texts)
         self.assertFalse(any(t.startswith("YOLO11") for t in texts), texts)
+
+    def onnx_modules(self):
+        """No espdl, and an onnxruntime whose model sees one person in the corner."""
+        import numpy as np
+
+        out = np.zeros((3549, 85), dtype=np.float32)
+        out[:, 2:4] = -9  # tiny boxes, below the 1 pixel floor
+        out[0, :4] = (2.5, 3, np.log(5), np.log(5))  # the 8-pixel cell (0, 0): 40 x 40 on the 416 picture
+        out[0, 4] = 0.9
+        out[0, 5] = 0.9  # class 0, person
+
+        class Session:
+            def __init__(self, path, providers=None):
+                self.path = path
+
+            def get_inputs(self):
+                return [types.SimpleNamespace(name="images")]
+
+            def run(self, names, feed):
+                assert feed["images"].shape == (1, 3, 416, 416)
+                return [out[None]]
+
+        ort = types.SimpleNamespace(InferenceSession=Session)
+        return {"espdl": None, "image": None, "onnxruntime": ort}
+
+    def test_detect_on_a_computer_without_espdl_runs_yolox_through_onnxruntime(self):
+        d = PanelDisplay()
+        self.run_app("detect", d, self.onnx_modules())
+        self.assertEqual(len(d.flushed), 3)
+        texts = self.texts()
+        self.assertTrue(any(t.startswith("YOLOX-") for t in texts), texts)  # cut short on 240 pixels
+        found = sys.modules["apps.detect"].state["found"]
+        self.assertEqual([(f[5], round(f[4], 2)) for f in found], [(0, 0.81)])
+
+    def test_detect_without_onnxruntime_gives_the_pip_line(self):
+        mods = self.onnx_modules()
+        mods["onnxruntime"] = None  # an import of None raises ImportError
+        self.run_app("detect", BusDisplay(), mods, loop=False)
+        text = " ".join(self.texts())
+        self.assertIn("omnipython-apps[detect]", text)
+
+    def test_detect_on_desktop_micropython_says_it_needs_espdl_not_a_pip_line(self):
+        from unittest import mock
+
+        mods = self.onnx_modules()
+        mods["onnxruntime"] = None
+        with mock.patch.object(sys.implementation, "name", "micropython", create=True):
+            self.run_app("detect", BusDisplay(), mods, loop=False)
+        text = " ".join(self.texts())
+        self.assertIn("MicroPython", text)
+        self.assertNotIn("pip", text)
 
     def test_no_camera_in_a_browser_points_at_the_browser_and_connections(self):
         from unittest import mock

@@ -70,6 +70,25 @@ class Fetch(unittest.TestCase):
             model.fetch(self.tmp.name, get=self.get(BODY, 404))
         self.assertEqual(os.listdir(self.tmp.name), [])
 
+    def test_yolox_for_a_computer_is_named_and_checked_by_its_own_hash(self):
+        name, url, sha256, size = model.ONNX
+        which = (name, url, hashlib.sha256(BODY).hexdigest(), len(BODY))
+        path = model.fetch(self.tmp.name, get=self.get(BODY), which=which)
+        self.assertEqual(path, self.tmp.name + "/yolox_nano.onnx")
+        self.assertEqual(os.listdir(self.tmp.name), [name])
+        # The board's hash doesn't accept it, nor the other way round.
+        with self.assertRaisesRegex(OSError, "SHA-256"):
+            model.fetch(self.tmp.name, get=self.get(BODY), which=(name, url, sha256, len(BODY)))
+
+    def test_the_yolox_file_is_the_documented_one(self):
+        name, url, sha256, size = model.ONNX
+        with open(os.path.join(ROOT, "docs", "reference", "models.md"), encoding="utf-8") as f:
+            doc = f.read()
+        self.assertIn("`%s`" % name, doc)
+        self.assertIn(url, doc)
+        self.assertIn(sha256, doc)
+        self.assertIn("{:,} bytes".format(size), doc)
+
     def test_the_real_file_is_the_documented_one(self):
         # The hash, link and size here and in docs/reference/models.md are the same file.
         sha256, size, _ = self.saved

@@ -29,6 +29,10 @@ dependencies = [
     "omnipython-applibs==0.2.0",
 ]
 
+# What one app uses when it's there: pip install "omnipython-apps[detect]"
+[project.optional-dependencies]
+detect = ["onnxruntime"]
+
 [project.gui-scripts]
 "omnipython-apps" = "apps.desktop:main"
 
