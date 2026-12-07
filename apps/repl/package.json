@@ -17,6 +17,10 @@
   ],
   "deps": [
     [
+      "endpointkit",
+      "latest"
+    ],
+    [
       "palettes",
       "latest"
     ],
