@@ -70,6 +70,10 @@ class FilesTest(unittest.TestCase):
         self.assertTrue(setup.has_config(self.dir))
         self.assertFalse(setup.has_tokens(self.dir))
 
+    def test_an_empty_file_counts_as_no_config(self):
+        open(self.dir + "/sayso.local.json", "w").close()
+        self.assertFalse(setup.has_config(self.dir))
+
     def test_both_fields_are_needed(self):
         with self.assertRaises(ValueError):
             setup.save_config(self.dir, "id1", "")
