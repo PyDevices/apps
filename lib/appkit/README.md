@@ -325,15 +325,20 @@ with `ttfio` on a board and freetype-py on a computer.
 
 `shell.open_picker()` opens one screen over the running app where you choose
 where its sound goes, which MIDI ports and gamepads it hears, the network and
-the rest. The app keeps running underneath. `shell.open_picker("audio.out")`
-opens straight at one kind.
+the rest. The app keeps running underneath. It opens on the groups of
+Connections, Sound, MIDI, Screens and Links, each listed only where the
+device has something in it; a group with one kind opens at it.
+`shell.open_picker("audio.out")` opens straight at one kind.
 
 ```python
 shell.open_picker("audio.out")
 ```
 
 The choices are endpointkit's, for the whole device, so every app and script
-sees them at once. A kind that takes one endpoint (the network) moves its
+sees them at once. The network, keyboards, mice and gamepads, storage, what
+the board is to a computer over USB, and the assistant are set from the
+Settings app's pages, which open the picker at them; back there closes it.
+A kind that takes one endpoint (the network) moves its
 choice to what you tap; one that takes many (audio out, MIDI) adds or drops
 it. Something that needs pairing pairs first: a Wi-Fi network asks for its
 password on the on-screen keyboard, a Bluetooth device for a yes or a PIN.

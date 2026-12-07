@@ -17,6 +17,13 @@ to *parent*, registered on its page::
 
 A page's cards show in the order they were registered. *has* says whether
 the card is there on this device; a card without it always is.
+
+What you connect to that belongs to a page rather than to Connections (the
+network, paired keyboards, storage, the board's USB roles, the assistant) is
+a `connections` card: a row for each endpointkit kind, saying what's chosen,
+that opens the picker at it::
+
+    pages.connections("USB", "What this board is to a computer", ("keys.out", "net.out"))
 """
 
 import lvgl as lv
@@ -63,6 +70,75 @@ def cards(page):
 def pages():
     """``(title, icon)`` of each page this device has a card on, in order."""
     return [p for p in PAGES if cards(p[0])]
+
+
+def _registry():
+    import endpointkit
+    from appkit import connections as found
+
+    found.register()  # once per device; the Shell's bar has usually done it
+    return endpointkit.registry
+
+
+def connections(page, title, kinds):
+    """Register a card on *page*, called *title*, with a row for each of
+    *kinds* this device has providers for: the kind's name and what's chosen,
+    opening the picker at it. The card is there when any of them is."""
+    def has():
+        reg = _registry()
+        return any(reg.providers(k) for k in kinds)
+
+    @card(page, has)
+    def show(scope, parent):
+        from appkit import picker
+
+        reg = _registry()
+        box_ = box(parent, title)
+        said = {}
+        for kind in kinds:
+            if reg.providers(kind):
+                said[kind] = _kind_row(scope, box_, kind)
+
+        def changed(event, kind):
+            if kind in said:
+                said[kind].set_text(picker.summary(reg, kind))
+
+        for kind, label in said.items():
+            label.set_text(picker.summary(reg, kind))
+        reg.subscribe(None, changed)
+        box_.add_event_cb(lambda e: reg.unsubscribe(changed), lv.EVENT.DELETE, None)
+        return box_
+
+    return show
+
+
+def _kind_row(scope, parent, kind):
+    """A row that opens the picker at *kind*; returns its what's-chosen label."""
+    from appkit import picker
+    from icons import lvgl as lvicons
+
+    b = lv.button(parent)
+    b.set_size(lv.pct(100), lv.SIZE_CONTENT)
+    b.set_style_bg_color(ui.PANEL, 0)
+    b.set_style_radius(8, 0)
+    b.set_style_pad_all(8, 0)
+    b.set_style_pad_column(GAP, 0)
+    b.set_flex_flow(lv.FLEX_FLOW.ROW)
+    b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    lvicons.image(b, picker.icon(kind), 24, ui.WHITE)
+    words = ui.plain(lv.obj(b))
+    words.set_height(lv.SIZE_CONTENT)
+    words.set_flex_grow(1)
+    words.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+    words.remove_flag(lv.obj.FLAG.CLICKABLE)
+    words.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
+    ui.label(words, picker.title(kind), ui.font, ui.WHITE)
+    chosen = ui.label(words, "", ui.small, ui.MUTED)
+    chosen.set_width(lv.pct(100))
+    chosen.set_long_mode(lv.label.LONG_MODE.WRAP)
+    lvicons.image(b, "chevron_right", 24, ui.MUTED)
+    b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind), lv.EVENT.CLICKED, None)
+    return chosen
 
 
 def icon(page):

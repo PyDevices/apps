@@ -10,9 +10,12 @@ back button; on a wide one the list stays on the left and the page is on the
 right. A device with one page opens on it.
 
 Each page is a column of cards, and each card is a function registered on
-its page in `pages`, in the module for that page (`device`, `network`).
-Another setting is another card function there, or a new module imported
-below.
+its page in `pages`, in the module for that page (`device`, `network`,
+`bluetooth`, `storage`, `usb`, `assistants`). Another setting is another
+card function there, or a new module imported below. What the device
+connects to that is set here rather than in Connections (the network,
+keyboards, storage, the board's USB roles, the assistant) is a
+`pages.connections` card, which opens the picker at it.
 """
 
 import icons
@@ -22,7 +25,7 @@ from icons import lvgl as lvicons
 from touchkit import ui
 
 from . import pages
-from . import device, network  # noqa: F401  each registers its cards
+from . import device, network, bluetooth, storage, usb, assistants  # noqa: F401  each registers its cards
 
 #: A screen at least this wide shows the list and the page side by side.
 WIDE = 600

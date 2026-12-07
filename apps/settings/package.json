@@ -11,6 +11,14 @@
       "app.json"
     ],
     [
+      "assistants.py",
+      "assistants.py"
+    ],
+    [
+      "bluetooth.py",
+      "bluetooth.py"
+    ],
+    [
       "device.py",
       "device.py"
     ],
@@ -21,6 +29,14 @@
     [
       "pages.py",
       "pages.py"
+    ],
+    [
+      "storage.py",
+      "storage.py"
+    ],
+    [
+      "usb.py",
+      "usb.py"
     ]
   ],
   "deps": [
