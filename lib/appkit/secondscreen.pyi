@@ -5,8 +5,6 @@
 
 from typing import Any, Callable
 
-from endpointkit import Provider
-
 from . import services
 
 WIDTH: int
@@ -23,7 +21,7 @@ CLOCK_MS: int
 BACKGROUND: int
 LEFT_MS: int
 
-class Wired(Provider):
+class Wired:
     """The displays wired to the device, as ``cast.target`` endpoints: a second window, a board's ``second_display``."""
 
     def __init__(self) -> None: ...
