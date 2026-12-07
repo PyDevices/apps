@@ -27,6 +27,7 @@ appkit.secondscreen
 appkit.services
 appkit.split
 appkit.shell
+appkit.spotify
 appkit.storage
 appkit.synth
 appkit.trackpad

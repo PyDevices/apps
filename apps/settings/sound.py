@@ -1,10 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' Sound page: the device's own synth, "Board synth" under MIDI out.
+"""Settings' Sound page: the device's own synth, "Board synth" under MIDI out,
+and the Spotify speaker where the firmware has one.
 
 The synth is one of the device's services, so its card is on the page its
-service names (Sound), through `services.card_for`.
+service names (Sound), through `services.card_for`. The Spotify speaker
+(`appkit.spotify`) is another, with the plain card every service gets: "Be a
+Spotify speaker", and the board shows in Spotify's devices whatever app is
+open.
 
 Synth turns it on and off. Off, "Board synth" leaves the MIDI out list and
 midiEngine has nothing to play through. SoundFont is the bank it plays:

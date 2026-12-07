@@ -173,23 +173,43 @@ def one(out, mode, size, round_=False):
     import spectrum
     from spectrum.fake_music import FakeMusic
 
+    from appkit import spotify as speaker_service
+
     # The stand-ins: Spotify's answers, the cover's download, the pump and its tap.
-    here = spotify.DEFAULTS["name"]
+    here = speaker_service.DEFAULT_NAME
     device = {"speaker": _Obj(id="board", name=here, volume_percent=60),
               "remote": _Obj(id="tv", name=OTHER, volume_percent=45),
               "elsewhere": _Obj(id="tv", name=OTHER, volume_percent=45),
               "nothing": None}[mode]
     spotify._client = lambda folder, dev: _Client(device)
+    # Signed in already: the setup screen is a picture of its own.
+    spotify.signin.has_config = spotify.signin.has_tokens = lambda folder: True
     cover = _cover()
     appnet.requests = lambda: _Requests(cover)
 
     class _Stream:
         ring = None
 
+        def write(self, buf):
+            return len(buf)
+
+        def space(self):
+            return 4096
+
+        def level(self):
+            return 0
+
         def deinit(self):
             pass
 
-    spotify._pump_pcm = lambda fmt, device=None: spotify._PumpPCM(_Stream(), _Obj(set_volume=lambda v: None))
+    if mode in ("speaker", "elsewhere"):
+        # The speaker service, on as Settings leaves it, playing to a pretend pump.
+        speaker_service._computer = lambda: False
+        speaker_service._online = lambda: True
+        speaker_service._clock_set = lambda: True
+        speaker_service.open_output = lambda fmt, device=None: (None, _Stream(), _Obj(set_volume=lambda v: None))
+        with open(os.path.join(data, ".services.json"), "w") as f:
+            f.write('{"spotify": {"on": true}}')
     spectrum.pump_tap = lambda rate, channels: (lambda bands: FakeMusic(bands))
 
     launcher = Launcher(app)
