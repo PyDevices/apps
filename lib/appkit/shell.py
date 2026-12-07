@@ -238,7 +238,7 @@ class Shell:
         return b
 
     def open_picker(self, kind=None):
-        """Open the picker over the running app: the list of kinds, or
+        """Open the picker over the running app: the list of groups, or
         *kind*'s page (``"audio.out"``). It's made the first time; returns it."""
         if self.picker is None:
             from . import connections

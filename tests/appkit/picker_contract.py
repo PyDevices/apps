@@ -156,7 +156,20 @@ def _plant_grant_asks_first():
     P.Picker.choose = choose
 
 
+def _plant_settings_listed():
+    # The kinds Settings opens are listed among Connections' groups too.
+    real = endpointkit.group
+    P.endpointkit.group = lambda kind: endpointkit.OTHER_GROUP if real(kind) == endpointkit.SETTINGS else real(kind)
+
+
+def _plant_back_to_groups():
+    # Back from a kind skips its group's page.
+    P.Picker.go_back = lambda self: self.show_group(None)
+
+
 PLANTS = {
+    "settings_listed": _plant_settings_listed,
+    "back_to_groups": _plant_back_to_groups,
     "grant_asks_first": _plant_grant_asks_first,
     "no_address": _plant_no_address,
     "pairs_blind": _plant_pairs_blind,
@@ -265,6 +278,11 @@ endpointkit.add_kind("test.odd", endpointkit.MANY, icon="no_such_icon")
 check(P.icon("audio.out") == "volume_up" and P.icon("test.odd") == P.OTHER_ICON,
       "endpointkit's icon, or the other one when icons hasn't it")
 check(P.summary(reg, "audio.out") == "Nothing chosen", "nothing chosen yet")
+# The first page's groups, each with only its own kinds; the network is in Settings.
+check(P.groups(reg) == ["Sound", "MIDI", "Screens", "Links"], "the groups in order: %r" % (P.groups(reg),))
+check(P.kinds(reg, "Sound") == ["audio.out", "audio.in"] and P.kinds(reg, "Links") == ["espnow.peer", "thread.net"],
+      "a group's kinds: %r, %r" % (P.kinds(reg, "Sound"), P.kinds(reg, "Links")))
+check(P.group_icon("MIDI") == "piano" and P.group_icon("Nowhere") == P.OTHER_ICON, "each group's icon")
 
 p = P.Picker(reg)
 check(not p.is_open(), "made hidden")
@@ -273,11 +291,19 @@ _headless.advance(20)
 check(p.is_open(), "open shows it")
 check(p.heading.get_text() == "Connections", "the first page's heading")
 names = texts(p)
-check(names == [P.title(k) for k in order], "a row per kind: %r" % (names,))
+check(names == ["Sound", "MIDI", "Screens", "Links"], "a row per group: %r" % (names,))
+check(row(p, "Sound")[2] == "Audio out, Audio in", "a group's row names its kinds: %r" % (row(p, "Sound")[2],))
 check(all(fits(r[0]) or r[0].get_y() > 0 for r in rows(p)), "rows stay on the screen's width")
-shot("kinds")
+shot("groups")
+tap(row(p, "Screens")[0])
+check(p.kind == "camera", "a group with one kind opens that kind")
+tap(p.back)
+check(p.kind is None and p.section is None, "and back from it goes to the groups")
 
 # A kind's page: what's found at once, then the slow ones as they're found.
+tap(row(p, "Sound")[0])
+check(texts(p) == ["Audio out", "Audio in"], "Sound's kinds: %r" % (texts(p),))
+shot("sound")
 tap(row(p, "Audio out")[0])
 check(p.kind == "audio.out" and p.heading.get_text() == "Audio out", "tapping a kind opens its page")
 check(texts(p) == ["Headphone jack"], "the I2S jack is there at once: %r" % (texts(p),))
@@ -307,11 +333,15 @@ settle(500)
 check(row(p, "Earbuds") is None, "an endpoint that goes leaves the page")
 
 tap(p.back)
-check(p.kind is None and p.heading.get_text() == "Connections", "back goes to the list of kinds")
-check(row(p, "Audio out")[2] == "Bluetooth speaker", "the kind's row says what's chosen: %r" % (row(p, "Audio out")[2],))
+check(p.kind is None and p.heading.get_text() == "Sound", "back goes to the kind's group")
+out = row(p, "Audio out") or (None, "", "", False)
+check(out[2] == "Bluetooth speaker", "the kind's row says what's chosen: %r" % (out[2],))
+if p.section is not None:
+    tap(p.back)
+check(row(p, "Sound")[2] == "Bluetooth speaker", "and so does its group's: %r" % (row(p, "Sound")[2],))
 
-# The network takes one: tapping moves the choice.
-tap(row(p, "Network")[0])
+# The network takes one: tapping moves the choice. Settings opens it.
+p.show("net")
 settle(1000)
 tap(row(p, "Ethernet")[0])
 check(reg.chosen("net") == ["eth:0"], "a kind that takes one moves to the tap: %r" % (reg.chosen("net"),))
@@ -374,8 +404,14 @@ check(reg.chosen("net") == ["btpan:phone"], "Stop it makes the choice: %r" % (re
 check(reg.chosen("audio.out") == [], "and drops what shared the radio: %r" % (reg.chosen("audio.out"),))
 check(row(p, "Phone over Bluetooth")[3] and not row(p, "Ethernet")[3], "the tick moved")
 
-# A start that fails says why on its row.
+# Back from a kind in Settings closes the picker, back to the Settings page.
 tap(p.back)
+check(not p.is_open(), "back from the network closes the picker")
+p.open()
+check(p.kind is None and p.heading.get_text() == "Connections", "it opens again on the groups")
+
+# A start that fails says why on its row.
+tap(row(p, "MIDI")[0])
 tap(row(p, "MIDI in")[0])
 fakes["uart"].fail.append("1")
 tap(row(p, "MIDI DIN in")[0])
@@ -420,10 +456,9 @@ reg.unregister(grant)
 
 # A pin is shown, and the device's choice under it is kept.
 reg.pin("net", ["eth:0"], "Synth Station")
-tap(p.back)
-summary = row(p, "Network")[2]
-check("pinned by Synth Station" in summary, "the kind's row names the pin: %r" % (summary,))
-tap(row(p, "Network")[0])
+summary = P.summary(reg, "net")
+check("pinned by Synth Station" in summary, "the kind's summary names the pin: %r" % (summary,))
+p.show("net")
 check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and "Synth Station" in p.note.get_text(),
       "the kind's page says the app is using its own choice")
 check(row(p, "Phone over Bluetooth")[3], "the device's own choice keeps its tick under the pin")
@@ -472,6 +507,28 @@ reg.poll()
 p.show("cast.target")
 detail = row(p, "Browser on this network")[2]
 check("http" not in detail, "let go, the address goes: %r" % (detail,))
+
+# Every kind outside Settings is a tap or two away, and only those.
+p.show_group(None)
+names = texts(p)
+reached = []
+for g in names:
+    tap(row(p, g)[0])
+    if p.kind is not None:
+        reached.append(p.kind)   # a group with one kind opens it
+    else:
+        check(p.heading.get_text() == g, "a group's page has its name: %r" % (p.heading.get_text(),))
+        for t in texts(p):
+            tap(row(p, t)[0])
+            reached.append(p.kind)
+            tap(p.back)
+    tap(p.back)
+    if p.section is not None:
+        tap(p.back)
+check(reached == [k for k in P.kinds(reg) if endpointkit.group(k) != endpointkit.SETTINGS],
+      "every kind outside Settings is reached from its group: %r" % (reached,))
+check("net" not in reached, "the network isn't in Connections")
+check(p.kind is None and p.section is None, "back from a group goes to the groups")
 
 # Closing hides it and stops listening; the choices stay.
 p.close()

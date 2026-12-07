@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' Network page: Wi-Fi power saving and the Network folder.
+"""Settings' Network page: the networks, Wi-Fi power saving and the Network folder.
+
+Networks opens the picker's list of networks: the Wi-Fi ones in range, to
+join or forget, and Ethernet or a phone's tethering where there is one.
 
 Wi-Fi power saving lets the radio sleep between the access point's beacons:
 it saves battery, and every reply to the board waits for the radio to wake.
@@ -33,6 +36,9 @@ try:
     import ssdp
 except ImportError:
     ssdp = None  # firmware older than the module: no Network folder card
+
+
+pages.connections("Network", "Networks", ("net",))
 
 
 def _wifi_call(name):

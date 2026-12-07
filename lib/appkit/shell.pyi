@@ -55,7 +55,7 @@ class Shell:
     def make_home_button(self) -> Any:
         """The Home button, made once: an LVGL object, or None for no button."""
     def open_picker(self, kind: str | None = None) -> Picker:
-        """Open the picker over the running app, at `kind`'s page or the list of kinds."""
+        """Open the picker over the running app, at `kind`'s page or the list of groups."""
     def prepare(self, scope: AppScope) -> None:
         """Fill `scope` before the app's `main` runs: its `root`, `size` and `rect`."""
     def make_root(self, scope: AppScope) -> Any:

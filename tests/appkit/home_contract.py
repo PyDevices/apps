@@ -641,6 +641,24 @@ if sw is not None:
     check(sw.has_state(lv.STATE.CHECKED) and said() == ["On by default: a battery is fitted."],
           "with a battery it's on, by default: %r" % (said(),))
     del sw
+
+# The networks are joined from Settings now: its card opens the picker at them.
+check(find(la.scope.root, "Networks") is not None, "the Network page has the networks' card")
+kind_row = [t for t in walk(la.scope.root, lv.label_class) if t.get_text() == "Network" and t.get_parent().get_parent().check_type(lv.button_class)]
+check(len(kind_row) == 1, "with a row for the network kind")
+shot("settings_network")
+if kind_row:
+    tap(kind_row[0].get_parent())
+    settle()
+    picker = shell.picker
+    check(picker is not None and picker.is_open() and picker.kind == "net", "the row opens the picker at the networks")
+    if picker is not None:
+        shot("settings_networks_picker")
+        tap(picker.back)
+        settle()
+        check(not picker.is_open() and la.current == "settings", "and back closes it, back on Settings")
+    del picker
+del kind_row
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
 
 # -- Hidden apps and Info open --------------------------------------------------------
