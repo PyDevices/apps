@@ -116,6 +116,7 @@ import time  # noqa: E402
 
 from appkit import connections  # noqa: E402
 from appkit import launcher as L  # noqa: E402
+import multimer  # noqa: E402
 from appkit.shell import Shell  # noqa: E402
 from appdev import App  # noqa: E402
 from touchkit import shell as touch  # noqa: E402
@@ -661,9 +662,16 @@ if kind_row:
 del kind_row
 
 # The synth is a service, and its own card is on the page its service names.
-la.switch("settings")
+# Another app opens Settings at a page (the Receiver at Bluetooth); here, at Sound.
+la.switch("home")
 settle()
-settings_page("Sound")
+la.scope.switch("settings", at="Sound")
+multimer.sleep_ms(20)  # the request is a launcher timer
+settle()
+settings_app = sys.modules.get("apps.settings")
+check(la.current == "settings" and settings_app is not None and settings_app.view is not None and settings_app.view.page == "Sound",
+      "an app opens Settings at a page: %r" % (settings_app.view and settings_app.view.page,))
+del settings_app
 check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "SoundFont") is not None,
       "the Sound page has the synth's card: %r" % (texts(la.scope.root),))
 shot("settings_sound")

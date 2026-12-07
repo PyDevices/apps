@@ -40,6 +40,7 @@ class AppScope:
     app: _App
     name: str | None
     launcher: Any
+    at: str | None
     root: Any
     bar: Any
     size: tuple[int, int] | None
@@ -109,8 +110,8 @@ class AppScope:
         """Call `fn()` first thing in close(). Usable as a decorator."""
     def foreground(self, fn: Callable[[], Any] | None, *, steps: bool = True) -> bool:
         """Have the program's main-thread loop call `fn()` over and over until this app closes."""
-    def switch(self, name: str) -> None:
-        """Ask the launcher to switch to app `name`, after this callback returns."""
+    def switch(self, name: str, at: str | None = None) -> None:
+        """Ask the launcher to switch to app `name`, after this callback returns, opening it `at` a place it knows."""
     def screen(self, load: bool = True) -> Any:
         """A new LVGL screen for this app, loaded unless `load` is False."""
     def close(self) -> list[str]:

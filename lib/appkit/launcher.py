@@ -745,6 +745,8 @@ class Launcher:
         self.last = None
         #: The app a `request` is waiting to switch to, or None.
         self._pending = None
+        #: Where that request asks the app to open (its ``at``), or None.
+        self._at = None
         # The request timers and their callback are made here, so a request
         # allocates nothing. Made while an app runs, they would land among its
         # objects and, still alive when the heap is checked after its close,
@@ -983,11 +985,14 @@ class Launcher:
         """Start app *name*; the same as `switch`."""
         self.switch(name)
 
-    def request(self, name):
+    def request(self, name, at=None):
         """Switch to *name* at the next safe point, after the current callback.
 
         This is what an app calls (``scope.switch(name)``) from its own timer
         or event callback, so it isn't closed while it is still running.
+        *at* says where in the app to open, for an app that reads its
+        scope's ``at`` (Settings opens that page). A restart into the app
+        for a low heap doesn't carry it, and the app opens as it usually does.
         """
         if name not in self._apps:
             raise ValueError(self._no_app(name))
@@ -1001,6 +1006,7 @@ class Launcher:
             with multimer.hold():
                 self._cancel_request()
                 self._pending = name
+                self._at = at
                 a, b = self._request_timers
                 t = b if self._firing is a else a
                 t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
@@ -1206,6 +1212,7 @@ class Launcher:
                 return False
             scope = AppScope(self.app, name, modules=(modname,))
             scope.launcher = self
+            scope.at, self._at = self._at, None
             self.scope = scope
             self.current = name
             try:
@@ -1230,6 +1237,7 @@ class Launcher:
     def stop(self):
         """Close the running app and cancel a pending switch."""
         self._cancel_request()
+        self._at = None
         self._closed = None
         old = self.scope
         self.scope = None

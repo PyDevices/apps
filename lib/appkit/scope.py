@@ -178,6 +178,9 @@ class AppScope:
         self.app = app
         self.name = name
         self.launcher = None
+        #: Where the app was asked to open (``scope.switch(name, at=...)``),
+        #: or None: Settings opens that page.
+        self.at = None
         self._modules = list(modules)
         self._timers = []
         self._subs = []  # (event_type, callback)
@@ -497,11 +500,15 @@ class AppScope:
             self._check_open()
         return foreground.set_function(self, fn, steps)
 
-    def switch(self, name):
-        """Ask the launcher to switch to app *name*, after this callback returns."""
+    def switch(self, name, at=None):
+        """Ask the launcher to switch to app *name*, after this callback
+        returns, opening it *at* a place it knows (Settings: a page's title)."""
         if self.launcher is None:
             raise RuntimeError("this scope has no launcher")
-        self.launcher.request(name)
+        if at is None:
+            self.launcher.request(name)
+        else:
+            self.launcher.request(name, at=at)
 
     # -- LVGL -----------------------------------------------------------
 

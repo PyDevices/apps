@@ -480,9 +480,9 @@ def _view(scope, sp, config, set_calls, stopped):
         scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))
 
     def open_settings():
-        launcher = getattr(scope, "launcher", None)
-        if launcher is not None:
-            launcher.request("settings")
+        # At the Bluetooth page, where the speaker's card is.
+        if getattr(scope, "launcher", None) is not None:
+            scope.switch("settings", at="Bluetooth")
 
     st["t0"] = ticks_ms()
     sp.use(USER)
