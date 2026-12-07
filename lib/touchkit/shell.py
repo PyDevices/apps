@@ -300,6 +300,32 @@ def redraw_home_button():
         b.invalidate()
 
 
+_area = None
+
+
+def covered(x, y, w, h):
+    """Whether something on LVGL's top layer shows over the panel rectangle
+    *x*, *y*, *w*, *h*: the connections picker, a message box, the
+    on-screen keyboard. An app that draws straight into the framebuffer
+    holds off while one does, or it paints over it. The Home button isn't
+    counted: it stays for good, and `redraw_home_button` puts it back."""
+    global _area
+    if _area is None:
+        _area = lv.area_t()
+    a = _area
+    top = lv.layer_top()
+    hidden = lv.obj.FLAG.HIDDEN
+    home = getattr(launcher.shell if launcher is not None else None, "home_button", None)
+    for i in range(top.get_child_count()):
+        child = top.get_child(i)
+        if child.has_flag(hidden) or (home is not None and child == home):
+            continue
+        child.get_coords(a)
+        if a.x1 < x + w and a.x2 >= x and a.y1 < y + h and a.y2 >= y:
+            return True
+    return False
+
+
 def quiet_app_timers(app):
     """Stop the App's own service and refresh timers: display_driver hands
     presentation and input to LVGL, after which they fire and return at

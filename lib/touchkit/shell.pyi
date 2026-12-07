@@ -40,6 +40,8 @@ def go(name: str) -> None:
     """Switch to app `name` after the current callback."""
 def redraw_home_button() -> None:
     """Have LVGL redraw the Home button."""
+def covered(x: int, y: int, w: int, h: int) -> bool:
+    """Whether something on LVGL's top layer shows over the panel rectangle `x`, `y`, `w`, `h`."""
 def quiet_app_timers(app: Any) -> None:
     """Stop the App's own service and refresh timers."""
 def touch_period(scope: AppScope, ms: int) -> None:

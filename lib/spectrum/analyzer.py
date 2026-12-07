@@ -38,6 +38,9 @@ except ImportError:  # CPython
 
 FRAME_MS = 16
 REPORT_S = 5
+#: How long the meter waits after an overlay closes before painting itself
+#: again, in ms: long enough for LVGL to redraw what was under the overlay.
+UNCOVER_MS = 150
 
 
 def levels_for(audio_out):
@@ -82,6 +85,11 @@ class Spectrum:
     - ``style``: ``"smooth"`` or ``"segmented"``.
     - ``report``: print the frame rate and per-part costs every few seconds.
 
+    Set ``covered`` to a function that says whether something else shows
+    over the meter (``touchkit.shell.covered`` for the meter's rectangle):
+    while it does, the meter draws nothing, and once it has gone the meter
+    paints its whole rectangle again.
+
     Halving bands and height trades resolution for frame rate under loud
     music: 18-19 fps full size, 35-45 at half by half on the ESP32-P4.
     """
@@ -100,11 +108,10 @@ class Spectrum:
         self.y = H - height if y is None else y
         self._clear_panel = y is None  # a placed meter leaves the rest alone
         self.view = SpectrumView(width, height, bands=bands, style=style)
-        # A class (FakeMusic) or a factory (levels_for) builds the source for
-        # this band count; anything else already is one.
-        if isinstance(source, type) or not hasattr(source, "levels"):
-            source = source(self.view.bands)
-        self.source = source
+        self.source = self._built(source)
+        #: A function that says whether something shows over the meter, or None.
+        self.covered = None
+        self._covered_at = None
         self.report = report
         self.last_report = ""
         self.timer = None
@@ -124,6 +131,27 @@ class Spectrum:
         self._dirty = [0, 0]  # rows touched this frame, top and bottom
         self._stats = [0, 0, 0, 0, 0]  # frames, data us, update us, draw us, report start
         self._t0 = self._last = 0
+
+    def _built(self, source):
+        # A class (FakeMusic) or a factory (levels_for) builds the source for
+        # this band count; anything else already is one.
+        if isinstance(source, type) or not hasattr(source, "levels"):
+            source = source(self.view.bands)
+        return source
+
+    def set_source(self, source):
+        """Draw the levels of *source* from now on, closing the source before
+        it: a player that moves to another output keeps its meter, whose
+        frame buffers are the meter's biggest allocation.
+
+        Args:
+            source: anything ``Spectrum`` takes as its source.
+        """
+        old = self.source
+        close = getattr(old, "close", None)
+        if close is not None:
+            close()  # first: the pump has one tap at a time
+        self.source = self._built(source)
 
     def _panel_blit(self):
         """How a run of bar rows reaches the panel.
@@ -172,6 +200,14 @@ class Spectrum:
         self.timer = app.every(self.tick, period=period_ms)
         return self
 
+    def repaint(self):
+        """Paint the meter's whole rectangle from its last frame, after
+        something else drew over it."""
+        d, view = self.display_drv, self.view
+        d.blit_rect(view.compose(), self.x, self.y, view.width, view.height)
+        if self.present_rows or self.present_all:
+            d.show()
+
     def stop(self):
         """Stop drawing; the last frame stays on the panel."""
         if self.timer is not None:
@@ -181,6 +217,15 @@ class Spectrum:
     def tick(self, _=None):
         """Draw one frame. ``start`` calls this from a timer."""
         now = ticks_ms()
+        if self.covered is not None:
+            if self.covered():
+                self._covered_at = now
+                return
+            if self._covered_at is not None:
+                if ticks_diff(now, self._covered_at) < UNCOVER_MS:
+                    return
+                self._covered_at = None
+                self.repaint()
         dt = ticks_diff(now, self._last) / 1000
         self._last = now
         a = ticks_us()

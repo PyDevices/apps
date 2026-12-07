@@ -27,6 +27,18 @@ def meter(scope, source, top, x=0, width=None, height=None, bands=None, report=F
     )
 
 
+class Quiet:
+    """A level source with nothing playing: every band at zero. A meter
+    whose output has closed reads this until the next one opens."""
+
+    def __init__(self, bands):
+        self.bands = bands
+        self._zeros = [0.0] * bands
+
+    def levels(self, t=None):
+        return self._zeros
+
+
 def pump_tap(rate, channels):
     """A level source for whatever the audio pump plays (a push stream too)."""
 
@@ -45,6 +57,10 @@ def start(m, scope, above=()):
     it, which wipes LVGL's widgets above the meter (and LVGL doesn't know to
     redraw them). Hiding ``fill_rect`` for that one call keeps them; the meter
     paints its own rows. *above* are objects to have LVGL redraw anyway.
+
+    The meter holds off while something on LVGL's top layer covers it (the
+    connections picker, a message box), and paints itself again once it
+    has gone.
     """
     from touchkit import shell
 
@@ -60,6 +76,7 @@ def start(m, scope, above=()):
     for obj in above:
         obj.invalidate()
     shell.redraw_home_button()
+    m.covered = lambda: shell.covered(m.x, m.y, m.view.width, m.view.height)
 
 
 def stop(m):

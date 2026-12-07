@@ -9,9 +9,10 @@ computer's Music folder, or on a board ``/usb/music`` on a USB flash drive,
 computer ``$MP3_DIR`` names another folder.
 
 the archived pydevices-examples' mp3_from_sd, with buttons: play and stop, previous and
-next, volume. A song that ends goes on to the next one. On a board the card is mounted
-read-only (its writes are unreliable on this board) and only while the app
-is open.
+next, volume. A song that ends runs straight into the next one, with the
+output left playing; only a song of another sample rate or channel count
+opens the output again. On a board the card is mounted read-only (its writes
+are unreliable on this board) and only while the app is open.
 
 It plays to the sound output chosen for the whole device (``audio.out`` in
 the connections picker), and choosing another while a song plays moves the
@@ -21,7 +22,6 @@ song there: it starts again from the top on the new output.
 import os
 
 import lvgl as lv
-from multimer import ticks_diff, ticks_ms
 
 import spectrum
 from appkit import connections
@@ -31,8 +31,17 @@ from touchkit import ui
 
 MUSIC = "music"  # the kind of file, for appkit.places
 VOLUME = 80  # ES8311 steps of 0.5 dB: 80 is -10 dB
-TOP = 132  # the spectrum's first row, in the app's area
 MIN_H = 48  # the shortest spectrum worth drawing
+MARGIN = 16
+GAP = 8
+FEED_MS = 20  # how often the next stretch of song is decoded
+
+#: The control sizes tried, widest first: button, Play, the volume's
+#: percentage and the row's height. The first that fits the width in one
+#: row is used; on a narrower screen the volume goes on a row of its own,
+#: and the rows are lower to leave the spectrum room on a 320 x 240 screen.
+SIZES = ((90, 180, 100, 60), (60, 112, 64, 60))
+TWO_ROW_H = 44
 
 state = None  # the open player's state, for the console
 
@@ -45,6 +54,123 @@ def _env(name):
 def music_folder():
     """``$MP3_DIR`` on a computer when it is set, else None."""
     return _env("MP3_DIR") if appdata.desktop() else None
+
+
+def layout(width):
+    """Where the controls go in an app area *width* pixels wide.
+
+    Args:
+        width: the app area's width.
+
+    Returns:
+        A dict of ``(x, y, w, h)`` for ``"prev"``, ``"play"``, ``"next"``,
+        ``"down"``, ``"volume"`` (the percentage) and ``"up"``, and the rows
+        ``"title"`` and ``"top"`` (the spectrum's first) below them.
+    """
+    m, g = MARGIN, GAP
+    y, below = 12, 12
+    for b, p, v, h in SIZES:
+        # The transport at the left, the volume at the right, a margin's
+        # width between them.
+        if 2 * m + 4 * b + p + v + 2 * g + m <= width:
+            at = {
+                "prev": (m, y, b, h),
+                "play": (m + b + g, y, p, h),
+                "next": (m + b + g + p + g, y, b, h),
+                "down": (width - m - 2 * b - v, y, b, h),
+                "volume": (width - m - b - v, y, v, h),
+                "up": (width - m - b, y, b, h),
+            }
+            break
+    else:
+        y, h, below = 6, TWO_ROW_H, 6
+        b = (width - 2 * m - 2 * g) // 4
+        p = width - 2 * m - 2 * g - 2 * b
+        y2 = y + h + 4
+        at = {
+            "prev": (m, y, b, h),
+            "play": (m + b + g, y, p, h),
+            "next": (width - m - b, y, b, h),
+            "down": (m, y2, b, h),
+            "volume": (m + b, y2, width - 2 * m - 2 * b, h),
+            "up": (width - m - b, y2, b, h),
+        }
+        y = y2
+    at["title"] = y + h + below
+    at["top"] = at["title"] + 2 * below + 16
+    return at
+
+
+class Queue:
+    """Songs one after another into one ring that the output plays, so a song
+    that ends runs straight into the next and the output never stops.
+
+    The decoder reads its file through the VFS, which only the interpreter's
+    thread may do, so `feed` decodes here on the app's timer and the pump
+    plays the ring. *following* opens the next song in the decoder and
+    returns its index, or None when it can't follow on in this ring.
+    """
+
+    def __init__(self, audiocore, dec, ring, following):
+        self._get = audiocore.get_buffer
+        self.dec = dec
+        self.ring = ring
+        self.following = following
+        #: Bytes written into the ring.
+        self.fed = 0
+        #: ``(fed, index)`` where each song that followed on starts.
+        self.starts = []
+        #: True once no more songs follow: the ring plays out what it has.
+        self.stopped = False
+        self._held = None  # a buffer from the decoder the ring hasn't all taken
+        self._at = 0
+        self._ended = False
+        self._song_bytes = 0
+        self._feeding = False
+
+    def feed(self, limit):
+        """Top the ring up, with at most *limit* bytes. A timer can land
+        inside this, and the decoder's buffer must not be pulled twice."""
+        if self._feeding or self.stopped:
+            return
+        self._feeding = True
+        try:
+            self._feed(limit)
+        finally:
+            self._feeding = False
+
+    def _feed(self, limit):
+        wrote = 0
+        while wrote < limit:
+            if self._held is None:
+                if self._ended:
+                    # A song that yielded nothing would loop here for ever.
+                    nxt = self.following() if self._song_bytes else None
+                    if nxt is None:
+                        self.stopped = True
+                        return
+                    self.starts.append((self.fed, nxt))
+                    self._ended = False
+                    self._song_bytes = 0
+                    continue
+                result, buf = self._get(self.dec)
+                if result != 1:  # anything but "more data": the song is over
+                    self._ended = True
+                if not buf:
+                    if self._ended:
+                        continue
+                    return
+                self._held = buf
+                self._at = 0
+            took = self.ring.write(memoryview(self._held)[self._at :])
+            self._at += took
+            wrote += took
+            self.fed += took
+            self._song_bytes += took
+            if self._at >= len(self._held):
+                self._held = None
+            if not took:
+                return  # the ring is full
 
 
 def main(scope):
@@ -62,9 +188,19 @@ def main(scope):
         return
     from audiodev import AudioFormat
 
+    # Without these each song plays on its own, and the output starts again
+    # between songs.
+    try:
+        import audiocore
+        from audiodev import pump
+    except ImportError:
+        audiocore = pump = None
+    rings = pump is not None and pump.available() and hasattr(pump.module(), "Ring")
+
     scr = scope.root
     status = ui.status(scope)
     W, H = scope.size
+    at = layout(W)
     hdr = getattr(scope, "header", None) or scr
     chosen = music_folder()
     if chosen:
@@ -79,35 +215,55 @@ def main(scope):
         folder = places.where_text(MUSIC)
         songs = places.files(MUSIC, (".mp3",))
     global state
-    st = state = {"i": 0, "out": None, "file": None, "song": None, "meter": None, "fmt": None, "vol": VOLUME,
+    # "i" is the song heard, "fed" the one being decoded, which runs ahead
+    # of it by the ring's depth.
+    st = state = {"i": 0, "fed": 0, "out": None, "file": None, "song": None, "meter": None, "metered": None,
+                  "fmt": None, "ring": None, "room": 0, "queue": None, "next": None, "vol": VOLUME,
                   "playing": False, "device": None}
 
     title = ui.label(scr, "", ui.font, ui.WHITE)
-    title.set_pos(16, 84)
-    title.set_width(W - 32)
+    title.set_pos(MARGIN, at["title"])
+    title.set_width(W - 2 * MARGIN)
     title.set_long_mode(lv.label.LONG_MODE.DOTS)
 
-    def release_song():
-        if st["meter"] is not None:
-            spectrum.stop(st["meter"])
-            st["meter"] = None
+    def halt():
+        # Stop what plays and forget what was decoded ahead; the output, the
+        # decoder and the meter stay for the next song.
+        st["queue"] = None
+        st["next"] = None
         if st["out"] is not None:
             st["out"].stop()
-        if st["file"] is not None:
-            st["file"].close()
-            st["file"] = None
-        st["song"] = None
+        if st["ring"] is not None:
+            st["ring"].clear()
 
     def close_out():
-        if st["out"] is not None:
-            st["out"].detach()
-            st["out"].close()
-            st["out"] = None
+        out = st["out"]
+        if out is None:
+            return
+        out.stop()
+        out.detach()
+        out.close()
+        st["out"] = None
+        if st["ring"] is not None:
+            st["ring"].deinit()
+            st["ring"] = None
+        st["metered"] = None
+        if st["meter"] is not None:
+            st["meter"].set_source(spectrum.Quiet)
 
     def close():
         st["playing"] = False
-        release_song()
+        halt()
         close_out()
+        spectrum.stop(st["meter"])
+        st["meter"] = None
+        dec = st["song"]
+        if dec is not None and hasattr(dec, "deinit"):
+            dec.deinit()
+        st["song"] = None
+        if st["file"] is not None:
+            st["file"].close()
+            st["file"] = None
 
     scope.on_close(close)
 
@@ -128,42 +284,113 @@ def main(scope):
         if st["out"] is None:
             return
         playing = st["playing"]
-        release_song()
+        halt()
         close_out()
         if playing:
             play()
 
     st["device"] = connections.device(scope.follow("audio.out", moved))
 
+    def load(i):
+        """Open song *i* in the decoder, which is made once and kept: its
+        buffers are big, and a heap that has been carved up may not find
+        room for them again. Returns its format."""
+        f = open(songs[i], "rb")
+        dec = st["song"]
+        if dec is None:
+            dec = st["song"] = audiomp3.MP3Decoder(f)
+        else:
+            dec.file = f
+        if st["file"] is not None:
+            st["file"].close()
+        st["file"] = f
+        return dec.sample_rate, dec.channel_count
+
+    def following():
+        # The Queue's next song: on in the same ring when its format is the
+        # same, else after the ring plays out, on an output opened again.
+        i = (st["fed"] + 1) % len(songs)
+        try:
+            fmt = load(i)
+        except OSError:
+            return None
+        if fmt != st["fmt"]:
+            st["next"] = i
+            return None
+        st["fed"] = i
+        return i
+
+    def ring_for(out, fmt):
+        # As deep as audiodev makes the ring for one file: the pump can run
+        # a whole output ring ahead between two of this app's ticks, and a
+        # shallower ring would be emptied in between.
+        rate, channels = fmt
+        frame = channels * 2
+        block = 256 * frame
+        chunk = max(1, rate * getattr(out, "chunk_ms", 40) // 1000) * frame
+        ahead = chunk * 4
+        if not pump.on_board() and pump.threaded() and pump.backpressure():
+            ahead = max(ahead, pump.ring_bytes(frame, chunk, block))
+        n = max(6, 2 * ((ahead + block - 1) // block))
+        ring = pump.module().Ring(sample_rate=rate, channel_count=channels, frames=256, capacity=n)
+        return ring, n * block
+
+    def queued(out):
+        """Play the decoder through a ring that songs follow on into, or
+        return None when this output won't play a ring through the pump."""
+        if not rings:
+            return None
+        if st["ring"] is None:
+            st["ring"], st["room"] = ring_for(out, st["fmt"])
+        ring = st["ring"]
+        out.play(ring)
+        if not getattr(out, "pumped", False):
+            out.stop()
+            ring.deinit()
+            st["ring"] = None
+            return None
+        q = Queue(audiocore, st["song"], ring, following)
+        q.feed(st["room"])
+        return q
+
+    def show(i):
+        rate, channels = st["fmt"]
+        name = songs[i].rsplit("/", 1)[-1]
+        title.set_text("%d/%d  %s  (%d Hz, %s)" % (i + 1, len(songs), name[:-4], rate, "stereo" if channels == 2 else "mono"))
+
     def play(i=None):
         if not songs:
             return
         if i is not None:
             st["i"] = i % len(songs)
-        release_song()
-        path = songs[st["i"]]
-        name = path.rsplit("/", 1)[-1]
-        f = open(path, "rb")
-        st["file"] = f
-        song = audiomp3.MP3Decoder(f)
-        st["song"] = song
-        fmt = (song.sample_rate, song.channel_count)
+        halt()
+        fmt = load(st["i"])
+        st["fed"] = st["i"]
         if st["out"] is not None and st["fmt"] != fmt:
             close_out()
         if st["out"] is None:
-            st["out"] = open_out(AudioFormat(song.sample_rate, song.channel_count, 16))
-            # service() refills the decoder's file buffer from this thread
-            # (the pump on the other core can't read the card): on the app's
+            st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            # service() keeps the output fed from this thread, on the app's
             # timer, so it stops when the app closes.
             st["out"].attach(scope)
             st["fmt"] = fmt
         out = st["out"]
         out.set_volume(st["vol"])
-        out.play(song)
+        q = st["queue"] = queued(out)
+        if q is None:
+            out.play(st["song"])
         st["playing"] = True
-        st["started"] = ticks_ms()
-        title.set_text("%d/%d  %s  (%d Hz, %s)" % (st["i"] + 1, len(songs), name[:-4], song.sample_rate, "stereo" if song.channel_count == 2 else "mono"))
+        show(st["i"])
         play_lbl.set_text(lv.SYMBOL.STOP + "  Stop")
+        meter(out)
+
+    def meter(out):
+        # One meter for as long as the app is open: it is aimed at each
+        # output in turn, since its frame buffers are the biggest thing the
+        # app holds and a second copy of them may not fit.
+        if out is st["metered"]:
+            return
+        m = st["meter"]
         if not getattr(out, "pumped", False):
             status.set_text("no spectrum: not on the audio pump")
             return
@@ -172,21 +399,25 @@ def main(scope):
         except ImportError as e:  # the spectrum draws with pygraphics
             status.set_text("no spectrum: %s" % (e,))
             return
+        st["metered"] = out
+        if m is not None:
+            m.set_source(levels_for(out))
+            return
         from board_config import display_drv
 
         if not display_drv.framebuffers():
             status.set_text("no spectrum: the display has no framebuffer")
             return
-        if scope.rect[3] - TOP < MIN_H:
+        if scope.rect[3] - at["top"] < MIN_H:
             status.set_text("no spectrum: the screen is too short")
             return
-        m = spectrum.meter(scope, levels_for(out), TOP)
+        m = spectrum.meter(scope, levels_for(out), at["top"])
         st["meter"] = m
         spectrum.start(m, scope, (hdr,))
 
     def stop():
         st["playing"] = False
-        release_song()
+        halt()
         play_lbl.set_text(lv.SYMBOL.PLAY + "  Play")
 
     def toggle():
@@ -201,38 +432,58 @@ def main(scope):
             st["out"].set_volume(st["vol"])
         vol_lbl.set_text("%d%%" % st["vol"])
 
-    y = 12
-    b, _ = ui.button(scr, lv.SYMBOL.PREV, lambda: play(st["i"] - 1), w=90, h=60, font=ui.big)
-    b.set_pos(16, y)
-    b, play_lbl = ui.button(scr, lv.SYMBOL.PLAY + "  Play", toggle, w=180, h=60, font=ui.big)
-    b.set_pos(118, y)
-    b, _ = ui.button(scr, lv.SYMBOL.NEXT, lambda: play(st["i"] + 1), w=90, h=60, font=ui.big)
-    b.set_pos(310, y)
-    b, _ = ui.button(scr, lv.SYMBOL.VOLUME_MID, lambda: volume(-5), w=90, h=60, font=ui.big)
-    b.set_pos(W - 16 - 90 - 100 - 90, y)
+    def place(obj, name):
+        obj.set_pos(at[name][0], at[name][1])
+
+    b, _ = ui.button(scr, lv.SYMBOL.PREV, lambda: play(st["i"] - 1), w=at["prev"][2], h=at["prev"][3], font=ui.big)
+    place(b, "prev")
+    b, play_lbl = ui.button(scr, lv.SYMBOL.PLAY + "  Play", toggle, w=at["play"][2], h=at["play"][3], font=ui.big)
+    place(b, "play")
+    b, _ = ui.button(scr, lv.SYMBOL.NEXT, lambda: play(st["i"] + 1), w=at["next"][2], h=at["next"][3], font=ui.big)
+    place(b, "next")
+    b, _ = ui.button(scr, lv.SYMBOL.VOLUME_MID, lambda: volume(-5), w=at["down"][2], h=at["down"][3], font=ui.big)
+    place(b, "down")
     vol_lbl = ui.label(scr, "%d%%" % st["vol"], ui.big, ui.WHITE)
-    vol_lbl.set_pos(W - 16 - 90 - 92, y + 14)
-    b, _ = ui.button(scr, lv.SYMBOL.VOLUME_MAX, lambda: volume(5), w=90, h=60, font=ui.big)
-    b.set_pos(W - 16 - 90, y)
+    x, y, w, h = at["volume"]
+    vol_lbl.set_width(w)
+    vol_lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    vol_lbl.set_pos(x, y + (h - ui.big.line_height) // 2)
+    b, _ = ui.button(scr, lv.SYMBOL.VOLUME_MAX, lambda: volume(5), w=at["up"][2], h=at["up"][3], font=ui.big)
+    place(b, "up")
 
     if not songs:
         status.set_text("no songs")
         title.set_text("No songs. Put .mp3 files in %s." % folder)
         return
 
-    def tick(t):
+    def step(t):
         out = st["out"]
-        if (st["playing"] and out is not None and st["song"] is not None
-                and ticks_diff(ticks_ms(), st["started"]) > 3000):
-            # A song that has run out: the pump stops pulling it.
-            from audiodev import pump
-
-            h = pump.health() or {}
-            if not h.get("running") and not out.paused:
+        if not st["playing"] or out is None:
+            return
+        q = st["queue"]
+        if q is None:
+            # Played straight from the decoder: the output says when the
+            # song has run out.
+            if not getattr(out, "playing", True) and not out.paused:
                 play(st["i"] + 1)
-                return
+            return
+        q.feed(st["room"])
+        heard = q.fed - q.ring.level()
+        while q.starts and heard >= q.starts[0][0]:
+            st["i"] = q.starts.pop(0)[1]
+            show(st["i"])
+        if q.stopped and not q.ring.level():
+            # Played out: a song of another format opens the output again.
+            nxt = st["next"]
+            if nxt is None:
+                stop()
+            else:
+                play(nxt)
+
+    def tick(t):
         status.set_text("playing" if st["playing"] else "stopped")
 
     title.set_text("%d song%s in %s" % (len(songs), "" if len(songs) == 1 else "s", folder))
     scope.after(300, lambda t: play(0))
+    scope.every(FEED_MS, step)
     scope.every(1000, tick)

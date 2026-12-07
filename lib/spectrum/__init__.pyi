@@ -23,6 +23,13 @@ def meter(
     report: bool = False,
 ) -> Spectrum:
     """A `Spectrum` (not started) in `scope`'s area, from its row `top` to the bottom, or the given rectangle there."""
+class Quiet:
+    """A level source with nothing playing: every band at zero."""
+
+    bands: int
+    def __init__(self, bands: int) -> None: ...
+    def levels(self, t: float | None = None) -> list[float]: ...
+
 def pump_tap(rate: int, channels: int) -> Callable[[int], _LevelSource]:
     """A level source for whatever the audio pump plays, push streams too."""
 def start(m: Spectrum, scope: AppScope, above: Iterable[_Redrawable] = ()) -> None:
