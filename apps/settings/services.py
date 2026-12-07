@@ -5,10 +5,11 @@
 
 Each service in `appkit.services` that this device can run gets a card on
 the page its ``page`` names (the Bluetooth speaker's is on Bluetooth): a
-switch that turns it on, and one for each of its options. A device that can
-run none of a page's services has no such card there. A service with more
-to choose than switches brings its own card (`card_for`): the synth's, on
-Sound, has its SoundFont and memory lists.
+switch that turns it on, one for each of its options, and a list for each
+of its choices (the second screen's mode). A device that can run none of a
+page's services has no such card there. A service with more to choose than
+that brings its own card (`card_for`): the synth's, on Sound, has its
+SoundFont and memory lists.
 """
 
 import lvgl as lv
@@ -60,7 +61,7 @@ def _switch(parent, on, text):
 
 def service_card(scope, parent, name):
     """The card for the service *name*: its switch, its options' switches,
-    and why it didn't start, when it didn't. Returns the card."""
+    its choices' lists, and why it didn't start, when it didn't. Returns the card."""
     svc = appkit.services
     cls = svc.service_class(name)
     card = pages.box(parent, cls.title)
@@ -94,6 +95,29 @@ def service_card(scope, parent, name):
 
         sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
 
+    picked = []
+    for key, text, values in getattr(cls, "choices", ()):
+        r = pages.row(card)
+        what = ui.label(r, text, ui.small, ui.MUTED)
+        what.set_flex_grow(1)
+        dd = lv.dropdown(r)
+        dd.set_options("\n".join(label for _, label in values))
+        dd.set_width(lv.pct(45))
+        picked.append((key, dd, values))
+
+        def chose(e, key=key, dd=dd, values=values):
+            svc.set_setting(name, key, values[dd.get_selected()][0])
+
+        dd.add_event_cb(chose, lv.EVENT.VALUE_CHANGED, None)
+
+    def show_choices(now):
+        for key, dd, values in picked:
+            for i, (value, _) in enumerate(values):
+                if value == now.get(key):
+                    dd.set_selected(i)
+
+    show_choices(now)
+
     def follow(changed):
         # A service can change its own settings as it starts (the Bluetooth
         # speaker takes calls and texts from the app it replaced).
@@ -105,6 +129,7 @@ def service_card(scope, parent, name):
                 sw.add_state(lv.STATE.CHECKED)
             else:
                 sw.remove_state(lv.STATE.CHECKED)
+        show_choices(now)
 
     svc.subscribe(follow)
     card.add_event_cb(lambda e: svc.unsubscribe(follow), lv.EVENT.DELETE, None)

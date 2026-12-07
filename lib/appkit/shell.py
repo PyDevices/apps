@@ -33,10 +33,13 @@ from . import backlight, data, glass, hover
 ROUND_MARGIN = 4
 #: A screen whose longer side is shorter than this, in pixels, is small (`is_small`).
 SMALL = 320
+#: How long Stop on the second screen's card waits for Home, in milliseconds.
+STOP_MS = 300
 #: The screen's colour under every app (`apply_theme`).
 BACKGROUND = 0x0B0E14
 
 _themed = []  # [True] once the theme is on, so a second Shell keeps hover's layer over it
+_board = []  # the board's own display, once themed
 
 
 def _theme_font():
@@ -58,12 +61,32 @@ def apply_theme():
     disp = lv.display_get_default()
     if _themed or disp is None:
         return
+    theme(disp)
+    _board.append(disp)
+    _themed.append(True)
+
+
+def theme(disp):
+    """Put the board's look on *disp*, such as a second screen's display,
+    and `BACKGROUND` on its active screen. `apply_theme` does this once for
+    the board's own display."""
     try:
         disp.set_theme(lv.theme_default_init(disp, lv.palette_main(lv.PALETTE.TEAL), lv.palette_main(lv.PALETTE.AMBER), True, _theme_font()))
     except AttributeError:
         pass
-    lv.screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
-    _themed.append(True)
+    disp.get_screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+
+
+def board_display():
+    """The board's own LVGL display: the one `apply_theme` themed. While an
+    app builds on a second screen, that one is the default instead."""
+    return _board[0] if _board else lv.display_get_default()
+
+
+def layer_top():
+    """The board's own top layer, for what's always on the board's screen
+    (the keyboard, the picker), wherever the running app is."""
+    return board_display().get_layer_top()
 
 
 def is_round():
@@ -287,11 +310,13 @@ class Shell:
             self._title(scope)
         self._area = None
         scope.root = self.make_root(scope)
-        self.measure(scope)
-        self._scope = scope
+        tv = self.second_screen(scope)
+        if tv is not None:
+            self.cast_card(scope, tv, scope.root)
+        # Home stays on the board: the button is made, the first time an
+        # app has no Home on the bar, before a second screen is the default.
         corner = self._corner_home(scope)
         if corner and self.home_button is None:
-            # With the bar, made the first time an app has no Home on it.
             from . import scope as scopes
 
             self.home_button = self.make_home_button()
@@ -302,6 +327,72 @@ class Shell:
                 self.home_button.remove_flag(lv.obj.FLAG.HIDDEN)
             else:
                 self.home_button.add_flag(lv.obj.FLAG.HIDDEN)
+        if tv is not None:
+            scope.root = self._tv_root(scope, tv)
+        self.measure(scope)
+        self._scope = scope
+
+    def built(self, scope):
+        """*scope*'s app has built (or failed to): the board's display is
+        the default again, if the app built on a second screen."""
+        board = board_display()
+        if board is not None and lv.display_get_default() != board:
+            board.set_default()
+
+    # -- the second screen ---------------------------------------------------
+
+    def second_screen(self, scope):
+        """The second screen service (`appkit.secondscreen`) when *scope*'s
+        app opens on it, else None: Cast only is sending, and the app isn't
+        Home or one that stays on the board (``"second_screen": false`` in
+        its ``app.json``, as Settings and Cast have)."""
+        if scope.name == self.launcher.home:
+            return None
+        info = getattr(self.launcher, "info", {}).get(scope.name) or {}
+        if info.get("second_screen", True) is False:
+            return None
+        from . import services
+
+        tv = services.get("secondscreen")
+        if tv is None or tv.display is None:
+            return None
+        return tv
+
+    def cast_card(self, scope, tv, root):
+        """What the board's screen shows while *scope*'s app is on the
+        second screen *tv*, built on *root*: its card, with Stop and the
+        TV's volume. Override it for a card of your own."""
+        launcher = self.launcher
+        title = getattr(launcher, "info", {}).get(scope.name, {}).get("title", scope.name)
+
+        def stop():
+            if launcher.home is None:
+                tv.stop_casting()
+                return
+            # Home first, so the app has left the TV when the cast stops.
+            launcher.request(launcher.home)
+            tv.after(STOP_MS, lambda t: tv.stop_casting())
+
+        return tv.card(root, title, stop)
+
+    def _tv_root(self, scope, tv):
+        # The second screen is the default display while the app builds,
+        # and `built` gives the board's back. The app's screen on it goes
+        # when the app closes, after the TV's own screen is back on.
+        tv.display.set_default()
+        screen = scope.screen()
+        scope.on_close(tv.show_home)
+        launcher = self.launcher
+
+        def heard(event, value):
+            # The cast stopped under the app: it can't stay on a screen
+            # that's gone, so it goes, and Home comes back on the board.
+            if event == "target" and value is None and launcher.home is not None:
+                launcher.request(launcher.home)
+
+        tv.listen(scope, heard)
+        scope.on_close(lambda: tv.release(scope))
+        return screen
 
     def _title(self, scope):
         """Put *scope*'s title on the bar, and give an app under it the

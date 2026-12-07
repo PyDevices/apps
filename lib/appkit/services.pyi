@@ -19,6 +19,7 @@ class Service:
     defaults: dict[str, Any]
     about: str
     options: tuple[tuple[str, str], ...]
+    choices: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...]
     app: Any
     settings: dict[str, Any]
     users: list[str]

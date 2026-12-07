@@ -1024,7 +1024,8 @@ if lv is not None:
 
             board_services.stop("synth")  # its timers would keep the program running
 
-    # Cast: the Roku chosen for cast.target is picked, and a running cast moves to it.
+    # Cast: the Roku chosen for cast.target is picked. A running cast moves
+    # to it in the second screen service, which the cast belongs to.
     sys.modules["castif"] = Sampler
     rokus = Devices("cast.target", "tv", [("YN1", "Roku: Den", {"host": "10.0.0.7", "type": "roku"})])
     R.register(rokus)
@@ -1080,18 +1081,10 @@ if lv is not None:
     # A board's connections leave the Rokus to Cast, so opening it lists them.
     check(finds_rokus(), "opening Cast registers castdisplay")
 
-    class Sink:
-        closed = False
-
-        def close(self):
-            Sink.closed = True
-
-    st["sink"] = Sink()
     R.select("cast.target", "tv:YN1")
     shown = st.get("shown") or []
     check(any(r["host"] == "10.0.0.7" for r in shown), "Cast lists the chosen Roku: %r" % (shown,))
     check(cast_scope.store().get("host") == "10.0.0.7", "Cast picks the chosen Roku: %r" % (cast_scope.store(),))
-    check(Sink.closed, "a running cast stops to move to it")
     cast_scope.close()
     check(not finds_rokus(), "closing Cast on a board stops the Roku search")
     cast_scope = screen_scope("cast")

@@ -24,6 +24,8 @@ button and type with the on-screen keyboard.
 
 import lvgl as lv
 
+from . import shell
+
 #: The on-screen keyboard's height, as a share of the screen's.
 KEYBOARD_PCT = 45
 
@@ -242,9 +244,11 @@ _kb = {"board": None, "field": None}
 
 
 def keyboard():
-    """The on-screen keyboard: one, on ``lv.layer_top()``, made hidden the first time."""
+    """The on-screen keyboard: one, on the board's top layer
+    (`appkit.shell.layer_top`), made hidden the first time. It stays on the
+    board's screen while an app is on a second screen."""
     if _kb["board"] is None:
-        kb = lv.keyboard(lv.layer_top())
+        kb = lv.keyboard(shell.layer_top())
         kb.set_size(lv.pct(100), lv.pct(KEYBOARD_PCT))
         kb.align(lv.ALIGN.BOTTOM_MID, 0, 0)
         kb.add_flag(lv.obj.FLAG.HIDDEN)

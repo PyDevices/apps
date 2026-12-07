@@ -20,6 +20,7 @@ appkit.picker
 appkit.places
 appkit.userfolders
 appkit.scope
+appkit.secondscreen
 appkit.services
 appkit.shell
 appkit.storage

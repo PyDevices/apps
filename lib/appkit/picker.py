@@ -46,7 +46,7 @@ import icons
 import lvgl as lv
 from icons import lvgl as lvicons
 
-from . import keys, scope
+from . import keys, scope, shell
 
 #: The icon a kind gets when icons hasn't the one endpointkit names.
 OTHER_ICON = "cable"
@@ -191,7 +191,9 @@ class Picker:
     Args:
         registry (endpointkit.Registry): whose choices it shows; the
             device's (endpointkit's own) when None.
-        parent: the LVGL object it covers; ``lv.layer_top()`` when None.
+        parent: the LVGL object it covers; the board's top layer
+            (`appkit.shell.layer_top`) when None, so it opens on the
+            board's screen while an app is on a second screen.
         poll_ms (int): how often the open picker polls the registry, or 0
             to leave polling to someone else.
         settings: a function that opens the Settings app. An empty
@@ -212,7 +214,7 @@ class Picker:
         self._listening = None   # the callback subscribed, while open
         self._poll_ms = poll_ms
 
-        root = lv.obj(parent if parent is not None else lv.layer_top())
+        root = lv.obj(parent if parent is not None else shell.layer_top())
         root.set_size(lv.pct(100), lv.pct(100))
         root.set_style_radius(0, 0)
         root.set_style_pad_all(0, 0)

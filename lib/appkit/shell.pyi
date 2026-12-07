@@ -12,6 +12,7 @@ from .hostkeys import HostKeys
 from .launcher import Launcher
 from .picker import Picker
 from .scope import AppScope
+from .secondscreen import SecondScreen
 
 ROUND_MARGIN: int
 SMALL: int
@@ -27,8 +28,16 @@ def round_corner(size: int, d: int, margin: int = ...) -> tuple[int, int]:
 
 BACKGROUND: int
 
+STOP_MS: int
+
 def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
+def theme(disp: Any) -> None:
+    """Put the board's look on `disp`, another LVGL display such as a TV's."""
+def board_display() -> Any:
+    """The board's own LVGL display, which stays the default while a second screen runs."""
+def layer_top() -> Any:
+    """The board display's top layer: where the keyboard and the picker open."""
 
 class Shell:
     """The plainest shell: apps get the whole screen, with a Home button in the corner."""
@@ -67,3 +76,9 @@ class Shell:
         """A plain area of `screen` below the bar, which grows to the whole screen while the bar hides."""
     def measure(self, scope: AppScope) -> None:
         """Set `scope.size` and `scope.rect` from `scope.root`."""
+    def built(self, scope: AppScope) -> None:
+        """After the app's `main` has run: the board's display is the default again."""
+    def second_screen(self, scope: AppScope) -> SecondScreen | None:
+        """The second screen the app opens on in Cast only, or None to stay on the board."""
+    def cast_card(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
+        """The board's card while the app is on the TV: Stop goes Home, then stops the cast."""
