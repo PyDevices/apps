@@ -13,6 +13,10 @@
     [
       "screen.py",
       "screen.py"
+    ],
+    [
+      "setup.py",
+      "setup.py"
     ]
   ],
   "deps": [
