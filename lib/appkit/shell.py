@@ -298,9 +298,22 @@ class Shell:
 
             connections.register()
             has = "settings" in self.launcher.names
-            self.picker = Picker(settings=self._open_settings if has else None)
+            self.picker = Picker(settings=self._open_settings if has else None, opens=self.open_for)
         self.picker.open(kind)
         return self.picker
+
+    def open_for(self, kind, endpoint):
+        """Open the app that shows *endpoint*, just chosen under *kind* in
+        the picker (`connections.opens`), unless an open app already uses
+        what's chosen there. True when an app was asked to open."""
+        from . import connections
+        from . import scope as scopes
+
+        name = connections.opens(endpoint)
+        if name is None or name not in self.launcher.names or scopes.following(kind):
+            return False
+        self.launcher.request(name)
+        return True
 
     def _open_settings(self):
         self.launcher.request("settings")

@@ -80,6 +80,16 @@ def open_scopes(app=None):
     return [s for s in _open if app is None or s.app is app]
 
 
+def following(kind):
+    """Whether an open app follows endpointkit *kind* (`AppScope.follow`):
+    one that uses what's chosen there already."""
+    for s in _open:
+        for k, _registry, _heard in s._follows:
+            if k == kind:
+                return True
+    return False
+
+
 #: What ``AppScope.store()`` hands out, by app name: kept for the whole run.
 _stores = {}
 
@@ -185,7 +195,7 @@ class AppScope:
         self._timers = []
         self._subs = []  # (event_type, callback)
         self._dev_subs = []  # (device, callback)
-        self._follows = []  # (endpointkit registry, its subscriber)
+        self._follows = []  # (kind, endpointkit registry, its subscriber)
         self._devices = []
         self._adopted = []  # (obj, closer)
         self._screens = []
@@ -447,7 +457,7 @@ class AppScope:
                 callback(eps)
 
         registry.subscribe(kind, heard)
-        self._follows.append((registry, heard))
+        self._follows.append((kind, registry, heard))
         return now
 
     # -- devices --------------------------------------------------------
@@ -683,7 +693,7 @@ class AppScope:
             except Exception as exc:
                 problems.append(_error("unsubscribe %r" % (dev,), exc))
         self._dev_subs = []
-        for registry, heard in self._follows:
+        for _kind, registry, heard in self._follows:
             try:
                 registry.unsubscribe(heard)
             except Exception as exc:

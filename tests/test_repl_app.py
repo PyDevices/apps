@@ -79,6 +79,7 @@ class _Scope:
         self.rect = (0, 0, 640, 480)
         self.timers = []
         self.closers = []
+        self.chosen = []
 
     def after(self, ms, fn):
         self.timers.append(fn)
@@ -112,6 +113,33 @@ class _Port:
 
     def read(self):
         out, self.inbox = self.inbox, b""
+        return out or None
+
+    def write(self, buf):
+        self.sent += bytes(buf)
+        return len(buf)
+
+    def close(self):
+        self.closed = True
+
+
+class _BoardPort:
+    """A board's own serial port, as boardserial and usb.host.cdc give one:
+    ``read(nbytes)``, and errors raised."""
+
+    def __init__(self):
+        self.inbox = b""
+        self.sent = b""
+        self.closed = False
+        self.fail = None
+
+    def is_open(self):
+        return not self.closed
+
+    def read(self, nbytes=None):
+        if self.fail is not None:
+            raise self.fail
+        out, self.inbox = self.inbox[:nbytes], self.inbox[nbytes:]
         return out or None
 
     def write(self, buf):
@@ -228,6 +256,82 @@ class ReplScrollbackTest(unittest.TestCase):
         scope.follows[1]([])
         self.assertTrue(port.closed, "letting the port go left it open")
         self.assertIn(0, self.slots, "the page's own REPL didn't come back")
+
+    def said(self):
+        return sys.modules["lvgl"].label.return_value.set_text.call_args[0][0]
+
+    def board_port(self, endpoint, modules):
+        """Open the app on a board with *endpoint* chosen and *modules* in
+        place of boardserial or the USB host's; the scope, once started."""
+        self.assertIsNone(self.repl._webserial(), "this check is a board's, not a browser page's")
+        patch = mock.patch.dict(sys.modules, modules)
+        patch.start()
+        self.addCleanup(patch.stop)
+        scope = _Scope()
+        scope.chosen = [endpoint]
+        self.repl.main(scope)
+        self.assertEqual(scope.follows[0], "serial", "on a board the app didn't follow Serial ports")
+        scope.timers[0]()
+        return scope
+
+    def test_a_port_chosen_on_a_board_is_a_terminal_to_what_is_on_it(self):
+        """On a board, a serial port chosen in Connections (here the Bluetooth
+        LE port it serves) is a terminal too, opened at its own speed."""
+        port = _BoardPort()
+        opened = []
+
+        def open_port(endpoint, baudrate=None):
+            opened.append((endpoint.id, baudrate))
+            return port
+
+        ep = types.SimpleNamespace(id="ble-serial:nus", label="Bluetooth LE serial")
+        scope = self.board_port(ep, {"boardserial": types.SimpleNamespace(open=open_port)})
+        self.assertNotIn(0, self.slots, "the board's own REPL was taken while a port is chosen")
+        self.assertEqual(opened, [("ble-serial:nus", None)], "the port wasn't opened, or not at its own speed")
+        scope.ticks()
+        self.assertEqual(port.sent, b"\r", "what's on the port wasn't asked for a prompt")
+        port.inbox = b"\r\n>>> "
+        self.keyboard.pending = [_Event(ord("a"), 0)]
+        scope.ticks()
+        self.assertEqual(port.sent, b"\ra", "a key didn't go to the port")
+        term = scope.ticks.__self__.term
+        shown = [term.screen.text(y) for y in range(term.screen.rows)]
+        self.assertTrue(any(">>>" in row for row in shown), "what came in isn't on the screen: %r" % shown[:3])
+        port.fail = OSError("the phone went away")
+        scope.ticks()
+        scope.ticks()
+        self.assertIn("the phone went away", self.said(), "a dropped link isn't said")
+        scope.follows[1]([])
+        self.assertTrue(port.closed, "letting the port go left it open")
+        self.assertIn(0, self.slots, "the board's own REPL didn't come back")
+
+    def test_a_usb_serial_adapter_is_opened_at_the_repl_speed(self):
+        port = _BoardPort()
+        made = []
+
+        def serial(dev, baudrate=None):
+            made.append((dev, baudrate))
+            return port
+
+        dev = object()
+        ep = types.SimpleNamespace(id="usb-serial:1a86-7523", label="USB serial (1a86:7523)")
+        cdc = types.SimpleNamespace(Serial=serial)
+        endpoints = types.SimpleNamespace(device=lambda e: dev if e is ep else None)
+        host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
+        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usb.host.cdc": cdc, "usb.host.endpoints": endpoints}
+        scope = self.board_port(ep, mods)
+        self.assertEqual(made, [(dev, self.repl.BAUDRATE)])
+        scope.ticks()
+        self.assertEqual(port.sent, b"\r")
+
+    def test_an_unplugged_adapter_is_said(self):
+        ep = types.SimpleNamespace(id="usb-serial:1a86-7523", label="USB serial (1a86:7523)")
+        cdc = types.SimpleNamespace(Serial=None)
+        endpoints = types.SimpleNamespace(device=lambda e: None)
+        host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
+        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usb.host.cdc": cdc, "usb.host.endpoints": endpoints}
+        self.board_port(ep, mods)
+        self.assertEqual(self.said(), "USB serial (1a86:7523) was unplugged")
 
 
 

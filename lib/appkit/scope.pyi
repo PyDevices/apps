@@ -31,6 +31,8 @@ def unkeep(obj: Any) -> None:
     """Undo `keep`."""
 def open_scopes(app: _App | None = None) -> list[AppScope]:
     """Every scope not yet closed, oldest first; only `app`'s when given."""
+def following(kind: str) -> bool:
+    """Whether an open app follows endpointkit `kind`."""
 def mem_free() -> int | None:
     """Free GC heap in bytes after a collection, or None where it can't be read."""
 

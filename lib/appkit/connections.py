@@ -92,6 +92,10 @@ HOSTS = ("linux", "win32", "darwin")
 #: The platforms that are a browser page: MicroPython's WebAssembly port and Pyodide.
 BROWSERS = ("webassembly", "emscripten")
 
+#: The app that opens what's chosen under a kind, by the kind: the picker
+#: opens it when a tap chooses one (`opens`).
+OPENS = {"serial": "repl"}
+
 #: Chips whose USB host has a controller of its own, so starting it leaves
 #: the REPL's USB port alone, and whether that host is full speed only.
 #: On an ESP32-S2 or S3 the host and the REPL share the one port, so the
@@ -692,6 +696,13 @@ def device(endpoints):
     for ep in endpoints:
         return ep.caps.get("device")
     return None
+
+
+def opens(endpoint):
+    """The name of the app that shows *endpoint* once it's chosen, or None
+    when choosing it is all there is to do: a serial port opens in REPL, a
+    terminal to it."""
+    return OPENS.get(endpoint.kind)
 
 
 class Sound:

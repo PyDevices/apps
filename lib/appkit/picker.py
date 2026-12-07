@@ -198,11 +198,16 @@ class Picker:
             to leave polling to someone else.
         settings: a function that opens the Settings app. An empty
             Connections then says what is set there, with a button to it.
+        opens: ``opens(kind, endpoint)``, called when a tap chooses
+            *endpoint*, to open what shows it (a serial port's terminal, a
+            phone's photos). When it returns True the picker closes, so
+            what it opened is in view.
     """
 
-    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS, settings=None):
+    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS, settings=None, opens=None):
         self.registry = registry if registry is not None else endpointkit.registry
         self._settings = settings
+        self._opens = opens
         self.kind = None   # the kind on show, or None for a list
         self.section = None   # the group whose kinds are listed, or None for the groups
         self.group = lv.group_create()
@@ -447,11 +452,17 @@ class Picker:
             else:
                 self._ask_pair(ep)
             return
+        was = self.registry.chosen(kind)
         try:
-            toggle(self.registry, kind, endpoint_id, confirm=confirm)
+            now = toggle(self.registry, kind, endpoint_id, confirm=confirm)
         except endpointkit.Conflict as c:
             self._ask(c, endpoint_id)
             return
+        if self._opens is not None and endpoint_id in now and endpoint_id not in was:
+            ep = self.registry.find(endpoint_id)
+            if ep is not None and self._opens(kind, ep):
+                self.close()
+                return
         self.show(kind)
 
     def _ask(self, conflict, endpoint_id):
