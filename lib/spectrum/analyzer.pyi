@@ -24,6 +24,7 @@ class _Timer(Protocol):
 
 FRAME_MS: int
 REPORT_S: int
+UNCOVER_MS: int
 
 def levels_for(audio_out: Any) -> Callable[[int], _LevelSource]:
     """Levels of whatever an audiodev `AudioOut` is playing, for `Spectrum`."""
@@ -41,6 +42,7 @@ class Spectrum:
     timer: _Timer | None
     present_rows: bool
     present_all: bool
+    covered: Callable[[], bool] | None
     def __init__(
         self,
         display_drv: _Display,
@@ -59,6 +61,10 @@ class Spectrum:
 
         `app` is anything with an `every(callback, period=ms)` that returns a timer.
         """
+    def set_source(self, source: _LevelSource | Callable[[int], _LevelSource]) -> None:
+        """Draw the levels of `source` from now on, closing the source before it."""
+    def repaint(self) -> None:
+        """Paint the meter's whole rectangle from its last frame, after something else drew over it."""
     def stop(self) -> None:
         """Stop drawing; the last frame stays on the panel."""
     def tick(self, _: Any = None) -> None:
