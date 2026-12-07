@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1.dev0
+
+- Spotify sets up and signs in from its own screen, on a board as well as a computer: the form stays above the keyboard and MicroPython saves the config.
+- Cast to lists DLNA renderers beside the Rokus on a computer, and a board's Cast app casts its screen to one. Link apps find each other with mDNS or SSDP, and touchkit's Roku remote finds Rokus with OmniPython's `ssdp` module.
+- Connections offers a LoRa radio and medialink peers, and Synth Station, Backline, Stompbox and Gamepad follow its choices.
+- A board with no USB host no longer stalls every 2 seconds, which broke up a Bluetooth speaker's sound in every app. The guides say how to play through a Bluetooth speaker and how to share the board's files with a computer over USB.
+- MP3 player runs songs into each other, shows one meter whatever the output, fits its spectrum on a board with 2 MB of PSRAM, and keeps its memory when the output changes. midiEngine drops voices when the board can't keep up, rather than breaking up.
+- Now-playing screens draw accented letters, such as Beyoncé and Sigur Rós.
+- On a computer, Object detection runs through onnxruntime, and Wake word runs on LiteRT with `pip install "omnipython-apps[wake]"`. MP3 player and Stompbox open on a Windows account with no Music folder.
+- Home Assistant says up front that MicroPython's browser page has no HTTP client, and Ostinato fetches its fonts from omnipython-lvgl.
+
 ## 0.2.0
 
 - Connections: pick a board's MIDI links (UART, Bluetooth, USB), its Bluetooth keyboards, mice and gamepads, a phone's audio and calls, the board's serial ports, storage places, an ESP32-P4's cast targets and a board's own camera. MIDI Controller, midiEngine and FM Synth use the links you chose, and Gamepad reads Bluetooth pads.
