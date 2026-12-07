@@ -287,7 +287,9 @@ button that opens the picker, the clock, the network, then Bluetooth, the
 audio output, a cast icon while the screen is being mirrored, and the
 battery where the board reports one; an app's own items go left of those.
 While a call rings on the Bluetooth speaker, a phone shows with the caller's
-name on every screen, and a tap on it opens the Receiver. The bar
+name on every screen, and a tap on it opens the Receiver. While a file comes
+in over Bluetooth, and for a few seconds after it's saved, its name shows
+there too. The bar
 is 32 px tall on a screen under 480 px tall and 40 px from there up. Each app
 gets the screen below it, `scope.root`, and should size itself from
 `scope.size` rather than the display.
@@ -424,7 +426,9 @@ details are in [`synth.py`](synth.py).
 
 A service is something the device keeps running whatever app is open, or
 with none: the Bluetooth speaker plays a phone through Home, Clock and every
-app in between, and the [synth](#the-devices-synth) plays MIDI from any app.
+app in between, Receive files saves what a phone or computer sends over
+Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), and the
+[synth](#the-devices-synth) plays MIDI from any app.
 Each one is off until someone turns it on in Settings (the synth is on until
 someone turns it off), and a restart brings it back. Its setting lives in the data root's
 `.services.json` (a browser page's `localStorage`).

@@ -4,7 +4,8 @@
 """The status bar: Home and the running app's title and status line at the
 top left; at the right, from the edge in, the connections button, the
 clock, the network, then Bluetooth, the audio output, casting, the battery,
-and a ringing phone while a call rings on the board's Bluetooth speaker. It is the app's title bar too: there's no second strip under it.
+a ringing phone while a call rings on the board's Bluetooth speaker, and a file
+coming in over Bluetooth. It is the app's title bar too: there's no second strip under it.
 
 The Shell makes it when asked (``Shell(launcher, bar=True)``) and gives each
 app the screen below it. An app says in its ``app.json`` whether it wants it::
@@ -200,6 +201,23 @@ def ringing_item(on_click=None, caller=True):
         return "call", ((who or "Call") if caller else None)
 
     return Item("ringing", read, on_click=on_click)
+
+
+def received_item(text=True):
+    """A file coming in over Bluetooth, then its name for a few seconds once
+    it's saved (`appkit.btfiles`, Receive files), whatever app is open, with
+    the name when *text*. Nothing otherwise."""
+
+    def read():
+        # Only once Receive files is running: the bar never starts it.
+        services = sys.modules.get("appkit.services")
+        files = services.get("btfiles") if services is not None else None
+        shown = files.notice() if files is not None else None
+        if shown is None:
+            return None
+        return shown[0], (shown[1] if text else None)
+
+    return Item("received", read)
 
 
 def _battery_percent(source):
@@ -553,7 +571,7 @@ class Bar:
     def default_items(self):
         """The built-in items this device has: the clock, and with endpointkit
         the network, Bluetooth, audio out and casting, the battery when the
-        board has one, and a ringing call."""
+        board has one, a ringing call, and a file coming in over Bluetooth."""
         out = [clock_item()]
         if self.registry is not None:
             out.append(net_item(self.registry))
@@ -565,6 +583,7 @@ class Bar:
         if source is not None:
             out.append(battery_item(source))
         out.append(ringing_item(self.on_ringing, caller=not self.compact))
+        out.append(received_item(text=not self.compact))
         return out
 
     def _button(self, icon_name, on_click):

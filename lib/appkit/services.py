@@ -45,6 +45,7 @@ KNOWN = {
     "synth": ("appkit.synth", "Synth"),
     "btspeaker": ("appkit.btspeaker", "Speaker"),
     "secondscreen": ("appkit.secondscreen", "SecondScreen"),
+    "btfiles": ("appkit.btfiles", "FileReceiver"),
 }
 #: The services that run until someone turns them off: the board's synth.
 #: The rest are off until someone turns them on.
@@ -55,6 +56,7 @@ _settings = None  # name -> the settings saved for it, defaults left out
 _running = {}  # name -> Service
 _subscribers = []
 _storage = None  # stands in for localStorage, in tests
+_radios = {}  # radio -> [whether it was on before the first service took it, [names]]
 
 
 class Service:
@@ -351,6 +353,33 @@ def stop(name):
         svc.stop()
 
 
+def take_radio(radio, user, was_on):
+    """Count the service *user* among those using *radio* (``"bluetooth"``).
+    *was_on* is whether the radio was on before this service turned it on;
+    only the first service's answer is kept, so the radio goes back to how
+    it was found when the last one lets go (`give_radio`)."""
+    entry = _radios.get(radio)
+    if entry is None:
+        _radios[radio] = entry = [bool(was_on), []]
+    if user not in entry[1]:
+        entry[1].append(user)
+
+
+def give_radio(radio, user, was_on=True):
+    """The service *user* is done with *radio*. Returns True when the caller
+    should turn the radio off: no other service uses it, and it was off
+    before the first one took it. A service that never took it (one that
+    failed as it started) gets ``not was_on``."""
+    entry = _radios.get(radio)
+    if entry is None:
+        return not was_on
+    entry[1] = [u for u in entry[1] if u != user]
+    if entry[1]:
+        return False
+    del _radios[radio]
+    return not entry[0]
+
+
 def shed():
     """Ask every running service to give back what it can. Returns True when
     any freed something."""
@@ -443,3 +472,4 @@ def _reset():
     _settings = None
     _storage = None
     _subscribers[:] = []
+    _radios.clear()

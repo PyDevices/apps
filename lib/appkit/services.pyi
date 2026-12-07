@@ -77,6 +77,10 @@ def start(name: str) -> Service:
     """Start *name* now, whatever its setting."""
 def stop(name: str) -> None:
     """Stop *name* if it runs."""
+def take_radio(radio: str, user: str, was_on: bool) -> None:
+    """Count the service *user* among those using *radio*."""
+def give_radio(radio: str, user: str, was_on: bool = True) -> bool:
+    """The service *user* is done with *radio*: True when the caller should turn it off."""
 def shed() -> bool:
     """Ask every running service to give back what it can."""
 def subscribe(callback: Callable[[str], None]) -> Callable[[str], None]:

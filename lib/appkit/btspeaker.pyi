@@ -22,6 +22,7 @@ USER: str
 MEDIA: str
 MEDIA_ID: str
 OLD_CONFIG: tuple[str, str]
+RADIO: str
 
 class Speaker(Service):
     """The Bluetooth speaker service."""
