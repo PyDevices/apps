@@ -27,9 +27,12 @@ where Home Assistant is and how to sign in:
     copied on as it is, and so ``config.json`` can be shared without it.
 """
 
+import sys
+
 import lvgl as lv
 
 from appkit import data
+from appkit import net as appnet
 from touchkit import net, settings, ui
 
 from . import api
@@ -75,6 +78,11 @@ def _token(folder):
 
 def main(scope):
     global state
+    if appnet.BROWSER and sys.platform != "emscripten":
+        # MicroPython's page has a requests module, but no sockets under it.
+        ui.missing(scope, "no network", "Home Assistant is reached over HTTP, and MicroPython's browser page has no "
+                   "HTTP client. Run it on a board with Wi-Fi, on a computer or on the Pyodide page.")  # fmt: skip
+        return
     conf = settings.config(scope, DEFAULTS)
     conf["token"] = _token(scope.data_dir)
     root = scope.root
