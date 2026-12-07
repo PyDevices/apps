@@ -86,9 +86,10 @@ and the drums' instruments too (``ready()``): a part's instrument is made
 on its first program change or note, and working out a big bank's preset
 takes long enough on a board to hear as a late first note. Once it is open a
 part costs only its patch list, and its samples are read on its notes, the
-bank keeping a bounded number of them: on a board, half the memory free
-once the bank is open (``CACHE_SHARE``); on a desktop, soundfont's own
-bound. An audioinstruments from before that bound keeps every sample it
+bank keeping a bounded number of them: on a board, a fixed budget of
+the heap (``CACHE_SHARE`` of it, about 2 MB on an 8 MB board, or
+``cache_bytes`` when given), so a bank left open doesn't take what every
+app after it needs; on a desktop, soundfont's own bound. An audioinstruments from before that bound keeps every sample it
 reads; then the module lets them all go whenever they pass the bound, or
 ``FALLBACK_CACHE_BYTES`` if that is less.
 
@@ -199,7 +200,7 @@ CALM = 4
 #: them sits beside a SoundFont part at the same CC7.
 PART_LEVEL = 0.35
 BEND_CENTER = 8192
-CACHE_SHARE = 2  # on a board, the bank keeps samples up to the free memory over this, once it is open
+CACHE_SHARE = 4  # on a board, the bank keeps samples up to the whole heap over this
 # The most sample bytes a bank may keep when audioinstruments' soundfont has
 # no bound of its own: soundfont's own defaults, a board's and a desktop's.
 FALLBACK_CACHE_BYTES = (64 if sys.implementation.name == "cpython" else 8) * 1048576
@@ -242,17 +243,18 @@ GM_KITS = ((0, "Standard"), (8, "Room"), (16, "Power"), (24, "Electronic"), (25,
 
 def board_cache_bytes():
     """The bound for the open bank's samples on MicroPython and
-    CircuitPython: the memory free now over ``CACHE_SHARE``. None on
+    CircuitPython: the heap's whole size over ``CACHE_SHARE``, to the
+    nearest 256 KB, so the same on every open whatever else is loaded. None on
     CPython, which keeps soundfont's."""
     if sys.implementation.name == "cpython":
         return None
     try:
         import gc
 
-        gc.collect()
-        return gc.mem_free() // CACHE_SHARE
+        total = gc.mem_free() + gc.mem_alloc()
     except (ImportError, AttributeError):
         return None
+    return max(262144, (total // CACHE_SHARE + 131072) // 262144 * 262144)
 
 
 def _shared_voices():
@@ -379,11 +381,12 @@ class Module:
     changes it while the module plays; ``chorus`` False (a board's default)
     leaves the chorus out, and CC93 then sets a level nothing hears.
     ``send`` is called with the bytes of each reply the module sends (the
-    Identity Reply); None drops them.
+    Identity Reply); None drops them. ``cache_bytes`` bounds the samples the
+    bank keeps, the board's budget (`board_cache_bytes`) when None.
     """
 
     def __init__(self, rate=48000, channels=2, bank=None, create=None, mixer=None, effects=True, kits=None,
-                 voices=None, chorus=None, instruments=None, send=None):
+                 voices=None, chorus=None, instruments=None, send=None, cache_bytes=None):
         self.rate = rate
         self.channels = channels
         self.bank = bank
@@ -437,7 +440,7 @@ class Module:
         self._skip = 0
         self.error = None  # why the last instrument couldn't be made (no bank)
         self.loaded = None  # the open bank, once prepare() has opened it
-        self.cache_bytes = None  # the bound prepare() gave its samples; None for soundfont's own
+        self.cache_bytes = cache_bytes  # the bound prepare() gives its samples; None for the board's budget or soundfont's own
         self._unbounded = None  # that bank, when its soundfont keeps every sample
         self._kept = 0  # how many samples it held when last looked at
         self.identities = 0  # Identity Requests answered
@@ -530,7 +533,8 @@ class Module:
             except Exception as e:
                 self.error = e
                 return None
-            self.cache_bytes = board_cache_bytes()
+            if self.cache_bytes is None:
+                self.cache_bytes = board_cache_bytes()
             if not hasattr(self.loaded, "cache_bytes"):
                 self._unbounded = self.loaded
             elif self.cache_bytes is not None:

@@ -180,6 +180,10 @@ whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
 `usb-host-msc`. In a browser page the files live in the page's own
 filesystem: `/music`, then `/data/music`.
 
+Holders share one mount, which stays until the last lets go. Something that
+outlives an app, such as the device's synth with its SoundFont open, holds
+with itself as the owner and calls `places.release(owner)` when it's done.
+
 ## Work too heavy for a timer
 
 Some work can't run from a timer: waiting on each camera frame, or copying
@@ -385,6 +389,32 @@ def main(scope):
 On a board, `device` is None and the board's `audio_out` follows the
 choice itself, so opening it again in `moved` plays on the new output.
 Until a chosen speaker is connected, the board's own output plays.
+
+## The device's synth
+
+Every app can play General MIDI without a synth of its own: choose "Board
+synth" under MIDI out and write to `midiports.endpoints.fan_out()`, as MIDI
+Controller's pads do. The Shell starts it (`appkit.synth.register()`), and
+it's on until it's turned off in Settings, under Sound, where the SoundFont,
+how much memory its samples may take and "MIDI in plays the synth" are
+chosen too.
+
+```python
+import endpointkit
+from midiports import endpoints
+
+endpointkit.select("midi.out", "synth:board")
+endpoints.fan_out().write(b"\x90\x3c\x64")   # middle C: the SoundFont opens, then it sounds
+```
+
+It costs nothing until the first note. After 30 seconds of quiet it leaves
+the audio pump, and after 10 minutes it closes the SoundFont, so the next
+app has its memory back. With "MIDI in plays the synth" on, the inputs
+chosen under MIDI in play it with no app open; an app that reads MIDI in
+itself pins `midi.in` while it runs (`endpointkit.pin`), and the synth
+leaves the inputs to it. On a computer the SoundFont can be the computer's
+own General MIDI synth instead, and `$SOUNDFONT` is the first choice. The
+details are in [`synth.py`](synth.py).
 
 ## Assistant servers
 

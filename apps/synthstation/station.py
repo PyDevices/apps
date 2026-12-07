@@ -128,6 +128,7 @@ class Station:
         self.width, self.height = scope.size
         self.prefs = scope.store()
         self.inputs = None
+        self.pin = None
         self.output = None
         self.adapter = None
         self.panel = None
@@ -185,6 +186,8 @@ class Station:
         self.instruments = [item for _, items in self.catalog for item in items]
         self.parser = _midi.Parser(self)
         scope.on_close(self.close)
+        # The device's synth leaves MIDI in to Synth Station while it's open.
+        self.pin = _midi.Pin()
         global current
         current = self
         self._build_splash()
@@ -1050,3 +1053,6 @@ class Station:
         if self.inputs is not None:
             self.inputs.close()
             self.inputs = None
+        if self.pin is not None:
+            self.pin.close()
+            self.pin = None

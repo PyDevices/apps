@@ -88,9 +88,10 @@ OPTIONAL = {
 
 #: This repository's library -> index packages it imports only where they're
 #: installed, which an app that uses the library doesn't install for it.
-#: appkit's connections lists a computer's MIDI ports where midiports is there.
+#: appkit's connections lists a computer's MIDI ports where midiports is there,
+#: and its synth plays through soundmodule where that is.
 WHERE_INSTALLED = {
-    "appkit": {"midiports"},
+    "appkit": {"midiports", "soundmodule"},
 }
 
 #: This repository's library -> index packages it imports only inside the
