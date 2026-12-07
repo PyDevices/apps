@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "omnipython-apps"
 # The repository's VERSION: a release publishes it with omnipython-applibs.
-version = "0.2.0"
+version = "0.2.1.dev0"
 description = "Every app for Home, with everything the apps need"
 readme = { text = "# omnipython-apps\n\nEvery app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),\ninstalled as the package `apps`, with the libraries they share\n(`omnipython-applibs` of the same version) and everything else they need on a\ncomputer:\n\n```bash\npip install omnipython-apps\nomnipython-apps\n```\n\n`omnipython-apps` opens Home, and `omnipython-apps chess` one app on its own.\nOn Windows it opens no terminal window; `omnipython-apps-terminal` keeps one,\nfor what the apps print. `omnipython-apps --add-shortcut` puts Home in the\nWindows Start menu, with its icon.\n\nOn a board, `omip.install(\"apps\")` installs the same apps from the OmniPython\nindex. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)\nsays how to start Home once they're in.\n", content-type = "text/markdown" }
 authors = [{ name = "Brad Barnett" }]
@@ -26,7 +26,7 @@ dependencies = [
     "omnipython>=0.8.2.dev1",
     "requests",
     "scipy",
-    "omnipython-applibs==0.2.0",
+    "omnipython-applibs==0.2.1.dev0",
 ]
 
 # What one app uses when it's there: pip install "omnipython-apps[detect]"
