@@ -24,7 +24,7 @@ ports are listed under ``serial``: the UARTs its board config names, and
 Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`appkit.storage`), what it can be to a
-computer over USB under "Keyboard to", "Network to" and the rest
+computer over USB under "Keyboard to", "Network to", "Share over USB" and the rest
 (``usb.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
 (`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
 (``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
