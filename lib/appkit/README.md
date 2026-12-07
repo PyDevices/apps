@@ -285,7 +285,9 @@ leave its button lit.
 and its status line at the left. At the right, from the edge in, are a
 button that opens the picker, the clock, the network, then Bluetooth, the
 audio output, a cast icon while the screen is being mirrored, and the
-battery where the board reports one; an app's own items go left of those. It
+battery where the board reports one; an app's own items go left of those.
+While a call rings on the Bluetooth speaker, a phone shows with the caller's
+name on every screen, and a tap on it opens the Receiver. The bar
 is 32 px tall on a screen under 480 px tall and 40 px from there up. Each app
 gets the screen below it, `scope.root`, and should size itself from
 `scope.size` rather than the display.
