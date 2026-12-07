@@ -61,6 +61,12 @@ BOARD: bool
 BOARD_VOICES: int
 RESERVE: int
 GAIN: float
+HEAVY: float
+LIGHT: float
+SHED: int
+REGAIN: int
+FEWEST: int
+CALM: int
 PART_LEVEL: float
 BEND_CENTER: int
 CACHE_SHARE: int
@@ -155,6 +161,9 @@ class Module:
         """How many engine voices the parts share, or None without a shared pool."""
     @voice_count.setter
     def voice_count(self, count: int) -> None: ...
+    def keep_up(self, busy: float | None = None) -> int | None:
+        """Drop voices while the processor can't keep up, and give them back
+        when it can; returns the voice count."""
     def prepare(self) -> Any:
         """Open the bank now, so no part has to; None with the reason in `error`."""
     def ready(self, channels: Sequence[int] = ...) -> None:
