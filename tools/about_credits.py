@@ -8,8 +8,9 @@
     python tools/about_credits.py --check   # fail if it is out of date
 
 About shows the text on a board that has no other licence file. It is the
-repository's LICENSE, then each app's NOTICE in app order, so a NOTICE added to
-an app reaches About the next time this runs. A test fails when it hasn't.
+repository's LICENSE, then each app's NOTICE in app order, then each library's
+in lib/, so a NOTICE added to an app or a library reaches About the next time
+this runs. A test fails when it hasn't.
 """
 
 import json
@@ -18,6 +19,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "apps")
+LIB = os.path.join(ROOT, "lib")
 TARGET = os.path.join(APPS, "about", "credits.py")
 
 HEADER = '''# SPDX-FileCopyrightText: 2026 Brad Barnett
@@ -34,7 +36,7 @@ def _read(path):
 
 
 def sections():
-    """``[(title, text)]``: this repository's licence, then each app's NOTICE."""
+    """``[(title, text)]``: this repository's licence, then each app's NOTICE, then each library's."""
     out = [("PyDevices apps", _read(os.path.join(ROOT, "LICENSE")))]
     for name in sorted(os.listdir(APPS)):
         path = os.path.join(APPS, name, "NOTICE")
@@ -44,6 +46,10 @@ def sections():
             if first.strip() == title:  # the NOTICE opens with the app's name: the heading says it
                 text = rest.strip()
             out.append((title, text))
+    for name in sorted(os.listdir(LIB)):
+        path = os.path.join(LIB, name, "NOTICE")
+        if os.path.isfile(path):
+            out.append((name, _read(path)))
     return out
 
 

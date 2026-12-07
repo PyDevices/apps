@@ -121,6 +121,14 @@ player.show_eyebrow("NOW PLAYING")
 player.show_position(83000, 231000)
 ```
 
+Its labels draw the accented letters music metadata is full of, such as
+Beyoncé, Sigur Rós and Mötley Crüe, which LVGL's built-in Montserrat can't.
+`controlkit.fonts` does that for any label: `fonts.use(label, 24)` puts
+Latin-1's letters in front of the built-in Montserrat 24, loads them the
+first time a label asks, and frees them when the last such label is
+deleted. Each size costs about as much RAM as its letters, from 6 KB at
+14 px to 35 KB at 40 px.
+
 ## Envelopes and routings
 
 An `EnvelopeView` shows an envelope and edits nothing: put encoders or

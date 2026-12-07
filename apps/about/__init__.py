@@ -18,19 +18,16 @@ it is. A line is left out when this platform can't say it.
 
 import lvgl as lv
 
-from appkit import assets, shell
+from appkit import shell
+from controlkit import fonts
 from touchkit import net, ui
 
 from ..info import stats
 from . import facts
 from .credits import SECTIONS
 
-#: The Montserrat sizes LVGL builds, and those of the fonts in fonts/ (tools/make_fonts.py).
-_SIZES = (14, 16, 24, 32, 40)
 #: Milliseconds between two steps of filling in the page, so a tap or a drag is heard between them.
 STEP_MS = 10
-
-_HERE = __file__.replace("\\", "/").rsplit("/", 1)[0]
 
 
 def rows():
@@ -50,28 +47,17 @@ def rows():
     return [(title, r) for title, r in cards if r]
 
 
-def _font(short, share):
-    """The largest Montserrat this firmware has at or below *short* / *share*, or its smallest,
-    with the accented letters of Latin-1 from fonts/ in front of it.
+def _size(short, share):
+    """The largest Montserrat this firmware has at or below *short* / *share*, or its smallest.
 
-    LVGL's own Montserrat stops at ASCII. The file's font has only the letters
-    past it and hands the rest to the built-in one, so a name like Zoltán
-    Vörös draws. The caller frees it with ``lv.binfont_destroy`` once
-    nothing draws with it.
+    None when it has none of `fonts.SIZES`.
     """
     limit = short // share
     best = None
-    for size in _SIZES:
+    for size in fonts.SIZES:
         if getattr(lv, "font_montserrat_%d" % size, None) is not None and (best is None or size <= limit):
             best = size
-    if best is None:  # a firmware with none of these sizes: ASCII only
-        return lv.font_get_default()
-    data = assets.read("%s/fonts/latin1_%d.bin" % (_HERE, best), binary=True)
-    font = lv.binfont_create_from_buffer(data, len(data))
-    if font is None:
-        raise OSError("About couldn't load fonts/latin1_%d.bin" % best)
-    font.fallback = getattr(lv, "font_montserrat_%d" % best)
-    return font
+    return best
 
 
 def _card(parent, pad):
@@ -208,20 +194,16 @@ def main(scope):
 
     page = ui.plain(lv.obj(root))
     page.set_size(W, H)
-    font = _font(short, 20)
-    page.set_style_text_font(font, 0)
+    size = _size(short, 20)
+    if size is not None:
+        # The page's cards and lines inherit it, so a name like Zoltán Vörös draws.
+        fonts.use(page, size)
     page.set_style_pad_hor(side, 0)
     page.set_style_pad_ver(pad, 0)
     page.set_style_pad_gap(pad, 0)
     page.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     page.add_flag(lv.obj.FLAG.SCROLLABLE)
     page.set_scroll_dir(lv.DIR.VER)
-    if font is not lv.font_get_default():
-
-        @scope.on_close
-        def free_font():
-            page.delete()  # nothing may draw with the font once it's gone
-            lv.binfont_destroy(font)
 
     # What the board can say at once goes on the first screen. Looking in each
     # folder on the board takes a while (importing a package to read its

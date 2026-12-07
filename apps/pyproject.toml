@@ -96,7 +96,7 @@ packages = [
 
 [tool.setuptools.package-data]
 "apps" = ["omnipython-apps.ico"]
-"apps.about" = ["NOTICE", "app.json", "fonts/OFL.txt", "fonts/latin1_14.bin", "fonts/latin1_16.bin", "fonts/latin1_24.bin", "fonts/latin1_32.bin", "fonts/latin1_40.bin"]
+"apps.about" = ["app.json"]
 "apps.backline" = ["app.json", "songs/ballad_68.json", "songs/bossa.json", "songs/country_train.json", "songs/funk.json", "songs/metal.json", "songs/pop.json", "songs/rock.json", "songs/shuffle.json"]
 "apps.battery" = ["app.json"]
 "apps.bit_world" = ["app.json"]

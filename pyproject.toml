@@ -33,4 +33,6 @@ where = ["lib"]
 exclude = ["*.examples", "*.examples.*", "*.tests", "*.tests.*", "*.docs", "*.docs.*"]
 
 [tool.setuptools.package-data]
+controlkit = ["NOTICE"]
+"controlkit.fonts" = ["OFL.txt"]
 songmodel = ["page.html"]

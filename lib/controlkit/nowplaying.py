@@ -19,7 +19,7 @@ without it), so it isn't imported by
 
 import lvgl as lv
 
-from . import glyphs
+from . import fonts, glyphs
 from .bars import SpectrumBars
 from .ring_button import RingButton
 from .theme import BLACK
@@ -32,21 +32,29 @@ LINE = 0x3A4458  # the thin outlines
 TEAL = 0x4DB6AC  # the accent until a cover gives one
 
 
+_sizes = []  # (built-in font, its size) for each font below
+
+
 def _font(*sizes):
+    """The built-in Montserrat of the first of *sizes* this firmware has, each one of `fonts.SIZES`."""
     for s in sizes:
         f = getattr(lv, "font_montserrat_%d" % s, None)
         if f is not None:
+            _sizes.append((f, s))
             return f
     return lv.font_get_default()
 
 
-F_HUGE = _font(40, 32, 28, 24)
-F_TITLE = _font(32, 28, 24)
-F_BIG = _font(24, 20, 16)
-F_MID = _font(20, 18, 16)
+# The built-in fonts, for measuring. A label made by `label` in one of them
+# also draws the accented letters of Latin-1 (`controlkit.fonts`), at the same
+# line height.
+F_HUGE = _font(40, 32, 24)
+F_TITLE = _font(32, 24)
+F_BIG = _font(24, 16)
+F_MID = _font(16, 14)
 F_BODY = _font(16, 14)
-F_SMALL = _font(14, 12)
-F_TINY = _font(12, 14)
+F_SMALL = _font(14)
+F_TINY = _font(14)
 
 
 def clock(ms):
@@ -123,10 +131,18 @@ def box(parent, x, y, w, h):
 
 
 def label(parent, font, rgb, space=0):
-    """An empty label in *font* and colour *rgb*, its letters *space* apart."""
+    """An empty label in *font* and colour *rgb*, its letters *space* apart.
+
+    With one of the fonts above it draws accented letters too, as in Beyoncé.
+    """
     lbl = lv.label(parent)
     lbl.set_text("")
-    lbl.set_style_text_font(font, 0)
+    for f, s in _sizes:
+        if f is font:
+            fonts.use(lbl, s)
+            break
+    else:
+        lbl.set_style_text_font(font, 0)
     lbl.set_style_text_color(lv.color_hex(rgb), 0)
     if space:
         lbl.set_style_text_letter_space(space, 0)
