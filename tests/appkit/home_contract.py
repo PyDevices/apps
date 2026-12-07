@@ -659,6 +659,14 @@ if kind_row:
         check(not picker.is_open() and la.current == "settings", "and back closes it, back on Settings")
     del picker
 del kind_row
+
+# The synth is a service, and its own card is on the page its service names.
+la.switch("settings")
+settle()
+settings_page("Sound")
+check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "SoundFont") is not None,
+      "the Sound page has the synth's card: %r" % (texts(la.scope.root),))
+shot("settings_sound")
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
 
 # -- Hidden apps and Info open --------------------------------------------------------

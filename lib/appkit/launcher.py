@@ -666,19 +666,17 @@ def run_pending_script(data_root=None):
 
 
 def _shed_services():
-    """Have the services that hold memory between apps (the board's synth,
-    and those `appkit.services` runs) give back what they can before a
-    restart for a low heap; True when one did."""
-    freed = False
-    for name in ("appkit.synth", "appkit.services"):
-        module = sys.modules.get(name)
-        if module is None:
-            continue
-        try:
-            freed = bool(module.shed()) or freed
-        except Exception as exc:  # noqa: BLE001 - a restart still frees it
-            _print_exc(exc)
-    return freed
+    """Have the services that hold memory between apps (`appkit.services`:
+    the board's synth, the Bluetooth speaker) give back what they can before
+    a restart for a low heap; True when one did."""
+    module = sys.modules.get("appkit.services")
+    if module is None:
+        return False
+    try:
+        return bool(module.shed())
+    except Exception as exc:  # noqa: BLE001 - a restart still frees it
+        _print_exc(exc)
+        return False
 
 
 # -- the launcher ---------------------------------------------------------------

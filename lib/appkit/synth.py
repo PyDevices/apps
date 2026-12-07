@@ -11,7 +11,7 @@ open, and it costs nothing until the first note::
 
     from appkit import synth
 
-    synth.register()                      # the Shell does this once
+    synth.get()                           # the running synth; the Shell starts it
     endpointkit.select("midi.out", "synth:board")
     out = midiports.endpoints.fan_out()
     out.write(b"\\x90\\x3c\\x64")          # middle C: the bank loads, then it sounds
@@ -38,20 +38,21 @@ it with no app open, read every `MIDI_MS`. An app that reads MIDI in itself
 pins ``midi.in`` while it runs, and the synth leaves the inputs to it until
 the pin goes.
 
-The settings are kept in ``.services.json`` in the data root, under
-``"synth"``: ``on``, ``soundfont`` (a path, ``"host:<port name>"`` for a
-computer's synth, or None for the first found), ``budget`` (bytes, or None
-for the board's own) and ``midi_in``.
+It's one of `appkit.services`: the Shell starts it, its timers run on the
+App, and the launcher asks it to `shed` before a restart for a low heap. Its
+settings are kept in ``.services.json`` in the data root, under ``"synth"``:
+``on``, ``soundfont`` (a path, ``"host:<port name>"`` for a computer's synth,
+or None for the first found), ``budget`` (bytes, or None for the board's
+own) and ``midi_in``.
 """
 
 import gc
-import json
 import os
 import sys
 
 from multimer import ticks_diff, ticks_ms
 
-from . import data, places
+from . import data, places, services
 
 try:
     import midiports
@@ -59,9 +60,7 @@ try:
 except ImportError:  # no midiports: nothing to list the synth under
     midiports = midi_endpoints = None
 
-#: The file the device's services keep their settings in, in the data root.
-SETTINGS_FILE = ".services.json"
-#: This service's key in it.
+#: This service's name in `appkit.services`, and its key in ``.services.json``.
 KEY = "synth"
 #: The local id of its one endpoint: ``synth:board``.
 LOCAL_ID = "board"
@@ -94,8 +93,8 @@ BROWSERS = ("webassembly", "emscripten")
 DESKTOP = data.desktop()
 
 DEFAULTS = {"on": True, "soundfont": None, "budget": None, "midi_in": True}
-
-_service = []  # the one Synth, once registered
+#: The registry it lists "Board synth" in: endpointkit's own when None.
+REGISTRY = None
 
 
 def _getenv(name):
@@ -103,55 +102,31 @@ def _getenv(name):
     return fn(name) if fn is not None else None
 
 
-def _settings_path():
-    return data.join(data.root(), SETTINGS_FILE)
-
-
-def _read_all(path=None):
-    try:
-        with open(path or _settings_path()) as f:
-            kept = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return kept if isinstance(kept, dict) else {}
-
-
-def settings(path=None):
+def settings():
     """The synth's settings: `DEFAULTS` with what's kept laid over them."""
-    out = dict(DEFAULTS)
-    kept = _read_all(path).get(KEY)
-    if isinstance(kept, dict):
-        for k in DEFAULTS:
-            if k in kept:
-                out[k] = kept[k]
-    return out
+    return services.settings(KEY)
 
 
-def save(changes, path=None):
+def _boot():
+    # Settings or an app reached the synth before the Shell started the
+    # services (a desktop running one app): start them on the App there is.
+    if not services.ready():
+        from appdev import App
+
+        services.boot(App.current() or App(), names=(KEY,))
+
+
+def save(changes):
     """Keep *changes* (a dict of settings) and apply them to the running synth.
 
     Turning it off takes "Board synth" off the list; on lists it again.
     Returns the settings now.
     """
-    path = path or _settings_path()
-    kept = _read_all(path)
-    mine = kept.get(KEY)
-    mine = dict(mine) if isinstance(mine, dict) else {}
-    mine.update(changes)
-    kept[KEY] = mine
-    try:
-        data.makedirs(data.root())
-    except OSError:
-        pass
-    with open(path, "w") as f:
-        json.dump(kept, f)
-    now = settings(path)
-    service = _service[0] if _service else None
-    if service is not None:
-        service.apply(now)
-    elif now["on"] and changes.get("on"):
-        register()
-    return now
+    if changes.get("on"):
+        _boot()
+    for key in changes:
+        services.set_setting(KEY, key, changes[key])
+    return settings()
 
 
 def soundfonts():
@@ -225,12 +200,31 @@ class _Port(midiports.PortOut if midiports is not None else object):
         pass
 
 
-class Synth:
+class _Backend:
+    """The midiports backend "Board synth" is listed by: one port, opened
+    onto the synth."""
+
+    DIRECTIONS = ("out",)
+    NAMES = {"out": KEY}
+    LOCAL_IDS = True
+
+    def __init__(self, synth):
+        self.synth = synth
+
+    def available(self):
+        return [midiports.PortInfo(LOCAL_ID, LABEL, midiports.OUT)]
+
+    def open_port(self, info):
+        return _Port(self.synth)
+
+
+class Synth(services.Service):
     """The synth service, and the midiports backend "Board synth" is listed by.
 
-    Make it with `register`; `get` hands back the one running. An app that
-    plays through it (midiEngine) takes the module with `load` and feeds it
-    with `feed`; an app that writes MIDI just chooses ``synth:board``.
+    `appkit.services` makes and starts it; `get` hands back the one running.
+    An app that plays through it (midiEngine) takes the module with `load`
+    and feeds it with `feed`; an app that writes MIDI just chooses
+    ``synth:board``.
 
     Attributes:
         module: the ``soundmodule.engine.Module`` while the bank is open, else None.
@@ -240,14 +234,15 @@ class Synth:
         loads (int): how many times the bank was opened.
     """
 
-    DIRECTIONS = ("out",)
-    NAMES = {"out": KEY}
-    LOCAL_IDS = True
+    name = KEY
+    title = "Synth"
+    page = "Sound"
+    defaults = DEFAULTS
+    about = "The board plays MIDI itself: Board synth under MIDI out, whatever app is open."
 
-    def __init__(self, app=None, registry=None, settings_now=None):
-        self.app = app
-        self.registry = registry
-        self.settings = settings_now if settings_now is not None else settings()
+    def __init__(self, app, settings_now):
+        services.Service.__init__(self, app, settings_now)
+        self.registry = None
         self.module = None
         self.bank = None
         self.error = None
@@ -258,34 +253,43 @@ class Synth:
         self.device = None
         self._host_port = None
         self._heard = ticks_ms()
-        self._timers = []
+        self._sound_timers = []
         self._watch = None
         self._midi_timer = None
         self._inputs = None
         self._aside = []
         self._provider = None
+        self._backend = _Backend(self)
         self._follow = None
         self._listen = None  # the bound method subscribed, kept: each lookup makes a new one
 
-    # -- the midiports backend ------------------------------------------------
+    # -- the service ------------------------------------------------------------
 
-    def available(self):
-        return [midiports.PortInfo(LOCAL_ID, LABEL, midiports.OUT)]
+    def start(self):
+        """List "Board synth" and follow MIDI in; nothing loads yet."""
+        services.Service.start(self)
+        if self.registry is None:
+            self.registry = REGISTRY
+        if self.registry is None:
+            try:
+                import endpointkit
 
-    def open_port(self, info):
-        return _Port(self)
+                self.registry = endpointkit.registry
+            except ImportError:
+                pass
+        self._register()
 
-    # -- the timers -----------------------------------------------------------
+    def stop(self):
+        """Take "Board synth" off the list and close what it holds."""
+        self._unregister()
+        services.Service.stop(self)
 
-    def _app(self):
-        if self.app is None:
-            from appdev import App
-
-            self.app = App.current() or App()
-        return self.app
-
-    def _every(self, ms, fn):
-        return self._app().every(ms, fn)
+    def changed(self, key, value):
+        """Another SoundFont or budget closes the bank; MIDI in follows its switch."""
+        if key in ("soundfont", "budget"):
+            self.drop()
+            self._alias()
+        self._midi_in()
 
     @staticmethod
     def _cancel(timer):
@@ -350,7 +354,7 @@ class Synth:
         self.module, self.bank, self.error = module, path, None
         self.loads += 1
         self._heard = ticks_ms()
-        self._watch = self._every(WATCH_MS, self._look)
+        self._watch = self.every(WATCH_MS, self._look)
         return module
 
     def _choose(self, choice):
@@ -374,7 +378,7 @@ class Synth:
             self.error = "audio: %s" % (e,)
             return
         self.playing = True
-        self._timers = [self._every(FILL_MS, self._fill), self._every(KEEP_UP_MS, self._keep_up)]
+        self._sound_timers = [self.every(FILL_MS, self._fill), self.every(KEEP_UP_MS, self._keep_up)]
         if self._follow is None and self.registry is not None:
             self._follow = self.registry.subscribe("audio.out", self._audio_moved)
 
@@ -390,7 +394,7 @@ class Synth:
         if self.device is not None:
             live["device"] = self.device
         out = bp.audio_out(AudioFormat(RATE, CHANNELS, 16), **live)
-        out.attach(self._app())
+        out.attach(self.app)
         module = self.module
         module.on_master = out.set_volume
         module.set_master(module.master_level if self.master is None else self.master)
@@ -399,9 +403,9 @@ class Synth:
 
     def _close_out(self):
         out, self.out = self.out, None
-        for t in self._timers:
+        for t in self._sound_timers:
             self._cancel(t)
-        self._timers = []
+        self._sound_timers = []
         self.playing = False
         if out is None:
             return
@@ -496,18 +500,6 @@ class Synth:
 
     # -- settings ---------------------------------------------------------------
 
-    def apply(self, now):
-        """Take new settings: another SoundFont or budget closes the bank,
-        off takes the endpoint off the list."""
-        old, self.settings = self.settings, now
-        if not now["on"]:
-            unregister()
-            return
-        if old.get("soundfont") != now.get("soundfont") or old.get("budget") != now.get("budget"):
-            self.drop()
-            self._alias()
-        self._midi_in()
-
     def _alias(self):
         """On a computer whose choice is its own synth, open that port: "Board
         synth" sends there."""
@@ -557,7 +549,7 @@ class Synth:
         want = self._reading()
         if want and self._midi_timer is None:
             self._inputs = _Inputs(self.registry)
-            self._midi_timer = self._every(MIDI_MS, self._read)
+            self._midi_timer = self.every(MIDI_MS, self._read)
         elif not want and self._midi_timer is not None:
             self._cancel(self._midi_timer)
             self._midi_timer = None
@@ -585,7 +577,7 @@ class Synth:
 
     def _register(self):
         if _listable():
-            self._provider = midi_endpoints.add_backend(self, self.registry)[1]
+            self._provider = midi_endpoints.add_backend(self._backend, self.registry)[1]
         if self.registry is not None:
             self._listen = self.registry.subscribe("midi.in", self._midi_in)
         self._alias()
@@ -606,7 +598,7 @@ class Synth:
             self._host_port.close()
             self._host_port = None
         if self._provider is not None:
-            midi_endpoints.remove_backend(self, self.registry)
+            midi_endpoints.remove_backend(self._backend, self.registry)
             self._provider = None
 
 
@@ -675,43 +667,10 @@ def _listable():
     return sys.platform not in BROWSERS and hasattr(midi_endpoints, "add_backend")
 
 
-def register(app=None, registry=None):
-    """Start the synth, once, when it's on in Settings, and list "Board synth" under MIDI out.
-
-    The Shell calls it at start, beside `appkit.connections.register`. In a
-    browser page, or without midiports, it isn't listed, and only an app
-    that plays through it (midiEngine) reaches it. Returns the `Synth`, or
-    None when it's off.
-    """
-    if _service:
-        return _service[0]
-    now = settings()
-    if not now["on"]:
-        return None
-    if registry is None:
-        try:
-            import endpointkit
-
-            registry = endpointkit.registry
-        except ImportError:
-            registry = None
-    service = Synth(app, registry, now)
-    service._register()
-    _service.append(service)
-    return service
-
-
-def unregister():
-    """Take "Board synth" off the list and close what it holds."""
-    if _service:
-        _service.pop()._unregister()
-
-
 def get():
     """The running synth, or None when it's off in Settings."""
-    return _service[0] if _service else register()
-
-
-def shed():
-    """Have the synth give back its bank when nothing sounds; True when it did."""
-    return _service[0].shed() if _service else False
+    svc = services.get(KEY)
+    if svc is None and services.enabled(KEY):
+        _boot()
+        svc = services.start(KEY)
+    return svc

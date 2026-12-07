@@ -396,8 +396,8 @@ Until a chosen speaker is connected, the board's own output plays.
 
 Every app can play General MIDI without a synth of its own: choose "Board
 synth" under MIDI out and write to `midiports.endpoints.fan_out()`, as MIDI
-Controller's pads do. The Shell starts it (`appkit.synth.register()`), and
-it's on until it's turned off in Settings, under Sound, where the SoundFont,
+Controller's pads do. It's one of the [services](#services), on until it's
+turned off in Settings, under Sound, where the SoundFont,
 how much memory its samples may take and "MIDI in plays the synth" are
 chosen too.
 
@@ -422,8 +422,9 @@ details are in [`synth.py`](synth.py).
 
 A service is something the device keeps running whatever app is open, or
 with none: the Bluetooth speaker plays a phone through Home, Clock and every
-app in between. Each one is off until someone turns it on in Settings, and a
-restart brings it back. Its setting lives in the data root's
+app in between, and the [synth](#the-devices-synth) plays MIDI from any app.
+Each one is off until someone turns it on in Settings (the synth is on until
+someone turns it off), and a restart brings it back. Its setting lives in the data root's
 `.services.json` (a browser page's `localStorage`).
 
 ```python
@@ -472,7 +473,7 @@ services.register("lamp", "mylamp", "Lamp")
 
 Settings shows a card for each service the device can run (`available()`),
 on the page its `page` names, with a switch for it and one for each of its `options`. The Shell starts the
-ones that are on (`services.boot`) after Connections is registered. A service
+ones that are on (`services.boot`): the synth first, and the rest after Connections is registered. A service
 takes its timers from the App (`self.every`, `self.after`), so switching apps
 leaves it alone, and `stop` ends them. `changed(key, value)` hears an option
 change while it runs. `shed()` gives back what it can without stopping (the

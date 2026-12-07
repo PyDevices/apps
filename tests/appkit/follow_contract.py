@@ -1020,7 +1020,9 @@ if lv is not None:
                     midiports.usb_host = real_usb_host
         finally:
             midiengine.sys = real_sys
-            board_synth.unregister()  # its timers would keep the program running
+            from appkit import services as board_services
+
+            board_services.stop("synth")  # its timers would keep the program running
 
     # Cast: the Roku chosen for cast.target is picked, and a running cast moves to it.
     sys.modules["castif"] = Sampler

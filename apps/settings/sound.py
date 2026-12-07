@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Settings' Sound page: the device's own synth, "Board synth" under MIDI out.
 
+The synth is one of the device's services, so its card is on the page its
+service names (Sound), through `services.card_for`.
+
 Synth turns it on and off. Off, "Board synth" leaves the MIDI out list and
 midiEngine has nothing to play through. SoundFont is the bank it plays:
 "First found" is the first ``.sf2`` in the soundfonts folders, and on a
@@ -11,7 +14,8 @@ in its place. Memory is how much of the heap the bank's samples may take on
 a board; the default is a quarter of it. MIDI in plays the synth lets the
 inputs chosen under MIDI in play it with no app open.
 
-Every choice is kept by `appkit.synth` and takes effect on the next note.
+Every choice is kept with the device's services and takes effect on the
+next note.
 """
 
 import lvgl as lv
@@ -19,7 +23,7 @@ import lvgl as lv
 from appkit import synth
 from touchkit import ui
 
-from . import pages
+from . import pages, services
 
 MB = 1048576
 #: The memory choices offered on a board, in MB, up to half its heap.
@@ -104,8 +108,8 @@ def _dropdown(row, choices, current, changed):
     return dd
 
 
-@pages.card("Sound")
-def synth_card(scope, parent):
+@services.card_for(synth.KEY)
+def synth_card(scope, parent, name=synth.KEY):
     """The Synth card: on or off, the SoundFont, its memory and MIDI in."""
     card = pages.box(parent, "Synth")
     now = synth.settings()

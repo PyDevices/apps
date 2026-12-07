@@ -154,11 +154,13 @@ class Shell:
     def make_bar(self):
         """The status bar, made once when the shell is, with Home on it when
         there's a home screen. Override it for items or a look of your own."""
-        from . import connections, synth
+        from . import connections, services
         from .bar import Bar
 
         # First, so a board lists its own synth ahead of its links under MIDI out.
-        synth.register(self.launcher.app)
+        app = getattr(self.launcher, "app", None)
+        if app is not None:
+            services.boot(app, names=("synth",))
         connections.register()
         connections.name_page(self.page_name)
         launcher = self.launcher

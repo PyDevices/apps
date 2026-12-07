@@ -391,7 +391,8 @@ def a_restart_brings_it_back():
     services._running.clear()
     services._settings = None
     provider.stop()
-    expect(services.boot(App()) == ["btspeaker"], "boot didn't start it")
+    started = services.boot(App())
+    expect("btspeaker" in started, "boot didn't start it: %r" % (started,))
     expect(services.get("btspeaker").running, "it isn't running")
 
 
