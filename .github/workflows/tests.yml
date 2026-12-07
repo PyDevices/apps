@@ -121,7 +121,7 @@ jobs:
           echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bit_world=$(has '^(apps/bit_world/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/(camera|detect)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has '^(apps/(camera|detect)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has '^(apps/gamepad/|lib/(touchkit|appkit)/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has '^(apps/touchcal/|lib/touchkit/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -690,7 +690,8 @@ jobs:
 
   # Camera and Detect on a 240 x 240 display with no window, against a
   # stand-in camera: the picture reaches the screen on a panel with no
-  # framebuffer (an SPI panel) and on one with a framebuffer.
+  # framebuffer (an SPI panel) and on one with a framebuffer. Then a
+  # medialink camera chosen in Connections, on CPython and unix MicroPython.
   camera_apps:
     needs: scope
     if: needs.scope.outputs.camera_apps == 'true'
@@ -713,6 +714,21 @@ jobs:
           SDL_VIDEODRIVER: dummy
           CAMERA_PREVIEW_REQUIRE: "1"
         run: python -m unittest tests.test_camera_preview -v
+
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, jpegio, ppa
+          token: ${{ github.token }}
+
+      - name: A webcam or medialink camera chosen in Connections
+        env:
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          SDL_VIDEODRIVER: dummy
+          CHOSEN_CAMERA_REQUIRE: "1"
+        run: python -m unittest tests.test_chosen_camera -v
 
   # The sound module's contract and Stompbox's meter check, on CPython and
   # unix MicroPython, each with its planted faults. The whole job takes under three minutes, half of it the
