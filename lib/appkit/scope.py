@@ -197,6 +197,9 @@ class AppScope:
         self.root = None
         #: The status bar (``appkit.bar.Bar``) when the shell has one, else None.
         self.bar = None
+        #: The board's screen as the app's controller (``appkit.split.Control``)
+        #: while the app is on a second screen in Split, else None.
+        self.control = None
         self.size = None
         self.rect = None
         self._status = None
@@ -545,6 +548,15 @@ class AppScope:
             self._lv_base = (base, parents)
         except Exception:
             self._lv_base = None
+
+    def watch_display(self, disp):
+        """Count what the app adds to *disp*'s top and system layers as its
+        own too, as for the default display's: close() deletes it. The Shell
+        calls it for a second screen the app opens on."""
+        if self._lv_base is None:
+            return
+        for layer in (disp.get_layer_top(), disp.get_layer_sys()):
+            self._lv_base[1].append((layer, layer.get_child_count()))
 
     def _close_lvgl(self, problems):
         lv = _lvgl() if (self._screens or self._lv_base) else None

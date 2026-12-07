@@ -22,9 +22,11 @@ appkit.userfolders
 appkit.scope
 appkit.secondscreen
 appkit.services
+appkit.split
 appkit.shell
 appkit.storage
 appkit.synth
+appkit.trackpad
 appkit.worker
 chatclient
 chatclient.web

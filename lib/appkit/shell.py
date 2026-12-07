@@ -75,6 +75,16 @@ def theme(disp):
     except AttributeError:
         pass
     disp.get_screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+    # A pointer moves on a second screen too (Split's trackpad, a mouse).
+    hover.apply(disp)
+
+
+def same_display(a, b):
+    """Whether *a* and *b* are the same LVGL display. Two wrappers of one
+    display aren't equal on every port; its system layer is."""
+    if a is None or b is None:
+        return a is b
+    return a.get_layer_sys() == b.get_layer_sys()
 
 
 def board_display():
@@ -311,8 +321,12 @@ class Shell:
         self._area = None
         scope.root = self.make_root(scope)
         tv = self.second_screen(scope)
+        room = None
         if tv is not None:
-            self.cast_card(scope, tv, scope.root)
+            if tv.mode == "split":
+                room = self.split_room(scope, tv, scope.root)
+            else:
+                self.cast_card(scope, tv, scope.root)
         # Home stays on the board: the button is made, the first time an
         # app has no Home on the bar, before a second screen is the default.
         corner = self._corner_home(scope)
@@ -329,6 +343,8 @@ class Shell:
                 self.home_button.add_flag(lv.obj.FLAG.HIDDEN)
         if tv is not None:
             scope.root = self._tv_root(scope, tv)
+            if room is not None:
+                self.control(scope, tv, room)
         self.measure(scope)
         self._scope = scope
 
@@ -336,7 +352,7 @@ class Shell:
         """*scope*'s app has built (or failed to): the board's display is
         the default again, if the app built on a second screen."""
         board = board_display()
-        if board is not None and lv.display_get_default() != board:
+        if board is not None and not same_display(lv.display_get_default(), board):
             board.set_default()
 
     # -- the second screen ---------------------------------------------------
@@ -375,11 +391,33 @@ class Shell:
 
         return tv.card(root, title, stop)
 
+    def split_room(self, scope, tv, root):
+        """In Split, the room on *root* that *scope*'s controller fills
+        (`appkit.split`): all of it. Override it to keep a part of the
+        board's screen for something of your own."""
+        room = lv.obj(root)
+        room.remove_style_all()
+        room.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        room.set_size(lv.pct(100), lv.pct(100))
+        room.update_layout()
+        return room
+
+    def control(self, scope, tv, room):
+        """Make *scope*'s controller in Split: ``scope.control``, on *room*,
+        for the app on *tv*'s display. It closes with the app."""
+        from . import split
+
+        where = tv.target.label if tv.target is not None else ""
+        scope.control = split.Control(scope, room, tv.display, where=where)
+        scope.on_close(scope.control.close)
+        return scope.control
+
     def _tv_root(self, scope, tv):
         # The second screen is the default display while the app builds,
         # and `built` gives the board's back. The app's screen on it goes
         # when the app closes, after the TV's own screen is back on.
         tv.display.set_default()
+        scope.watch_display(tv.display)
         screen = scope.screen()
         scope.on_close(tv.show_home)
         launcher = self.launcher
