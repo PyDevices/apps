@@ -234,7 +234,16 @@ class Picker:
         self.root.add_flag(lv.obj.FLAG.HIDDEN)
 
     def tick(self):
-        """Poll the registry and redraw what changed; the open picker's timer calls it."""
+        """Poll the registry and redraw what changed; the open picker's timer calls it.
+
+        A provider with a ``look()`` is told its list is on show, so one whose
+        searching makes the device wait (medialink's peers) searches only now.
+        """
+        if self.kind is not None:
+            for provider in self.registry.providers(self.kind):
+                look = getattr(provider, "look", None)
+                if look is not None:
+                    look()
         self.registry.poll()
         if self._dirty and self.asking is None:
             self.show(self.kind)

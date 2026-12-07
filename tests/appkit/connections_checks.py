@@ -79,6 +79,12 @@ elif PLANT == "never_starts_usb_host":
     connections._usb_host_start = _never_starts
 elif PLANT == "board_without_midi":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "midiports")
+elif PLANT == "board_without_lora":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "loraradio")
+elif PLANT == "no_host_medialink":
+    connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "medialink")
+elif PLANT == "medialink_without_wifi":
+    connections._wifi = lambda: True
 elif PLANT == "board_without_serial":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "serial")
 elif PLANT == "sink_needs_source":
@@ -126,6 +132,38 @@ def ids(reg):
     return [ep.id for ep in reg.endpoints("net")]
 
 
+class Lora:
+    """loraradio, which lists a radio only where the board config has one."""
+
+    has_radio = True
+    registered = []
+
+    @staticmethod
+    def register(registry=None, peripherals=None):
+        if not Lora.has_radio:
+            raise OSError("this board config has no LoRa radio")
+        Lora.registered.append(registry)
+
+
+class MedialinkEndpoints:
+    """medialink.endpoints, counting its registrations."""
+
+    registered = []
+
+    @staticmethod
+    def register(registry=None, **kw):
+        MedialinkEndpoints.registered.append(registry)
+
+
+class Medialink:
+    endpoints = MedialinkEndpoints
+
+
+sys.modules["loraradio"] = Lora
+sys.modules["medialink"] = Medialink
+sys.modules["medialink.endpoints"] = MedialinkEndpoints
+
+
 # A computer: the operating system's link, reported.
 class Cameras:
     """hostcamera, with a camera to list and no ffmpeg to run."""
@@ -150,6 +188,8 @@ del sys.modules["hostcamera"]
 host_names = [name for name, _ in connections.HOST_PROVIDERS]
 check(names[:1] == ["hostnet"], "a computer registers hostnet first: %r" % (names,))
 check(all(name in host_names for name in names), "and only a computer's own libraries: %r" % (names,))
+check("medialink" in names and MedialinkEndpoints.registered == [reg] and not Lora.registered,
+      "and the medialink peers it can reach, but no LoRa radio: %r" % (names,))
 check(ids(reg) and ids(reg)[0] == "host-net:default", "the host's link is listed: %r" % ids(reg))
 check(connections.register(reg) is names and len(reg.providers("net")) == 1, "registering again does nothing")
 
@@ -318,8 +358,9 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "assistants"],
-      "and every sound output, MIDI link, serial port and assistant server its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "assistants"],
+      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list and assistant server its firmware has: %r" % (names,))
+check(Lora.registered == [reg] and MedialinkEndpoints.registered[-1] is reg, "the LoRa radio and the medialink peers are registered")
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
       "the board as a Bluetooth speaker is listed under audio.in: %r" % [ep.id for ep in reg.endpoints("audio.in")])
@@ -393,6 +434,8 @@ UsbCore.host = False
 del Btclassic.AudioSink
 BoardMidi.found = []
 BoardMidi.registered[:] = []
+Lora.has_radio = False
+Lora.registered[:] = []
 BoardPeripherals.FACTORY_ROLES = frozenset()
 BoardPeripherals.audio_out = ("an object, not a factory",)
 UsbEndpoints.registered[:] = []
@@ -402,8 +445,9 @@ del connections._usb[:]
 _audio_endpoints._routes[:] = []
 reg = endpointkit.Registry()
 names = connections.register(reg)
-check(names == ["wifinet", "assistants"], "a board without them registers wifinet and its assistant servers alone: %r"
-      % (names,))
+check(names == ["wifinet", "medialink", "assistants"],
+      "a board without them registers wifinet, the medialink peers and its assistant servers alone: %r" % (names,))
+check(not Lora.registered, "a board config with no LoRa radio lists none, and says nothing: %r" % Lora.registered)
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")
 check(not BoardMidi.registered, "no MIDI link, no midiports")

@@ -211,6 +211,25 @@ def _serial(registry):
     return True
 
 
+def _lora(registry):
+    import loraradio
+
+    try:
+        loraradio.register(registry)
+    except OSError:
+        return False  # no LoRa radio in the board config
+    return True
+
+
+def _medialink(registry):
+    from medialink import endpoints
+
+    if sys.platform not in HOSTS and not _wifi():
+        return False  # a board with no Wi-Fi has no network to find peers on
+    endpoints.register(registry)
+    return True
+
+
 def _ethernet(registry):
     import ethnet
 
@@ -337,6 +356,8 @@ BOARD_PROVIDERS = (
     ("mirror", _mirror),
     ("cameraif", _board_camera),
     ("castif", _castif),
+    ("loraradio", _lora),
+    ("medialink", _medialink),
     ("storage", _storage),
     ("usb.device", _usb_device),
     ("btdevice", _bt_device),
@@ -361,6 +382,7 @@ HOST_PROVIDERS = (
     ("displaydev", _displaydev),
     ("castdisplay", _castdisplay),
     ("hostcamera", _hostcamera),
+    ("medialink", _medialink),
     ("assistants", _assistants),
 )
 
