@@ -142,7 +142,7 @@ BOARD = {
 #: imports one only where it runs on CPython, and a board never needs it.
 #: hostcamera opens a computer's camera through ffmpeg; usdl2 reads its
 #: gamepads through SDL2.
-COMPUTER = {"hostcamera", "usdl2"}
+COMPUTER = {"hostcamera", "usdl2", "webbrowser"}
 
 #: A module only CPython on a computer has, that pip installs as an extra of
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
