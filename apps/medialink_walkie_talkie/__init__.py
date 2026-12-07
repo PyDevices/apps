@@ -23,10 +23,10 @@ to another when you choose one while it runs.
 
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
 which an OmniPython board package or omnipython-desktop provides, and a
-network: a board already on Wi-Fi, with mdns in its firmware. On a computer, hold any
-key or a mouse button in the window; CPython also needs python-zeroconf for
-mdns. Without a microphone, speaker, network port or mDNS, the screen says
-which one is missing and the app stays open.
+network: a board already on Wi-Fi, or a computer on the same one. On a
+computer, hold any key or a mouse button in the window. Without a microphone,
+speaker or network port, the screen says which one is missing and the app
+stays open.
 """
 
 import events
@@ -122,10 +122,10 @@ def main(scope):
     talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
 
     try:
-        finder = medialink.Hotspot(HOTSPOT_PASSWORD) if HOTSPOT_PASSWORD else medialink.MDNS()
+        finder = medialink.Hotspot(HOTSPOT_PASSWORD) if HOTSPOT_PASSWORD else medialink.Network()
     except Exception as e:
         finder = None
-        print("walkie-talkie: no mDNS: %s" % (e,))
+        print("walkie-talkie: no peer search: %s" % (e,))
     if finder is not None:
         finder.advertise(NAME, PORT)
 
@@ -144,7 +144,7 @@ def main(scope):
     col = ui.column(scope, y=top, h=ui.at_bottom(scope, talk) - top - 4)
     ui.line(col, "Walkie-talkie: %s" % NAME, ui.font if small else ui.big, ui.WHITE)
     if finder is None and PEER_ADDRESS is None:
-        hint = "No mDNS here: set PEER_ADDRESS to reach %r." % (PEER,)
+        hint = "No peer search here: set PEER_ADDRESS to reach %r." % (PEER,)
     else:
         hint = "Hold the button to talk to %r." % (PEER,)
     ui.line(col, hint, ui.small if small else ui.font, ui.MUTED)

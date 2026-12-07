@@ -17,9 +17,9 @@ to another when you choose one while it runs.
 
 Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
 which an OmniPython board package or omnipython-desktop provides, and a
-network: a board on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
+network: a board on Wi-Fi, or a computer on the same one.
 On a computer, hold any key or a mouse button in the window. Without a
-microphone, speaker, network port or mDNS, the screen says which one is
+microphone, speaker or network port, the screen says which one is
 missing and the app stays open.
 """
 
@@ -128,10 +128,10 @@ def main(scope):
     talk, _ = ui.hold_button(scope.root, "Ring" if ROLE == "door" else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
 
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
     except Exception as e:
         finder = None
-        print("doorbell: no mDNS: %s" % (e,))
+        print("doorbell: no peer search: %s" % (e,))
 
     voice = medialink.VoiceActivity(RATE) if ROLE == "door" else None
     intercom = medialink.Intercom(link, mic, speaker)
@@ -158,7 +158,7 @@ def main(scope):
     else:
         hint = "A ring plays a chime. Hold the button to answer."
     if finder is None and HOUSE_ADDRESS is None:
-        hint = "No mDNS here: set HOUSE_ADDRESS to reach the house."
+        hint = "No peer search here: set HOUSE_ADDRESS to reach the house."
     ui.line(col, hint, ui.small if small else ui.font, ui.MUTED)
     msg = ui.line(col, "", ui.font if small else ui.big, ui.ACCENT)
 

@@ -16,7 +16,7 @@ Needs: on each side, a camera that board_peripherals.camera() opens (an
 ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
 PICTURES; a display in board_config with jpegio (built into the firmware,
 or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
-network with mdns. On a computer, hold the space bar or a mouse button in
+network both are on. On a computer, hold the space bar or a mouse button in
 the window that opens.
 
 On a computer it uses the sound input and output chosen in the picker, and
@@ -176,12 +176,12 @@ def main(scope):
     # Announce this side by name, and look for the peer by name.
     finder = None
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
         finder.advertise(NAME, PORT)
     except Exception as e:
         finder = None
-        notes_text.append("no mdns, so no search: %s" % (e,))
-        print("videophone: mdns:", e)
+        notes_text.append("no peer search: %s" % (e,))
+        print("videophone: peer search:", e)
 
     # The panel on the right, or below on a small screen: the numbers, as
     # the console gets them, and what's missing (the console has the why).

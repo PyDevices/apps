@@ -17,7 +17,7 @@ Needs: at the door, a camera that board_peripherals.camera() opens (an
 ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
 PICTURES. Inside, a display and a JPEG decoder (jpegio, built into the
 firmware, or Pillow on CPython). On both, a microphone and a speaker
-boarddev reaches, and a network with mdns. On a computer, hold the space
+boarddev reaches, and a network both are on. On a computer, hold the space
 bar or a mouse button in the window that opens. Whatever is missing shows
 on the screen, and the app keeps running with the rest.
 
@@ -151,7 +151,7 @@ def main(scope):
         say("No microphone or speaker: %s. Pictures only." % (e,))
 
     try:
-        finder = medialink.MDNS()
+        finder = medialink.Network()
     except Exception as e:
         say("No name search on this network: %s" % (e,))
 
