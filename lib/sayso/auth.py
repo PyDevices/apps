@@ -329,10 +329,15 @@ def random_bytes_for_verifier(length):
 def base64_urlsafe(data):
     try:
         import base64
-    except ImportError:
-        raise SpotifyAuthError("base64 is required for PKCE helpers")
 
-    encoded = base64.b64encode(data).decode("ascii")
+        encoded = base64.b64encode(data).decode("ascii")
+    except ImportError:
+        # MicroPython builds without base64 have binascii.
+        try:
+            import binascii
+        except ImportError:
+            raise SpotifyAuthError("base64 or binascii is required for PKCE helpers")
+        encoded = binascii.b2a_base64(data).decode("ascii").strip()
     encoded = encoded.rstrip("=")
     encoded = encoded.replace("+", "-")
     encoded = encoded.replace("/", "_")
@@ -446,6 +451,8 @@ def load_config(path=None):
                 config_path
             )
         ) from error
+    except ValueError as error:
+        raise SpotifyConfigError("{} is not valid JSON".format(config_path)) from error
 
     if not isinstance(data, dict):
         raise SpotifyConfigError("{} must contain a JSON object".format(config_path))
@@ -461,9 +468,14 @@ def save_config(data, path=None):
     except ImportError:
         return False
 
+    # Built before the file is opened, so a failure leaves the old file alone.
+    try:
+        text = json.dumps(data, indent=2)
+    except TypeError:  # MicroPython's json has no indent
+        text = json.dumps(data)
+
     with open(config_path, "w") as file:
-        json.dump(data, file, indent=2)
-        file.write("\n")
+        file.write(text + "\n")
 
     return True
 

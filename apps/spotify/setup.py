@@ -256,7 +256,9 @@ class Setup:
         self.timer = None
         self.busy = False
         self.port = PORT
+        self.kb_up = False
         scope.on_close(self.close)
+        self.fitter = scope.every(150, self._fit)
         if has_config(folder):
             self.login()
         else:
@@ -308,6 +310,27 @@ class Setup:
 
         ui.button(col, "Save and sign in", save, color=ui.ACCENT)
         fields[1].add_event_cb(lambda e: save(), lv.EVENT.READY, None)
+
+    def _fit(self, t):
+        # The on-screen keyboard covers the lower part of the screen: while it
+        # is up the page shrinks to what is left above it, with the field
+        # being typed in scrolled into view.
+        col = self.col
+        up = keys.is_shown()
+        if col is None or up == self.kb_up:
+            return
+        self.kb_up = up
+        if not up:
+            col.set_height(self.scope.size[1])
+            return
+        area = lv.area_t()
+        col.get_coords(area)
+        shown = lv.display_get_default().get_vertical_resolution() * (100 - keys.KEYBOARD_PCT) // 100
+        col.set_height(min(self.scope.size[1], shown - area.y1 - 4))
+        col.update_layout()
+        field = keys._kb.get("field")
+        if field is not None:
+            field.scroll_to_view(False)
 
     # -- the login
 
@@ -377,3 +400,6 @@ class Setup:
 
     def close(self):
         self.close_server()
+        f, self.fitter = self.fitter, None
+        if f is not None:
+            f.deinit()
