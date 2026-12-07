@@ -11,7 +11,7 @@ asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 ``tflite`` and audiodsp's ``audiofeatures``, and omnipython's
 ``medialink``; a USB mic also needs ``usb-host-audio``. On a computer's
 CPython, ``tflite`` is omnipython-desktop's, over LiteRT
-(``pip install ai-edge-litert``), and the input is the computer's microphone.
+(``pip install "omnipython-apps[wake]"``), and the input is the computer's microphone.
 The model, ``hey_jarvis.json``, loads from where `appkit.places` keeps
 ``models``: Documents/OmniPython/models on a computer; on a board a USB
 flash drive's ``/usb/models``, the SD card's ``/sd/models``, then
@@ -81,8 +81,8 @@ def main(scope):
             raise _feed_error
     except ImportError as e:
         if sys.implementation.name == "cpython":
-            text = ("%s.\n\nOn a computer, Wake word runs on LiteRT, audiodsp and scipy:\n"
-                    "pip install ai-edge-litert omnipython-audiodsp scipy" % (e,))
+            text = ("%s.\n\nOn a computer, Wake word runs on LiteRT:\n"
+                    'pip install "omnipython-apps[wake]", then open the app again.' % (e,))
         else:
             text = "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,)
         ui.missing(scope, "missing: tflite, audiofeatures or medialink", text)
