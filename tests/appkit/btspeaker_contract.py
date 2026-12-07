@@ -30,10 +30,11 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
-# endpointkit is a package of omnipython's, beside the lib the harness names.
+# endpointkit is a package of omnipython's, beside the lib the harness names,
+# and its source goes ahead of any copy frozen into the interpreter.
 _omni_lib = os.getenv("OMNIPYTHON_LIB")
 if _omni_lib:
-    sys.path.append(_omni_lib.rstrip("/\\").rsplit(_sep, 1)[0] + _sep + "packages" + _sep + "endpointkit")
+    sys.path.insert(0, _omni_lib.rstrip("/\\").rsplit(_sep, 1)[0] + _sep + "packages" + _sep + "endpointkit")
 
 import endpointkit
 from appkit import data, services
