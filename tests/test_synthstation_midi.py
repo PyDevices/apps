@@ -1,11 +1,10 @@
 # SPDX-FileCopyrightText: 2026 PyDevices
 #
 # SPDX-License-Identifier: MIT
-"""Synth Station turns a board's USB port into a MIDI device only where the
-board lists a ``usb_midi`` role: starting one re-enumerates the port. In a
-browser page it reads the inputs chosen in Connections, and every input the
-browser offers until some are chosen. On a board's USB host it takes the host
-as it runs.
+"""Synth Station opens no USB MIDI device of its own. In a browser page it
+reads the inputs chosen in Connections, and every input the browser offers
+until some are chosen. On a board's USB host it takes the host as it runs, and
+on an ESP32-S2 or S3, whose one USB port is the computer's, it starts none.
 
     python -m unittest tests.test_synthstation_midi
 """
@@ -21,43 +20,6 @@ sys.path.insert(0, os.path.join(ROOT, "apps"))
 
 from synthstation import midi  # noqa: E402
 from synthstation.midi import Inputs  # noqa: E402
-
-
-def _board(roles, started):
-    bp = types.ModuleType("board_peripherals")
-    bp.PERIPHERALS = frozenset(roles)
-
-    def usb_midi():
-        started.append(True)
-        return ("in", "out")
-
-    bp.usb_midi = usb_midi
-    return bp
-
-
-class DeviceModeTests(unittest.TestCase):
-    def _open(self, roles):
-        started = []
-        inputs = Inputs()
-        with mock.patch.dict(sys.modules, {"board_peripherals": _board(roles, started)}):
-            opened = inputs._open_device()
-        return inputs, opened, started
-
-    def test_a_board_with_usb_midi_becomes_a_midi_device(self):
-        inputs, opened, started = self._open({"usb_device", "usb_midi"})
-        self.assertTrue(opened)
-        self.assertEqual(started, [True])
-        self.assertEqual((inputs.kind, inputs.ports, inputs.names()), ("device", ["in"], ["USB MIDI"]))
-
-    def test_usb_device_alone_leaves_the_port_alone(self):
-        inputs, opened, started = self._open({"usb_device", "wlan"})
-        self.assertFalse(opened)
-        self.assertEqual(started, [])
-        self.assertIsNone(inputs.kind)
-
-    def test_no_board_peripherals_leaves_the_port_alone(self):
-        with mock.patch.dict(sys.modules, {"board_peripherals": None}):
-            self.assertFalse(Inputs()._open_device())
 
 
 class BrowserTests(unittest.TestCase):
@@ -110,7 +72,7 @@ class HostTests(unittest.TestCase):
     that started it hears what's plugged in and leaves the host running when
     it closes. Only a host the app started itself is stopped."""
 
-    def _open(self, running):
+    def _open(self, running, ours=True):
         calls = []
         core = types.ModuleType("usb.core")
         core.running = lambda: running
@@ -128,7 +90,9 @@ class HostTests(unittest.TestCase):
         ports.usb_host = usb_host
         modules = {"usb": usb, "usb.core": core, "midiports": ports, "midiports.usb_host": usb_host}
         with mock.patch.dict(sys.modules, modules), \
-                mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32")):
+                mock.patch.object(midi, "sys", types.SimpleNamespace(platform="esp32")), \
+                mock.patch.object(midi, "_host_ours", lambda: ours), \
+                mock.patch.object(midi, "open_chosen", lambda: None):
             inputs = Inputs().open()
             inputs.close()
         return inputs, calls
@@ -142,6 +106,11 @@ class HostTests(unittest.TestCase):
         inputs, calls = self._open(running=False)
         self.assertEqual(inputs.kind, "usb", inputs.why)
         self.assertEqual(calls, [("all_ports",), ("stop",)])
+
+    def test_a_port_the_computer_uses_is_left_alone(self):
+        inputs, calls = self._open(running=False, ours=False)
+        self.assertEqual(calls, [], "no host started")
+        self.assertEqual((inputs.kind, inputs.why), ("board", midi.NO_LINK))
 
 
 if __name__ == "__main__":

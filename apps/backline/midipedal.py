@@ -297,23 +297,25 @@ def open_input(prefs=None, spec=None):
     """The MIDI input Backline reads its switches from, or None for none.
 
     ``spec``, else ``prefs["midi_in"]``, else ``$BACKLINE_MIDI``, as
-    ``KIND`` or ``KIND:NAME``:
+    ``KIND`` or ``KIND:NAME``. With none, the inputs chosen in Connections
+    (the device picker's ``midi.in``), or no input when none is chosen. A
+    board's Bluetooth and USB-device MIDI are those chosen links: Backline
+    opens none of its own, which would fight them for the radio and the port.
 
     - ``picker``: whatever MIDI inputs the device picker has chosen
       (endpointkit's ``midi.in``), read as one.
     - ``windows:NAME`` or ``linux:NAME``: a computer's MIDI port whose name
       holds NAME, such as a foot controller paired over Bluetooth or plugged
       in over USB.
-    - ``usb_host``: every USB MIDI device plugged into the board.
-    - ``usb_device``: the board as a USB MIDI device, played from a computer.
-    - ``ble:NAME``: the board advertises Bluetooth LE MIDI as NAME, and a
-      phone, a computer or a controller that connects plays it.
+    - ``usb_host``: every USB MIDI device plugged into the board. Not on an
+      ESP32-S2 or S3 unless the USB host is the person's choice: its one USB
+      port is the computer's and the REPL's.
     - ``uart:ID:RX``: 5-pin DIN or TRS MIDI on UART ``ID``, pin ``RX``.
 
     Raises:
         ValueError: The kind isn't one of these.
         ImportError: midiports, or what the kind needs, isn't installed.
-        OSError: No port of that name.
+        OSError: No port of that name, or the USB host isn't Backline's to start.
     """
     if spec is None and prefs is not None:
         spec = prefs.get("midi_in")
@@ -323,7 +325,7 @@ def open_input(prefs=None, spec=None):
         getenv = getattr(os, "getenv", None)
         spec = getenv("BACKLINE_MIDI") if getenv is not None else None
     if not spec:
-        return None
+        return _chosen()
     kind, _, name = spec.partition(":")
     if kind == "picker":
         from midiports import endpoints
@@ -342,21 +344,35 @@ def open_input(prefs=None, spec=None):
             raise OSError("no MIDI input named %r" % (name,))
         return midi_in
     if kind == "usb_host":
+        from appkit import connections
+
+        if not connections.usb_host_ours():
+            raise OSError("the USB host isn't Backline's to start here: choose it in Connections")
         from midiports import usb_host
 
         return usb_host.all_ports()[0]
-    if kind == "usb_device":
-        from midiports import usb_device
-
-        return usb_device.ports()[0]
-    if kind == "ble":
-        from midiports import ble
-
-        return ble.ports(name or "Backline")[0]
     if kind == "uart":
         from midiports import uart
 
         uid, _, rx = name.partition(":")
         return uart.ports(int(uid), rx=int(rx))[0]
-    raise ValueError("MIDI in from picker, windows:NAME, linux:NAME, usb_host, usb_device, ble:NAME or uart:ID:RX, "
-                     "not %r" % (spec,))
+    raise ValueError("MIDI in from picker, windows:NAME, linux:NAME, usb_host or uart:ID:RX, "
+                     "not %r (Bluetooth and USB-device MIDI are chosen in Connections)" % (spec,))
+
+
+def _chosen():
+    """The links chosen for ``midi.in`` in Connections, read as one port, or
+    None when none is chosen or the board has no link to register."""
+    try:
+        import endpointkit
+        from midiports import endpoints
+
+        endpoints.register()
+        port = endpoints.merged_in()
+    except (ImportError, KeyError, AttributeError, OSError):
+        return None
+    mine = getattr(port, "providers", (port.provider,))
+    if any(ep.provider in mine for ep in endpointkit.selected("midi.in")):
+        return port
+    port.close()
+    return None

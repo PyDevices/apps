@@ -111,6 +111,7 @@ def _find(custom_match=None, **kwargs):
 
 def _start(full_speed=False, classes=None, force=False):
     _Host.started.append((full_speed, classes))
+    _Host.running = True
 
 
 def _stop():
@@ -445,6 +446,16 @@ scope.close()
 check(_UsbDevice.inits[-1] == 0, "closing the app gives the port back to the serial port alone")
 
 # -- The tester side, reading what the gamepad side sent -----------------------
+
+# An ESP32-S2's or S3's one USB port: the Shell says the host isn't ours.
+gamepad._host_ours = lambda: False
+_Host.started.clear()
+scope = Scope()
+check(gamepad.test_gamepad(scope) is None and not _Host.started,
+      "the tester leaves the USB host off while the port isn't its to take")
+shot("tester_port_not_ours")
+scope.close()
+gamepad._host_ours = lambda: True
 
 _Host.pad = None
 scope = Scope()

@@ -5,8 +5,7 @@
 
 On a board with a USB host port that's every MIDI device plugged into it,
 merged by ``midiports.usb_host.all_ports()``; devices plugged in later are
-heard too. A board without one whose ``board_peripherals`` lists a
-``usb_midi`` role becomes a USB MIDI device the computer plays. On Windows
+heard too. On Windows
 and Linux it's every MIDI input port the computer has, through
 ``midiports.windows`` or ``midiports.linux``, until inputs are chosen for
 ``midi.in`` (the connections picker, or `endpointkit.select`): then it's
@@ -15,11 +14,13 @@ page is the same: the inputs chosen for ``midi.in`` once there are any (the
 picker lists Web MIDI's), and until then every MIDI input the browser offers,
 through ``midiports.webmidi``.
 
-Bluetooth MIDI is one more input, on a board whose firmware has Bluetooth LE:
-`Inputs.set_ble` makes the board a BLE-MIDI instrument, advertised under the
-app's name, that a controller, a phone or a computer connects to, through
-``midiports.ble``. It's off until the player turns it on, so nothing about
-Bluetooth starts or takes memory before then.
+On a board it's also the links chosen for ``midi.in`` in Connections (a
+computer over USB, a paired device over Bluetooth, a MIDI socket), read as one
+port through ``midiports.endpoints`` (`Inputs.open_chosen`). Those links are
+the board's, opened once for every app, so Synth Station opens no Bluetooth or
+USB device link of its own. On an ESP32-S2 or S3 the host port is the board's
+one USB port, the computer's and the REPL's, so a hub is heard only while
+something the person chose runs the USB host.
 
 `Parser` turns the bytes into calls on an object you pass, with no
 allocation per message, so a quiet keyboard costs nothing beside the audio.
@@ -35,25 +36,39 @@ DESKTOPS = ("win32", "linux", "darwin")
 BROWSERS = ("webassembly", "emscripten")
 #: The most reads of one port in one poll.
 READS_PER_POLL = 64
-#: The name a board advertises its Bluetooth MIDI under.
-BLE_NAME = "Synth Station"
+#: What ``Inputs.why`` says on a board with no hub to hear and no link chosen.
+NO_LINK = "no MIDI in: choose one in Connections"
 
 
-def ble_available():
-    """True on a board whose firmware has Bluetooth LE, as
-    ``midiports.ble.available()`` says, without importing the port: that
-    waits until the player turns it on. Starts nothing."""
-    if sys.implementation.name not in ("micropython", "circuitpython"):
-        return False
-    if sys.platform in ("webassembly", "emscripten"):
-        return False
-    for name in ("bluetooth", "_bleio"):
-        try:
-            __import__(name)
-            return True
-        except ImportError:
-            pass
-    return False
+def open_chosen():
+    """``(port, names)`` of the board's links chosen for ``midi.in`` (the
+    Connections picker, or ``endpointkit.select``), read as one port through
+    ``midiports.endpoints``, which opened them; None when none is chosen, or
+    endpointkit isn't installed, or the board has no link to register."""
+    try:
+        import endpointkit
+        from midiports import endpoints
+    except ImportError:
+        return None
+    try:
+        endpoints.register()  # the Shell's picker registers them too: whichever is first
+    except OSError:
+        return None
+    port = endpoints.merged_in()
+    mine = getattr(port, "providers", (port.provider,))
+    chosen = [ep for ep in endpointkit.selected("midi.in") if ep.provider in mine]
+    if not chosen:
+        port.close()
+        return None
+    return port, " + ".join(ep.label for ep in chosen)
+
+
+def _host_ours():
+    """Whether Synth Station may start the board's USB host, or join it
+    running, as the Shell decides (`appkit.connections.usb_host_ours`)."""
+    from appkit import connections
+
+    return connections.usb_host_ours()
 
 
 def _name(dev):
@@ -68,7 +83,8 @@ def _name(dev):
 class Inputs:
     """The open MIDI inputs, read together.
 
-    ``kind`` is ``"usb"``, ``"device"``, ``"desktop"`` (a computer's ports,
+    ``kind`` is ``"usb"`` (a board's hub), ``"board"`` (a board with no hub
+    to hear), ``"desktop"`` (a computer's ports,
     or the ones chosen for ``midi.in`` anywhere), ``"web"`` (every input a
     browser offers, and the page's other tabs) or None when there's nothing to open; ``why`` then says
     why in a sentence. ``names()`` lists the
@@ -82,9 +98,9 @@ class Inputs:
         self._desktop_names = []
         self._usb = False
         self._buf = bytearray(64)
-        #: The Bluetooth MIDI input while it's on, and why it stopped if it did.
-        self.ble = None
-        self.ble_why = None
+        #: On a board, the links chosen in Connections read as one port, and their names.
+        self.chosen = None
+        self.chosen_names = None
 
     # ---- opening --------------------------------------------------------------
 
@@ -98,11 +114,16 @@ class Inputs:
         if getattr(sys, "platform", "") in BROWSERS:
             self._open_web()
             return self
+        self.kind = "board"
+        self.open_chosen()
         try:
             import usb.core
 
             running = usb.core.running  # PyUSB on a desktop has no host to start
         except (ImportError, AttributeError):
+            running = None
+        if running is not None and not _host_ours():
+            # An ESP32-S2's or S3's one USB port is the computer's and the REPL's.
             running = None
         if running is not None:
             try:
@@ -123,29 +144,26 @@ class Inputs:
                 return self
             self.ports = [port]
             self.kind = "usb"
+            self.why = None
             return self
-        if self._open_device():
-            return self
-        self._open_desktop()
+        if self.chosen is None:
+            self.why = NO_LINK
         return self
 
-    def _open_device(self):
-        """Make this board a USB MIDI device, where its board says it may
-        (a ``usb_midi`` role): starting one re-enumerates the USB port."""
-        try:
-            import board_peripherals as bp
-        except ImportError:
-            return False
-        if "usb_midi" not in getattr(bp, "PERIPHERALS", ()):
-            return False
-        try:
-            port, _out = bp.usb_midi()
-        except Exception as e:
-            self.why = "the USB MIDI device didn't start: %s" % (e,)
-            return True
-        self.ports = [port]
-        self.kind = "device"
-        return True
+    def open_chosen(self):
+        """Read the board's links chosen for ``midi.in`` now, in place of the
+        ones read before: call it when the choice changes."""
+        port = self.chosen
+        self.chosen = self.chosen_names = None
+        if port is not None:
+            port.close()  # the picker's links stay open for the next program
+        found = open_chosen()
+        if found is not None:
+            self.chosen, self.chosen_names = found
+            if self.why == NO_LINK:
+                self.why = None
+        elif self.kind == "board":
+            self.why = NO_LINK
 
     def _open_chosen(self):
         """Read the computer's inputs chosen for ``midi.in`` as one port;
@@ -223,44 +241,6 @@ class Inputs:
             self.ports.append(tabs.page_in())
         self.kind = "web"
 
-    def set_ble(self, on, parser=None, name=BLE_NAME):
-        """Turn the Bluetooth MIDI input on or off. Turning it on starts
-        advertising as *name*; an error starting it is raised. Turning it
-        off hands *parser* a note-off for every note it left sounding."""
-        if on and self.ble is None:
-            from midiports import ble
-
-            self.ble_why = None
-            try:
-                self.ble, _out = ble.ports(name)  # the output stays unused: closing it closes the link
-            except Exception as e:
-                self.ble_why = str(e) or type(e).__name__
-                raise
-        elif not on and self.ble is not None:
-            port = self.ble
-            self.ble = None
-            port.close()
-            if parser is not None:
-                buf = self._buf
-                try:
-                    for _ in range(READS_PER_POLL):
-                        n = port.readinto(buf)
-                        if not n:
-                            break
-                        parser.feed(buf, n)
-                except Exception as e:  # the link had stopped: said, as in poll
-                    self.ble_why = str(e) or type(e).__name__
-
-    def ble_text(self):
-        """What the Bluetooth MIDI input is doing, for the status line, or
-        None while it's off."""
-        port = self.ble
-        if port is None:
-            return "Bluetooth MIDI stopped: %s" % (self.ble_why,) if self.ble_why else None
-        if port.state == "connected":
-            return "Bluetooth"
-        return "Bluetooth: waiting as %s" % (port.name,)
-
     # ---- reading --------------------------------------------------------------
 
     def names(self):
@@ -269,29 +249,27 @@ class Inputs:
             found = [_name(d) for d in getattr(self.ports[0], "devices", ())]
         elif self.kind == "web":
             found = [name for port in self.ports for name in port.names]
-        elif self.kind == "device":
-            found = ["USB MIDI"]
+        elif self.kind == "board":
+            found = []
         else:
             found = list(self._desktop_names)
-        if self.ble is not None and self.ble.state == "connected":
-            found.append("Bluetooth")
+        if self.chosen_names:
+            found.append(self.chosen_names)
         return found
 
     def poll(self, parser):
         """Feed everything waiting on every port to *parser*."""
         buf = self._buf
-        ble = self.ble
-        if ble is not None:
+        chosen = self.chosen
+        if chosen is not None:
             try:
-                for _ in range(READS_PER_POLL):
-                    n = ble.readinto(buf)
-                    if not n:
-                        break
-                    parser.feed(buf, n)
-            except Exception as e:  # the link stopped: said on the status line, not retried
-                self.ble = None
-                self.ble_why = str(e) or type(e).__name__
-                ble.close()
+                data = chosen.read() if chosen.any() else None
+            except Exception as e:  # the link stopped: said; choosing it again reopens it
+                self.chosen = self.chosen_names = None
+                self.why = "MIDI: %s" % (e,)
+                data = None
+            if data:
+                parser.feed(data, len(data))
         for port in self.ports:
             any_ = getattr(port, "any", None)
             # Ask first where the port can say: reading an empty USB port
@@ -307,7 +285,10 @@ class Inputs:
                 parser.feed(buf, n)
 
     def close(self):
-        self.set_ble(False)
+        chosen = self.chosen
+        self.chosen = self.chosen_names = None
+        if chosen is not None:
+            chosen.close()  # the picker's links stay open for the next program
         ports = self.ports
         self.ports = []
         for port in ports:

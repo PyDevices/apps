@@ -1,0 +1,127 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Backline's MIDI pedal and Stompbox's footswitch read the links chosen for
+MIDI in in Connections, open no Bluetooth or USB-device link of their own, and
+start no USB host where the board's one USB port is the computer's.
+
+    python -m unittest tests.test_pedal_midi_links
+"""
+
+import importlib.util
+import os
+import sys
+import types
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load(name, *path):
+    # The module on its own: the app's package needs LVGL.
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "apps", *path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+midipedal = _load("backline_midipedal", "backline", "midipedal.py")
+footswitch = _load("stompbox_footswitch", "stompbox", "footswitch.py")
+
+
+class Links:
+    """Stand-ins for endpointkit, midiports and appkit.connections, made with `chosen` links."""
+
+    def __init__(self, chosen, ours):
+        provider = object()
+        self.merged = types.SimpleNamespace(provider=provider, closed=False)
+        self.merged.close = lambda: setattr(self.merged, "closed", True)
+        kit = types.ModuleType("endpointkit")
+        kit.selected = lambda kind: [types.SimpleNamespace(provider=provider, label=c) for c in chosen]
+        endpoints = types.ModuleType("midiports.endpoints")
+        endpoints.register = lambda registry=None: None
+        endpoints.merged_in = lambda: self.merged
+        self.made = []
+        ble = types.ModuleType("midiports.ble")
+        ble.ports = lambda name: self.made.append(name) or (object(), object())
+        usb_device = types.ModuleType("midiports.usb_device")
+        usb_device.ports = lambda: self.made.append("usb_device") or (object(), object())
+        self.host = []
+        usb_host = types.ModuleType("midiports.usb_host")
+        usb_host.all_ports = lambda: self.host.append("all_ports") or (object(), object())
+        ports = types.ModuleType("midiports")
+        ports.__path__ = []
+        ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
+        connections = types.ModuleType("appkit.connections")
+        connections.usb_host_ours = lambda: ours
+        appkit = types.ModuleType("appkit")
+        appkit.__path__ = []
+        appkit.connections = connections
+        self.modules = {"endpointkit": kit, "midiports": ports, "midiports.endpoints": endpoints,
+                        "midiports.ble": ble, "midiports.usb_device": usb_device,
+                        "midiports.usb_host": usb_host, "appkit": appkit, "appkit.connections": connections}
+
+    def __enter__(self):
+        patcher = mock.patch.dict(sys.modules, self.modules)
+        patcher.start()
+        self.patcher = patcher
+        return self
+
+    def __exit__(self, *exc):
+        self.patcher.stop()
+
+
+class BacklinePedal(unittest.TestCase):
+    def test_with_no_spec_it_reads_the_links_chosen(self):
+        with Links(["Paired device over Bluetooth"], True) as links:
+            self.assertIs(midipedal.open_input(spec=None, prefs={}), links.merged)
+
+    def test_with_nothing_chosen_there_is_no_input(self):
+        with Links([], True) as links:
+            self.assertIsNone(midipedal.open_input(prefs={}))
+            self.assertTrue(links.merged.closed)
+
+    def test_no_bluetooth_or_usb_device_of_its_own(self):
+        with Links(["x"], True) as links:
+            for spec in ("ble:Backline", "ble", "usb_device"):
+                with self.assertRaises(ValueError):
+                    midipedal.open_input(spec=spec)
+            self.assertEqual(links.made, [])
+
+    def test_the_usb_host_waits_for_the_port_to_be_the_apps(self):
+        with Links([], False) as links:
+            with self.assertRaises(OSError):
+                midipedal.open_input(spec="usb_host")
+            self.assertEqual(links.host, [])
+        with Links([], True) as links:
+            midipedal.open_input(spec="usb_host")
+            self.assertEqual(links.host, ["all_ports"])
+
+
+class StompboxSwitches(unittest.TestCase):
+    def test_the_links_chosen_are_read(self):
+        with Links(["MIDI socket"], True) as links:
+            ports, names = footswitch.open_input()
+            self.assertEqual((ports, names), ([links.merged], "MIDI socket"))
+
+    def test_no_bluetooth_of_its_own(self):
+        with Links([], True) as links:
+            with self.assertRaises(ValueError):
+                footswitch.open_input("ble:Stompbox")
+            self.assertEqual(links.made, [])
+
+    def test_the_usb_host_waits_for_the_port_to_be_the_apps(self):
+        with Links([], False) as links:
+            with self.assertRaises(OSError):
+                footswitch.open_input("usb_host")
+            with mock.patch.object(footswitch.sys, "platform", "esp32"):
+                self.assertEqual(footswitch.open_input(), ([], ""))
+            self.assertEqual(links.host, [])
+        with Links([], True) as links:
+            ports, names = footswitch.open_input("usb_host")
+            self.assertEqual((len(ports), names, links.host), (2, "USB MIDI", ["all_ports"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
