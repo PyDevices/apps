@@ -7,4 +7,4 @@ and which one the apps that talk to one use.
 
 from . import pages
 
-pages.connections("Assistants", "Assistant", ("assistant",))
+pages.connections("Assistants", "Assistant server", ("assistant",))
