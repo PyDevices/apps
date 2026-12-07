@@ -29,7 +29,6 @@ board with a frame in memory.
 """
 
 import sys
-import time
 
 import endpointkit
 import lvgl as lv
@@ -48,7 +47,8 @@ KIND = "cast.target"
 MIRROR, CAST = "mirror", "cast"
 #: What Settings calls the modes.
 MODES = ((MIRROR, "Mirror"), (CAST, "Cast only"))
-#: How often the TV's home screen reads the clock, in milliseconds.
+#: How often the TV's home screen reads the clock, and a still picture is
+#: sent again, in milliseconds.
 CLOCK_MS = 1000
 BACKGROUND = 0x0B0E14
 #: How long a display stopped under an app outlives the app, in milliseconds.
@@ -313,10 +313,20 @@ class SecondScreen(services.Service):
         return scr
 
     def _tick(self, _t=None):
+        if self.display is not None and self.sink is not None:
+            # A frame goes out only when LVGL redraws, and a still screen
+            # doesn't: send it again, so a receiver that joins late, or
+            # missed a frame, has the picture within a second.
+            try:
+                self.sink.show()
+            except Exception as exc:  # noqa: BLE001 - the stream closed under us
+                print("appkit.secondscreen: show:", exc)
         if self._clock is None:
             return
-        t = time.localtime()
-        self._clock.set_text("%d:%02d" % (t[3] % 12 or 12, t[4]))
+        from . import net
+
+        t = net.local_time()
+        self._clock.set_text("%02d:%02d" % (t[3], t[4]))
         days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
         months = ("January", "February", "March", "April", "May", "June", "July",
                   "August", "September", "October", "November", "December")  # fmt: skip
@@ -343,6 +353,7 @@ class SecondScreen(services.Service):
         and a Roku's volume. *on_stop* is called on Stop."""
         box = lv.obj(parent)
         box.set_size(lv.pct(100), lv.SIZE_CONTENT)
+        box.center()  # clear of a Home button in the corner
         box.set_flex_flow(lv.FLEX_FLOW.COLUMN)
         box.set_style_pad_all(16, 0)
         box.set_style_pad_row(12, 0)

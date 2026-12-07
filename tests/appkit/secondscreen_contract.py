@@ -172,6 +172,18 @@ elif PLANT == "delete_under_app":
     SS.SecondScreen._app_on = lambda self, disp: False
 elif PLANT == "keyboard_on_default":
     SH_.layer_top = lambda: lv.layer_top()
+elif PLANT == "still_not_resent":
+    SS.SecondScreen._tick = lambda self, _t=None: None
+elif PLANT == "home_on_tv":
+    _make_home = Shell.make_home_button
+
+    def _on_tv(self):
+        tv = services.get("secondscreen")
+        if tv is not None and tv.display is not None:
+            tv.display.set_default()
+        return _make_home(self)
+
+    Shell.make_home_button = _on_tv
 elif PLANT == "browser_target":
     SS.SecondScreen.sends_to = staticmethod(lambda ep: True)
 elif PLANT not in (None, ""):
@@ -266,11 +278,15 @@ check(disp is not None and disp.get_horizontal_resolution() == SS.WIDTH and disp
       "Cast only lays out on a 1280 x 720 display")
 check(same(lv.display_get_default(), board), "the board's display stays the default")
 check(disp is not None and disp.get_screen_active() == tv.home, "the TV shows its own home while the board is Home")
+shown = cast.shown
+tv._tick()
+check(cast.shown > shown, "a still picture goes out again each second, for a receiver that joins late")
 
 # An app opens on the TV, and its card on the board. Its keyboard is made
 # afresh while the TV is the default display.
 seen.clear()
 keys._kb["board"] = None
+shell.home_button = None  # as with a bar: made the first time an app has no Home on it
 la.switch("tv")
 wait()
 scope = seen.get("tv")
@@ -282,6 +298,9 @@ if not same(lv.display_get_default(), board):
 checks[0] += 1
 check(scope is not None and scope.size == (SS.WIDTH, SS.HEIGHT), "the app gets the TV's size: %r" % (scope and scope.size,))
 check(disp.get_screen_active() != tv.home, "the app's screen is on the TV")
+home = shell.home_button
+check(home is not None and same(home.get_display(), board) and not home.has_flag(lv.obj.FLAG.HIDDEN),
+      "Home is on the board's screen while the app is on the TV")
 kb = seen.get("keyboard")
 check(kb is not None and same(kb.get_parent(), board.get_layer_top()), "the keyboard is on the board's screen")
 texts = []

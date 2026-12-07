@@ -313,12 +313,10 @@ class Shell:
         tv = self.second_screen(scope)
         if tv is not None:
             self.cast_card(scope, tv, scope.root)
-            scope.root = self._tv_root(scope, tv)
-        self.measure(scope)
-        self._scope = scope
+        # Home stays on the board: the button is made, the first time an
+        # app has no Home on the bar, before a second screen is the default.
         corner = self._corner_home(scope)
         if corner and self.home_button is None:
-            # With the bar, made the first time an app has no Home on it.
             from . import scope as scopes
 
             self.home_button = self.make_home_button()
@@ -329,6 +327,10 @@ class Shell:
                 self.home_button.remove_flag(lv.obj.FLAG.HIDDEN)
             else:
                 self.home_button.add_flag(lv.obj.FLAG.HIDDEN)
+        if tv is not None:
+            scope.root = self._tv_root(scope, tv)
+        self.measure(scope)
+        self._scope = scope
 
     def built(self, scope):
         """*scope*'s app has built (or failed to): the board's display is

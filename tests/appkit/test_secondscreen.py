@@ -15,7 +15,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "secondscreen_contract.py"
-PLANTS = ("board_not_back", "everything_on_tv", "delete_under_app", "keyboard_on_default", "browser_target")
+PLANTS = ("board_not_back", "everything_on_tv", "delete_under_app", "keyboard_on_default", "browser_target", "still_not_resent", "home_on_tv")
 
 
 def _run(case, interpreter, plant=None):
