@@ -117,6 +117,13 @@ elif PLANT == "net_kept":
     connections.NOT_KEPT = ()
 elif PLANT == "unnamed_tabs":
     connections.name_page = lambda name_of: None
+elif PLANT == "host_without_renderers":
+    def _rokus_only(registry):
+        from castdisplay import endpoints
+
+        endpoints.register(registry)
+    connections.HOST_PROVIDERS = tuple((n, _rokus_only if n == "castdisplay" else add)
+                                       for n, add in connections.HOST_PROVIDERS)
 elif PLANT == "noisy_absence":
     def _usb_raises(registry):
         import usb.core
@@ -179,12 +186,39 @@ class Cameras:
 
 import endpointkit.fake  # noqa: E402
 
+class HostCast:
+    """castdisplay's providers on a computer: the Rokus and the DLNA renderers."""
+
+    registered = []
+
+    @staticmethod
+    def register(registry=None):
+        HostCast.registered.append("rokus")
+
+    @staticmethod
+    def register_renderers(registry=None):
+        HostCast.registered.append("dlna")
+        registry.register(endpointkit.fake.FakeProvider("cast.target", "dlna", [("tv", "DLNA: Den TV")]))
+
+
+class HostCastdisplay:
+    endpoints = HostCast
+
+
 sys.modules["hostcamera"] = Cameras
+_castdisplay_before = sys.modules.get("castdisplay")
+sys.modules["castdisplay"] = HostCastdisplay
 reg = endpointkit.Registry()
 names = connections.register(reg)
 check("hostcamera" in names and Cameras.registered == [reg], "a computer registers hostcamera: %r" % (names,))
 check([ep.id for ep in reg.endpoints("camera")] == ["host-camera:cam"], "its cameras are listed under camera")
+check("castdisplay" in names and HostCast.registered == ["rokus", "dlna"], "a computer looks for Rokus and DLNA renderers: %r" % HostCast.registered)
+check([ep.id for ep in reg.endpoints("cast.target")] == ["dlna:tv"], "the renderers are listed under cast.target")
 del sys.modules["hostcamera"]
+if _castdisplay_before is None:
+    del sys.modules["castdisplay"]
+else:
+    sys.modules["castdisplay"] = _castdisplay_before
 host_names = [name for name, _ in connections.HOST_PROVIDERS]
 check(names[:1] == ["hostnet"], "a computer registers hostnet first: %r" % (names,))
 check(all(name in host_names for name in names), "and only a computer's own libraries: %r" % (names,))

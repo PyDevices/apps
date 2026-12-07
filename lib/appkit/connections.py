@@ -51,8 +51,9 @@ devices are listed only once a program has started it.
 On a computer it's everything the computer's own libraries can list, each
 one only where it's installed: `hostnet` for the operating system's network
 link (reported only), audiodev's sound outputs and inputs, midiports' MIDI
-ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and, on
-CPython with ffmpeg, hostcamera's cameras.
+ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and
+DLNA renderers (TVs and speakers that play a link) and, on CPython with
+ffmpeg, hostcamera's cameras.
 
 In a browser page it's what the browser lets a page reach: its speakers and
 microphones, through audiodev, Web MIDI's ports and the page's other tabs,
@@ -158,6 +159,9 @@ def _castdisplay(registry):
     from castdisplay import endpoints
 
     endpoints.register(registry)
+    renderers = getattr(endpoints, "register_renderers", None)
+    if renderers is not None:  # a castdisplay from before DLNA lists Rokus only
+        renderers(registry)
 
 
 def _board_audio(registry):
