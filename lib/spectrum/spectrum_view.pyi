@@ -37,12 +37,11 @@ def band_centres(n: int) -> list[float]:
     """Centre frequency of each of `n` log-spaced bands between `LOW_HZ` and `HIGH_HZ`."""
 
 class SpectrumView:
-    """The analyzer's frame: a painted background and the bars drawn over it."""
+    """The analyzer's bars and background, drawn from columns one bar wide."""
 
     width: int
     height: int
     style: Literal["smooth", "segmented"]
-    fb: Any
     font: Any
     bands: int
     pitch: int
@@ -70,11 +69,9 @@ class SpectrumView:
     def freq_x(self, hz: float) -> int: ...
     def update(self, targets: list[float], dt: float) -> None:
         """Move the bars toward `targets` (0..1 per band) over `dt` seconds."""
-    def render(self) -> tuple[int, int]:
-        """Draw this frame; return `(y, h)`, the row strip that changed."""
     def render_columns(self, blit: Callable[[Any, int, int, int, int], Any]) -> None:
         """Draw this frame bar by bar, calling `blit(buf, x, y, w, h)` for each run of rows that changed."""
+    def paint(self, blit: Callable[[Any, int, int, int, int], Any]) -> None:
+        """Paint the whole meter through `blit`: the background a strip at a time, then the bars."""
     def compose(self) -> bytearray:
-        """The whole frame as the panel shows it, rebuilt from the background and the shown state."""
-    def strip(self, y: int, h: int) -> memoryview:
-        """The bytes of rows `y..y+h` of the frame, for `blit_rect`."""
+        """The whole frame as the panel shows it, in a new buffer, for a screenshot."""

@@ -141,8 +141,8 @@ class Spectrum:
 
     def set_source(self, source):
         """Draw the levels of *source* from now on, closing the source before
-        it: a player that moves to another output keeps its meter, whose
-        frame buffers are the meter's biggest allocation.
+        it: a player that moves to another output keeps its meter, and its
+        columns, rather than building another.
 
         Args:
             source: anything ``Spectrum`` takes as its source.
@@ -191,10 +191,7 @@ class Spectrum:
         fill = getattr(d, "fill_rect", None)
         if fill is not None and self._clear_panel and view.height < d.height:
             fill(0, 0, d.width, d.height, 0)  # clear whatever the panel showed before
-        d.blit_rect(view.strip(0, view.height), self.x, self.y, view.width, view.height)
-        if self.present_rows:
-            d.show()
-        view._build_bar_columns()  # a second on the P4; not on the first frame
+        self.repaint()
         self._t0 = self._last = ticks_ms()
         self._stats = [0, 0, 0, 0, self._t0]
         self.timer = app.every(self.tick, period=period_ms)
@@ -203,10 +200,13 @@ class Spectrum:
     def repaint(self):
         """Paint the meter's whole rectangle from its last frame, after
         something else drew over it."""
-        d, view = self.display_drv, self.view
-        d.blit_rect(view.compose(), self.x, self.y, view.width, view.height)
+        d = self.display_drv
+        self.view.paint(self._panel_at)
         if self.present_rows or self.present_all:
             d.show()
+
+    def _panel_at(self, buf, x, y, w, h):
+        self.display_drv.blit_rect(buf, x + self.x, y + self.y, w, h)
 
     def stop(self):
         """Stop drawing; the last frame stays on the panel."""

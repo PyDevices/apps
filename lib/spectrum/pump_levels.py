@@ -116,11 +116,22 @@ class TapLevels(PumpLevels):
     """
 
     def __init__(self, bands, rate=48000, low_hz=LOW_HZ, high_hz=HIGH_HZ, tap=None, channels=2):
+        self._mod = None  # the pump module, when the tap is this meter's own
         if tap is None:
             from audiodev import pump
 
             mod = pump.module()
             tap = mod.Tap(frames=4096, channel_count=channels)
             mod.tap(tap)
+            self._mod = mod
         self.tap = tap
         super().__init__(bands, low_hz, high_hz, source=tap, rate=rate)
+
+    def close(self):
+        """Stop metering, and take this meter's own tap off the pump, which
+        would otherwise hold it after the app that made it has closed."""
+        super().close()
+        mod = self._mod
+        if mod is not None and mod.tap() is self.tap:
+            mod.tap(None)
+        self._mod = None

@@ -44,3 +44,5 @@ class TapLevels(PumpLevels):
         tap: Any = None,
         channels: int = 2,
     ) -> None: ...
+    def close(self) -> None:
+        """Stop metering, and take this meter's own tap off the pump."""

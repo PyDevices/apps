@@ -19,6 +19,7 @@ the connections picker), and choosing another while a song plays moves the
 song there: it starts again from the top on the new output.
 """
 
+import gc
 import os
 
 import lvgl as lv
@@ -218,8 +219,8 @@ def main(scope):
     # "i" is the song heard, "fed" the one being decoded, which runs ahead
     # of it by the ring's depth.
     st = state = {"i": 0, "fed": 0, "out": None, "file": None, "song": None, "meter": None, "metered": None,
-                  "fmt": None, "ring": None, "room": 0, "queue": None, "next": None, "vol": VOLUME,
-                  "playing": False, "device": None}
+                  "nometer": None, "fmt": None, "ring": None, "ring_for": None, "room": 0, "queue": None,
+                  "next": None, "vol": VOLUME, "playing": False, "device": None}
 
     title = ui.label(scr, "", ui.font, ui.WHITE)
     title.set_pos(MARGIN, at["title"])
@@ -228,7 +229,7 @@ def main(scope):
 
     def halt():
         # Stop what plays and forget what was decoded ahead; the output, the
-        # decoder and the meter stay for the next song.
+        # decoder, the ring and the meter stay for the next song.
         st["queue"] = None
         st["next"] = None
         if st["out"] is not None:
@@ -237,6 +238,8 @@ def main(scope):
             st["ring"].clear()
 
     def close_out():
+        # The ring and the meter's tap stay for the next output: made again
+        # on each change, they left the heap of a 2 MB-PSRAM board in pieces.
         out = st["out"]
         if out is None:
             return
@@ -245,16 +248,15 @@ def main(scope):
         out.close()
         st["out"] = None
         if st["ring"] is not None:
-            st["ring"].deinit()
-            st["ring"] = None
-        st["metered"] = None
-        if st["meter"] is not None:
-            st["meter"].set_source(spectrum.Quiet)
+            st["ring"].clear()
 
     def close():
         st["playing"] = False
         halt()
         close_out()
+        if st["ring"] is not None:
+            st["ring"].deinit()
+            st["ring"] = None
         spectrum.stop(st["meter"])
         st["meter"] = None
         dec = st["song"]
@@ -320,7 +322,7 @@ def main(scope):
         st["fed"] = i
         return i
 
-    def ring_for(out, fmt):
+    def ring_blocks(out, fmt):
         # As deep as audiodev makes the ring for one file: the pump can run
         # a whole output ring ahead between two of this app's ticks, and a
         # shallower ring would be emptied in between.
@@ -331,23 +333,34 @@ def main(scope):
         ahead = chunk * 4
         if not pump.on_board() and pump.threaded() and pump.backpressure():
             ahead = max(ahead, pump.ring_bytes(frame, chunk, block))
-        n = max(6, 2 * ((ahead + block - 1) // block))
-        ring = pump.module().Ring(sample_rate=rate, channel_count=channels, frames=256, capacity=n)
-        return ring, n * block
+        return max(6, 2 * ((ahead + block - 1) // block)), block
+
+    def ring_for(out, fmt):
+        """The ring for *out* playing songs of *fmt*: the one there is when
+        it has that format and is deep enough, else a new one."""
+        n, block = ring_blocks(out, fmt)
+        have = st["ring_for"]
+        if st["ring"] is not None and have is not None and have[0] == fmt and have[1] >= n:
+            return st["ring"]
+        if st["ring"] is not None:
+            st["ring"].deinit()
+            st["ring"] = None
+            gc.collect()  # the old ring's bytes, before the new one asks
+        st["ring"] = pump.module().Ring(sample_rate=fmt[0], channel_count=fmt[1], frames=256, capacity=n)
+        st["ring_for"] = (fmt, n)
+        st["room"] = n * block
+        return st["ring"]
 
     def queued(out):
         """Play the decoder through a ring that songs follow on into, or
         return None when this output won't play a ring through the pump."""
         if not rings:
             return None
-        if st["ring"] is None:
-            st["ring"], st["room"] = ring_for(out, st["fmt"])
-        ring = st["ring"]
+        ring = ring_for(out, st["fmt"])
         out.play(ring)
         if not getattr(out, "pumped", False):
             out.stop()
-            ring.deinit()
-            st["ring"] = None
+            ring.clear()
             return None
         q = Queue(audiocore, st["song"], ring, following)
         q.feed(st["room"])
@@ -384,35 +397,59 @@ def main(scope):
         play_lbl.set_text(lv.SYMBOL.STOP + "  Stop")
         meter(out)
 
+    def no_spectrum(why):
+        # Said where the spectrum would be: nothing else is drawn there.
+        st["nometer"] = why
+        note = ui.label(scr, "No spectrum: %s." % (why,), ui.font, ui.MUTED)
+        note.set_pos(MARGIN, at["top"] + GAP)
+        note.set_width(W - 2 * MARGIN)
+        note.set_long_mode(lv.label.LONG_MODE.WRAP)
+
     def meter(out):
-        # One meter for as long as the app is open: it is aimed at each
-        # output in turn, since its frame buffers are the biggest thing the
-        # app holds and a second copy of them may not fit.
-        if out is st["metered"]:
+        # One meter, and one tap on the pump, for as long as the app is open.
+        # Each output of the same format plays through the same pump, so
+        # the tap carries on; only another format needs another.
+        if st["nometer"] is not None:
             return
-        m = st["meter"]
         if not getattr(out, "pumped", False):
             status.set_text("no spectrum: not on the audio pump")
             return
         try:
             from spectrum.analyzer import levels_for
         except ImportError as e:  # the spectrum draws with pygraphics
-            status.set_text("no spectrum: %s" % (e,))
+            no_spectrum(str(e))
             return
-        st["metered"] = out
+        fmt = out.format
+        fmt = (fmt.rate, fmt.channels)
+        if fmt == st["metered"]:
+            return
+        m = st["meter"]
         if m is not None:
             m.set_source(levels_for(out))
+            st["metered"] = fmt
             return
         from board_config import display_drv
 
         if not display_drv.framebuffers():
-            status.set_text("no spectrum: the display has no framebuffer")
+            no_spectrum("the display has no framebuffer")
             return
-        if scope.rect[3] - at["top"] < MIN_H:
-            status.set_text("no spectrum: the screen is too short")
+        h = scope.rect[3] - at["top"]
+        if h < MIN_H:
+            no_spectrum("the screen is too short")
             return
-        m = spectrum.meter(scope, levels_for(out), at["top"])
+        # A smaller meter, low in its space, when the full one won't fit.
+        for tall in (h, max(MIN_H, h // 2)):
+            try:
+                m = spectrum.meter(scope, levels_for(out), at["top"] + h - tall, height=tall)
+                break
+            except MemoryError:
+                m = None
+                gc.collect()
+        if m is None:
+            no_spectrum("not enough memory")
+            return
         st["meter"] = m
+        st["metered"] = fmt
         spectrum.start(m, scope, (hdr,))
 
     def stop():

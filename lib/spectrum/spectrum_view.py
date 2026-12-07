@@ -5,16 +5,19 @@
 """
 spectrum_view.py -- draws a log-frequency spectrum analyzer with pygraphics.
 
-``SpectrumView`` owns two RGB565 framebuffers the size of the screen: a static
-background (gradient, grid, frequency labels) painted once, and the frame that
-gets shown. Each frame it copies the background back over only the rows the
-bars could have touched, blits the bars on top, and returns that row strip so
-the caller can push just those rows to the panel.
+``SpectrumView`` keeps no frame of its own. Each bar is drawn from a few
+columns one bar wide that every bar shares: the background under a bar, the
+same with the bar fully lit, and the bar's gradient. Each frame sends only the
+rows of each bar that moved, straight from those columns to the panel, and a
+bar that a grid line crosses has the line drawn in on the way. The rest of the
+background (the grid between the bars, the labels) is painted a strip at a
+time when the meter starts and after something has covered it. At 480 x 164
+the view holds about 33 KB.
 
-A bar is one ``blit`` from a precomputed gradient column, so its cost does not
-grow with its height. The reflection is a second, shorter column blitted under
-the baseline, and the gaps of the segmented style are a colour key in the
-column, so the grid shows through them.
+A bar is one run of a precomputed column, so its cost does not grow with its
+height. The reflection under the baseline is a shorter column, and the gaps
+of the segmented style are a colour key in the bar column, so the grid shows
+through them.
 
 Levels come in as 0..1 per band (0 = the floor, 1 = full scale); the view
 applies the rise and fall ballistics and the peak-hold caps itself, so a
@@ -98,12 +101,6 @@ class SpectrumView:
         self.width = width
         self.height = height
         self.style = style
-        self._buf = bytearray(width * height * 2)
-        self._bgbuf = bytearray(width * height * 2)
-        self.fb = FrameBuffer(self._buf, width, height, RGB565)
-        self._bg = FrameBuffer(self._bgbuf, width, height, RGB565)
-        self._mv = memoryview(self._buf)
-        self._bgmv = memoryview(self._bgbuf)
 
         # Layout, all from the screen size.
         big = height >= 300
@@ -133,7 +130,6 @@ class SpectrumView:
         seg_pitch = max(4, self.plot_h // 44)
         self.seg_pitch = seg_pitch if style == "segmented" else 0
 
-        self._paint_background()
         self._build_columns()
 
         # Ballistics state: bar level, peak level, peak hold timer, peak velocity.
@@ -141,8 +137,11 @@ class SpectrumView:
         self.peak = [0.0] * n
         self.hold = [0.0] * n
         self.pvel = [0.0] * n
-        self._last_top = self.baseline
-        self.fb.blit(self._bg, 0, 0)
+        # What the panel shows of each bar: its height, its cap's row and
+        # its reflection's height. Nothing, until the bars are drawn.
+        self._shown_h = [0] * n
+        self._shown_cap = [-1] * n
+        self._shown_rr = [0] * n
 
     # --- static art -------------------------------------------------------
 
@@ -153,46 +152,56 @@ class SpectrumView:
         t = max(0.0, min(1.0, t))
         return mix(BG_TOP, BG_BASE, t * t)
 
-    def _paint_background(self):
-        bg = self._bg
+    def _paint_background(self, fb, ox, oy, rows, grid=True):
+        """Paint the background's rows *oy* to *oy* + *rows* into *fb*, shifted
+        left by *ox*: a strip of the whole meter, or one bar's column. With
+        *grid* False the vertical grid lines are left out."""
         w = self.width
-        # Vertical gradient, one hline per row (a one-off cost).
-        for y in range(self.height):
-            bg.hline(0, y, w, rgb565(self._bg_row_color(y)))
-        x0, x1 = self.span_x0, self.span_x0 + self.span_w
+        # Vertical gradient, one hline per row.
+        for y in range(max(0, oy), min(self.height, oy + rows)):
+            fb.hline(-ox, y - oy, w, rgb565(self._bg_row_color(y)))
+        x0, x1 = self.span_x0 - ox, self.span_x0 + self.span_w - ox
         # Horizontal grid: quarters of full scale.
         for q in (1, 2, 3):
             y = self.baseline - (self.plot_h * q) // 4
-            bg.hline(x0, y, x1 - x0, rgb565(GRID_MINOR if q != 2 else GRID))
-        bg.hline(x0, self.top, x1 - x0, rgb565(GRID_MINOR))
+            fb.hline(x0, y - oy, x1 - x0, rgb565(GRID_MINOR if q != 2 else GRID))
+        fb.hline(x0, self.top - oy, x1 - x0, rgb565(GRID_MINOR))
         # Vertical grid and labels at the true log position of each frequency.
         fh = self.font.height
         for hz in LABELS:
             x = self.freq_x(hz)
             decade = hz in (100, 1000, 10000)
-            if x < x1 - 1:
-                bg.vline(x, self.top, self.plot_h, rgb565(GRID if decade else GRID_MINOR))
+            if grid and x < x1 + ox - 1:
+                fb.vline(x - ox, self.top - oy, self.plot_h, rgb565(GRID if decade else GRID_MINOR))
             s = label_text(hz)
             tw = self.font.text_width(s)
             tx = max(0, min(self.width - tw, x - tw // 2))
-            self.font.text(bg, s, tx, self.label_y, rgb565(LABEL_DECADE if decade else LABEL))
-            bg.vline(x, self.label_y - 3, 2, rgb565(LABEL))
+            self.font.text(fb, s, tx - ox, self.label_y - oy, rgb565(LABEL_DECADE if decade else LABEL))
+            fb.vline(x - ox, self.label_y - 3 - oy, 2, rgb565(LABEL))
         if fh >= 16:
-            self.font.text(bg, "Hz", 2, self.label_y, rgb565(LABEL))
-        bg.hline(x0, self.baseline, x1 - x0, rgb565(BASELINE))
+            self.font.text(fb, "Hz", 2 - ox, self.label_y - oy, rgb565(LABEL))
+        fb.hline(x0, self.baseline - oy, x1 - x0, rgb565(BASELINE))
 
     def freq_x(self, hz):
         u = math.log(hz / LOW_HZ) / math.log(HIGH_HZ / LOW_HZ)
         return self.span_x0 + int(u * self.span_w + 0.5)
 
     def _build_columns(self):
-        bw, ph, rh = self.bar_w, self.plot_h, self.refl_h
+        """The columns every bar is drawn from, each one bar wide and as tall
+        as the plot and the reflection under it: the background, the same
+        with a bar fully lit, and the bar's own gradient. Every bar shares
+        them; a bar that a vertical grid line crosses has the line drawn in
+        on the way to the panel. A frame sends row runs of these straight to
+        the panel, so the meter holds a few columns rather than whole frames,
+        and a 2 MB-PSRAM board has room for it."""
+        bw, ph, rh, top = self.bar_w, self.plot_h, self.refl_h, self.top
+        ch = self._ch = self.refl_y + rh - top  # column height in rows
+        sp = self.seg_pitch
         # Bar column: row 0 is the top of the plot.
         col = bytearray(bw * ph * 2)
         cfb = FrameBuffer(col, bw, ph, RGB565)
         self._hilite = [0] * ph
         self._capcol = [0] * ph
-        sp = self.seg_pitch
         for r in range(ph):
             h = ph - r  # height of this row above the baseline, 1..ph
             c = palette_at(h / ph)
@@ -211,7 +220,41 @@ class SpectrumView:
             fade = 0.75 * (1 - i / rh) ** 1.2
             gap = (i & 1) or (sp and (h % sp == 0))
             rfb.hline(0, i, bw, KEY if gap else rgb565(mix(BG_FLOOR, c, fade)))
-        self._rcol = rcol
+
+        bg = bytearray(bw * ch * 2)
+        self._paint_background(FrameBuffer(bg, bw, ch, RGB565), self.x0, top, ch, grid=False)
+        lit = bytearray(bg)
+        lfb = FrameBuffer(lit, bw, ch, RGB565)
+        lfb.blit((col, bw, ph, RGB565), 0, 0, KEY)
+        lfb.blit((rcol, bw, rh, RGB565), 0, self.refl_y - top, KEY)
+        self._cbg = memoryview(bg)
+        self._clit = memoryview(lit)
+
+        # The vertical grid lines inside each bar: (column, colour) pairs.
+        lines = [None] * self.bands
+        right = self.span_x0 + self.span_w - 1
+        for hz in LABELS:
+            x = self.freq_x(hz)
+            if x >= right:
+                continue
+            i = (x - self.x0) // self.pitch
+            dx = x - self.x0 - i * self.pitch
+            if 0 <= i < self.bands and dx < bw:
+                c = rgb565(GRID if hz in (100, 1000, 10000) else GRID_MINOR)
+                lines[i] = (lines[i] or ()) + ((dx, c),)
+        self._lines = lines
+
+        # Where a crossed bar's rows, the highlight and the cap are made up
+        # on their way to the panel; also the strip the background is
+        # painted through.
+        scratch = bytearray(max(bw * ch, self.width * 8) * 2)
+        self._scratch = memoryview(scratch)
+        self._sfb = FrameBuffer(scratch, bw, ch, RGB565)
+        self._strip_rows = len(scratch) // (self.width * 2)
+        self._hi = bytearray(bw * self.hi_h * 2)
+        self._hifb = FrameBuffer(self._hi, bw, self.hi_h, RGB565)
+        self._cap = bytearray(bw * self.cap_h * 2)
+        self._capfb = FrameBuffer(self._cap, bw, self.cap_h, RGB565)
 
     # --- per frame ----------------------------------------------------------
 
@@ -239,100 +282,37 @@ class SpectrumView:
                 pvel[i] += PEAK_GRAVITY * dt
                 peak[i] = max(v, peak[i] - pvel[i] * dt)
 
-    def render(self):
-        """Draw this frame; return ``(y, h)``, the row strip that changed."""
-        fb = self.fb
-        ph, bw, base = self.plot_h, self.bar_w, self.baseline
-        cap_h, hi_h = self.cap_h, self.hi_h
-        # The strip to redraw: from the highest thing on screen, this frame or
-        # last, down to the bottom of the reflection.
-        top = base
-        for p in self.peak:
-            y = base - int(p * ph) - cap_h - 1
-            if y < top:
-                top = y
-        top = max(self.top, top)
-        y0 = min(top, self._last_top)
-        self._last_top = top
-        y1 = self.refl_y + self.refl_h
-        w2 = self.width * 2
-        self._mv[y0 * w2 : y1 * w2] = self._bgmv[y0 * w2 : y1 * w2]
-
-        col, rcol, rh = self._col, self._rcol, self.refl_h
-        hilite, capcol = self._hilite, self._capcol
-        x = self.x0
-        pitch = self.pitch
-        sp = self.seg_pitch
-        for i in range(self.bands):
-            h = int(self.level[i] * ph)
-            if sp:
-                h -= h % sp
-            if h > 0:
-                r = ph - h
-                fb.blit((memoryview(col)[r * bw * 2 :], bw, h, RGB565), x, base - h, KEY)
-                if not sp:
-                    fb.fill_rect(x, base - h, bw, min(hi_h, h), hilite[r])
-                rr = h if h < rh else rh
-                fb.blit((rcol, bw, rr, RGB565), x, self.refl_y, KEY)
-            ph_ = int(self.peak[i] * ph)
-            if ph_ > 0:
-                yc = base - ph_ - cap_h - 1
-                if yc >= self.top:
-                    fb.fill_rect(x, yc, bw, cap_h, capcol[ph - ph_])
-            x += pitch
-        return y0, y1 - y0
-
-    # --- per column, for panels where every byte through PSRAM counts -------
-
-    def _build_bar_columns(self):
-        """Per bar, two packed columns (bar_w wide, top of plot to bottom of
-        reflection): the background under it, and the same with the bar fully
-        lit. A frame then sends row runs of one or the other straight to the
-        panel, plus the highlight and the cap from small prebuilt rows, so no
-        pixel is copied twice."""
-        bw, top = self.bar_w, self.top
-        self._ch = self.refl_y + self.refl_h - top  # column height in rows
-        ch, bw2 = self._ch, bw * 2
-        w2 = self.width * 2
-        bgmv = self._bgmv
-        col, rcol, ph, rh = self._col, self._rcol, self.plot_h, self.refl_h
-        self._cbg, self._clit = [], []
-        x = self.x0
-        for i in range(self.bands):
-            bg = bytearray(ch * bw2)
-            for r in range(ch):
-                o = (top + r) * w2 + x * 2
-                bg[r * bw2 : (r + 1) * bw2] = bgmv[o : o + bw2]
-            lit = bytearray(bg)
-            lfb = FrameBuffer(lit, bw, ch, RGB565)
-            lfb.blit((col, bw, ph, RGB565), 0, 0, KEY)
-            lfb.blit((rcol, bw, rh, RGB565), 0, self.refl_y - top, KEY)
-            self._cbg.append(memoryview(bg))
-            self._clit.append(memoryview(lit))
-            x += self.pitch
-        # One highlight run and one cap per row they can sit on.
-        hi_h, cap_h = min(self.hi_h, ph), self.cap_h
-        self._hirow = [c.to_bytes(2, "little") * (bw * hi_h) for c in self._hilite]
-        self._caprow = [c.to_bytes(2, "little") * (bw * cap_h) for c in self._capcol]
-        n = self.bands
-        self._shown_h = [0] * n
-        self._shown_cap = [-1] * n
-        self._shown_rr = [0] * n
+    def _rows(self, i, r0, r1, lit):
+        """Bar *i*'s column rows *r0* to *r1*, lit or not, with the grid
+        line that crosses it, if one does."""
+        bw2 = self.bar_w * 2
+        lines = self._lines[i]
+        if lines is None or r0 >= self.plot_h:
+            return (self._clit if lit else self._cbg)[r0 * bw2 : r1 * bw2]
+        n = r1 - r0
+        s = self._scratch
+        s[: n * bw2] = self._cbg[r0 * bw2 : r1 * bw2]
+        fb = self._sfb
+        for dx, c in lines:
+            fb.vline(dx, 0, min(r1, self.plot_h) - r0, c)
+        if lit:
+            fb.blit((memoryview(self._col)[r0 * bw2 :], self.bar_w, min(r1, self.plot_h) - r0, RGB565), 0, 0, KEY)
+        return s[: n * bw2]
 
     def render_columns(self, blit):
         """Draw this frame bar by bar, calling ``blit(buf, x, y, w, h)`` for
-        each run of rows that changed. Only what moved is sent."""
-        if not hasattr(self, "_cbg"):
-            self._build_bar_columns()
+        each run of rows that changed. Only what moved is sent, and *blit*
+        must be done with *buf* when it returns: the buffer is used again."""
         ph, bw, top = self.plot_h, self.bar_w, self.top
         bw2 = bw * 2
         cap_h, hi_h = self.cap_h, self.hi_h
         sp = self.seg_pitch
         roff = self.refl_y - top
         rh = self.refl_h
-        hirow, caprow = self._hirow, self._caprow
+        hilite, capcol = self._hilite, self._capcol
         shown_h, shown_cap, shown_rr = self._shown_h, self._shown_cap, self._shown_rr
         level, peak = self.level, self.peak
+        rows = self._rows
         x = self.x0
         pitch = self.pitch
         for i in range(self.bands):
@@ -355,49 +335,56 @@ class SpectrumView:
                 if r1 > ph:
                     r1 = ph
                 if r0 < bt:
-                    blit(self._cbg[i][r0 * bw2 : bt * bw2], x, top + r0, bw, bt - r0)
+                    blit(rows(i, r0, bt, False), x, top + r0, bw, bt - r0)
                 if bt < r1:
-                    blit(self._clit[i][bt * bw2 : r1 * bw2], x, top + bt, bw, r1 - bt)
+                    blit(rows(i, bt, r1, True), x, top + bt, bw, r1 - bt)
                 if h > 0 and not sp:
                     hh = hi_h if hi_h < h else h
-                    blit(hirow[bt] if hh == hi_h else hirow[bt][: bw2 * hh], x, top + bt, bw, hh)
+                    self._hifb.fill(hilite[bt])
+                    blit(self._hi if hh == hi_h else memoryview(self._hi)[: bw2 * hh], x, top + bt, bw, hh)
                 if cy >= 0:
-                    blit(caprow[ph - p], x, top + cy, bw, cap_h)
+                    self._capfb.fill(capcol[ph - p])
+                    blit(self._cap, x, top + cy, bw, cap_h)
                 shown_h[i] = h
                 shown_cap[i] = cy
             rr = h if h < rh else rh
             orr = shown_rr[i]
             if rr != orr:
                 if rr > orr:
-                    blit(self._clit[i][(roff + orr) * bw2 : (roff + rr) * bw2], x, top + roff + orr, bw, rr - orr)
+                    blit(self._clit[(roff + orr) * bw2 : (roff + rr) * bw2], x, top + roff + orr, bw, rr - orr)
                 else:
-                    blit(self._cbg[i][(roff + rr) * bw2 : (roff + orr) * bw2], x, top + roff + rr, bw, orr - rr)
+                    blit(self._cbg[(roff + rr) * bw2 : (roff + orr) * bw2], x, top + roff + rr, bw, orr - rr)
                 shown_rr[i] = rr
             x += pitch
 
+    def paint(self, blit):
+        """Paint the whole meter through ``blit(buf, x, y, w, h)``: the
+        background a strip at a time, then the bars as they are now. For the
+        first frame, and after something else drew over the meter."""
+        w, rows, s = self.width, self._strip_rows, self._scratch
+        for y in range(0, self.height, rows):
+            n = min(rows, self.height - y)
+            buf = s[: w * n * 2]  # every row is painted from edge to edge
+            self._paint_background(FrameBuffer(buf, w, n, RGB565), 0, y, n)
+            blit(buf, 0, y, w, n)
+        n = self.bands
+        self._shown_h, self._shown_cap, self._shown_rr = [0] * n, [-1] * n, [0] * n
+        self.render_columns(blit)
+
     def compose(self):
-        """The whole frame as the panel shows it, rebuilt into ``self.fb``
-        from the background and the shown state (for a screenshot)."""
-        self.fb.blit(self._bg, 0, 0)
-        if hasattr(self, "_cbg"):
-            fb = self.fb
-
-            def put(buf, x, y, w, h):
-                fb.blit_rect(buf, x, y, w, h)
-
-            n = self.bands
-            h, c, r = self._shown_h, self._shown_cap, self._shown_rr
-            self._shown_h, self._shown_cap, self._shown_rr = [0] * n, [-1] * n, [0] * n
-            lv, pk = self.level, self.peak
-            ph = self.plot_h
-            self.level = [(x + 0.5) / ph for x in h]
-            self.peak = [(ph - y - self.cap_h - 1 + 0.5) / ph if y >= 0 else 0 for y in c]
-            self.render_columns(put)
+        """The whole frame as the panel shows it, for a screenshot: a new
+        buffer the size of the meter."""
+        frame = bytearray(self.width * self.height * 2)
+        fb = FrameBuffer(frame, self.width, self.height, RGB565)
+        h, c, r = self._shown_h, self._shown_cap, self._shown_rr
+        lv, pk = self.level, self.peak
+        ph = self.plot_h
+        # Draw the bars as last shown, not as their levels have moved since.
+        self.level = [(x + 0.5) / ph for x in h]
+        self.peak = [(ph - y - self.cap_h - 1 + 0.5) / ph if y >= 0 else 0 for y in c]
+        try:
+            self.paint(fb.blit_rect)
+        finally:
             self.level, self.peak = lv, pk
             self._shown_h, self._shown_cap, self._shown_rr = h, c, r
-        return self._buf
-
-    def strip(self, y, h):
-        """The bytes of rows ``y..y+h`` of the frame, for ``blit_rect``."""
-        w2 = self.width * 2
-        return self._mv[y * w2 : (y + h) * w2]
+        return frame

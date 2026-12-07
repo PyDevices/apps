@@ -2,10 +2,12 @@
 #
 # SPDX-License-Identifier: MIT
 """The MP3 player's controls fit each screen, its songs run into each other,
-and its spectrum stays under an overlay."""
+its spectrum stays under an overlay, and what it holds fits a small heap."""
 
 import os
 import sys
+import tempfile
+import tracemalloc
 import unittest
 from unittest import mock
 
@@ -126,6 +128,145 @@ class QueueTest(unittest.TestCase):
         self.assertTrue(q.stopped)
 
 
+class _Out:
+    pumped = True
+    chunk_ms = 40
+    paused = False
+
+    def __init__(self, fmt, **kwargs):
+        self.format = fmt
+
+    def __getattr__(self, name):  # play, stop, attach, detach, close, set_volume
+        return lambda *args: None
+
+
+class _PumpModule:
+    def __init__(self):
+        self.rings = []
+
+    def Ring(self, **kwargs):
+        ring = mock.MagicMock()
+        ring.write.return_value = 0  # full: the queue stops feeding at once
+        ring.level.return_value = 0
+        self.rings.append(ring)
+        return ring
+
+
+class _Scope:
+    size = (480, 280)
+    rect = (0, 40, 480, 280)
+
+    def __init__(self):
+        self.root = self.header = mock.MagicMock()
+        self.timers = []
+        self.followers = {}
+        self.closers = []
+
+    def after(self, ms, callback):
+        self.timers.append(callback)
+
+    def every(self, ms, callback):
+        pass
+
+    def follow(self, role, callback):
+        self.followers[role] = callback
+        return None
+
+    def on_close(self, callback):
+        self.closers.append(callback)
+
+
+class OutputChangeTest(unittest.TestCase):
+    """Another output of the same format reuses the ring and the meter's
+    tap. Made again on every change, they carved a small board's heap into
+    pieces until the launcher had no room to go home."""
+
+    def _play(self):
+        mp3 = _mp3()
+        mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
+            f.write(b"ID3")
+        dec = mock.MagicMock(sample_rate=44100, channel_count=2)
+        pump_mod = _PumpModule()
+        pump = mock.MagicMock()
+        pump.available.return_value = True
+        pump.module.return_value = pump_mod
+        pump.on_board.return_value = True
+        levels_for = mock.MagicMock()
+        fakes = {
+            "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
+            "board_peripherals": mock.MagicMock(audio_out=_Out),
+            "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels), pump=pump),
+            "audiocore": mock.MagicMock(get_buffer=lambda d: (1, b"ab")),
+            "spectrum.analyzer": mock.MagicMock(levels_for=levels_for),
+            "board_config": mock.MagicMock(),
+        }
+        scope = _Scope()
+        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
+            mp3.main(scope)
+            scope.timers.pop(0)(0)  # the first Play
+            moved = scope.followers["audio.out"]
+            moved(None)  # Built-in
+            moved(None)  # and back
+        return mp3, pump_mod, levels_for, scope
+
+    def test_an_output_change_keeps_the_ring_and_the_tap(self):
+        mp3, pump_mod, levels_for, _ = self._play()
+        self.assertEqual(len(pump_mod.rings), 1, "each output made another ring")
+        self.assertEqual(levels_for.call_count, 1, "each output made another tap")
+        self.assertTrue(mp3.state["playing"])
+
+    def test_closing_the_app_lets_go_of_the_ring(self):
+        mp3, pump_mod, _, scope = self._play()
+        for close in scope.closers:
+            close()
+        pump_mod.rings[0].deinit.assert_called_once_with()
+        self.assertIsNone(mp3.state["ring"])
+
+
+class _Tap:
+    pass
+
+
+class _TapModule:
+    def __init__(self):
+        self.held = None
+
+    def Tap(self, **kwargs):
+        return _Tap()
+
+    def tap(self, *args):
+        if args:
+            self.held = args[0]
+        return self.held
+
+
+class TapLevelsTest(unittest.TestCase):
+    def _levels(self, mod, **kwargs):
+        from spectrum import pump_levels
+
+        pump = mock.MagicMock()
+        pump.module.return_value = mod
+        with mock.patch.object(pump_levels, "audiometer"), mock.patch.dict(sys.modules, {"audiodev": mock.MagicMock(pump=pump)}):
+            return pump_levels.TapLevels(8, 44100, **kwargs)
+
+    def test_closing_takes_its_own_tap_off_the_pump(self):
+        mod = _TapModule()
+        levels = self._levels(mod)
+        self.assertIs(mod.tap(), levels.tap)
+        levels.close()
+        self.assertIsNone(mod.tap(), "the pump held the tap of a meter that had closed")
+
+    def test_closing_leaves_a_tap_it_was_given(self):
+        mod = _TapModule()
+        shared = mod.Tap()
+        mod.tap(shared)
+        self._levels(mod, tap=shared).close()
+        self.assertIs(mod.tap(), shared)
+
+
 try:
     import pygraphics  # noqa: F401
 except ImportError:
@@ -194,6 +335,33 @@ class CoveredMeterTest(unittest.TestCase):
         self.assertTrue(old.closed)
         self.assertIs(m.source, new)
         self.assertIs(m.view, view)
+
+
+
+@unittest.skipIf(pygraphics is None, "the spectrum draws with pygraphics")
+class SpectrumMemoryTest(unittest.TestCase):
+    """The meter on a 480 x 320 screen fits a board with 2 MB of PSRAM: it
+    draws from columns one bar wide, never from a frame of its own."""
+
+    def test_the_view_holds_no_frame(self):
+        from spectrum.spectrum_view import SpectrumView
+
+        w, h = 480, 164
+        frame = w * h * 2
+        blits = []
+        tracemalloc.start()
+        try:
+            view = SpectrumView(w, h)
+            view.paint(lambda buf, x, y, bw, bh: blits.append(len(buf)))
+            for _ in range(10):
+                view.update([0.9] * view.bands, 0.05)
+                view.render_columns(lambda buf, x, y, bw, bh: blits.append(len(buf)))
+            held, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertTrue(blits)
+        self.assertLess(peak, frame // 2, "the view took %d B, against a frame's %d" % (peak, frame))
+        self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
 
 if __name__ == "__main__":
