@@ -51,6 +51,7 @@ APPS = {
     "leaky": "sample_apps.leaky",
     "hoarder": "sample_apps.hoarder",
     "badclose": "sample_apps.badclose",
+    "slowstart": "sample_apps.slowstart",
     "broken": "sample_apps.nonexistent",
 }
 
@@ -151,11 +152,52 @@ def boot_starts_home_and_switch_swaps():
 def request_defers_to_a_safe_point():
     la = _launcher()
     la.boot("clock")
-    la.scope.switch("counter")
-    expect(la.current == "clock", "request() switched at once")
+    # held, so a pause on a busy machine can't deliver the timer before the check
+    with multimer.hold():
+        la.scope.switch("counter")
+        expect(la.current == "clock", "request() switched at once")
     multimer.sleep_ms(10)
     expect(la.current == "counter", "request() never switched")
     la.stop()
+
+
+class _SlowTimer(multimer.Timer):
+    """A timer whose arming takes 3 ms, as on a machine that pauses the
+    program there: the timer is due by the time ``init()`` returns."""
+
+    def init(self, **kw):
+        multimer.Timer.init(self, **kw)
+        t0 = multimer.ticks_ms()
+        while multimer.ticks_diff(multimer.ticks_ms(), t0) < kw.get("period", 1) + 2:
+            pass
+
+
+class _SlowTimers:
+    def __getattr__(self, name):
+        return _SlowTimer if name == "Timer" else getattr(multimer, name)
+
+
+@check
+def request_due_before_it_returns_still_defers():
+    real, L.multimer = L.multimer, _SlowTimers()
+    try:
+        la = _launcher()  # its request timers are slow ones
+        la.boot("clock")
+        la.request("counter")
+        expect(la.current == "clock", "request() switched before it returned")
+    finally:
+        L.multimer = real
+    multimer.sleep_ms(10)
+    expect(la.current == "counter", "request() never switched")
+    expect(la._pending is None, "a fired request is still pending")
+    la.stop()
+
+
+def _until(ready, ms=2000):
+    """Deliver timers until *ready()*, for at most *ms*: a busy machine is slow, not wrong."""
+    t0 = multimer.ticks_ms()
+    while not ready() and multimer.ticks_diff(multimer.ticks_ms(), t0) < ms:
+        multimer.sleep_ms(5)
 
 
 class _EagerTimer(multimer.Timer):
@@ -193,7 +235,7 @@ def request_from_a_requested_apps_main_still_switches():
     la.add("redirect", "sample_apps.redirect")
     la.boot("clock")
     la.request("redirect")
-    multimer.sleep_ms(20)
+    _until(lambda: la.current == "counter")
     expect(la.current == "counter", "a request made while a requested switch ran was lost: %r" % (la.current,))
     la.stop()
 
@@ -288,8 +330,9 @@ def a_low_reading_with_room_to_allocate_does_not_restart():
         return
     la = _launcher()
     la.boot("clock")
-    gc.collect()
-    la.min_free = gc.mem_free() // 4
+    # A quarter of what's free, but no more than one block can hold: the
+    # check allocates it in one piece, and a small heap may be fragmented.
+    la.min_free = min(gc.mem_free() // 4, L.largest_free_block())
     la.min_block = None
     expect(la._low(la.min_free - 1) is None, "restarted with %d B there to allocate" % la.min_free)
     la.min_free = gc.mem_free() + gc.mem_alloc()  # more than the whole heap
@@ -378,10 +421,50 @@ def scan_leaves_out_an_app_this_python_lacks():
     expect(L.lacks(["os.no_such_function|sys"]) is None, "one of two that will do was refused")
     expect(L.lacks(["os.no_such_function|no_such_module_anywhere"]) == "os.no_such_function|no_such_module_anywhere",
            "neither of two went unseen")
+    expect(L.too_small([800, 480], (800, 480)) is None, "a screen just big enough was refused")
+    expect(L.too_small([800, 480], (1024, 600)) is None, "a bigger screen was refused")
+    expect(L.too_small(None, (64, 64)) is None, "an app with no screen size was refused")
+    tall = L.too_small([800, 480], (480, 800))
+    expect(tall == "a screen of at least 800 x 480; this one is 480 x 800", "a portrait screen gave %r" % (tall,))
+    _lvgl()
+    lv = shared.lvgl_ready()
+    disp = lv.display_get_default() if lv is not None else None
     la = L.Launcher(_app())
     found = la.scan(_dir + _sep + "sample_needs" + _sep + "apps")
-    expect(sorted(found) == ["here"], "scan found %r" % (sorted(found),))
-    expect(la.names == ("here",), "the launcher offers %r" % (la.names,))
+    # With no display open, an app's screen size can't be judged, so it stays.
+    want = ["here", "small"] if disp is not None else ["here", "small", "wide"]
+    expect(sorted(found) == want, "scan found %r" % (sorted(found),))
+    expect(sorted(la.names) == want, "the launcher offers %r" % (la.names,))
+    gone = la.left_out.get("gone")
+    expect(gone == "os.no_such_function, which %s doesn't have" % sys.implementation.name, "gone was left out for %r" % (gone,))
+    if disp is not None:
+        size = (disp.get_horizontal_resolution(), disp.get_vertical_resolution())
+        why = "a screen of at least 800 x 480; this one is %d x %d" % size
+        expect(la.left_out.get("wide") == why, "wide was left out for %r" % (la.left_out.get("wide"),))
+        said = None
+        try:
+            la.switch("wide")
+        except ValueError as exc:
+            said = str(exc)
+        expect(said == "wide can't open here: it needs " + why, "opening wide said %r" % (said,))
+
+
+@check
+def scan_of_a_folder_without_apps_says_so():
+    # A relative "apps" started from a folder that holds an apps checkout
+    # finds a folder, but no app in it: that must not be an empty Home.
+    try:
+        __import__("_appkit_apps")
+        return  # frozen apps fill the launcher whatever the folder holds
+    except ImportError:
+        pass
+    la = L.Launcher(_app())
+    said = None
+    try:
+        la.scan(_dir + _sep + "sample_checkout" + _sep + "apps")
+    except OSError as exc:
+        said = str(exc)
+    expect(said is not None and "no apps" in said, "a folder without apps gave %r and the launcher %r" % (said, la.names))
 
 
 @check
@@ -575,6 +658,36 @@ def browser_fallback_uses_the_query_string():
         expect(loc.search == "theme=dark&app=counter&app_restarts=1", "search %r" % (loc.search,))
         expect(L.take_next() == ("counter", 1), "boot did not read the query")
         expect(js.replaced == ["/page.html?theme=dark"], "query not cleaned: %r" % (js.replaced,))
+
+
+@check
+def a_quit_while_an_app_starts_waits_for_it():
+    # A window closed while an app starts is read from a timer. The start
+    # finishes first, and the quit then closes a whole app; nothing starts
+    # after it. Last of the checks, on an App of its own, which it quits.
+    app = App()
+    la = L.Launcher(app, APPS)
+    quit_timer = multimer.Timer(-1, name="contract.quit")
+
+    def arm():
+        quit_timer.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=lambda t: app.request_quit())
+
+    shared.last_started = shared.started_open = None
+    shared.at_import = arm
+    try:
+        how = la.switch("slowstart")
+    finally:
+        shared.at_import = None
+        quit_timer.deinit()
+    expect(how == "start", "the start returned %r" % (how,))
+    expect(shared.started_open, "main() ran on a scope the quit had closed")
+    expect(shared.last_started == "slowstart", "main() did not finish")
+    expect(app.quit_requested, "the quit was lost")
+    expect(la.scope is None or la.scope.closed, "the quit left the app open")
+    expect("sample_apps.slowstart" not in sys.modules, "the quit left the app imported")
+    shared.last_started = None
+    expect(la.switch("clock") is None, "an app started after the quit")
+    expect(shared.last_started is None, "clock started after the quit")
 
 
 # -- the switch run ---------------------------------------------------------------

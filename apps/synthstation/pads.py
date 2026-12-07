@@ -13,6 +13,8 @@ of a C major scale. The instrument's patches move up to bank B onwards, so
 they're still a press away.
 """
 
+import lvgl as lv
+
 PADS = 16
 #: Two octaves of C major from C3, for anything that isn't a drum machine.
 SCALE = (48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74)
@@ -89,6 +91,12 @@ def notes_for(face):
     return tuple((note, note_name(note)) for note in SCALE)
 
 
+def _pointer():
+    """True when the pointer (a finger or the mouse) is what's acting now."""
+    indev = lv.indev_active()
+    return indev is not None and indev.get_type() == lv.INDEV_TYPE.POINTER
+
+
 class NotePads:
     """The panel's adapter, with bank A playing *notes*.
 
@@ -102,6 +110,9 @@ class NotePads:
         self.notes = notes
         self._play = play
         self._listeners = []
+        #: True when every finger on a pad plays it already (see
+        #: controlkit's MultiTouch), so a pad the pointer picks sounds nothing more.
+        self.touched = False
         labels = [label for _, label in notes]
         self._labels = labels + ["-"] * (PADS - len(labels))
         adapter.on_external_change(self._relay)
@@ -155,7 +166,7 @@ class NotePads:
 
     def set_patch(self, index):
         if index < PADS:
-            if index < len(self.notes):
+            if index < len(self.notes) and not (self.touched and _pointer()):
                 self._play(self.notes[index][0])
             return
         self.adapter.set_patch(index - PADS)

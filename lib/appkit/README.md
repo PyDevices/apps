@@ -121,16 +121,64 @@ for an app that shows another's files. The data root is:
 `appkit.run(data_root="/sd/data")` (or the same argument to `Shell`) moves
 it everywhere. Without that, `APPKIT_DATA` moves it on a desktop.
 
-Files a person brings or keeps, like songs, SoundFonts, photos and models, go
-in a folder named for their kind, the same name on the SD card, on flash and
-in the data root: `/sd/music`, `/music` and `/data/music`. `appkit.places`
-reads all three and saves to the first that takes a file, and
-`places.hold_card(scope)` mounts the card while the app is open.
+Files a person brings or keeps, like songs, SoundFonts, photos and models,
+aren't the app's own: they go where [`appkit.places`](#where-files-go) says.
 
 `scope.store()` is the app's own dict, kept in RAM while the program runs;
 `scope.store("other")` is another app's. Nothing in it is written to flash,
 so save what must survive a reset to `data_dir`. Keep plain data in it:
 a function or object of the app's would keep the whole app in memory.
+
+## Where files go
+
+Ask `appkit.places` by kind, and it answers for the device the app is on:
+
+```python
+from appkit import places
+
+def main(scope):
+    places.hold(scope)                         # a board's USB drive and SD card, while the app is open
+    songs = places.files("music", (".mp3",))   # from every folder music lives in
+    folder = places.write_folder("photos")     # where a new photo goes, made if missing
+    print("Put songs in", places.where_text("music"))
+```
+
+`where_text` gives the folder as a person on that device types it, so a message
+on Windows says `C:\Users\ana\Music` and one on a board says
+`/usb/music, /sd/music, /music or /data/music`.
+
+| Kind | Windows | Linux | macOS | Android |
+|---|---|---|---|---|
+| `music` | Music | Music | Music | Music |
+| `guitar-clips` | Music\guitar-clips | Music/guitar-clips | Music/guitar-clips | Music/guitar-clips |
+| `photos` | Pictures\OmniPython | Pictures/OmniPython | Pictures/OmniPython | Pictures/OmniPython |
+| `videos` | Videos\OmniPython | Videos/OmniPython | Movies/OmniPython | Movies/OmniPython |
+| anything else (`midi`, `soundfonts`, `models`) | Documents\OmniPython\<kind> | Documents/OmniPython/<kind> | Documents/OmniPython/<kind> | Documents/OmniPython/<kind> |
+
+Each column is the system's own folder, wherever it keeps it: Windows' known
+folders (one moved into OneDrive is found there), the XDG user folders on
+Linux (`~/Music` when `user-dirs.dirs` names none), and on Android the shared
+storage in `$EXTERNAL_STORAGE`. Apps used other folders on a computer before:
+`~/music`, `~/midi`, `~/soundfonts`, `~/music/guitar-clips` and the data
+root's `<kind>`. Those are still read, after the folder above, and never
+written, so files left there keep working.
+
+A board has the same folder name in every place, looked at in this order, and
+saves to the first one that takes a file:
+
+| Place | `music`, for example |
+|---|---|
+| A USB flash drive, while one is mounted | `/usb/music` |
+| The SD card | `/sd/music` |
+| Flash | `/music` (`/flash/music` on an STM32) |
+| The data root | `/data/music` (`/flash/data/music` on an STM32) |
+
+`places.hold(scope)` mounts the card and a flash drive while the app is open
+(read-only unless you pass `write=True`). The drive is looked for only where
+the board's USB host port is already running, which the Shell does on a board
+whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
+`usb-host-msc`. In a browser page the files live in the page's own
+filesystem: `/music`, then `/data/music`.
 
 ## Work too heavy for a timer
 
@@ -333,6 +381,48 @@ On a board, `device` is None and the board's `audio_out` follows the
 choice itself, so opening it again in `moved` plays on the new output.
 Until a chosen speaker is connected, the board's own output plays.
 
+## Assistant servers
+
+An app that talks to an OpenAI-compatible server, such as Huey or Backline,
+asks for the one chosen for the device under Assistant in the picker. The
+servers are listed in `assistants.json` in the data root (`/data` on a
+board), and the picker shows every one of them, whether or not an app that
+uses one has ever run:
+
+```json
+{
+  "servers": [
+    {"name": "Desk box", "base_url": "http://192.168.0.10:5000/v1", "key_file": "/lite-assistant.key", "chat_model": "gemma-4-E2B-it", "stt_model": "moonshine", "tts_model": "kokoro", "voice": "am_puck"},
+    {"name": "DeepInfra", "base_url": "https://api.deepinfra.com/v1/openai", "key_file": "/deepinfra.key", "chat_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506"}
+  ]
+}
+```
+
+Each server needs a `name` and a `base_url`, and may give `key_file`,
+`chat_model`, `stt_model`, `tts_model`, `voice` and `speech_rate`. The API
+key goes in the file `key_file` names, on one line, never in
+`assistants.json`; a server that asks for none leaves `key_file` out. An app
+asks for the chosen server, naming what it can't work without, and gets a
+dict of its settings:
+
+```python
+from appkit import assistants
+
+server = assistants.chosen(needs=("chat_model",))
+print(server["name"], server["base_url"], server["chat_model"])
+```
+
+When no server is chosen, the chosen one isn't listed any more, or it lacks
+one of `needs`, `chosen` raises `assistants.AssistantError`, whose message
+says what's missing and where to fix it. An app may keep a model of its own
+in its settings and ask the chosen server for that one instead.
+
+The first time the device starts without `assistants.json`, the servers in
+Huey's and Backline's own `settings.json` are written into it, with a line
+saying so. A server Huey had chosen in the picker stays chosen, and with none
+chosen the first one moved is. From
+then on those apps' old server settings aren't read.
+
 ## Typing
 
 Hand a text field to `keys.attach` and it takes typing from any keyboard: the
@@ -436,12 +526,17 @@ If an app leaks anyway, the launcher notices. After each close it checks
 free heap and the largest free block. When either is below its threshold,
 or the app's `close()` failed, it restarts the program straight into the
 next app: a soft reset on a board, a fresh process on the desktop, a reload
-in the browser. On desktop MicroPython and CircuitPython, run the program
-under the launcher so it can restart, into an app or a script:
+in the browser. On desktop MicroPython, `appkit.run()` does those restarts
+itself: it runs the program again as a child, with the same heap, and starts
+it again each time it asks. A program that builds its own `Launcher` instead
+runs under the launcher so it can restart, into an app or a script:
 
 ```bash
 python -m appkit.launcher -- micropython main.py
 ```
+
+`micropython.exe` on Windows has no `sys.executable`, so there the restart
+runs `micropython.exe` from your `PATH`, where the install guide puts it.
 
 ## What's here
 

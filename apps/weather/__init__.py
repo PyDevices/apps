@@ -9,9 +9,11 @@ shrinks with it (`sizing`), so the same layout fits a 240-pixel watch face.
 Until you choose a place it shows the city the board's IP address is in,
 marked with a location pin. Swipe up for the five days and down to come back.
 Hold your finger on the screen to choose a ZIP code or change the units.
+With a knob, turn it between the two pages and hold it down for the ZIP code.
 """
 
 import lvgl as lv
+from appkit import keys
 from appkit.shell import is_round
 from deskkit import forecast, localtime
 
@@ -54,11 +56,25 @@ class _Screen:
         _clean(self.root)
         self.root.add_event_cb(self._gesture, lv.EVENT.GESTURE, None)
         self.root.add_event_cb(self._held, lv.EVENT.LONG_PRESSED, None)
+        self.root.add_flag(lv.obj.FLAG.CLICKABLE)
         self.now = None
         self.days = None
         self.k = sizing.scale(self.w, self.h)
         self.round = is_round()
         self.top = 0  # where the words may start: below the Home button, if it's over the screen
+        # A knob turns between the two pages and a long press asks for a ZIP
+        # code: two stops in the focus group, one for each page. They are bare
+        # objects of their own, never hidden, since LVGL's focus passes over
+        # a hidden page.
+        self.stops = []
+        for _page in range(2):
+            stop = keys.join(lv.obj(self.root), ring=False)
+            stop.remove_style_all()
+            stop.set_size(1, 1)
+            stop.remove_flag(lv.obj.FLAG.CLICKABLE)
+            stop.add_event_cb(self._focused, lv.EVENT.FOCUSED, None)
+            stop.add_event_cb(self._held, lv.EVENT.LONG_PRESSED, None)
+            self.stops.append(stop)
         self.notice = _label(self.root, sizing.font(24 * self.k, 16), _SOFT)
         self.notice.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         self.notice.set_width(self.w * 7 // 10)
@@ -72,6 +88,8 @@ class _Screen:
         panel.set_style_radius(0, 0)
         panel.set_style_bg_color(lv.color_hex(background), 0)
         panel.remove_flag(lv.obj.FLAG.CLICKABLE)
+        for stop in self.stops:
+            stop.move_foreground()  # the pages stay the screen's first children
         return panel
 
     def _drop(self, attr):
@@ -254,6 +272,13 @@ class _Screen:
             return
         lv.indev_active().wait_release()  # or a slow swipe would also count as a hold
         self._apply_page()
+        lv.group_focus_obj(self.stops[1 if self.showing_days else 0])  # a knob goes on from the page a swipe showed
+
+    def _focused(self, event):
+        showing = event.get_target_obj() == self.stops[1]
+        if showing != self.showing_days:
+            self.showing_days = showing
+            self._apply_page()
 
     def _held(self, _event):
         if self.pad is None:

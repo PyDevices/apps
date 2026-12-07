@@ -1,0 +1,74 @@
+{
+  "description": "Chess, an app for Home",
+  "target": "apps/chess",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ],
+    [
+      "app.py",
+      "app.py"
+    ],
+    [
+      "art.py",
+      "art.py"
+    ],
+    [
+      "ble.py",
+      "ble.py"
+    ],
+    [
+      "engine.py",
+      "engine.py"
+    ],
+    [
+      "game.py",
+      "game.py"
+    ],
+    [
+      "net.py",
+      "net.py"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
+      "latest"
+    ],
+    [
+      "endpointkit",
+      "latest"
+    ],
+    [
+      "icons",
+      "latest"
+    ]
+  ],
+  "applibs": [
+    "appkit",
+    "deskkit",
+    "touchkit"
+  ],
+  "upstream": [
+    [
+      "requests",
+      "latest"
+    ]
+  ],
+  "circuitpython": [
+    [
+      "adafruit_requests",
+      "latest"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

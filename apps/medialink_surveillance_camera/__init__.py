@@ -47,6 +47,8 @@ PICTURE_SHARE = 2 / 3  # the part of the app's area the pictures take
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "Surveillance camera"):
+        return
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
@@ -133,24 +135,34 @@ def main(scope):
         notes_text.append("no sound: %s" % (e,))
         print("surveillance camera: sound:", e)
 
-    # The pictures take the left part of the area; the status is on the right.
-    picture_w = int(rect[2] * PICTURE_SHARE)
+    # The pictures take the left part of the area and the status is on the
+    # right, or on a small or round screen the pictures go across the top.
+    small = ui.compact(scope)
+    if small:
+        picture_w, picture_h = rect[2], rect[3] - rect[3] * 2 // 5
+    else:
+        picture_w, picture_h = int(rect[2] * PICTURE_SHARE), rect[3]
     screen = None
     if not CAMERA:
         try:
-            screen = medialink.Screen(display_drv, rect=(rect[0], rect[1], picture_w, rect[3]))
+            screen = medialink.Screen(display_drv, rect=(rect[0], rect[1], picture_w, picture_h))
         except Exception as e:
             notes_text.append("no picture decoder (jpegio): %s" % (e,))
             print("surveillance camera: screen:", e)
 
-    # The status on the right: the numbers, as the console gets them.
-    left = picture_w + 16 if not CAMERA else 16
-    info = ui.label(scr, "", ui.small, ui.WHITE)
-    info.set_pos(left, 16)
-    info.set_width(max(120, rect[2] - left - 16))
-    notes = ui.label(scr, "\n".join(notes_text), ui.tiny, ui.MUTED)
-    notes.set_pos(left, rect[3] - 80)
-    notes.set_width(max(120, rect[2] - left - 16))
+    # The status: the numbers, as the console gets them, and what's missing.
+    if small:
+        col = ui.column(scope, y=0 if CAMERA else picture_h)
+        info = ui.line(col, "", ui.tiny, ui.WHITE)
+        notes = ui.line(col, "\n".join(n.split(" (")[0] for n in notes_text), ui.tiny, ui.MUTED)
+    else:
+        left = picture_w + 16 if not CAMERA else 16
+        info = ui.label(scr, "", ui.small, ui.WHITE)
+        info.set_pos(left, 16)
+        info.set_width(max(120, rect[2] - left - 16))
+        notes = ui.label(scr, "\n".join(notes_text), ui.tiny, ui.MUTED)
+        notes.set_pos(left, rect[3] - 80)
+        notes.set_width(max(120, rect[2] - left - 16))
 
     def say(line):
         info.set_text(line)

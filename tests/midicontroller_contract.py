@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The MIDI Controller app on real LVGL with no window, its USB stood in.
+"""The MIDI Controller app on real LVGL with no window, as on a board, its USB stood in.
 
-The board side is omnipython's real ``midiports.usb_device``, on a stand-in
-for micropython-lib's ``MIDIInterface`` that keeps each USB-MIDI event it
-would send, and hands in ones a host sent. A computer's own ports are a
-stand-in too: a synth that only listens, and a loopback that hands back
-what it was sent. So each touch on the screen is read back as the bytes
-on the wire, and what comes in is seen to move the controls.
+The board's ways out are omnipython's real ``midiports.endpoints`` and
+``midiports.onboard``, as the Connections picker lists them on a board:
+"Computer over USB" is the real ``midiports.usb_device`` on a stand-in for
+micropython-lib's ``MIDIInterface`` that keeps each USB-MIDI event it would
+send, and hands in ones a host sent; "MIDI socket" is a stand-in UART that
+hands back what it was sent. So each touch on the screen is read back as
+the bytes on the wire, and what comes in is seen to move the controls.
 
     OMNIPYTHON_DIR=../omnipython python tests/midicontroller_contract.py
 
@@ -78,41 +79,54 @@ class _MIDIInterface:
 class _UsbDevice:
     inits = []
 
-    def init(self, *itfs, builtin_driver=False):
+    def init(self, *itfs, builtin_driver=False, **kw):
         _UsbDevice.inits.append(itfs)
+
+
+class _UsbPort:
+    """``usb.device.endpoints.port``: the board's USB device roles, on one port."""
+
+    def __init__(self):
+        self.functions = {}
+
+    def add(self, key, itf):
+        self.functions[key] = itf
+        _device.init(*self.functions.values(), builtin_driver=True)
+
+    def remove(self, key):
+        self.functions.pop(key, None)
+        _device.init(*self.functions.values(), builtin_driver=True)
 
 
 _device = _UsbDevice()
 usb = _module("usb", __path__=[])
 usb.device = _module("usb.device", __path__=[], get=lambda: _device)
 usb.device.midi = _module("usb.device.midi", MIDIInterface=_MIDIInterface)
+usb.device.endpoints = _module("usb.device.endpoints", port=_UsbPort())
 _module("machine", USBDevice=object)
 # No USB host port and no Bluetooth on this board.
 sys.modules["_usbhost"] = None
 sys.modules["bledev"] = None
 
-# -- A computer's MIDI ports stood in ---------------------------------------------
+# -- The board's MIDI socket stood in ------------------------------------------------
 
 
-class PortInfo:
-    def __init__(self, name, direction):
-        self.id = name + direction
-        self.name = name
-        self.direction = direction
+class _Socket:
+    """A UART's MIDI in and out, with a cable from the out back to the in."""
 
-
-class _Port:
-    def __init__(self, info):
-        self.info = info
+    def __init__(self):
         self.sent = bytearray()
         self.inbox = bytearray()
         self.closed = False
 
-    def write(self, buf, nbytes):
-        self.sent += bytes(buf[:nbytes])
-        if self.info.name == "Loop":
-            _desk.ports[("Loop", "in")].inbox += bytes(buf[:nbytes])
-        return nbytes
+    def write(self, buf, nbytes=None):
+        n = len(buf) if nbytes is None else nbytes
+        self.sent += bytes(buf[:n])
+        self.inbox += bytes(buf[:n])
+        return n
+
+    def any(self):
+        return len(self.inbox)
 
     def readinto(self, buf, nbytes=None):
         n = min(len(buf), len(self.inbox))
@@ -126,30 +140,18 @@ class _Port:
         self.closed = True
 
 
-class _Desk:
-    """The computer's MIDI ports, as the Connections picker's provider reads them."""
+_socket = _Socket()
+_module("board_peripherals", PERIPHERALS=("midi_uart",), midi_uart=lambda: (_socket, _socket))
 
-    __name__ = "midiports.linux"
-    ports = {}
-
-    def available(self):
-        return [PortInfo("Synth", "out"), PortInfo("Loop", "in"), PortInfo("Loop", "out")]
-
-    def open_port(self, info):
-        p = self.ports[(info.name, info.direction)] = _Port(info)
-        return p
-
-
-_desk = _Desk()
 try:
-    import midiports
-    from midiports import usb_device  # noqa: F401 - the app's USB link is this module
+    from midiports import endpoints, onboard
+    from midiports import usb_device  # noqa: F401 - the board's USB link is this module
 except ImportError as e:
     print("SKIP: omnipython's midiports isn't at %s (%s); set OMNIPYTHON_DIR" % (_PYDEVICES, e))
     sys.exit(2)
-for _name in ("linux", "windows"):
-    sys.modules["midiports." + _name] = _desk
-    setattr(midiports, _name, _desk)
+# This interpreter runs on a computer; the picker lists what a board's would.
+onboard.HOSTS = ()
+endpoints._backend = lambda: None
 
 # -- The screen ----------------------------------------------------------------
 
@@ -175,6 +177,9 @@ TouchShell.make_home_button(_shell)
 
 import apps.midicontroller as app  # noqa: E402
 from apps.midicontroller import links  # noqa: E402
+import endpointkit  # noqa: E402
+
+links.sys = types.SimpleNamespace(platform="esp32")
 
 DATA = tempfile.mkdtemp(prefix="midicontroller-")
 
@@ -353,21 +358,27 @@ def tab(ctl, key):
 
 # -- Opening: the status line, the tabs, the board's ways out ------------------------
 
-# The computer's outputs are the ones the Connections picker lists.
-OUT = "out:%s-midi-out:" % ("windows" if sys.platform == "win32" else "linux")
-check(links.choices() == [("usb", "USB device"), (OUT + "Synth", "Synth"), (OUT + "Loop", "Loop")],
-      "the board offers USB and the computer's outputs: %r" % (links.choices(),))
+# The board's links are the outputs the Connections picker lists.
+USB = "out:usb-device-midi-out:0"
+SOCKET = "out:uart-midi-out:0"
+check(links.choices() == [(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
+      "the board offers its links from the picker: %r" % (links.choices(),))
+check(not _UsbDevice.inits, "listing them starts nothing")
 scope = Scope()
 ctl = app.main(scope)
 scope.run()
-itf = ctl.link.itf if ctl.link is not None else None
-check(ctl.link is not None and ctl.link.key == "usb", "it opens on the first way out, USB")
+check(ctl.link is not None and ctl.link.key == USB, "it opens on the first way out, the computer over USB")
+check(endpointkit.selection("midi.out") == [USB[4:]], "and Connections has it chosen too")
 check(_UsbDevice.inits and len(_UsbDevice.inits[-1]) == 1, "it starts the USB device with the MIDI interface")
+itf = usb.device.endpoints.port.functions.get("midi")
+# What comes back is what's chosen for MIDI in: the same link.
+endpointkit.select("midi.in", "usb-device-midi-in:0")
+check(len(_UsbDevice.inits[-1]) == 1, "choosing its input too opens no second interface")
 st = _area(ctl.status)
 for key, b in ctl.tabs.items():
     check(_area(b)[1] > st[3], "the %s tab is below the status line, not over it" % key)
 check(_area(ctl.body)[1] > st[3], "the view is below the status line")
-check("USB: connected" in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
+check("Computer over USB" in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
       "the status line says where it sends and on which channel: %r" % ctl.status.get_text())
 
 # -- Pads --------------------------------------------------------------------------
@@ -490,6 +501,128 @@ drag(ctl.parts["mod"].cap, -50)
 sent = wire()
 check(sent and sent[-1][:3] == (0xB, 0xB0, 1), "the mod wheel sends CC 1: %r" % sent[-2:])
 
+# -- Chords: a screen that reports every finger --------------------------------------------
+
+import events  # noqa: E402
+from appdev import HOST  # noqa: E402
+from controlkit.multitouch import MultiTouch  # noqa: E402
+
+
+class _Host:
+    """A computer's window, a page or a phone: every finger, and the mouse."""
+
+    type = HOST
+
+    def __init__(self):
+        self.cbs = []
+
+    def subscribe(self, cb, kinds=None):
+        self.cbs.append(cb)
+
+    def unsubscribe(self, cb, kinds=None):
+        self.cbs.remove(cb)
+
+    def send(self, e):
+        for cb in list(self.cbs):
+            cb(e)
+
+
+def finger(kind, obj, fid, dx=0, dy=0):
+    x, y = centre(obj)
+    host.send(events.Finger(kind, (x + dx, y + dy), fid, None))
+
+
+def mouse(kind, obj, touch=False):
+    host.send(events.Button(kind, centre(obj), 1, touch, None))
+
+
+host = _Host()
+ctl.touch = MultiTouch([host])
+check(ctl.touch.active, "a screen that reports every finger makes the keys play together")
+press_label(ctl, lv.SYMBOL.LEFT + " Oct")
+wire()
+finger(events.FINGERDOWN, ctl.keys[0], 1)
+finger(events.FINGERDOWN, ctl.keys[4], 2)
+finger(events.FINGERDOWN, ctl.keys[7], 3)
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x90, 64), (0x90, 67)], "three fingers play a C major chord: %r" % sent)
+check(ctl.keys[0].has_state(lv.STATE.PRESSED) and ctl.keys[7].has_state(lv.STATE.PRESSED),
+      "each key a finger holds is lit")
+finger(events.FINGERMOTION, ctl.keys[2], 1)
+sent = wire()
+check([e[1:3] for e in sent] == [(0x80, 60), (0x90, 62)], "a finger sliding on lets C go and plays D: %r" % sent)
+check(not ctl.keys[0].has_state(lv.STATE.PRESSED), "the key it slid off goes dark")
+for fid in (1, 2, 3):
+    host.send(events.Finger(events.FINGERUP, (0, 0), fid, None))
+sent = wire()
+check(sorted(e[1:3] for e in sent) == [(0x80, 62), (0x80, 64), (0x80, 67)], "lifting the fingers ends every note: %r" % sent)
+check(ctl.touch.held == 0, "nothing is held after")
+mouse(events.MOUSEBUTTONDOWN, ctl.keys[2], touch=True)
+check(wire() == [], "the mouse a host makes of the first finger plays nothing of its own")
+mouse(events.MOUSEBUTTONDOWN, ctl.keys[0])
+mouse(events.MOUSEBUTTONUP, ctl.keys[0])
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x80, 60)], "the mouse plays a key too: %r" % sent)
+finger(events.FINGERDOWN, ctl.tabs["keys"], 4)
+finger(events.FINGERMOTION, ctl.keys[0], 4)
+host.send(events.Finger(events.FINGERUP, (0, 0), 4, None))
+check(wire() == [], "a finger that lands off the keys plays nothing by sliding on")
+tab(ctl, "pads")
+wire()
+finger(events.FINGERDOWN, ctl.grid.pad(12), 1)
+finger(events.FINGERDOWN, ctl.grid.pad(13), 2)
+sent = wire()
+check(len(sent) == 2 and all(e[1] & 0xF0 == 0x90 for e in sent) and sent[0][2] != sent[1][2],
+      "two fingers play two pads: %r" % sent)
+finger(events.FINGERDOWN, ctl.tabs["keys"], 3)
+host.send(events.Finger(events.FINGERUP, (0, 0), 1, None))
+host.send(events.Finger(events.FINGERUP, (0, 0), 2, None))
+sent = wire()
+check(len(sent) == 2 and all(e[1] & 0xF0 == 0x80 for e in sent), "and lifting them lets both go: %r" % sent)
+host.send(events.Finger(events.FINGERUP, (0, 0), 3, None))
+finger(events.FINGERDOWN, ctl.grid.pad(12), 1)
+tab(ctl, "keys")
+check(ctl.touch.held == 0 and [e[1] & 0xF0 for e in wire()][:1] == [0x90],
+      "a pad held while its view goes is let go")
+ctl.touch.close()
+
+# A board's panel that reports five fingers, each by the chip's id for it, plays the same chords.
+from appdev import Touch  # noqa: E402
+
+
+class _Panel:
+    width, height, rotation = SW, SH, 0
+
+
+def panel_at(panel, *held):
+    """One report from the panel: each (object, id) a finger is on."""
+    panel.inject_points(tuple(centre(obj) + (0, fid) for obj, fid in held))
+    panel.poll()
+
+
+check(not MultiTouch([Touch(read=lambda: (), display=_Panel())]).active,
+      "a board's panel that reports one point keeps LVGL's one press")
+panel = Touch(read=lambda: (), display=_Panel(), fingers=5)
+ctl.touch = MultiTouch([panel])
+check(ctl.touch.active, "a board's panel that reports five fingers makes the keys play together")
+tab(ctl, "pads")
+tab(ctl, "keys")
+wire()
+panel_at(panel, (ctl.keys[0], 3), (ctl.keys[4], 0), (ctl.keys[7], 1))
+sent = wire()
+check([e[1:3] for e in sent] == [(0x90, 60), (0x90, 64), (0x90, 67)], "three fingers on a board's panel play C major: %r" % sent)
+panel_at(panel, (ctl.keys[4], 0), (ctl.keys[7], 1))
+sent = wire()
+check([e[1:3] for e in sent] == [(0x80, 60)], "the first finger lifting lets its note go and holds the others: %r" % sent)
+panel_at(panel)
+sent = wire()
+check(sorted(e[1:3] for e in sent) == [(0x80, 64), (0x80, 67)], "lifting the rest ends the chord: %r" % sent)
+check(ctl.touch.held == 0, "nothing is held after the panel's fingers lift")
+ctl.touch.close()
+ctl.touch = MultiTouch(())
+press_label(ctl, "Oct " + lv.SYMBOL.RIGHT)  # as the keys' checks left it
+wire()
+
 # -- Setup: the channel, the velocity, the way out ---------------------------------------
 
 tab(ctl, "setup")
@@ -515,22 +648,17 @@ check(sent and sent[0] == (9, 0x91, 36, 32), "pads play on channel 2 at the fixe
 tab(ctl, "setup")
 tap(setup_arrows()[0].get_parent())
 scope.run()
-check(ctl.link.key == OUT + "Synth", "the way out steps to the computer's Synth")
-import endpointkit  # noqa: E402
-
-check(endpointkit.selection("midi.out") == [OUT[4:] + "Synth"], "and Connections has it chosen too")
-check(_UsbDevice.inits[-1] == (), "and the USB port is the serial port alone again")
-tap(setup_arrows()[0].get_parent())
-scope.run()
-check(ctl.link.key == OUT + "Loop", "then to Loop")
-shot("setup_loop")
-check(_desk.ports[("Synth", "out")].closed, "the Synth's port is closed when it moves on")
+check(ctl.link.key == SOCKET, "the way out steps to the MIDI socket")
+check(endpointkit.selection("midi.out") == [SOCKET[4:]], "and Connections has it chosen too")
+check(len(_UsbDevice.inits[-1]) == 1, "the USB link stays open while its input is chosen")
+endpointkit.select("midi.in", None)
+check(_UsbDevice.inits[-1] == (), "and let go of there too, the USB port is the serial port alone again")
+shot("setup_socket")
 tab(ctl, "knobs")
 drag(ctl.parts["knob2"].obj, -60)
-loop = _desk.ports[("Loop", "out")].sent
-check(loop[-3:-1] == bytes([0xB1, 72]), "the knob's CC goes to Loop: %r" % bytes(loop[-6:]))
+check(_socket.sent[-3:-1] == bytes([0xB1, 72]), "the knob's CC goes out of the socket: %r" % bytes(_socket.sent[-6:]))
 scope.run()
-check("Loop" in ctl.status.get_text(), "the status line says Loop: %r" % ctl.status.get_text())
+check("MIDI socket" in ctl.status.get_text(), "the status line says MIDI socket: %r" % ctl.status.get_text())
 
 # -- Editing the mapping ----------------------------------------------------------------------
 
@@ -568,25 +696,83 @@ check(not ctl.edit, "a second tap ends editing")
 scope.close()
 with open(os.path.join(DATA, "config.json")) as f:
     saved = json.load(f)
-check(saved.get("channel") == 2 and saved.get("output") == OUT + "Loop", "closing saves the channel and the way out: %r" % saved)
+check(saved.get("channel") == 2 and saved.get("output") == SOCKET, "closing saves the channel and the way out: %r" % saved)
 check(saved.get("map") == {"pad0": ["cc", 46], "knob0": ["cc", 69]}, "and only the mapping edits: %r" % saved.get("map"))
 check("bank" not in saved and "octave" in saved, "a setting at its default isn't saved")
 scope = Scope()
 ctl = app.main(scope)
 scope.run()
-check(ctl.link.key == OUT + "Loop" and ctl.view == "setup", "it opens again on Loop and the view it closed on")
+check(ctl.link.key == SOCKET and ctl.view == "setup", "it opens again on the socket and the view it closed on")
 check(ctl.surface.map["pad0"] == ("cc", 46), "with the edited mapping")
 press_label(ctl, "Reset mapping")
 check(ctl.surface.map["pad0"] == ("note", 36), "Reset mapping puts the defaults back")
-loop_in = _desk.ports[("Loop", "out")]
-loop_in.sent[:] = b""
+_socket.sent[:] = b""
 press_label(ctl, "All notes off")
-check(bytes([0xB1, 123, 0]) in bytes(loop_in.sent), "All notes off sends CC 123 on the channel: %r" % bytes(loop_in.sent))
+check(bytes([0xB1, 123, 0]) in bytes(_socket.sent), "All notes off sends CC 123 on the channel: %r" % bytes(_socket.sent))
 scope.close()
+
+# -- A CircuitPython board: usb_midi is the way out -----------------------------------------
+
+
+class _CPPortIn:
+    def readinto(self, buf, nbytes=None):
+        return 0
+
+
+class _CPPortOut:
+    def __init__(self):
+        self.sent = bytearray()
+
+    def write(self, buf, nbytes=None):
+        n = len(buf) if nbytes is None else nbytes
+        self.sent += bytes(buf[:n])
+        return n
+
+
+def _forget_usb_device():
+    sys.modules.pop("midiports.usb_device", None)
+    midiports = sys.modules.get("midiports")
+    if midiports is not None:
+        midiports.__dict__.pop("usb_device", None)
+
+
+def _register_again():
+    """The picker's MIDI providers registered afresh, as a board's Shell does at start."""
+    for kind in ("midi.in", "midi.out"):
+        endpointkit.select(kind, None)
+    for provider in endpointkit.providers():
+        endpointkit.unregister(provider)
+    endpoints._providers.clear()
+    endpoints.register()
+
+
+os.remove(os.path.join(DATA, "config.json"))
+_cp_out = _CPPortOut()
+# CircuitPython has no machine.USBDevice: its usb_midi ports are the board's USB.
+sys.modules["machine"] = None
+_module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=(_CPPortIn(), _cp_out))
+_forget_usb_device()
+_register_again()
+check(links.choices()[0] == (USB, "Computer over USB"), "CircuitPython's usb_midi is the computer over USB: %r" % links.choices())
+_UsbDevice.inits[:] = []
+scope = Scope()
+ctl = app.main(scope)
+scope.run()
+check(ctl.link is not None and ctl.link.key == USB and not _UsbDevice.inits,
+      "on CircuitPython it opens on usb_midi, starting no interface of its own")
+tap(ctl.grid.pad(0))
+check(bytes(_cp_out.sent[:1]) == bytes([0x90]) and len(_cp_out.sent) == 6, "a pad plays a note out of usb_midi: %r" % bytes(_cp_out.sent))
+scope.close()
+_module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=())
+_register_again()
+check(USB not in [k for k, _ in links.choices()], "with usb_midi off in boot.py there's no USB way out")
+del sys.modules["usb_midi"]
+_forget_usb_device()
+if os.path.exists(os.path.join(DATA, "config.json")):
+    os.remove(os.path.join(DATA, "config.json"))
 
 # -- A board with no way out ---------------------------------------------------------------
 
-os.remove(os.path.join(DATA, "config.json"))
 _real_choices = links.choices
 links.choices = lambda: []
 scope = Scope()

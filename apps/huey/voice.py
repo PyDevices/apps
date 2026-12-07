@@ -205,7 +205,8 @@ class Player:
         if not self._ended:
             return False
         self.level = 0.0
-        return self.played == 0 or ticks_diff(ticks_ms(), self._last) > _TAIL_MS
+        # done once the tail has passed: with no tail, at the call that wrote the last byte
+        return self.played == 0 or ticks_diff(ticks_ms(), self._last) >= _TAIL_MS
 
     def close(self):
         """Stop at once and let the speaker go."""

@@ -86,14 +86,27 @@ folder under `/apps`, with what each needs:
 
 ```python
 import omip
+omip.install("apps")
+```
+
+That installs the apps of this repository's latest release, compiled for
+MicroPython, from the OmniPython index. For the apps on the main branch, as
+source, name the folder on GitHub instead:
+
+```python
 omip.install("github:PyDevices/apps/apps")
 ```
+
+On a computer, `pip install omnipython-apps` installs the same apps:
+[install](../get-started/install.md) has the lines.
 
 Every app installs, whether or not the board can run it. One that can't says
 why when you start it, and Home can hide it. The apps take about 1.5 MB.
 What they need from the index takes up to 1.9 MB more, less whatever your
 firmware has frozen in: an `--modules all` build already has most of it. Give
-the board 4 MB free to be safe. It leaves alone any app in `/apps` that isn't
+the board 4 MB free to be safe. On a smaller drive, an app that doesn't fit is
+skipped with a message, the apps after it still install, and the last line
+lists what was left out. It leaves alone any app in `/apps` that isn't
 from this repository.
 
 Home draws its icons with `ttfio`, which is part of the firmware, not a file
@@ -106,11 +119,33 @@ afresh, so a changed file is replaced. It never deletes, so a file an app no
 longer has stays on the board, unused. To clear those out, remove the app's
 folder and run the line again.
 
+## Install from a computer
+
+A board without Wi-Fi, or one you'd rather not wait on, can take the same
+installs over USB with [mcuctl](https://github.com/PyDevices/mcuctl). The
+computer works out and downloads the files, by the same rules as `omip` on the
+board, and copies them on:
+
+```bash
+mcuctl omip qualia_tl040hds20 apps -d <port>
+mcuctl omip github:PyDevices/apps/apps/home/main.py --target / -d <port>
+```
+
+That's the board config, every app, and Home at start-up. It works on
+MicroPython and CircuitPython alike. On CircuitPython the board config's plain
+name installs its CircuitPython config, the files go through the `CIRCUITPY`
+drive or over the serial line, whichever the board allows, and the `boot.py`
+above isn't needed. mcuctl removes the `code.py` a freshly erased board has,
+and stops at any other `code.py` rather than remove it.
+[Install packages](https://github.com/PyDevices/mcuctl/blob/main/docs/guides/install-packages.md)
+in mcuctl's docs has the rest.
+
 ## Install an app the bundle leaves out
 
-Eye Camera, the ESP32-P4X-EYE's camera app, is made for one board and is
-about 1.4 MB with its pictures, so the line that installs every app leaves it
-out. Install it by name, and it lands in `/apps/eyecam`, where Home lists it:
+Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
+pictures, so the line that installs every app leaves it out, on desktop MicroPython as
+on a board (`pip install omnipython-apps` has it on CPython). Install it by
+name, and it lands in `/apps/eyecam`, where Home lists it:
 
 ```python
 omip.install("github:PyDevices/apps/apps/eyecam")

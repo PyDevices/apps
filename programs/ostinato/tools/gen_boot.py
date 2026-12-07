@@ -13,7 +13,6 @@ an app module. The page (index.html) reads it.
 import json
 import os
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -21,13 +20,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The desktop app's MIDI port and its link between processes (hmilink, and
 # the song as its model): scripts/fetch_midi.py fetches them beside the rest.
 DESKTOP_ONLY = ("vendor/lib/midiports/windows.py", "vendor/lib/midiports/loopback.py", "vendor/lib/hmilink/", "lib/songmodel/link.py", "lib/songmodel/page_data.py")
-# songmodel (the song model Ostinato shares with Vamp) is in the apps repo's lib/, two
-# folders up; iconkit (its icons) is in the omnipython repo, where tools/iconkit_lib.py
-# finds it. The page fetches both as lib/<package>/...: tools/serve.py serves them
-# there, and a published copy carries them at that path.
+# songmodel (the song model Ostinato shares with Backline) is in the apps repo's lib/, two
+# folders up. The page fetches it as lib/songmodel/...: tools/serve.py serves it
+# there, and a published copy carries it at that path.
 LIB = ROOT.parent.parent / "lib"
-sys.path.insert(0, str(ROOT / "tools"))
-import iconkit_lib  # noqa: E402
 
 
 def tree(folder, dest="", root=ROOT, url=""):
@@ -48,11 +44,10 @@ def main():
     w = json.loads((ROOT / "wheels.json").read_text())
     whl = lambda n: "vendor/wheels/" + w[n]["file"]
     shared = tree("songmodel", "songmodel/", LIB, "lib/")
-    # iconkit's icons, drawn by LVGL; its pygraphics drawing (gfx.py) and MicroPython manifest aren't used here.
-    icons = {src: dest for src, dest in tree("iconkit", "iconkit/", iconkit_lib.find(), "lib/").items()
-             if not src.endswith(("/gfx.py", "/manifest.py"))}
-    ui = {"packages": [whl("omnipython"), whl("omnipython-lvgl")],
-          "files": {**shared, **icons, **tree("app/ui"), **tree("vendor/board")}}
+    # The icons come from omnipython-desktop's icons and ttfio, which draws
+    # them with Pillow's FreeType under Pyodide.
+    ui = {"packages": [whl("omnipython"), whl("omnipython-desktop"), whl("pillow"), whl("omnipython-lvgl")],
+          "files": {**shared, **tree("app/ui"), **tree("vendor/board")}}
     engine = {"packages": [whl("omnipython"), whl("numpy"), whl("omnipython-audiodsp"), whl("omnipython-audioeffects"),
                            whl("omnipython-audioinstruments")],
               "files": {**shared, **tree("app/engine"), **tree("vendor/lib")}}
@@ -64,7 +59,7 @@ def main():
     # install: workers fetch most of it before the worker controls the page.
     pyodide = ["vendor/pyscript/pyodide/" + f for f in ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
                                                        "python_stdlib.zip", "pyodide-lock.json")]
-    fonts = ["https://raw.githubusercontent.com/PyDevices/lvgl-bindings/v9.5.22/fonts/montserrat_%d.bin" % n
+    fonts = ["https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/v9.5.54/fonts/montserrat_%d.bin" % n
              for n in (12, 14, 16, 20, 24, 28, 36, 48)]
     assets = sorted("assets/" + f.name for f in (ROOT / "assets").iterdir() if f.suffix in (".bin", ".json"))
     files = sorted(set(ui["packages"] + engine["packages"] + list(ui["files"]) + list(engine["files"])))

@@ -16,6 +16,8 @@ import time
 
 sys.path.insert(0, "../..")
 sys.path.insert(0, "../../tests")
+# this checkout's appkit, ahead of tests/appkit and of one frozen into the build
+sys.path.insert(0, "../../lib")
 
 import _headless  # noqa: E402
 import huey_fakes  # noqa: E402
@@ -39,8 +41,7 @@ def main():
     _headless.pointer()
     with open(out + "/huey.key", "w") as f:
         f.write(huey_fakes.KEY)
-    with open(out + "/settings.json", "w") as f:
-        f.write('{"base_url": "http://stand-in.invalid:5000/v1", "key_file": "%s/huey.key"}' % out)
+    huey_fakes.choose_server(out, "http://stand-in.invalid:5000/v1", out + "/huey.key")
     voice._TAIL_MS = 0
     server = huey_fakes.Server()
     server.heard = "Which season do you like best?"

@@ -15,8 +15,10 @@ detector where the firmware has it, and a level gate over the room's own
 noise elsewhere. Set WAKE_WORD to a microWakeWord model's manifest and a turn
 starts only with the word, so the room's talk stays home. That needs
 firmware with tflite and audiodsp. The model is looked for in a ``models``
-folder, as the Wake app does: ``/sd/models`` on the SD card (mounted just
-while it loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
+folder, as the Wake app does, wherever `appkit.places` keeps ``models``:
+Documents/OmniPython/models on a computer; on a board ``/usb/models`` on a
+USB flash drive and ``/sd/models`` on the SD card (mounted just while it
+loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
 https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
 On a computer it uses the sound input and output chosen in the picker, and moves
@@ -54,18 +56,19 @@ LOOK_EVERY_MS = 3000  # between searches for the peer while it's gone
 
 def _wake_word(voice):
     """The wake word in front of *voice*, its model from a ``models`` folder."""
-    card = places.mount_card()
+    mounted = places.mount()
     try:
         path = places.find("models", WAKE_WORD)
         if path is None:
             raise OSError("%s is in none of %s" % (WAKE_WORD, places.where_text("models")))
         return medialink.WakeWord(path, RATE, voice=voice)
     finally:
-        places.unmount_card(card)
+        places.unmount(mounted)
 
 
 def main(scope):
-    scr = scope.root
+    if not ui.need_sockets(scope, "Hands free"):
+        return
     status = ui.status(scope)
     status.set_text("starting")
 
@@ -93,17 +96,14 @@ def main(scope):
             link.close()
         return
 
-    heading = ui.label(scr, "Hands free", ui.big, ui.WHITE)
-    heading.set_pos(40, 40)
-    who = ui.label(scr, "", ui.font, ui.MUTED)
-    who.set_pos(40, 110)
-    turn = ui.label(scr, "Quiet", ui.huge, ui.ACCENT)
-    turn.set_pos(40, 170)
-    peer = ui.label(scr, "", ui.big, ui.WHITE)
-    peer.set_pos(40, 290)
-    note = ui.label(scr, "", ui.small, ui.MUTED)
-    note.set_pos(40, 350)
-    note.set_width(scope.size[0] - 80)
+    # One column of text, in smaller fonts on a small or round screen.
+    small = ui.compact(scope)
+    col = ui.column(scope)
+    ui.line(col, "Hands free", ui.font if small else ui.big, ui.WHITE)
+    who = ui.line(col, "", ui.small if small else ui.font, ui.MUTED)
+    turn = ui.line(col, "Quiet", ui.big if small else ui.huge, ui.ACCENT)
+    peer = ui.line(col, "", ui.font if small else ui.big, ui.WHITE)
+    note = ui.line(col, "", ui.tiny if small else ui.small, ui.MUTED)
 
     try:
         finder = medialink.MDNS()
@@ -175,7 +175,7 @@ def main(scope):
             peer.set_text("Waiting for %s" % (PEER,))
             status.set_text("waiting for %s" % (PEER,))
 
-        if link.floor != st["was_floor"]:
+        if link.floor != st["was_floor"] and shown["mic"] is None:
             st["was_floor"] = link.floor
             if st["was_floor"] == medialink.TALKING:
                 print("You're talking")
@@ -187,10 +187,29 @@ def main(scope):
                 print("Quiet")
                 turn.set_text("Quiet")
 
+    shown = {"mic": None}
+
+    def no_mic(why):
+        # The microphone wouldn't open (none here, or the browser was told no):
+        # this side still hears the other, and says so.
+        if shown["mic"] is None:
+            shown["mic"] = why
+            print("hands free: no microphone:", why)
+            turn.set_text("No microphone")
+            turn.set_style_text_color(ui.BAD, 0)
+            note.set_text("The microphone wouldn't open (%s), so this side hears the other but can't talk." % (why,))
+
     def step():
         # The audio loop: move one step, then give the others a moment when
         # nobody is talking. The program's main loop calls it over and over.
-        intercom.service()
+        try:
+            intercom.service()
+        except OSError as e:
+            # An Intercom without mic_error raises instead: stop it listening.
+            intercom.voice = None
+            no_mic(str(e))
+        if getattr(intercom, "mic_error", None):
+            no_mic(intercom.mic_error)
         if not intercom.talking:
             multimer.sleep_ms(2)
 

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Security cam: the CSI camera streamed as MJPEG, with a preview on the panel.
+"""Security cam: the camera streamed as MJPEG, with a preview on the panel.
 
 Open the address on the screen in VLC (Media > Open Network Stream) or any
 browser: MJPEG is one HTTP response carrying JPEG after JPEG, which every
@@ -15,6 +15,9 @@ hands each viewer the newest JPEG. Every thread ends when the app closes: a
 live thread's stack sits in internal RAM, and a few left behind split it
 too small for the video encoder. Flip, mirror, light and brightness are
 the Camera app's.
+
+On a computer running CPython the camera is the computer's, chosen under
+Camera in Connections (it needs ffmpeg and Pillow).
 
 Without a camera the app says so, and Home goes back as usual.
 """
@@ -50,12 +53,6 @@ def main(scope):
         ui.missing(scope, "no camera", cam.no_camera_text(e, "Security cam"))
         return
 
-    from board_config import display_drv as d
-
-    if not d.framebuffers():
-        c0.deinit()
-        ui.missing(scope, "no framebuffer", "Security cam draws its preview straight into the display's framebuffer, and this board's display has none.")
-        return
     try:
         import _thread
         import socket
@@ -70,12 +67,10 @@ def main(scope):
 
     cam.apply_controls(c0, opts)
     st["cam"] = c0
-    fb = d.framebuffers()[0]
     cw, chh = c0.size()[:2]
     pw, ph = cam.preview_size(c0, PREVIEW)
     x0, y0 = 24, 8 + (PREVIEW - ph) // 2
-    ax, ay = RX + x0, RY + y0
-    ui.frame(root, x0, y0, pw, ph)
+    pv = cam.Preview(root, x0, y0, pw, ph, (RX, RY))
 
     rx = 24 + PREVIEW + 24
     rw = W - rx - 24
@@ -200,7 +195,10 @@ def main(scope):
         s.close()
 
     if ip:
-        _thread.stack_size(16 * 1024)
+        try:
+            _thread.stack_size(16 * 1024)
+        except ValueError:
+            pass  # CPython: smaller than its least; its default does
         try:
             _thread.start_new_thread(serve, ())
         finally:
@@ -218,8 +216,8 @@ def main(scope):
         # runs between captures: with viewers, refresh the panel one loop in
         # four, make a JPEG only once the last one has gone, and yield.
         if not watched or loops % 4 == 0:
-            if c.capture_scaled(fb, d.width, d.height, x=ax, y=ay, w=pw, h=ph, timeout=200) is not None:
-                d.flush_rect(ax, ay, pw, ph)
+            if pv.capture(c):
+                pv.show()
         if watched and st.get("taken", -1) == st["seq"] or watched and st["jpeg"] is None:
             img = c.capture_jpeg(st["q"])
             if img:

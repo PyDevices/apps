@@ -1,0 +1,82 @@
+{
+  "description": "About, an app for Home",
+  "target": "apps/about",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ],
+    [
+      "credits.py",
+      "credits.py"
+    ],
+    [
+      "facts.py",
+      "facts.py"
+    ],
+    [
+      "fonts/OFL.txt",
+      "fonts/OFL.txt"
+    ],
+    [
+      "fonts/latin1_14.bin",
+      "fonts/latin1_14.bin"
+    ],
+    [
+      "fonts/latin1_16.bin",
+      "fonts/latin1_16.bin"
+    ],
+    [
+      "fonts/latin1_24.bin",
+      "fonts/latin1_24.bin"
+    ],
+    [
+      "fonts/latin1_32.bin",
+      "fonts/latin1_32.bin"
+    ],
+    [
+      "fonts/latin1_40.bin",
+      "fonts/latin1_40.bin"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "latest"
+    ],
+    [
+      "endpointkit",
+      "latest"
+    ],
+    [
+      "icons",
+      "latest"
+    ],
+    [
+      "github:PyDevices/apps/apps/info",
+      "main"
+    ]
+  ],
+  "applibs": [
+    "appkit",
+    "deskkit",
+    "touchkit"
+  ],
+  "upstream": [
+    [
+      "requests",
+      "latest"
+    ]
+  ],
+  "circuitpython": [
+    [
+      "adafruit_requests",
+      "latest"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

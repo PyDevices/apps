@@ -109,7 +109,7 @@ class Box:
     """The engine, its kit and the device. ``clock()`` is the output's frame."""
 
     def __init__(self, clock, song=None, kit=None, rate=kits.RATE, songs=None, now_ms=None, pedal_map=None,
-                 worker=None, ask_settings=None, user_songs=None, post=None):
+                 worker=None, ask_settings=None, user_songs=None, post=None, ask_server=None):
         self.rate = rate
         self.songs = song_files() if songs is None else songs
         #: Where kept songs are saved, and listed after the starters.
@@ -121,6 +121,8 @@ class Box:
         self.worker = worker
         self.ask_settings = ask_settings
         self._post = post
+        #: What gives the assistant server to ask (`ask.Asker`'s ``server``); None for the device's chosen one.
+        self._ask_server = ask_server
         self.asker = None
         self.ask_state = ""
         self.ask_error = ""
@@ -404,7 +406,7 @@ class Box:
                 except (OSError, ValueError):
                     pass
             choices = [k for k in self.kits if k in kits.MACHINES or k == kits.SOUNDFONT]
-            self.asker = askmod.Asker(self.ask_settings, choices, starters, self._post)
+            self.asker = askmod.Asker(self.ask_settings, choices, starters, self._post, self._ask_server)
         self.ask_state = "asking"
         self.ask_error = ""
         asker = self.asker

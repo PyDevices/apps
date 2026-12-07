@@ -9,6 +9,14 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "model.py",
+      "model.py"
+    ],
+    [
+      "onnxdet.py",
+      "onnxdet.py"
     ]
   ],
   "deps": [

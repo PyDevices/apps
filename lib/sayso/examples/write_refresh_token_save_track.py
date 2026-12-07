@@ -11,6 +11,8 @@ Run it:
 
     cd lib/sayso
     python examples/write_refresh_token_save_track.py
+
+Tested on: MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, run from its Wi-Fi with the files in /data/spotify and ``os.path`` supplied by a small stand-in, since MicroPython has none.
 """
 
 from _bootstrap import bootstrap
@@ -30,10 +32,11 @@ def main():
     # Stop unless write examples are turned on in write_examples.json.
     require_write_examples()
     client = SpotifyClient()
-    client.save_tracks([TRACK_ID])
+    uri = "spotify:track:" + TRACK_ID
+    client.save_library_items([uri])
 
     # Ask Spotify whether it is saved now.
-    saved = client.contains_saved_tracks([TRACK_ID])
+    saved = client.library_contains([uri])
     print("saved:", saved[0])
 
 

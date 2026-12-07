@@ -30,7 +30,6 @@ which one is missing and the app stays open.
 """
 
 import events
-import lvgl as lv
 import medialink
 import multimer
 from appkit import connections
@@ -62,6 +61,8 @@ def _close(thing):
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "Walkie-talkie"):
+        return
     # Open the microphone and the speaker at one format: mono, 16-bit.
     audio = AudioFormat(RATE, 1, 16)
     sound = connections.Sound(scope, audio)
@@ -110,6 +111,16 @@ def main(scope):
         def held():
             return pad["held"]
 
+    # A button on the screen as well, which a finger, the mouse or a knob
+    # holds: a board with a knob and no touch reaches it with a turn.
+    on_screen = [False]
+    by_pin_or_window = held
+
+    def held():
+        return on_screen[0] or by_pin_or_window()
+
+    talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+
     try:
         finder = medialink.Hotspot(HOTSPOT_PASSWORD) if HOTSPOT_PASSWORD else medialink.MDNS()
     except Exception as e:
@@ -123,18 +134,21 @@ def main(scope):
 
     # The screen: the peer's state on the status line, and each turn in the
     # middle.
-    scr = scope.root
     status = ui.status(scope)
     sound.on_error = status.set_text
     status.set_text("Looking for %r" % (PEER,))
-    ui.label(scr, "Walkie-talkie: %s" % NAME, ui.big, ui.WHITE).align(lv.ALIGN.TOP_LEFT, 24, 80)
+    # One column of text, in smaller fonts on a small or round screen.
+    small = ui.compact(scope)
+    # The button at the bottom, and the text above it.
+    top = 0 if small else 40
+    col = ui.column(scope, y=top, h=ui.at_bottom(scope, talk) - top - 4)
+    ui.line(col, "Walkie-talkie: %s" % NAME, ui.font if small else ui.big, ui.WHITE)
     if finder is None and PEER_ADDRESS is None:
         hint = "No mDNS here: set PEER_ADDRESS to reach %r." % (PEER,)
     else:
         hint = "Hold the button to talk to %r." % (PEER,)
-    ui.label(scr, hint, ui.font, ui.MUTED).align(lv.ALIGN.TOP_LEFT, 24, 124)
-    msg = ui.label(scr, "", ui.big, ui.ACCENT)
-    msg.align(lv.ALIGN.CENTER, 0, 0)
+    ui.line(col, hint, ui.small if small else ui.font, ui.MUTED)
+    msg = ui.line(col, "", ui.font if small else ui.big, ui.ACCENT)
 
     def show(text):
         msg.set_text(text)

@@ -18,15 +18,21 @@ that app as well.
 
 A file an app needs that isn't kept here, such as Backline's drum bank, goes in
 its app.json as ``"downloads": {"<path in the app>": "<https URL>"}``, and omip
-fetches it from there with the rest.
+fetches it from there with the rest. Its package.json gives the file's sha256
+under ``url_hashes``, so omip leaves a copy that matches alone on the next
+install. The sha256 is read from the package.json already there while the URL
+is the same, and downloaded once when the URL is new.
 
-Two more files install every app at once, both from the main branch:
-``apps/package.json``, the bundle, so ``omip.install("github:PyDevices/apps/apps")``
-puts every app in ``/apps``, and ``apps/pyproject.toml``, so
-``pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"``
-installs them as the package ``apps``, with the libraries from the same branch.
-An app made for one board, such as Eye Camera, says ``"bundle": false`` in its
-app.json: the bundle leaves it out, so a board installs it by name.
+Two more files install every app at once: ``apps/package.json``, the bundle,
+so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
+branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
+PyPI as ``omnipython-apps`` at the repository's VERSION, so
+``pip install omnipython-apps`` installs every app as the package ``apps``,
+with ``omnipython-applibs`` of the same version. VERSION changes, so run this
+script again after changing it. An app too big for most boards, such as Eye Camera,
+says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
+installs it by name. omnipython-apps carries every app, since a computer has
+the room.
 
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
@@ -42,9 +48,11 @@ app's own modules. A new name stops the script until it's added to a table.
 """
 
 import ast
+import hashlib
 import json
 import os
 import sys
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "apps")
@@ -125,20 +133,34 @@ HTTP = {
 
 #: omnipython, which every board config installs, and the board config itself.
 BOARD = {
-    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "display_driver",
-    "displaydev", "events", "hmilink", "keys", "medialink", "mp4mux", "multimer", "orientation", "ssdp",
+    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "bthid", "display_driver",
+    "displaydev", "events", "hmilink", "keys", "medialink", "mp4mux", "multimer", "orientation", "sockets", "ssdp",
     "usb_hid", "webserial", "wifi", "wifi_manager",
 }
+
+#: omnipython's modules for a computer, which omnipython-desktop brings: an app
+#: imports one only where it runs on CPython, and a board never needs it.
+#: hostcamera opens a computer's camera through ffmpeg; usdl2 reads its
+#: gamepads through SDL2.
+COMPUTER = {"hostcamera", "usdl2", "webbrowser"}
+
+#: A module only CPython on a computer has, that pip installs as an extra of
+#: omnipython-apps instead of with it: module -> (extra, pip requirement).
+#: An app that imports one says so on the screen when it's missing, with
+#: the pip line.
+EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-litert")}
 
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
-    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore",
-    "audiofeatures", "audiomixer", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "earful",
-    "errno", "esp32", "espdl", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "jpegio", "js", "json", "lvgl", "machine",
-    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "os", "platform", "ppa", "random",
-    "scipy", "select", "socket", "ssl", "struct", "svgio", "synthio", "sys", "tflite", "time", "uasyncio", "uctypes", "ulab",
-    "usb",
+    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
+    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "earful",
+    "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
+    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
+    "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
+    "usb", "usb_midi",
+    # CPython's own, for the REPL app's prompt and the Shell's commands there.
+    "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
 
 #: What isn't installed from an app's folder.
@@ -146,7 +168,8 @@ FIRMWARE = {
 SKIP_DIRS = {"tests", "docs", "tools", "studies", "__pycache__"}
 #: Home's main.py goes to the board's root, with a line of its own. A licence
 #: an app's folder carries for its artwork stays with the source.
-SKIP_FILES = {"package.json", "AGENTS.md", "README.md", "main.py", "LICENSE-APACHE", "NOTICE"}
+LICENCES = {"LICENSE-APACHE", "NOTICE"}
+SKIP_FILES = {"package.json", "AGENTS.md", "README.md", "main.py"} | LICENCES
 
 
 def app_files(folder):
@@ -268,7 +291,7 @@ def needs_and_libraries(folder):
     for module in imported(python_files(folder)):
         if module in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[module])
-        if module in local or module in BOARD or module in FIRMWARE:
+        if module in local or module in BOARD or module in FIRMWARE or module in COMPUTER or module in EXTRAS:
             continue
         if module == "apps":
             continue  # another app, which Home brings up on its own
@@ -288,7 +311,7 @@ def needs_and_libraries(folder):
     if unknown:
         raise SystemExit(
             "%s imports %s, which tools/app_packages.py doesn't know: add each to INDEX, "
-            "ELSEWHERE, UPSTREAM, BOARD or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
+            "ELSEWHERE, UPSTREAM, BOARD, COMPUTER or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
         )
     closure = set()
     for package in sorted(index):
@@ -312,18 +335,54 @@ def needs_and_libraries(folder):
     return deps, [[package, "latest"] for package in sorted(upstream)], [[name, "latest"] for name in bundle], libraries
 
 
+def url_sha256(url):
+    """The sha256 of the file at *url*."""
+    digest = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                digest.update(chunk)
+    except OSError as exc:
+        raise SystemExit("can't read %s to hash it: %s" % (url, exc))
+    return digest.hexdigest()
+
+
+def download_hashes(folder, downloads):
+    """``[path, sha256]`` for each of the app's downloads, as ``url_hashes`` gives them.
+
+    A URL the app's package.json already has keeps the sha256 written beside
+    it, so only a new or changed URL is downloaded.
+    """
+    known = {}
+    try:
+        with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
+            old = json.load(f)
+        urls = dict(old.get("urls", ()))
+        known = {urls.get(path): sha for path, sha in old.get("url_hashes", ())}
+    except (OSError, ValueError):
+        pass
+    return [[path, known.get(url) or url_sha256(url)] for path, url in downloads]
+
+
 def render(folder):
     """The text of the package.json for the app in *folder*."""
     name = os.path.basename(folder)
     with open(os.path.join(folder, "app.json"), encoding="utf-8") as f:
         info = json.load(f)
     deps, upstream, circuitpython, libraries = needs_and_libraries(folder)
+    downloads = sorted(info.get("downloads", {}).items())
     body = {
         "description": "%s, an app for Home" % info.get("title", name),
         "target": "apps/" + name,
-        "urls": [[path, path] for path in app_files(folder)] + sorted(info.get("downloads", {}).items()),
-        "deps": deps,
+        "urls": [[path, path] for path in app_files(folder)] + downloads,
     }
+    # omip leaves a downloaded file alone when its copy matches; mip ignores this key.
+    if downloads:
+        body["url_hashes"] = download_hashes(folder, downloads)
+    body["deps"] = deps
     # Which of applibs' libraries the app uses. omip and mip read only deps,
     # which name applibs whole; the index publishes each library on its own
     # and gives the app these in place of applibs.
@@ -337,14 +396,25 @@ def render(folder):
     return json.dumps(body, indent=2) + "\n"
 
 
-#: Where pip takes the libraries from: the same branch as the apps.
-APPLIBS_URL = "omnipython-applibs[apps] @ git+https://github.com/PyDevices/apps"
+#: The repository's version, which omnipython-apps and omnipython-applibs share.
+with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as _f:
+    VERSION = _f.read().strip()
+
+#: The libraries pip installs with the apps: the release of the same version.
+#: Its ``apps`` extra is LVGL and omnipython-desktop, which pip_requirements
+#: names one by one.
+APPLIBS_PIP = "omnipython-applibs==" + VERSION
+LVGL = "omnipython-lvgl"
 
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: 0.8.1.dev9 is the first release with castdisplay and vtterm.
-DESKTOP = "omnipython-desktop>=0.8.1.dev9"
+#: The floor is 0.8.2, the final of a series that from 0.8.2.dev14 tells
+#: pip it needs Python 3.10, from 0.8.2.dev13 opens the Windows window on
+#: Python 3.12 and brings SDL2.dll, from 0.8.2.dev12 shows the OmniPython
+#: mark under python.exe, and from 0.8.2.dev11 opens at 800 x 480 and leaves
+#: out, on Pyodide, the packages a browser can't install.
+DESKTOP = "omnipython-desktop>=0.8.2"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
@@ -356,7 +426,7 @@ OMNIPYTHON = "omnipython>=0.8.2.dev1"
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
 #: board install does.
 PIP = {
-    APPLIBS: APPLIBS_URL,
+    APPLIBS: APPLIBS_PIP,
     "audioeffects": "omnipython-audioeffects",
     "audioinstruments": "omnipython-audioinstruments",
     "bledev": OMNIPYTHON,
@@ -380,7 +450,7 @@ NOT_FOR_PIP = {
     # usb_hid's upstream, from micropython-lib; a computer has no USB device stack.
     "usb-device-hid": "makes the board a USB keyboard or gamepad, through MicroPython's machine.USBDevice",
     # The Shell's commands, from micropython-lib; they run at MicroPython's own prompt.
-    "upysh": "the Shell runs it at MicroPython's own prompt, through os.dupterm, which CPython doesn't have",
+    "upysh": "the Shell runs it at MicroPython's own prompt; on CPython the Shell has its own hostsh.py",
 }
 
 
@@ -410,8 +480,9 @@ def render_bundle():
 def pip_layout():
     """``(packages, package_data)`` for pip: each folder of an app that holds
     Python is a package, ``apps.<app>...``, and the app's other files are data
-    of the package nearest them. What a board leaves out, pip leaves out too."""
-    packages, data = ["apps"], {}
+    of the package nearest them. What a board leaves out, pip leaves out too.
+    Every app is here, those the bundle leaves out too."""
+    packages, data = ["apps"], {"apps": list(LAUNCHER_DATA)}
     for name in apps():
         folder = os.path.join(APPS, name)
         files = app_files(folder)
@@ -429,6 +500,11 @@ def pip_layout():
                 home = home.rpartition("/")[0]
             pkg = "apps." + name + ("." + home.replace("/", ".") if home else "")
             data.setdefault(pkg, []).append(path[len(home) + 1 :] if home else path)
+        # A wheel is a copy given away, so it takes the licences for the
+        # artwork along, where a board leaves them with the source.
+        for notice in sorted(LICENCES):
+            if os.path.isfile(os.path.join(folder, notice)):
+                data.setdefault("apps." + name, []).append(notice)
     return sorted(packages), data
 
 
@@ -444,6 +520,8 @@ def pip_requirements():
                 continue
             if package in PIP:
                 wanted.add(PIP[package])
+                if package == APPLIBS:
+                    wanted.update((LVGL, DESKTOP))
             else:
                 unknown.add(package)
         for module in imported(python_files(os.path.join(APPS, name))):
@@ -454,7 +532,42 @@ def pip_requirements():
             "the apps need %s, which tools/app_packages.py has no pip requirement for: "
             "add each to PIP, or to NOT_FOR_PIP with the reason" % ", ".join(sorted(unknown))
         )
+    # omnipython-desktop is wanted on Pyodide too: appkit needs its icons,
+    # board_config and midiports there. It marks its own packages that have
+    # no build for the browser, so micropip leaves those out instead.
     return sorted(wanted, key=lambda r: (r.startswith("omnipython-applibs"), r))
+
+
+#: The commands pip installs, each ``module:function``: one opens Home with no
+#: terminal window on Windows, the other keeps the terminal (apps/desktop.py).
+GUI_SCRIPTS = {"omnipython-apps": "apps.desktop:main"}
+CONSOLE_SCRIPTS = {"omnipython-apps-terminal": "apps.desktop:main"}
+#: Files of the apps folder itself that pip installs: the Start menu
+#: shortcut's icon.
+LAUNCHER_DATA = ("omnipython-apps.ico",)
+
+#: omnipython-apps' page on PyPI.
+README = """# omnipython-apps
+
+Every app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),
+installed as the package `apps`, with the libraries they share
+(`omnipython-applibs` of the same version) and everything else they need on a
+computer:
+
+```bash
+pip install omnipython-apps
+omnipython-apps
+```
+
+`omnipython-apps` opens Home, and `omnipython-apps chess` one app on its own.
+On Windows it opens no terminal window; `omnipython-apps-terminal` keeps one,
+for what the apps print. `omnipython-apps --add-shortcut` puts Home in the
+Windows Start menu, with its icon.
+
+On a board, `omip.install("apps")` installs the same apps from the OmniPython
+index. [The install page](https://github.com/PyDevices/apps/blob/main/docs/get-started/install.md)
+says how to start Home once they're in.
+"""
 
 
 def render_pyproject():
@@ -463,7 +576,7 @@ def render_pyproject():
     lines = [
         "# Generated by tools/app_packages.py from the apps folder; edit the apps, not this.",
         "#",
-        "# pip install \"omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps\"",
+        "# pip install omnipython-apps",
         "",
         "[build-system]",
         'requires = ["setuptools>=69.0"]',
@@ -471,17 +584,28 @@ def render_pyproject():
         "",
         "[project]",
         'name = "omnipython-apps"',
-        "# The apps install from the main branch, so the version never changes.",
-        'version = "0"',
-        'description = "Every app for Home, from the main branch"',
+        "# The repository's VERSION: a release publishes it with omnipython-applibs.",
+        'version = "%s"' % VERSION,
+        'description = "Every app for Home, with everything the apps need"',
+        "readme = { text = %s, content-type = \"text/markdown\" }" % json.dumps(README),
         'authors = [{ name = "Brad Barnett" }]',
         'license = { text = "MIT" }',
         "# Everything the apps need, as on a board: tools/app_packages.py's PIP table.",
         "dependencies = [",
     ]
     lines += ["    %s," % json.dumps(r) for r in pip_requirements()]
+    lines += ["]", "", "# What one app uses when it's there: pip install \"omnipython-apps[detect]\"", "[project.optional-dependencies]"]
+    extras = {}
+    for name in apps():
+        for module in imported(python_files(os.path.join(APPS, name))):
+            if module in EXTRAS:
+                extras.setdefault(EXTRAS[module][0], set()).add(EXTRAS[module][1])
+    lines += ["%s = [%s]" % (extra, ", ".join(json.dumps(r) for r in sorted(reqs))) for extra, reqs in sorted(extras.items())]
+    lines += ["", "[project.gui-scripts]"]
+    lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(GUI_SCRIPTS.items())]
+    lines += ["", "[project.scripts]"]
+    lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(CONSOLE_SCRIPTS.items())]
     lines += [
-        "]",
         "",
         "[tool.setuptools]",
         'package-dir = { "apps" = "." }',
@@ -499,8 +623,8 @@ def apps():
 
 
 def in_bundle(name):
-    """Whether app *name* goes in the bundle: all do but one whose app.json
-    says ``"bundle": false``."""
+    """Whether app *name* goes in the board bundle: all do but one whose
+    app.json says ``"bundle": false``. omnipython-apps takes every app."""
     with open(os.path.join(APPS, name, "app.json"), encoding="utf-8") as f:
         return json.load(f).get("bundle", True)
 

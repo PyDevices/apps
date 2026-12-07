@@ -6,8 +6,14 @@
 On a board with a USB device port (an ESP32-S2, S3 or P4), the screen is a
 gamepad: a d-pad, a stick, A, B, X and Y, two shoulder buttons, Select and
 Start. Plug the port into a computer or into another board's host port and
-it's a game controller with sixteen buttons, a hat and four axes. The touch
-panel reads one finger, so one control moves at a time.
+it's a game controller with sixteen buttons, a hat and four axes. Where the
+screen reports every finger (a phone, a browser page, a computer's touch
+screen), the stick, the d-pad and each button follow a finger of their own,
+so a thumb can hold the stick while the other presses A; a board's touch
+panel reads one finger, so there one control moves at a time. With a knob,
+a turn moves between the controls and a press holds a button; on the stick
+or the d-pad a press starts steering it, a turn points it round the compass,
+and a press again lets go.
 
 On a board with a USB host port, it shows the gamepad plugged into it as it
 changes: each button lights while it's held, the sticks and the hat move,
@@ -15,21 +21,32 @@ and every axis has a bar. Any HID gamepad or joystick works, whatever its
 layout, apart from the ones that need a start-up message first (a DualShock
 4, a Switch Pro controller).
 
+A Bluetooth gamepad chosen in Connections is shown the same way, on a
+board that can pair one (an ESP32 or ESP32-S31 over Bluetooth Classic or
+LE, other ESP32s over LE).
+
 In a browser page, it shows the same for the gamepad chosen in
 Connections, or the first the browser shows the page; a browser shows one
-once a button is pressed on it.
+once a button is pressed on it. On a computer, it shows the first gamepad
+plugged into the computer, read through SDL2 (``usdl2``), and waits for
+one when there's none.
 
 A board that can do both asks which. The gamepad needs ``usb-hid`` and the
 tester ``usb-host-hid``, which ``omip.install("usb-host-hid")`` puts in
 ``/lib``. Both fit a screen of 480 x 320 or larger.
 """
 
+import sys
+
 import lvgl as lv
+from appkit import keys
+from controlkit.multitouch import MultiTouch
 from multimer import ticks_diff, ticks_ms
 from touchkit import ui
 
 from .pad import A, B, L, R, SELECT, START, X, Y, Pad, Sender, hat_at, stick_at
-from .watch import AXIS_NAMES, BUTTON_NAMES, CENTRED, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF, PageWatch, Watch
+from .watch import (AXIS_NAMES, BUTTON_NAMES, CENTRED, COMPUTER_WAITING, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF,  # noqa: F401
+                    BtWatch, PageWatch, SdlWatch, Watch)
 
 #: How often the screen catches up with the pad or the tester, in ms.
 TICK_MS = 20
@@ -44,7 +61,12 @@ FACE = (
 LIT = ((1, 0, 0, 0), (1, 1, 0, 0), (0, 1, 0, 0), (0, 1, 1, 0), (0, 0, 1, 0), (0, 0, 1, 1), (0, 0, 0, 1), (1, 0, 0, 1))
 #: What the tester says while it has no gamepad.
 WAITING = "Plug a gamepad into the USB host port.\nPlugged in? Press its Home button to wake it."
+#: The smallest a stick's square is drawn before the axes go in two columns, in pixels.
+SQUARE_MIN = 96
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+#: The stick at full reach toward each of `COMPASS`, as (dx, dy) with y down.
+STICK_COMPASS = ((0, -1), (0.7071, -0.7071), (1, 0), (0.7071, 0.7071), (0, 1), (-0.7071, 0.7071), (-1, 0),
+                 (-0.7071, -0.7071))
 
 
 #: The platforms that are a browser page.
@@ -53,14 +75,43 @@ BROWSERS = ("webassembly", "emscripten")
 PAGE_WAITING = "Press a button on a gamepad:\nthe browser shows one to the page then."
 
 
+#: The platforms desktop MicroPython runs on. A board's MicroPython names its
+#: chip instead (esp32, rp2...).
+DESKTOPS = ("linux", "darwin", "win32")
+
+
+def _computer():
+    """Whether this is a computer, under CPython or desktop MicroPython, which
+    reads gamepads through SDL2."""
+    if sys.platform in BROWSERS:
+        return False
+    return sys.implementation.name == "cpython" or sys.platform in DESKTOPS
+
+
+def _sdl():
+    """``usdl2`` when it can read a computer's gamepads, or why it can't."""
+    try:
+        import usdl2
+    except (ImportError, OSError) as e:  # OSError: no SDL2 library to load
+        return None, str(e)
+    if not hasattr(usdl2, "SDL_JoystickGetButton"):
+        return None, "this usdl2 has no SDL_JoystickGetButton"
+    return usdl2, None
+
+
 def sides():
     """What this board can be: ``"device"`` with a USB device port,
     ``"host"`` with a USB host port, in that order. A browser page is
-    ``"page"`` alone: it tests the pads the browser shows it."""
+    ``"page"`` alone: it tests the pads the browser shows it. A computer
+    is ``"computer"`` alone, when SDL2 can read its gamepads."""
     import sys
 
     if sys.platform in BROWSERS:
         return ["page"]
+    if _computer():
+        # Desktop MicroPython can carry _usbhost with no host behind it: a
+        # computer's gamepads come through SDL2.
+        return ["computer"] if _sdl()[0] is not None else []
     out = []
     try:
         import machine
@@ -86,6 +137,15 @@ def _one_port():
 
     m = getattr(sys.implementation, "_machine", "")
     return "ESP32S2" in m or "ESP32S3" in m
+
+
+def _host_ours():
+    """Whether the Shell lets a program start the USB host:
+    `appkit.connections.usb_host_ours`. True where the host has a port of its
+    own or runs already; False on an ESP32-S2 or S3 until it's chosen."""
+    from appkit import connections
+
+    return connections.usb_host_ours()
 
 
 def _free_port():
@@ -135,38 +195,34 @@ def _missing(scope, short, text):
 
 
 def _zone(parent, x, y, size, color=None):
-    """A round, touchable area that keeps the press while the finger slides off it."""
+    """A round, touchable area, in the knob's focus group."""
     o = ui.plain(lv.obj(parent))
     o.set_pos(x, y)
     o.set_size(size, size)
     o.set_style_radius(lv.RADIUS_CIRCLE, 0)
     o.set_style_bg_color(color or ui.PANEL, 0)
     o.set_style_bg_opa(lv.OPA.COVER, 0)
-    o.add_flag(lv.obj.FLAG.CLICKABLE)
-    o.add_flag(lv.obj.FLAG.PRESS_LOCK)
-    o.remove_flag(lv.obj.FLAG.GESTURE_BUBBLE)
+    keys.join(o)
     return o
 
 
-def _touch_offset(obj):
-    """Where the finger is, from *obj*'s centre."""
-    p = lv.point_t()
-    lv.indev_active().get_point(p)
+def _offset(obj, x, y):
+    """(*x*, *y*) on the screen, from *obj*'s centre."""
     a = lv.area_t()
     obj.get_coords(a)
-    return p.x - (a.x1 + a.x2) // 2, p.y - (a.y1 + a.y2) // 2
+    return x - (a.x1 + a.x2) // 2, y - (a.y1 + a.y2) // 2
 
 
-def _on_press(obj, cb):
-    """Call ``cb(True)`` while *obj* is pressed or the finger moves on it, and
-    ``cb(False)`` when it lets go."""
+def _steer(touch, obj, at, off, turn):
+    """*obj* follows a finger of its own: ``at(dx, dy)`` from its centre as
+    the finger lands and moves, even past its edge, and ``off()`` when it
+    lifts. A knob steers it a notch at a time: ``turn(step)``."""
 
-    def ev(e):
-        code = e.get_code()
-        cb(code == lv.EVENT.PRESSED or code == lv.EVENT.PRESSING)
+    def follow(x, y):
+        at(*_offset(obj, x, y))
 
-    for code in (lv.EVENT.PRESSED, lv.EVENT.PRESSING, lv.EVENT.RELEASED, lv.EVENT.PRESS_LOST):
-        obj.add_event_cb(ev, code, None)
+    touch.add(obj, follow, off, move=follow, lock=True)
+    keys.turns(obj, turn, off)
 
 
 def _pad_button(parent, text, x, y, w, h, color, radius, number, st, font=None):
@@ -186,7 +242,7 @@ def _pad_button(parent, text, x, y, w, h, color, radius, number, st, font=None):
             st["pad"].release(number)
         st["send"]()
 
-    _on_press(b, held)
+    st["touch"].add(b, lambda x_, y_: held(True), lambda: held(False))
     st["buttons"][number] = b
     return b
 
@@ -209,7 +265,10 @@ def be_gamepad(scope):
 
     pad = Pad()
     sender = Sender(pad, usb_hid.Device.GAMEPAD)
-    st = {"pad": pad, "sender": sender, "shown": None, "buttons": {}}
+    # Each control follows a finger of its own, where the screen reports them.
+    app = getattr(scope, "app", None)
+    touch = MultiTouch(app.devices, scope.subscribe) if app is not None else MultiTouch(())
+    st = {"pad": pad, "sender": sender, "shown": None, "buttons": {}, "touch": touch}
 
     def send():
         sender.send()
@@ -243,14 +302,17 @@ def be_gamepad(scope):
         a.align(align, dx, dy)
         arrows.append(a)
 
-    def dpad_moved(down):
-        pad.hat = hat_at(*_touch_offset(dpad), s // 2) if down else None
+    def hat(direction):
+        pad.hat = direction
         lit = LIT[pad.hat] if pad.hat is not None else (0, 0, 0, 0)
         for a, on in zip(arrows, lit):
             a.set_style_text_color(ui.ACCENT if on else ui.MUTED, 0)
         send()
 
-    _on_press(dpad, dpad_moved)
+    def hat_turned(step):
+        hat(0 if pad.hat is None else (pad.hat + step) % 8)
+
+    _steer(touch, dpad, lambda dx, dy: hat(hat_at(dx, dy, s // 2)), lambda: hat(None), hat_turned)
     st["dpad"] = dpad
 
     stick = _zone(root, (W - s) // 2, y0, s)
@@ -264,13 +326,24 @@ def be_gamepad(scope):
     knob.center()
     reach = (s - knob_d) // 2
 
-    def stick_moved(down):
-        pad.x, pad.y = stick_at(*_touch_offset(stick), reach) if down else (0, 0)
+    def stick_to(x, y, held=True):
+        pad.x, pad.y = x, y
         knob.align(lv.ALIGN.CENTER, pad.x * reach // 127, pad.y * reach // 127)
-        knob.set_style_bg_color(ui.ACCENT if down else ui.KEY, 0)
+        knob.set_style_bg_color(ui.ACCENT if held else ui.KEY, 0)
         send()
 
-    _on_press(stick, stick_moved)
+    compass = [None]
+
+    def stick_turned(step):
+        # A knob points the stick all the way, round the compass from north.
+        compass[0] = 0 if compass[0] is None else (compass[0] + step) % 8
+        stick_to(*stick_at(*STICK_COMPASS[compass[0]], 1))
+
+    def stick_off():
+        compass[0] = None
+        stick_to(0, 0, False)
+
+    _steer(touch, stick, lambda dx, dy: stick_to(*stick_at(dx, dy, reach)), stick_off, stick_turned)
     st["stick"] = stick
 
     fx = W - m - s
@@ -423,7 +496,7 @@ def test_gamepad(scope, watch=None):
     reads, read like `Watch`."""
     root = scope.root
     W, H = scope.size
-    waiting = WAITING if watch is None else PAGE_WAITING
+    waiting = WAITING if watch is None else getattr(watch, "waiting", PAGE_WAITING)
     if watch is None:
         try:
             import usb.core
@@ -432,19 +505,24 @@ def test_gamepad(scope, watch=None):
             print("gamepad:", e)
             _missing(scope, "missing: usb-host-hid", 'The tester needs usb-host-hid:\nomip.install("usb-host-hid")')
             return None
+    if watch is None and not _host_ours():
+        # An ESP32-S2's or S3's one USB port is the computer's and the REPL's:
+        # starting the host would take it, so wait until it's chosen in Connections.
+        print("gamepad: left the USB port alone: the host isn't chosen in Connections")
+        _missing(scope, "USB host not chosen", "This board's one USB port is the computer's and the REPL's, "
+                 "so Gamepad leaves the USB host off.\nChoose a USB host in Connections to test a gamepad here.")
+        return None
     status, row = _status_row(scope)
     if watch is None:
-        # A gamepad is a full-speed device, and full speed reaches one behind a
-        # hub too. A host that already ran at high speed since power-up can't
-        # change on a board whose hub can't be power-cycled, so it stays there.
-        try:
-            usb.core.start(full_speed=True, classes=("hid",))
-        except OSError as e:
-            if e.errno != 95:  # EOPNOTSUPP: an earlier app ran the host at high speed
-                raise
+        # Take the host as it runs: a launcher that started it keeps its
+        # speed, its devices and its audio. Only a host started here is this
+        # tester's to stop.
+        if usb.core.running():
+            stop = None
+        else:
             usb.core.start(classes=("hid",))
+            stop = usb.core.stop
         watch = Watch(usb.core, hid_generic)
-        stop = usb.core.stop
     else:
         stop = None
     st = {"watch": watch, "layout": None, "view": None, "shown": None}
@@ -527,6 +605,9 @@ def test_gamepad(scope, watch=None):
                 view["lamps"][n] = lamp
             top = lamps_y - m
             cols, rows = 1, len(axes)
+            if count and rows > 1 and top - rows * line - 2 * m - CAPTION < SQUARE_MIN:
+                # Too many axes for the sticks to have room above them: two columns.
+                cols, rows = 2, (rows + 1) // 2
             if rest:
                 room = top - m - rows * line - (2 * m + CAPTION + 48 if count else 0)
                 if room < _strip_height(16, False) and rows > 1:
@@ -643,14 +724,62 @@ def test_gamepad(scope, watch=None):
     return st
 
 
+def test_computer_gamepad(scope):
+    """A gamepad plugged into the computer, live, through SDL2."""
+    sdl, why = _sdl()
+    try:
+        if sdl is None:
+            raise OSError(why)
+        watch = SdlWatch(sdl)
+    except OSError as e:
+        print("gamepad:", e)
+        _missing(scope, "missing: SDL2", "Gamepad reads a computer's gamepads through SDL2, "
+                 "which it couldn't start:\n%s" % (e,))
+        return None
+    return test_gamepad(scope, watch)
+
+
+def _bluetooth():
+    """``"chosen"`` when a Bluetooth gamepad is chosen in Connections,
+    ``"pairable"`` when this board could pair one, or None."""
+    try:
+        import bthid
+    except ImportError:
+        return None
+    if not bthid.registered():
+        return None
+    for link in bthid.links():
+        if link.chosen.get("gamepad"):
+            return "chosen"
+    return "pairable"
+
+
+def test_bt_gamepad(scope):
+    """The Bluetooth gamepad chosen in Connections, live."""
+    return test_gamepad(scope, BtWatch())
+
+
 def main(scope):
+    bluetooth = _bluetooth()
+    if bluetooth == "chosen":
+        test_bt_gamepad(scope)
+        return
     can = sides()
+    if not can and bluetooth:
+        test_bt_gamepad(scope)  # says how to pair one
+        return
+    if not can and _computer():
+        test_computer_gamepad(scope)  # says why SDL2 can't read the pads
+        return
     if not can:
         _missing(scope, "no USB port for this", "Gamepad needs a board with a USB device port (to be a gamepad) "
                  "or a USB host port (to test one), such as an ESP32-S3 or ESP32-P4.")
         return
     if can == ["page"]:
         test_page_gamepad(scope)
+        return
+    if can == ["computer"]:
+        test_computer_gamepad(scope)
         return
     if len(can) == 1:
         (be_gamepad if can[0] == "device" else test_gamepad)(scope)

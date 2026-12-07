@@ -9,10 +9,31 @@ with no network and no sound hardware.
 
 import json
 
+import endpointkit
+from appkit import assistants, data
 from chatclient import web
 from apps.huey.client import wav_header
 
 KEY = "not-a-real-key"
+#: The stand-in server as ``assistants.json`` lists it, and its endpoint's id in the picker.
+SERVER = {"name": "Stand-in", "stt_model": "moonshine", "chat_model": "gemma-4-E2B-it", "tts_model": "kokoro",
+          "voice": "am_puck"}
+SERVER_ID = assistants.NAME + ":stand-in"
+
+
+def list_server(folder, base_url, key_file):
+    """Make *folder* the data root and list the stand-in server there at *base_url*, with its key in *key_file*."""
+    data.set_root(folder)
+    server = dict(SERVER, base_url=base_url, key_file=key_file)
+    assistants.write([server], folder)
+    assistants.register()
+    endpointkit.registry.refresh("assistant")
+
+
+def choose_server(folder, base_url, key_file):
+    """`list_server`, and choose it as the picker would."""
+    list_server(folder, base_url, key_file)
+    endpointkit.registry.select("assistant", SERVER_ID)
 
 
 class _Stream:
@@ -65,7 +86,9 @@ class Server:
     def __init__(self):
         self.heard = "what season do you like best"
         self.replies = ['{"say": "Winter. Watch me turn the colour of snow."}']
-        self.speech = tone(1.0)
+        # as long as a short sentence takes to say: time for Huey to change
+        # place and draw the poses he speaks in before the last word
+        self.speech = tone(2.0)
         self.speech_kind = "audio/wav"
         self.status = 200
         self.calls = []

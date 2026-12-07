@@ -5,7 +5,7 @@
 
 import board_config
 import lvgl as lv
-from appkit import Shell
+from appkit import Shell, backlight
 
 from . import localtime
 
@@ -93,11 +93,7 @@ class DeskShell(Shell):
         if lit == self._lit:
             return
         self._lit = lit
-        backlight = getattr(board_config, "backlight", None)
-        if backlight is not None:
-            backlight.value(1 if lit else 0)
-        else:
-            board_config.display_drv.brightness = 1.0 if lit else 0.0
+        backlight.lit(lit)  # back on at the level Settings saved, not full
 
     def _check(self, _timer):
         idle = lv.display_get_default().get_inactive_time()

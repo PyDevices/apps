@@ -6,6 +6,7 @@
 from typing import Any, Callable
 
 CIRCUITPYTHON: bool
+BROWSER: bool
 NTP_HOST: str
 
 def sockets() -> Any:

@@ -2,111 +2,240 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Effect adapters: any library's effect, behind one small shape.
+"""Pedals: one audioeffects effect each, behind the small shape the screen
+and the engine use.
 
-An adapter builds the effect's audio node and describes its parameters, and
-the screen builds a knob for each description:
+A pedal knows its effect's name, its knobs and patches, and whether it is on.
+Its knobs are the effect's macros on the 0 to 127 scale, and each describes
+itself for the screen::
 
-    {"key": "replace", "label": "Replace", "min": 0.0, "max": 1.0,
-     "default": 0.5, "unit": ""}
+    {"key": 0, "label": "Drive", "min": 0, "max": 127, "default": 64,
+     "mode": "UNIPOLAR", "unit": ""}
 
-The audio path is the node, in C; the adapter only sets values on it.
+The chain is wired when an effect is built, so the engine builds a pedal's
+effect again whenever what feeds it changes, and the pedal carries its patch
+and knob values across.
 """
+
+import array
+import time
+
+import audiocore
 
 from . import CHANNELS, SAMPLE_RATE
 
+try:
+    import audioeffects
+except ImportError:  # main() says so; this module still imports
+    audioeffects = None
 
-class Effect:
-    library = ""
-    name = ""
-    node = None
 
-    def parameters(self):
+# Units as a knob's face has room for them.
+_SHORT = {"cents": "ct", "degrees": "deg", "semitones": "st", "dBFS": "dB"}
+
+
+def names():
+    """Every effect this build carries, by name."""
+    if audioeffects is None:
         return []
-
-    def set(self, key, value):
-        raise NotImplementedError
-
-    def get(self, key):
-        raise NotImplementedError
-
-    def play(self, source):
-        self.node.play(source)
-
-    def stop(self):
-        self.node.stop()
-
-    def deinit(self):
-        if self.node is not None:
-            self.node.deinit()
-            self.node = None
+    return sorted(audioeffects.ALL, key=lambda n: n.lower())
 
 
-class Airwindows(Effect):
-    """One of airwindows-py's plug-ins. Every knob is upstream's own 0..1."""
+def effect_class(name):
+    return getattr(audioeffects, name)
 
-    library = "airwindows"
 
-    def __init__(self, name):
-        import audioairwindows
+def category(name):
+    """The effect's own category: "Distortion", "Delay", "Reverb"."""
+    cats = getattr(effect_class(name), "CATEGORIES", ()) or ("",)
+    if cats[0] == "Effect Rack" and len(cats) > 1:
+        return cats[1]
+    return cats[0]
 
+
+def display_name(name):
+    cls = effect_class(name)
+    return getattr(cls, "DISPLAY_NAME", None) or name
+
+
+class Pedal:
+    """One effect in one slot. ``on`` False is bypass: the engine leaves it
+    out of the chain, and it keeps its knobs for when it comes back."""
+
+    def __init__(self, name, on=True, patch=0, macros=None):
+        cls = effect_class(name)
         self.name = name
-        self.node = getattr(audioairwindows, name)(
-            sample_rate=SAMPLE_RATE, channel_count=CHANNELS)
+        self.title = getattr(cls, "DISPLAY_NAME", None) or name
+        self.on = bool(on)
+        self.effect = None
+        #: The share of real time it took when measured, or None.
+        self.load = None
+        labels = tuple(cls.MACRO_LABELS)
+        modes = getattr(cls, "MACRO_MODES", {})
+        units = getattr(cls, "_MACRO_UNITS", {})
+        patches = getattr(cls, "PATCHES", None) or {}
+        self.patch_names = [patches[i][0] for i in sorted(patches)]
+        first = patches[0][1] if 0 in patches else (64,) * len(labels)
         self._params = [
-            {"key": key, "label": label, "min": 0.0, "max": 1.0,
-             "default": default, "unit": ""}
-            for key, label, default in self.node.parameters()]
+            {"key": i, "label": labels[i], "min": 0, "max": 127,
+             "default": first[i] if i < len(first) else 64,
+             "mode": modes.get(i, "UNIPOLAR"), "unit": units.get(i, "")}
+            for i in range(len(labels))]
+        self.patch = patch if patch in patches else (0 if patches else None)
+        if macros is None:
+            macros = patches[self.patch][1] if self.patch is not None else first
+        self.macros = [float(v) for v in macros][:len(labels)]
+        while len(self.macros) < len(labels):
+            self.macros.append(64.0)
+
+    # -- the effect --------------------------------------------------------
+
+    def build(self, source):
+        """Build the effect on *source* with this pedal's patch and knobs,
+        and return its output. An effect built before is let go first."""
+        self.release()
+        fx = audioeffects.create(self.name, source, SAMPLE_RATE)
+        if self.patch:
+            fx.program_change(self.patch)
+        for i, v in enumerate(self.macros):
+            if abs(fx.get_macro(i) - v) > 1e-6:
+                fx.set_macro(i, v)
+        self.effect = fx
+        return fx.output
+
+    def release(self):
+        if self.effect is not None:
+            fx, self.effect = self.effect, None
+            fx.deinit()
+
+    # -- knobs and patches ---------------------------------------------------
 
     def parameters(self):
         return self._params
 
     def set(self, key, value):
-        self.node.set(**{key: value})
+        value = max(0.0, min(127.0, float(value)))
+        self.macros[key] = value
+        if self.effect is not None:
+            self.effect.set_macro(key, value)
 
     def get(self, key):
-        return self.node.get(key)
+        return self.macros[key]
 
-    @staticmethod
-    def names():
-        try:
-            import audioairwindows
-        except ImportError:
-            return []
-        names = getattr(audioairwindows, "__all__", None)
-        if not names:
-            names = [n for n in dir(audioairwindows)
-                     if hasattr(getattr(audioairwindows, n), "parameters")]
-        return sorted(names, key=lambda n: n.lower())
+    def text(self, key):
+        """What knob *key* stands for, in its own units: "720 Hz", "0.35"."""
+        p = self._params[key]
+        if p["mode"] == "TOGGLE":
+            return "on" if self.macros[key] >= 64 else "off"
+        if self.effect is None:
+            return "%d" % int(self.macros[key])
+        v = self.effect.macro(key)
+        unit = _SHORT.get(p["unit"], p["unit"])
+        a = abs(v)
+        if unit == "Hz" and a >= 1000:
+            return "%.1f kHz" % (v / 1000)
+        if unit == "ms" and a >= 1000:
+            return "%.2f s" % (v / 1000)
+        if a >= 100 or (unit == "dB" and a >= 10):
+            s = "%d" % int(round(v))
+        elif a >= 10:
+            s = "%.1f" % v
+        else:
+            s = "%.2f" % v
+        return s + (" " + unit if unit else "")
+
+    def set_patch(self, index):
+        """Choose a patch: every knob moves to it."""
+        if not (0 <= index < len(self.patch_names)):
+            return
+        self.patch = index
+        self.macros = [float(v) for v in effect_class(self.name).PATCHES[index][1]]
+        if self.effect is not None:
+            self.effect.program_change(index)
+
+    # -- saving --------------------------------------------------------------
+
+    def state(self):
+        return {"name": self.name, "on": self.on, "patch": self.patch,
+                "macros": [round(v, 2) for v in self.macros]}
+
+    @classmethod
+    def from_state(cls, d):
+        return cls(d["name"], on=d.get("on", True), patch=d.get("patch", 0),
+                   macros=d.get("macros"))
+
+
+def _test_tone(frames):
+    """A 110 Hz saw at about -9 dBFS: loud enough that drives drive and gates
+    open."""
+    tone = array.array("h", bytes(frames * CHANNELS * 2))
+    period = SAMPLE_RATE // 110
+    for i in range(frames):
+        v = (i % period) * 24000 // period - 12000
+        tone[i * CHANNELS] = v
+        tone[i * CHANNELS + 1] = v
+    return audiocore.RawSample(tone, sample_rate=SAMPLE_RATE,
+                               channel_count=CHANNELS)
+
+
+def _now_s():
+    if hasattr(time, "ticks_us"):
+        return time.ticks_us()
+    return time.perf_counter()
+
+
+def _since_s(t0):
+    if hasattr(time, "ticks_us"):
+        return time.ticks_diff(time.ticks_us(), t0) / 1e6
+    return time.perf_counter() - t0
+
+
+def measure(name, blocks=24):
+    """The share of real time *name* takes here: a copy of it renders
+    *blocks* blocks of a test tone, timed. 0.3 is a third of each block's
+    time; above 1.0 it can't keep up. None where the build can't pull a
+    source by hand."""
+    if not hasattr(audiocore, "get_buffer"):
+        return None
+    fx = audioeffects.create(name, _test_tone(4096), SAMPLE_RATE)
+    try:
+        audiocore.get_buffer(fx.output)  # a lazy effect builds on its first pull
+        got = 0
+        t0 = _now_s()
+        for _ in range(blocks):
+            _, buf = audiocore.get_buffer(fx.output)
+            got += len(buf) // (2 * CHANNELS)
+        spent = _since_s(t0)
+    finally:
+        fx.deinit()
+    if not got:
+        return None
+    return spent * SAMPLE_RATE / got
+
+
+def _app_file(name):
+    here = __file__.replace("\\", "/")
+    return here[:here.rfind("/") + 1] + name
 
 
 def guitar_set(path=None):
-    """The curated names from guitar-set.txt, in its order, as
-    (group, name) pairs. The first is the one the app opens with."""
-    if path is None:
-        here = __file__.replace("\\", "/")
-        path = here[:here.rfind("/") + 1] + "guitar-set.txt"
+    """The curated pedals from pedals.txt, in its order, as (group, name)
+    pairs. Names this build doesn't carry are left out."""
     # Imported here: appkit brings the screen with it, and the engine that
     # imports this module runs without one in the audio checks.
     from appkit import assets
 
+    carried = set(names())
     found = []
     group = ""
     try:
-        text = assets.read(path)
+        text = assets.read(path or _app_file("pedals.txt"))
     except OSError:
         return found
     for line in text.split("\n"):
         line = line.strip()
         if line.startswith("##"):
             group = line[2:].strip()
-        elif line and not line.startswith("#"):
+        elif line and not line.startswith("#") and line in carried:
             found.append((group, line))
     return found
-
-
-LIBRARIES = {"airwindows": Airwindows}
-
-
-def make(library, name):
-    return LIBRARIES[library](name)

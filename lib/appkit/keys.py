@@ -84,9 +84,13 @@ def indev():
         i = lv.indev_create()
         i.set_type(lv.INDEV_TYPE.KEYPAD)
         i.set_read_cb(_read)
-        group = _groups[-1] if _groups else lv.group_get_default()
-        if group is not None:
-            i.set_group(group)
+        home = lv.group_get_default()
+        if _groups:
+            # Made while an overlay has the keys: it goes home when they do.
+            _own.append((i, home))
+            i.set_group(_groups[-1])
+        elif home is not None:
+            i.set_group(home)
         _state["indev"] = i
     return _state["indev"]
 
@@ -158,6 +162,78 @@ def release(group):
 def focused_group():
     """The group keys go to now: the newest `focus`, or LVGL's default."""
     return _groups[-1] if _groups else lv.group_get_default()
+
+
+# -- controls a knob can reach ----------------------------------------------------
+
+#: The ring round a control that a knob or a keypad has focused, and round
+#: one whose value the knob turns.
+FOCUS_RING = 0x26A69A
+TURN_RING = 0xFFC107
+
+
+def join(obj, ring=True):
+    """Let a knob, a mouse wheel or a keypad reach *obj*, a plain `lv.obj`
+    made into a control (LVGL puts its own buttons and sliders in the focus
+    group, but not a plain object): it joins LVGL's default group, so a turn
+    can focus it and a press presses it. It stops scrolling, since LVGL
+    takes a knob's press on a scrolling object as the start of a scroll,
+    not a press. With *ring*, it shows a ring while a knob has it, and
+    another colour while the knob turns it (`turns`). Returns *obj*."""
+    obj.remove_flag(lv.obj.FLAG.SCROLLABLE)
+    group = lv.group_get_default()
+    if group is not None:
+        group.add_obj(obj)
+    if ring:
+        obj.set_style_outline_color(lv.color_hex(FOCUS_RING), lv.STATE.FOCUS_KEY)
+        obj.set_style_outline_width(3, lv.STATE.FOCUS_KEY)
+        obj.set_style_outline_pad(2, lv.STATE.FOCUS_KEY)
+        obj.set_style_outline_color(lv.color_hex(TURN_RING), lv.STATE.EDITED)
+        obj.set_style_outline_width(4, lv.STATE.EDITED)
+    return obj
+
+
+def leave(obj):
+    """Take *obj* out of its focus group, as when the view it's on hides."""
+    lv.group_remove_obj(obj)
+
+
+def by_knob():
+    """True when what LVGL is handling now came from a knob, a wheel or a
+    keypad rather than a finger or a mouse: a press with no place on the
+    screen."""
+    indev = lv.indev_active()
+    return indev is not None and indev.get_type() != lv.INDEV_TYPE.POINTER
+
+
+def turns(obj, on_turn, on_end=None):
+    """Let a knob turn *obj*, a control with no value of LVGL's own (a
+    stick, a d-pad): a knob press on it starts turning it, each notch calls
+    ``on_turn(1)`` or ``on_turn(-1)``, and a press again goes back to moving
+    focus and calls ``on_end()``. A finger's tap on it does nothing here.
+    *obj* should be in the focus group (`join`). Returns *obj*."""
+
+    def clicked(_e):
+        if not by_knob():
+            return
+        group = obj.get_group()
+        if group is None:
+            return
+        editing = not group.get_editing()
+        group.set_editing(editing)
+        if not editing and on_end is not None:
+            on_end()
+
+    def key(e):
+        k = e.get_key()
+        if k in (lv.KEY.RIGHT, lv.KEY.UP):
+            on_turn(1)
+        elif k in (lv.KEY.LEFT, lv.KEY.DOWN):
+            on_turn(-1)
+
+    obj.add_event_cb(clicked, lv.EVENT.CLICKED, None)
+    obj.add_event_cb(key, lv.EVENT.KEY, None)
+    return obj
 
 
 # -- the on-screen keyboard -----------------------------------------------------

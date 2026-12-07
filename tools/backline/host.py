@@ -18,8 +18,7 @@ hmilink and this repo's ``lib/`` and ``apps/`` folders.
 
 ``--cast`` also shows the desk view on a screen across the room, drawn at
 1280x720 and cast with castdisplay (and ffmpeg): ``windows:HOST`` for a
-PC's Wireless Display app, ``roku:HOST`` for a Roku's Screen mirroring,
-``companion:HOST`` for the Companion channel on a Roku
+PC's Wireless Display app or ``roku:HOST`` for a Roku's Screen mirroring
 (`backline.remote.cast_target`; ``$BACKLINE_CAST`` works too). A Windows
 PC won't take a cast from itself: cast to it from another computer. The
 cast's counters print every five seconds. ``--stamp`` puts the

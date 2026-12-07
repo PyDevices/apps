@@ -48,10 +48,12 @@ RATE = 16000  # sound samples a second
 
 FIND_MS = 3000  # how often, inside, to look for the door while it's not linked
 REPORT_MS = 5000  # how often, inside, to say how the pictures are coming
-TICK_MS = 10  # how often the control checks the button and the link
+TICK_MS = 10  # how often the loop checks the button and the link
 
 
 def main(scope):
+    if not ui.need_sockets(scope, "The video doorbell"):
+        return
     # Pictures and sound need medialink; without it there is nothing to run.
     try:
         import medialink
@@ -68,12 +70,13 @@ def main(scope):
     status = ui.status(scope)
     status.set_text("door" if DOOR else "inside")
 
-    body = ui.label(scr, "", ui.big, ui.WHITE)
-    body.set_width(scope.size[0] - 64)
+    # Smaller text, nearer the top, on a small or round screen.
+    small = ui.compact(scope)
+    body = ui.label(scr, "", ui.font if small else ui.big, ui.WHITE)
+    body.set_width(scope.size[0] - (32 if small else 64))
     body.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-    body.align(lv.ALIGN.TOP_MID, 0, 80)
-    stats = ui.label(scr, "", ui.font, ui.MUTED)
-    stats.align(lv.ALIGN.BOTTOM_MID, 0, -16)
+    body.align(lv.ALIGN.TOP_MID, 0, 16 if small else 80)
+    stats = ui.label(scr, "", ui.small if small else ui.font, ui.MUTED)
     # Inside, the door's pictures go here.
     picture = lv.image(scr)
     picture.align(lv.ALIGN.CENTER, 0, 30)
@@ -88,6 +91,8 @@ def main(scope):
         "finding": False,
         "bad": 0,
         "keep": {},
+        "checked": ticks_ms(),
+        "found": None,
     }
 
     def say(text):
@@ -189,6 +194,22 @@ def main(scope):
     def held():
         return (not pin.value()) if pin is not None else s["held"]
 
+    # A button on the screen as well, which a finger, the mouse or a knob
+    # holds: a board with a knob and no touch reaches it with a turn.
+    on_screen = [False]
+    by_pin_or_window = held
+
+    def held():
+        return on_screen[0] or by_pin_or_window()
+
+    talk, _ = ui.hold_button(scope.root, "Ring" if DOOR else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    talk_top = ui.at_bottom(scope, talk)
+    # The numbers along the bottom, or above the button on a small screen.
+    if small:
+        stats.align(lv.ALIGN.BOTTOM_MID, 0, talk_top - scope.size[1] - 4)
+    else:
+        stats.align(lv.ALIGN.BOTTOM_MID, 0, -16)
+
     def connect(address):
         try:
             link.connect(address)
@@ -197,12 +218,14 @@ def main(scope):
             pass
 
     def found(value, error):
+        # The search's answer comes at a safe point, which can be in the
+        # middle of a step; the step connects to it, so the link is only
+        # ever used from one place.
         s["finding"] = False
         if error is not None:
             print("door search failed: %s" % (error,))
             return
-        for _name, address in value or ():
-            connect(address)
+        s["found"] = value or ()
 
     def show(jpeg):
         try:
@@ -212,12 +235,16 @@ def main(scope):
             s["bad"] += 1
             print("picture not shown: %s" % (e,))
 
-    def control(t):
+    def control(now):
         # Inside, call the door while it isn't there. Both sides start and end
         # talking with the button, and say when the other side is talking.
-        if link is None:
-            return
-        now = ticks_ms()
+        # The step calls this, never a timer: a timer can fire in the middle
+        # of the intercom's work, and a release there closes the microphone
+        # while it is being read.
+        if s["found"] is not None:
+            for _name, address in s["found"]:
+                connect(address)
+            s["found"] = None
         if not DOOR and not link.alive and ticks_diff(now, s["looked"]) > FIND_MS:
             s["looked"] = now
             if DOOR_ADDRESS:
@@ -258,6 +285,9 @@ def main(scope):
         # The main loop calls this over and over: the sound, and the pictures
         # either way. A camera frame waits for the chip, so it can't be a timer.
         now = ticks_ms()
+        if link is not None and ticks_diff(now, s["checked"]) >= TICK_MS:
+            s["checked"] = now
+            control(now)
         if intercom is not None:
             intercom.service()
         if video is not None:
@@ -275,5 +305,4 @@ def main(scope):
         if intercom is None or not intercom.talking:
             sleep_ms(1)
 
-    scope.every(TICK_MS, control)
     scope.foreground(step)

@@ -8,14 +8,11 @@ through the sound module.
 [freeze the apps into a firmware](guides/freeze-the-apps.md),
 [play the sound module from a DAW](guides/play-the-sound-module.md),
 [run Ostinato](guides/run-ostinato.md),
-[put Vamp on a board](guides/put-vamp-on-a-board.md),
 [give Backline its drums](guides/give-backline-its-drums.md), and
 [put a clock and the weather on your desk](guides/put-a-clock-on-your-desk.md).
 
 **Reference.** [The apps, and what each does](reference/apps.md). [What an appkit app must provide](reference/app-requirements.md). [The icons an app can use](https://github.com/PyDevices/omnipython/tree/main/packages/icons). [The model files](reference/models.md) that Wake word, Object detection and Camera need. [The sound module's MIDI](reference/sound-module-midi.md): banks,
-controllers, System Exclusive, and the `soundmodule.run` options. Vamp's
-options are listed at the top of
-[`programs/vamp/main.py`](../programs/vamp/main.py).
+controllers, System Exclusive, and the `soundmodule.run` options.
 
 **How it works.** [How the apps are built](how-it-works/apps.md), [what is in the apps](how-it-works/overview.md) and
 [how it is checked](how-it-works/how-its-checked.md).

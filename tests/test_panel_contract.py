@@ -188,7 +188,7 @@ class AppkitApp(unittest.TestCase):
             "        self.closes.insert(0, fn)\n"
             "scope = Scope()\n"
             "panel = controls_demo.main(scope)\n"
-            "assert calls == [dict(adjust_axis='h', adjust_sign=1, navigate=True, navigate_sign=-1)], calls\n"
+            "assert calls == [dict(adjust_axis='v', adjust_sign=1, navigate=True, navigate_sign=1)], calls\n"
             "assert panel.group.get_editing()\n"
             "for close in scope.closes: close()\n"
             "assert calls[-1]['navigate'] is False and calls[-1]['adjust_axis'] == 'v', calls\n"

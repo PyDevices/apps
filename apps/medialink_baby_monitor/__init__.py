@@ -4,20 +4,21 @@
 """Listen to a room from another one, like a baby monitor.
 
 Open it on two devices. On the monitor beside the cot it listens all the
-time but sends only while there is sound worth sending, a voice or a cry,
-and goes quiet again a moment after it stops. On the listener, where you
+time but sends only while the room makes a sound, a cry, a voice, a thud
+or a bump, and goes quiet again a moment after it stops. On the listener, where you
 are, it plays what comes and shows "Sound" while it plays and "Quiet" when
 it stops, so you can see at a glance which it is.
 
-The monitor decides what is worth sending with medialink.VoiceActivity:
-audiodsp's speech detector where the firmware has it, and a level gate
-over the room's own noise elsewhere.
+The monitor decides when the room makes a sound with
+medialink.VoiceActivity: audiodsp's speech detector where the firmware has
+it, and a level gate over the room's own noise elsewhere. It sends every
+sound, not just voices, since a thud from the cot matters as much as a cry.
 
 On a computer it uses the sound input (the monitor) or output (the listener)
 chosen in the picker, and moves to another when you choose one while it runs.
 
 Needs: on the monitor, a microphone that boarddev.pcm_in() reaches; on the
-listener, a speaker that boarddev.pcm_out() reaches. A PyDevices board
+listener, a speaker that boarddev.pcm_out() reaches. An OmniPython board
 package or omnipython-desktop provides both. Both need a network: a board
 already on Wi-Fi with mdns in its firmware, or python-zeroconf on CPython.
 Set PEER_ADDRESS on the listener to skip the search. A device that lacks
@@ -39,7 +40,22 @@ RATE = 16000  # samples a second
 HOLD_MS = 1500  # how long the monitor keeps sending after the last sound
 
 
+def room_voice(medialink):
+    """Return the monitor's VoiceActivity, which starts a turn on every sound.
+
+    Hands-free calls start a turn only on a voice; here a thud or a bump is
+    worth hearing too. A medialink from before ``speech_only`` sends every
+    sound already.
+    """
+    try:
+        return medialink.VoiceActivity(RATE, hold_ms=HOLD_MS, speech_only=False)
+    except TypeError:
+        return medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
+
+
 def main(scope):
+    if not ui.need_sockets(scope, "The baby monitor"):
+        return
     try:
         import medialink
         import multimer
@@ -52,7 +68,6 @@ def main(scope):
         )
         return
 
-    scr = scope.root
     status = ui.status(scope)
     status.set_text("starting")
 
@@ -61,15 +76,13 @@ def main(scope):
         role_text = "Monitor %r in the room" % NAME
     else:
         role_text = "Listening for %r" % NAME
-    role = ui.label(scr, role_text, ui.big, ui.WHITE)
-    role.set_pos(40, 40)
-    link_line = ui.label(scr, "Not connected: waiting", ui.font, ui.MUTED)
-    link_line.set_pos(40, 100)
-    sound_line = ui.label(scr, "Quiet", ui.huge, ui.ACCENT)
-    sound_line.set_pos(40, 170)
-    note = ui.label(scr, "", ui.font, ui.WARN)
-    note.set_pos(40, 300)
-    note.set_width(scope.size[0] - 80)
+    # One column of text, in smaller fonts on a small or round screen.
+    small = ui.compact(scope)
+    col = ui.column(scope)
+    role = ui.line(col, role_text, ui.font if small else ui.big, ui.WHITE)
+    link_line = ui.line(col, "Not connected: waiting", ui.small if small else ui.font, ui.MUTED)
+    sound_line = ui.line(col, "Quiet", ui.big if small else ui.huge, ui.ACCENT)
+    note = ui.line(col, "", ui.small if small else ui.font, ui.WARN)
 
     # The link and the search for the other side. Each may be missing here.
     try:
@@ -94,7 +107,7 @@ def main(scope):
     intercom = None
     try:
         if ROLE == "monitor":
-            voice = medialink.VoiceActivity(RATE, hold_ms=HOLD_MS)
+            voice = room_voice(medialink)
             intercom = medialink.Intercom(link, sound.open_mic(), None, voice=voice)
             role.set_text("Monitor %r, deciding by %s" % (NAME, voice.detector))
         else:
@@ -152,7 +165,17 @@ def main(scope):
         "alive": None,
         "sound": False,
         "started": multimer.ticks_ms(),
+        "mic": None,
     }
+
+    def no_mic(why):
+        # The microphone wouldn't open (none here, or the browser was told no).
+        if st["mic"] is None:
+            st["mic"] = why
+            print("baby monitor: no microphone:", why)
+            sound_line.set_text("No microphone")
+            sound_line.set_style_text_color(ui.BAD, 0)
+            note.set_text("The microphone wouldn't open: %s" % (why,))
 
     def step():
         if ROLE != "monitor" and not link.alive:
@@ -163,7 +186,17 @@ def main(scope):
             st["alive"] = link.alive
             status.set_text("connected" if st["alive"] else "not connected: waiting")
             link_line.set_text("Connected" if st["alive"] else "Not connected: waiting")
-        intercom.service()
+        try:
+            intercom.service()
+        except OSError as e:
+            # An Intercom without mic_error raises instead: stop it listening.
+            intercom.voice = None
+            no_mic(str(e))
+        if getattr(intercom, "mic_error", None):
+            no_mic(intercom.mic_error)
+        if st["mic"] is not None:
+            multimer.sleep_ms(2)
+            return
 
         # On the monitor a turn is its own sending; on the listener, the
         # monitor's.

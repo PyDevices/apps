@@ -15,12 +15,31 @@ On a board with Wi-Fi that's `wifinet`, the networks in range, joined from
 the picker. Every board also gets the sound outputs its firmware can drive:
 its own output (and its ``audio_out`` then plays wherever ``audio.out`` is
 chosen) and microphones (its ``pcm_in`` records from wherever ``audio.in``
-is chosen), the USB host port's devices, and Bluetooth speakers. What the
-firmware lacks is left out without a word. A board whose screen is drawn in
-memory can be mirrored to a browser from "Cast to": it's off until chosen
+is chosen), the USB host port's devices, Bluetooth audio: speakers, the
+board as a speaker a phone plays to, a phone's calls and a headset
+(`audiodev.bt_audio`), and the board's own MIDI links, through midiports:
+the board as a USB-MIDI device to a computer, BLE-MIDI a computer or a phone
+connects to, and a MIDI socket where the board config has one. Its serial
+ports are listed under ``serial``: the UARTs its board config names, and
+Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
+the firmware lacks is left out without a word. Its flash, SD card and a USB
+flash drive are listed under Storage (`appkit.storage`), what it can be to a
+computer over USB under "Keyboard to", "Network to" and the rest
+(``usb.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
+(`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
+(``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
+(``btnet``). A phone tethered on the USB host port is a network like Wi-Fi.
+A board whose screen is drawn in memory can be mirrored to a browser from
+"Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
 Rokus costs a board time on every screen, so the Cast app registers
 castdisplay's Rokus itself when it opens.
+
+A board with its own camera (cameraif, and a ``camera`` role in its
+``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castif
+lists what it casts to under ``cast.target``: the Miracast receivers the
+Cast app found before, and the board's own HLS and RTSP streams; the Cast
+app adds the receivers it finds while it's open.
 
 The USB host port's devices come from `usb_host`. On a board whose host
 port is its own, apart from the port the REPL uses (an ESP32-P4, an
@@ -32,8 +51,9 @@ devices are listed only once a program has started it.
 On a computer it's everything the computer's own libraries can list, each
 one only where it's installed: `hostnet` for the operating system's network
 link (reported only), audiodev's sound outputs and inputs, midiports' MIDI
-ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and, on
-CPython with ffmpeg, hostcamera's cameras.
+ports, displaydev's keyboard, mouse and gamepads, castdisplay's Rokus and
+DLNA renderers (TVs and speakers that play a link) and, on CPython with
+ffmpeg, hostcamera's cameras.
 
 In a browser page it's what the browser lets a page reach: its speakers and
 microphones, through audiodev, Web MIDI's ports and the page's other tabs,
@@ -42,6 +62,10 @@ displaydev, and the serial ports the person lets it use, through webserial.
 A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
+
+Every device lists the assistant servers in its ``assistants.json``
+(`appkit.assistants`) under ``assistant``, whether or not an app that talks
+to one has run.
 
 On a board or a computer the device's choices are kept in the data root
 (`remember_in_data`), except the network's, which is whatever is up.
@@ -135,6 +159,9 @@ def _castdisplay(registry):
     from castdisplay import endpoints
 
     endpoints.register(registry)
+    renderers = getattr(endpoints, "register_renderers", None)
+    if renderers is not None:  # a castdisplay from before DLNA lists Rokus only
+        renderers(registry)
 
 
 def _board_audio(registry):
@@ -151,14 +178,59 @@ def _usb_host(registry):
     return usb_host(registry)
 
 
+#: The btclassic profiles `audiodev.bt_audio` lists as audio endpoints.
+BT_AUDIO = ("AudioSource", "AudioSink", "HandsFree", "AudioGateway")
+
+
 def _bt_audio(registry):
     import btclassic
 
-    if not hasattr(btclassic, "AudioSource"):
-        return False  # btclassic without the A2DP source
+    if not any(hasattr(btclassic, name) for name in BT_AUDIO):
+        return False  # btclassic without Bluetooth audio
     from audiodev import bt_audio
 
     bt_audio.register(registry)
+    return True
+
+
+def _bthid(registry):
+    return bluetooth_hid(registry)
+
+
+def _board_midi(registry):
+    from midiports import endpoints, onboard
+
+    if not onboard.links():
+        return False  # no USB device, Bluetooth LE or MIDI socket here
+    endpoints.register(registry)
+    return True
+
+
+def _serial(registry):
+    import boardserial
+
+    if not boardserial.available():
+        return False  # no UART in the board config, and no Bluetooth
+    boardserial.register(registry)
+    return True
+
+
+def _lora(registry):
+    import loraradio
+
+    try:
+        loraradio.register(registry)
+    except OSError:
+        return False  # no LoRa radio in the board config
+    return True
+
+
+def _medialink(registry):
+    from medialink import endpoints
+
+    if sys.platform not in HOSTS and not _wifi():
+        return False  # a board with no Wi-Fi has no network to find peers on
+    endpoints.register(registry)
     return True
 
 
@@ -171,6 +243,92 @@ def _ethernet(registry):
         return False  # no Ethernet port on this board
     ethnet.register(registry)
     return True
+
+
+if endpointkit is not None:
+
+    class BoardCamera(endpointkit.Provider):
+        """The board's own camera under ``camera``: one endpoint, ``board-camera:csi``.
+
+        Its ``caps["type"]`` is ``"csi"``. Choosing it opens nothing: an app
+        opens the camera with ``board_peripherals.camera()``, as before.
+        """
+
+        kind = "camera"
+        name = "board-camera"
+
+        def scan(self):
+            return [self.endpoint("csi", "Board camera", caps={"type": "csi"})]
+
+
+def _board_camera(registry):
+    try:
+        import cameraif
+    except ImportError:
+        return False  # a firmware without cameraif
+    import board_peripherals
+
+    if not hasattr(board_peripherals, "camera"):
+        return False  # no camera on this board
+    available = getattr(cameraif, "available", None)
+    if available is not None and not available():
+        return False  # cameraif built in, but not for this chip
+    registry.register(BoardCamera())
+    return True
+
+
+def _castif(registry):
+    try:
+        import castif  # noqa: F401
+    except ImportError:
+        return False  # only an ESP32-P4 has castif
+    from castdisplay import endpoints
+
+    register = getattr(endpoints, "register_receivers", None)
+    if register is None:
+        return False  # a castdisplay from before castif's targets
+    from appkit import data
+
+    # The Cast app keeps the receivers it cast to in its data folder.
+    register(registry, keep=data.join(data.root(), "cast", "receivers.json"))
+    return True
+
+
+def _storage(registry):
+    from appkit import storage
+
+    return storage.register(registry) is not None
+
+
+def _usb_device(registry):
+    from usb.device import endpoints
+
+    try:
+        return bool(endpoints.register(registry))
+    except OSError:
+        return False  # firmware that can't be a USB device
+
+
+def _bt_device(registry):
+    import btdevice
+
+    btdevice.register(registry)
+    return True
+
+
+def _bt_tether(registry):
+    if sys.platform != "rp2":
+        return False  # only the Pico W's Bluetooth stack has PAN
+    import btnet
+
+    btnet.register(registry)
+    return True
+
+
+def _assistants(registry):
+    from appkit import assistants
+
+    assistants.register(registry)
 
 
 def _mirror(registry):
@@ -196,7 +354,19 @@ BOARD_PROVIDERS = (
     ("usb.host", _usb_host),
     ("ethernet", _ethernet),
     ("btclassic", _bt_audio),
+    ("bthid", _bthid),
+    ("midiports", _board_midi),
+    ("serial", _serial),
     ("mirror", _mirror),
+    ("cameraif", _board_camera),
+    ("castif", _castif),
+    ("loraradio", _lora),
+    ("medialink", _medialink),
+    ("storage", _storage),
+    ("usb.device", _usb_device),
+    ("btdevice", _bt_device),
+    ("btnet", _bt_tether),
+    ("assistants", _assistants),
 )
 
 #: A browser page's providers: the name `register` reports, and what registers it.
@@ -205,6 +375,7 @@ WEB_PROVIDERS = (
     ("midiports", _midiports),
     ("displaydev", _displaydev),
     ("webserial", _webserial),
+    ("assistants", _assistants),
 )
 
 #: A computer's providers: the name `register` reports, and what registers it.
@@ -215,6 +386,8 @@ HOST_PROVIDERS = (
     ("displaydev", _displaydev),
     ("castdisplay", _castdisplay),
     ("hostcamera", _hostcamera),
+    ("medialink", _medialink),
+    ("assistants", _assistants),
 )
 
 
@@ -239,8 +412,8 @@ def register(registry=None):
     A computer's library that isn't installed is left out without a word.
     One that's installed but can't start here (no sound backend, no MIDI on
     this system) is left out with a line saying why. On a board, a
-    library the firmware has but can't use (no USB host, no A2DP source)
-    is left out without a word.
+    library the firmware has but can't use (no USB host, no Bluetooth
+    audio, no serial port) is left out without a word.
     """
     if _done:
         return _done[0]
@@ -427,6 +600,15 @@ def _usb_host_start():
     return None
 
 
+def usb_host_ours():
+    """Whether a program may start this board's USB host port: True where the
+    host has a port of its own (`USB_HOST_APART`) or is running already.
+    False on a computer, on firmware without a USB host, and on an ESP32-S2
+    or S3, whose one port belongs to the computer and the REPL until a person
+    chooses the host there."""
+    return _usb_host_start() is not None
+
+
 def usb_host(registry=None):
     """Register what's plugged into this board's USB host port
     (`usb.host.endpoints`), once, starting the port when it has a
@@ -455,6 +637,46 @@ def usb_host(registry=None):
             endpoints.register(reg, start=False)
             ok = True
     _usb.append(ok)
+    return ok
+
+
+#: Where the Bluetooth keyboards, mice and gamepads paired here are kept:
+#: this file in the data root.
+BTHID_FILE = ".bluetooth-hid.json"
+
+_bt = []
+
+
+def bluetooth_hid(registry=None):
+    """Register the Bluetooth keyboards, mice and gamepads this board can
+    pair with (``bthid``), once; returns True when they're registered.
+
+    The ones paired before are listed from `BTHID_FILE` in the data root,
+    and the radio stays off until something scans or one is chosen. False
+    on a computer or in a browser, whose own system pairs them, on firmware
+    with neither Bluetooth Classic nor Bluetooth LE, and where endpointkit
+    or bthid isn't installed.
+    """
+    if _bt:
+        return _bt[0]
+    ok = False
+    try:
+        import bthid
+    except ImportError:
+        bthid = None
+    if endpointkit is not None and bthid is not None and (bthid.classic_available() or bthid.ble_available()):
+        from appkit import data
+
+        store = None
+        root = data.root()
+        try:
+            data.makedirs(root)
+            store = data.join(root, BTHID_FILE)
+        except OSError as exc:
+            print("appkit.connections: Bluetooth devices paired here won't be kept: %s" % exc)
+        bthid.register(registry if registry is not None else endpointkit.registry, store=store)
+        ok = True
+    _bt.append(ok)
     return ok
 
 

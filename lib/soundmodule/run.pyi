@@ -14,6 +14,8 @@ _Buf = bytes | bytearray | memoryview
 
 RATE: int
 CHANNELS: int
+BROWSER: bool
+PAGE_WAIT_MS: int
 
 def ticks_ms() -> int: ...
 def ticks_diff(a: int, b: int) -> int: ...
@@ -44,6 +46,20 @@ def serve(
 
     Returns the bytes of MIDI and the most the render fell behind in ms, before the first note and after it.
     """
+async def serve_async(
+    module: Module,
+    midi_in: _MidiIn | None,
+    wav: Wav | None = None,
+    seconds: float = 600,
+    idle: float | None = None,
+    wait: float | None = None,
+    tail: float = 2.0,
+    out: Any = None,
+    log: Callable[[str], Any] = ...,
+) -> tuple[int, list[int]]:
+    """`serve` for a browser page: it awaits between blocks, so the page hands over the MIDI that came in meanwhile."""
 def report(module: Module, total: int, worst: list[int], log: Callable[[str], Any] = ...) -> None:
     """Say what came in and what played."""
 def main(argv: list[str] | None = None) -> None: ...
+async def main_async(argv: list[str] | None = None) -> int:
+    """`main` for a browser page, awaited; returns the exit status instead of exiting."""

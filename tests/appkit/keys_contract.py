@@ -95,6 +95,20 @@ def _plant_keyboard_holds_dead_field():
     keys._field_event = field_event
 
 
+def _plant_late_keypad_stranded():
+    # The keypad made while an overlay has the keys stays on it after it closes.
+    real = keys.indev
+
+    def indev():
+        made = keys._state["indev"] is None
+        i = real()
+        if made:
+            keys._own[:] = [(x, g) for x, g in keys._own if x != i]
+        return i
+
+    keys.indev = indev
+
+
 def _plant_keyboard_eats_keys():
     # A keypad's letters go to the open on-screen keyboard, which ignores them.
     keys._typed_on_board = lambda e: None
@@ -102,6 +116,7 @@ def _plant_keyboard_eats_keys():
 
 PLANTS = {
     "keyboard_eats_keys": _plant_keyboard_eats_keys,
+    "late_keypad_stranded": _plant_late_keypad_stranded,
     "keyboard_holds_dead_field": _plant_keyboard_holds_dead_field,
     "no_shift": _plant_no_shift,
     "keyboard_stays": _plant_keyboard_stays,
@@ -286,6 +301,26 @@ if closed:  # otherwise the keyboard points at the freed field: LVGL would crash
     settle()
     check(keys.is_shown() and keys.keyboard().get_textarea() == field, "the next field opens it again")
     keys.hide()
+
+# The first key arrives while an overlay is open, as when a Bluetooth keyboard
+# types before its picker closes: the keypad is made then, and still goes home.
+while group in keys._groups:
+    keys.release(group)
+keys._state["indev"].delete()
+keys._state["indev"] = None
+home = lv.group_create()
+home.set_default()
+home_field = lv.textarea(scr)
+home.add_obj(home_field)
+picker = lv.group_create()
+picker.add_obj(lv.button(scr))
+keys.focus(picker)
+keys.push("p")
+settle()
+keys.release(picker)
+keys.push("q")
+settle()
+check(home_field.get_text() == "q", "a keypad made under an overlay goes home when it closes: %r" % (home_field.get_text(),))
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

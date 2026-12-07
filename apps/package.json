@@ -9,6 +9,10 @@
   ],
   "deps": [
     [
+      "github:PyDevices/apps/apps/about",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/backline",
       "main"
     ],
@@ -37,11 +41,19 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/chess",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/clock",
       "main"
     ],
     [
       "github:PyDevices/apps/apps/detect",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/fmsynth",
       "main"
     ],
     [
@@ -54,6 +66,10 @@
     ],
     [
       "github:PyDevices/apps/apps/home",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/homeassistant",
       "main"
     ],
     [
@@ -118,6 +134,10 @@
     ],
     [
       "github:PyDevices/apps/apps/roku",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/rokucam",
       "main"
     ],
     [

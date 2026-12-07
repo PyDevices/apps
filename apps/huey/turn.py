@@ -12,9 +12,10 @@ worker, so the picture keeps moving, and each one's time is kept in `last`.
 import time
 from multimer import ticks_diff, ticks_ms
 
+from appkit import assistants
 from chatclient import web
 
-from . import acting, servers, settings as settingsmod
+from . import acting, settings as settingsmod
 from .client import Client
 from .voice import Player, Recorder
 
@@ -43,7 +44,8 @@ class Turn:
             ``say(text, trouble)`` for the answer or what went wrong, and
             ``ring(level)`` for how loud the microphone hears, None when he isn't listening.
         worker: The app's ``scope.worker``.
-        path (str): The settings file.
+        path (str): Huey's own settings file; the server is the one chosen
+            for the device (`appkit.assistants`).
         post: What sends a request; a `web.Session`'s, kept from turn to
             turn, unless a test gives its own.
         microphone: What opens the microphone at a rate, in place of the board's.
@@ -129,23 +131,26 @@ class Turn:
     # -- what stands in the way ------------------------------------------
 
     def ready(self):
-        """Load the settings and the key.
+        """Load the settings, the server chosen for the device, and its key.
 
         Returns:
             None when a turn can begin, or what to tell the person holding Huey.
         """
         try:
-            self.settings = settingsmod.load(self.path)
+            own = settingsmod.load(self.path)
         except ValueError as e:
             return "My settings need a fix: %s." % (e,)
-        # The server chosen in the device's picker, when there is one.
-        self.settings = servers.use(self.settings)
-        if not self.settings["base_url"]:
-            return "Tell me where my server is: its address goes in %s as base_url." % self.path
+        self.settings = own
+        needs = ("stt_model", "tts_model") if own["model"] else ("stt_model", "chat_model", "tts_model")
+        try:
+            chosen = assistants.chosen(needs)
+        except assistants.AssistantError as e:
+            return "I need a server to think with: %s." % (e,)
+        self.settings = settingsmod.server(own, chosen)
         try:
             key = settingsmod.read_key(self.settings)
         except OSError:
-            return "I need a key to think with. Put it in %s, a file the settings name." % self.settings["key_file"]
+            return "I need a key to think with. Put it in %s, the file my server's key_file names." % self.settings["key_file"]
         if network is not None and not network.WLAN(network.STA_IF).isconnected():
             return "I'm not on Wi-Fi, so I can't think. Join a network and hold me again."
         self._client = Client(self.settings, key, self._post, self._speech_post)

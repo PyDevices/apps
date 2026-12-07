@@ -46,6 +46,63 @@ micropython -m soundmodule.run --pipe /tmp/sm --wav song.wav --idle 4
 The bridge stops when a file named `stop` appears in the folder, or after
 `--seconds`.
 
+## On a board
+
+On MicroPython or CircuitPython on a microcontroller, the board is the USB
+MIDI device: plug it into the computer, run the module on the board, and
+send to the port the board shows up as ("CircuitPython Audio", on
+CircuitPython). `--port` is ignored there, and `--play` uses the board's
+`audio_out`:
+
+```python
+from soundmodule import run
+
+run.main(["--play", "--idle", "4"])
+```
+
+A board plays General MIDI from the first SoundFont in `/usb/soundfonts` (a
+USB flash drive, while one is mounted), `/sd/soundfonts`, `/soundfonts` or
+`/data/soundfonts`, the folders the apps keep SoundFonts in. CircuitPython
+on an ESP32-S3 needs USB MIDI turned on first, in `boot.py`, and a reset
+after:
+
+```python
+import usb_hid
+import usb_midi
+
+usb_hid.disable()
+usb_midi.enable()
+```
+
+If the notes arrive but a SoundFont part stays silent, and the run's last
+error is "pystack exhausted", the board's CircuitPython has too small a
+Python call stack for the SoundFont code: CircuitPython's own default is
+2 KB, and making a drum kit takes about 1.7 KB of it. Give it 8 KB in
+`settings.toml`, and reset the board:
+
+```toml
+CIRCUITPY_PYSTACK_SIZE=8192
+```
+
+## In a browser page
+
+In Pyodide or MicroPython's WebAssembly port, await `main_async` from the
+page instead of running the module. It reads every MIDI input the browser
+lists (`--port` narrows that), and the browser asks for MIDI the first
+time:
+
+```python
+from soundmodule import run
+
+await run.main_async(["--play"])
+```
+
+A page has no SoundFont unless you put one in its file system, so the
+General MIDI banks are silent there. Pick the module's own instruments with
+Bank Select MSB 80 and a Program Change, as the
+[reference](../reference/sound-module-midi.md) lists. The browser plays
+sound only after a click or key press on the page.
+
 ## Ask the module what it is
 
 Send MIDI's Identity Request (`F0 7E <id> 06 01 F7`) and the module answers

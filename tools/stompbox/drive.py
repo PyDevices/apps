@@ -5,13 +5,18 @@
 """Run Stompbox on a computer and script it, to prove it from a recording.
 
     micropython -X heapsize=128M tools/stompbox/drive.py [--clips DIR]
-        [--clip NAME] [--effect NAME] [--play] [--record OUT.wav]
-        [--turn T:key=value ...] [--master T:LEVEL ...] [--meter]
+        [--clip NAME] [--chain NAME,NAME,...] [--board NAME] [--play]
+        [--record OUT.wav] [--turn T:SLOT:knob=value ...] [--switch T:SLOT ...]
+        [--select T:SLOT ...] [--master T:LEVEL ...] [--meter]
         [--shot T:OUT.raw ...] [--live ID] [--out ID] [--quit-after SECONDS]
         [--size WxH]
 
---turn moves a knob T seconds after start, through the same path a hand takes,
-and --master moves the master, 0 to 1. --record writes what goes to the output.
+--chain puts those pedals on the board in that order, in place of the one the
+app opens with; --board loads a starter or saved board by name. --turn moves
+knob "knob" (its label, as the screen shows it) on the pedal in slot SLOT,
+counted from 0, T seconds after start, through the same path a hand takes;
+--switch presses that slot's footswitch, and --select taps the pedal.
+--master moves the master, 0 to 1. --record writes what goes to the output.
 --meter prints the level meter each time it changes. --shot saves the screen T
 seconds after start, as a line "W H" and then the pixels in RGB565.
 """
@@ -34,7 +39,7 @@ def setenv(name, value):
         os.environ[name] = value
 
 
-opts = {"clip": None, "effect": None, "play": False, "record": None, "turns": [],
+opts = {"clip": None, "chain": None, "board": None, "play": False, "record": None, "turns": [],
         "quit": None, "meter": False, "shots": []}
 size = "800x480"
 argv = sys.argv[1:]
@@ -44,19 +49,27 @@ while argv:
         setenv("STOMPBOX_CLIPS", argv.pop(0))
     elif a == "--clip":
         opts["clip"] = argv.pop(0)
-    elif a == "--effect":
-        opts["effect"] = argv.pop(0)
+    elif a == "--chain":
+        opts["chain"] = argv.pop(0).split(",")
+    elif a == "--board":
+        opts["board"] = argv.pop(0)
     elif a == "--play":
         opts["play"] = True
     elif a == "--record":
         opts["record"] = argv.pop(0)
     elif a == "--turn":
-        t, kv = argv.pop(0).split(":", 1)
+        t, slot, kv = argv.pop(0).split(":", 2)
         k, v = kv.split("=", 1)
-        opts["turns"].append((float(t), k, float(v)))
+        opts["turns"].append((float(t), "turn", (int(slot), k, float(v))))
+    elif a == "--switch":
+        t, slot = argv.pop(0).split(":", 1)
+        opts["turns"].append((float(t), "switch", int(slot)))
+    elif a == "--select":
+        t, slot = argv.pop(0).split(":", 1)
+        opts["turns"].append((float(t), "select", int(slot)))
     elif a == "--master":
         t, v = argv.pop(0).split(":", 1)
-        opts["turns"].append((float(t), None, float(v)))
+        opts["turns"].append((float(t), "master", float(v)))
     elif a == "--meter":
         opts["meter"] = True
     elif a == "--shot":
@@ -99,15 +112,25 @@ def shot(path):
         f.write(("%d %d\n" % (w, h)).encode())
         for y in range(h):
             f.write(pixels[y * stride:y * stride + w * 2])
-    lv.draw_buf_destroy(snap)
+    # Some LVGL builds (the Windows port's) don't bind draw_buf_destroy; there
+    # the buffer goes with the garbage.
+    free = getattr(lv, "draw_buf_destroy", None)
+    if free is not None:
+        free(snap)
 
 
 def begin(a):
-    if opts["effect"] in a.effects:
-        a.pick_effect(a.effects.index(opts["effect"]))
-    elif opts["effect"]:
-        a.set_show_all(True)
-        a.pick_effect(a.effects.index(opts["effect"]))
+    if opts["chain"]:
+        while a.engine.pedals:
+            a.select(0)
+            a.remove_selected()
+        for name in opts["chain"]:
+            a.select(len(a.engine.pedals))
+            a.add_pedal(name)
+        a.select(0)
+    if opts["board"]:
+        names = [b["name"] for b in a._boards]
+        a.load_board(names.index(opts["board"]))
     if opts["clip"]:
         for i, name in enumerate(a.clip_names()):
             if name == opts["clip"]:
@@ -129,13 +152,21 @@ def poll(_):
         begin(a)
     elapsed = ticks_diff(ticks_ms(), t0[0]) / 1000
     while opts["turns"] and opts["turns"][0][0] <= elapsed:
-        _, key, value = opts["turns"].pop(0)
-        if key is None:
-            a.set_master(value)
-            key = "master"
+        _, what, arg = opts["turns"].pop(0)
+        if what == "master":
+            a.set_master(arg)
+            print("%.2f s: master = %.3f" % (elapsed, arg))
+        elif what == "switch":
+            a.toggle(arg)
+            print("%.2f s: slot %d switched %s" % (elapsed, arg, "on" if a.engine.pedals[arg].on else "off"))
+        elif what == "select":
+            a.select(arg)
+            print("%.2f s: slot %d selected" % (elapsed, arg))
         else:
+            slot, key, value = arg
+            a.select(slot)
             a.screen.knobs[key].turn(value)
-        print("%.2f s: %s = %.3f" % (elapsed, key, value))
+            print("%.2f s: slot %d %s = %.1f" % (elapsed, slot, key, value))
     if opts["meter"] and shown[0] != (a.level_steps, a.clip):
         shown[0] = (a.level_steps, a.clip)
         print("%.2f s: level %d of %d%s" % (

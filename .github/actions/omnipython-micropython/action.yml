@@ -1,0 +1,40 @@
+name: omnipython's unix MicroPython
+description: >
+  Downloads the micropython file from an omnipython GitHub Release, checks it
+  against the SHA-256 in that release's interpreters.json, and checks that it
+  imports the modules a job needs. Any of those failing fails the step.
+
+inputs:
+  release:
+    description: The omnipython release tag, such as v0.8.2.dev14.
+    required: true
+  imports:
+    description: The modules the interpreter must import, comma-separated.
+    required: true
+  token:
+    description: A token that can read the release.
+    required: true
+
+outputs:
+  path:
+    description: Where the interpreter is.
+    value: ${{ steps.download.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download unix MicroPython from omnipython ${{ inputs.release }}
+      id: download
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        RELEASE: ${{ inputs.release }}
+        IMPORTS: ${{ inputs.imports }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/mp" && cd "$RUNNER_TEMP/mp"
+        gh release download "$RELEASE" -R PyDevices/omnipython -p micropython -p interpreters.json --clobber
+        want=$(jq -r '.files.micropython.sha256' interpreters.json)
+        echo "$want  micropython" | sha256sum -c -
+        chmod +x micropython
+        ./micropython -c "import $IMPORTS; print('$IMPORTS import')"
+        echo "path=$RUNNER_TEMP/mp/micropython" >> "$GITHUB_OUTPUT"

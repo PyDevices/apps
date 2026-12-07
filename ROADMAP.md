@@ -11,12 +11,15 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 - A SysEx request that returns the module's instruments, patches, effects and
   controls, shaped after MIDI-CI Property Exchange.
 - On an ESP32-P4 as a USB MIDI device, with 24 voices at 48 kHz stereo.
+- A browser page that plays the sound module from a keyboard or DAW over
+  WebMIDI, with no install.
 - Reverb and chorus as true sends per channel, once the sampler can mix its
   voices into a send bus. Today CC91 and CC93 set one master level.
 
-## Vamp
+## Backline
 
-- Undo in the window that knows about edits made on other panels.
+- The drum kit as its own install, apart from the app, so a board with a
+  small drive can keep the kit on an SD card and still run Backline.
 
 ## Eye Camera
 
@@ -35,17 +38,28 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 ## Stompbox
 
-- A tuner, and several effect slots with saved presets, so Stompbox is more
-  than one airwindows effect at a time.
+- A tuner on the board, so you can tune without leaving Stompbox.
 
 ## Bluetooth Receiver
 
 - Calls' audio through the speaker and microphones on ESP32-S31 boards, once
   that chip's Bluetooth controller carries a call's audio link reliably.
 
+## Link apps
+
+- Walkie-talkie, Baby monitor, Doorbell and Hands free from a phone's or
+  computer's browser: the board answers the page over WebSocket beside UDP,
+  so a browser can be the other end. Video doorbell and Videophone follow.
+
 ## Clock
 
 - More faces on the clock, and a way to pick a face that's saved.
+
+## Settings
+
+- An Assistants card in Settings that adds, edits and removes the assistant
+  servers in `assistants.json`, so Huey's and Backline's server can be set up
+  from the screen, without copying a file to the board.
 
 ## Programs
 

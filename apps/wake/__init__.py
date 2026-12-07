@@ -9,24 +9,37 @@ USB mic chosen there is heard as soon as it's plugged in. The input is
 asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 32 or 24 kHz and filtered down (``feed.py``). It needs firmware built with
 ``tflite`` and audiodsp's ``audiofeatures``, and omnipython's
-``medialink``; a USB mic also needs ``usb-host-audio``.
-The model, ``hey_jarvis.json``, loads from a ``models`` folder: the SD card's
-``/sd/models``, then ``/models`` on flash, then ``/data/models``
-(`appkit.places`). The card is mounted read-only and unmounted again at
-once: the model is read in before that. ``hey_jarvis.json`` and
-``hey_jarvis.tflite`` are downloaded from ESPHome's micro-wake-word-models; the
-links are at https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
+``medialink``; a USB mic also needs ``usb-host-audio``. On a computer's
+CPython, ``tflite`` is omnipython-desktop's, over LiteRT
+(``pip install "omnipython-apps[wake]"``), and the input is the computer's microphone.
+The model, ``hey_jarvis.json``, loads from where `appkit.places` keeps
+``models``: Documents/OmniPython/models on a computer; on a board a USB
+flash drive's ``/usb/models``, the SD card's ``/sd/models``, then
+``/models`` on flash, then ``/data/models``. The drive and card are mounted
+read-only and unmounted again at once: the model is read in before that. ``hey_jarvis.json`` and
+``hey_jarvis.tflite`` come from ESPHome's micro-wake-word-models: where none
+of those folders has them, the app fetches them once into the first that
+takes a file (``model.py``). The links are at
+https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 """
+
+import sys
 
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 from appkit import places
 from touchkit import ui
 
-from . import feed
+from . import model
+
+try:
+    from . import feed
+except ImportError as e:  # CPython without scipy: main() says so
+    feed = None
+    _feed_error = e
 
 MODEL = "hey_jarvis.json"
-MODELS = "models"  # the folder name, on the card, flash and the data root
+MODELS = "models"  # the kind of file, for appkit.places
 PHRASE = "Hey Jarvis"
 FLASH_MS = 1500
 TICK_MS = 20
@@ -40,14 +53,14 @@ def _load_model():
     """The detector. OSError when no ``models`` folder has the model."""
     from medialink.wakeword import MicroWakeWord
 
-    card = places.mount_card()
+    mounted = places.mount()
     try:
         path = places.find(MODELS, MODEL)
         if path is None:
             raise OSError("%s is in none of %s" % (MODEL, places.where_text(MODELS)))
         return MicroWakeWord(path)
     finally:
-        places.unmount_card(card)
+        places.unmount(mounted)
 
 
 def _input_name(chosen):
@@ -63,12 +76,16 @@ def main(scope):
         import audiofeatures  # noqa: F401
         import tflite  # noqa: F401
         from medialink.wakeword import MicroWakeWord  # noqa: F401
+
+        if feed is None:
+            raise _feed_error
     except ImportError as e:
-        ui.missing(
-            scope,
-            "missing: tflite, audiofeatures or medialink",
-            "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,),
-        )
+        if sys.implementation.name == "cpython":
+            text = ("%s.\n\nOn a computer, Wake word runs on LiteRT:\n"
+                    'pip install "omnipython-apps[wake]", then open the app again.' % (e,))
+        else:
+            text = "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,)
+        ui.missing(scope, "missing: tflite, audiofeatures or medialink", text)
         return
     scr = scope.root
     status = ui.status(scope)  # first: on a narrow screen it takes a row from scope.size
@@ -193,18 +210,35 @@ def main(scope):
         if st["ww"] is not None:
             open_mic()
 
-    def setup(t):
+    def no_model(e):
+        tell("no model", "no model: put %s in %s" % (MODEL, places.where_text(MODELS)))
+        # Again under the ring, where it wraps: a narrow status line cuts it short.
+        last.set_text("No model (%s): put %s in %s." % (e, MODEL, places.where_text(MODELS)))
+        last.remove_flag(lv.obj.FLAG.HIDDEN)
+        print("wake: model:", e)
+
+    def fetched(path, error):
+        if error is not None:
+            no_model(error)
+            return
+        print("wake: fetched the model into", places.shown(path.rpartition("/")[0]))
+        setup(None, fetch=False)
+
+    def setup(t, fetch=True):
         # One step per tick, so the screen draws between them.
-        t.deinit()
+        if t is not None:
+            t.deinit()
         status.set_text("loading the model")
         try:
             st["ww"] = _load_model()
         except Exception as e:
-            tell("no model", "no model: put %s in %s" % (MODEL, places.where_text(MODELS)))
-            # Again under the ring, where it wraps: a narrow status line cuts it short.
-            last.set_text("No model: put %s in %s." % (MODEL, places.where_text(MODELS)))
-            last.remove_flag(lv.obj.FLAG.HIDDEN)
+            if not fetch:
+                no_model(e)
+                return
+            # The first start: fetch it once, off the main thread.
+            tell("fetching", "fetching the model, once (%d KB)" % (model.BYTES // 1024))
             print("wake: model:", e)
+            scope.worker.submit(lambda: model.fetch(places.write_folder(MODELS)), fetched, key="wake-model")
             return
         st["chosen"] = scope.follow("audio.in", moved)
         open_mic()

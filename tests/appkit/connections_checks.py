@@ -37,7 +37,7 @@ _OMNI = _up(_LIB)
 sys.path[:0] = [_join(_ROOT, "lib"), _HERE, _TESTS,
                 _join(_OMNI, "packages", "endpointkit"),
                 _join(_OMNI, "packages", "icons"),
-                _join(_OMNI, "packages", "iconkit", "lib"), _LIB, _join(_OMNI, "utils")]
+                _LIB, _join(_OMNI, "utils")]
 
 FAILS = []
 
@@ -56,6 +56,10 @@ if PLANT == "no_wifi":
     connections._wifi = lambda: False
 elif PLANT == "board_finds_rokus":
     connections.BOARD_PROVIDERS = (("castdisplay", connections._castdisplay),)
+elif PLANT == "board_without_camera":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "cameraif")
+elif PLANT == "board_without_cast_targets":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castif")
 elif PLANT == "no_host_camera":
     connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
 elif PLANT == "board_skips_audio":
@@ -73,6 +77,27 @@ elif PLANT == "never_starts_usb_host":
 
         return {} if usb.core.stats() is not None else None
     connections._usb_host_start = _never_starts
+elif PLANT == "board_without_midi":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "midiports")
+elif PLANT == "board_without_lora":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "loraradio")
+elif PLANT == "no_host_medialink":
+    connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "medialink")
+elif PLANT == "medialink_without_wifi":
+    connections._wifi = lambda: True
+elif PLANT == "board_without_serial":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "serial")
+elif PLANT == "sink_needs_source":
+    _bt = connections._bt_audio
+
+    def _source_only(registry):
+        import btclassic
+
+        if not hasattr(btclassic, "AudioSource"):
+            return False
+        return _bt(registry)
+    connections.BOARD_PROVIDERS = tuple((n, _source_only if n == "btclassic" else add)
+                                        for n, add in connections.BOARD_PROVIDERS)
 elif PLANT == "browser_gets_nothing":
     connections.WEB_PROVIDERS = ()
 elif PLANT == "browser_without_audio":
@@ -85,10 +110,20 @@ elif PLANT == "page_forgets":
     connections.remember_in_page = lambda registry, storage=None: True
 elif PLANT == "data_forgets":
     connections.remember_in_data = lambda registry, path=None: True
+elif PLANT == "no_device_roles":
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS
+                                        if p[0] not in ("storage", "usb.device", "btdevice"))
 elif PLANT == "net_kept":
     connections.NOT_KEPT = ()
 elif PLANT == "unnamed_tabs":
     connections.name_page = lambda name_of: None
+elif PLANT == "host_without_renderers":
+    def _rokus_only(registry):
+        from castdisplay import endpoints
+
+        endpoints.register(registry)
+    connections.HOST_PROVIDERS = tuple((n, _rokus_only if n == "castdisplay" else add)
+                                       for n, add in connections.HOST_PROVIDERS)
 elif PLANT == "noisy_absence":
     def _usb_raises(registry):
         import usb.core
@@ -102,6 +137,38 @@ elif PLANT == "noisy_absence":
 
 def ids(reg):
     return [ep.id for ep in reg.endpoints("net")]
+
+
+class Lora:
+    """loraradio, which lists a radio only where the board config has one."""
+
+    has_radio = True
+    registered = []
+
+    @staticmethod
+    def register(registry=None, peripherals=None):
+        if not Lora.has_radio:
+            raise OSError("this board config has no LoRa radio")
+        Lora.registered.append(registry)
+
+
+class MedialinkEndpoints:
+    """medialink.endpoints, counting its registrations."""
+
+    registered = []
+
+    @staticmethod
+    def register(registry=None, **kw):
+        MedialinkEndpoints.registered.append(registry)
+
+
+class Medialink:
+    endpoints = MedialinkEndpoints
+
+
+sys.modules["loraradio"] = Lora
+sys.modules["medialink"] = Medialink
+sys.modules["medialink.endpoints"] = MedialinkEndpoints
 
 
 # A computer: the operating system's link, reported.
@@ -119,15 +186,44 @@ class Cameras:
 
 import endpointkit.fake  # noqa: E402
 
+class HostCast:
+    """castdisplay's providers on a computer: the Rokus and the DLNA renderers."""
+
+    registered = []
+
+    @staticmethod
+    def register(registry=None):
+        HostCast.registered.append("rokus")
+
+    @staticmethod
+    def register_renderers(registry=None):
+        HostCast.registered.append("dlna")
+        registry.register(endpointkit.fake.FakeProvider("cast.target", "dlna", [("tv", "DLNA: Den TV")]))
+
+
+class HostCastdisplay:
+    endpoints = HostCast
+
+
 sys.modules["hostcamera"] = Cameras
+_castdisplay_before = sys.modules.get("castdisplay")
+sys.modules["castdisplay"] = HostCastdisplay
 reg = endpointkit.Registry()
 names = connections.register(reg)
 check("hostcamera" in names and Cameras.registered == [reg], "a computer registers hostcamera: %r" % (names,))
 check([ep.id for ep in reg.endpoints("camera")] == ["host-camera:cam"], "its cameras are listed under camera")
+check("castdisplay" in names and HostCast.registered == ["rokus", "dlna"], "a computer looks for Rokus and DLNA renderers: %r" % HostCast.registered)
+check([ep.id for ep in reg.endpoints("cast.target")] == ["dlna:tv"], "the renderers are listed under cast.target")
 del sys.modules["hostcamera"]
+if _castdisplay_before is None:
+    del sys.modules["castdisplay"]
+else:
+    sys.modules["castdisplay"] = _castdisplay_before
 host_names = [name for name, _ in connections.HOST_PROVIDERS]
 check(names[:1] == ["hostnet"], "a computer registers hostnet first: %r" % (names,))
 check(all(name in host_names for name in names), "and only a computer's own libraries: %r" % (names,))
+check("medialink" in names and MedialinkEndpoints.registered == [reg] and not Lora.registered,
+      "and the medialink peers it can reach, but no LoRa radio: %r" % (names,))
 check(ids(reg) and ids(reg)[0] == "host-net:default", "the host's link is listed: %r" % ids(reg))
 check(connections.register(reg) is names and len(reg.providers("net")) == 1, "registering again does nothing")
 
@@ -231,14 +327,41 @@ class Usb:
     host = UsbHost
 
 
+class BoardMidi:
+    """midiports.endpoints and midiports.onboard on a board: its MIDI links, registered once."""
+
+    found = ["usb-device", "ble-device"]
+    registered = []
+
+    @staticmethod
+    def links():
+        return list(BoardMidi.found)
+
+    @staticmethod
+    def register(registry=None):
+        BoardMidi.registered.append(registry)
+
+
+class BoardMidiports:
+    endpoints = BoardMidi
+    onboard = BoardMidi
+
+
 class Btclassic:
-    """btclassic with its A2DP source; registering must not touch the radio."""
+    """btclassic with its A2DP source and sink and its serial port;
+    registering must not touch the radio."""
 
     class Bluetooth:
         def __init__(self):
             raise AssertionError("registering turned the Bluetooth radio on")
 
     class AudioSource:
+        pass
+
+    class AudioSink:
+        pass
+
+    class Serial:
         pass
 
 
@@ -256,6 +379,9 @@ sys.modules["usb.core"] = UsbCore
 sys.modules["usb.host"] = UsbHost
 sys.modules["usb.host.endpoints"] = UsbEndpoints
 sys.modules["btclassic"] = Btclassic
+sys.modules["midiports"] = BoardMidiports
+sys.modules["midiports.endpoints"] = BoardMidi
+sys.modules["midiports.onboard"] = BoardMidi
 # An ESP32-P4, whose host port is apart from the REPL's.
 connections._board = lambda: True
 connections._machine = lambda: "ESP32P4"
@@ -266,7 +392,15 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic"], "and every sound output its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "assistants"],
+      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list and assistant server its firmware has: %r" % (names,))
+check(Lora.registered == [reg] and MedialinkEndpoints.registered[-1] is reg, "the LoRa radio and the medialink peers are registered")
+check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
+check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
+      "the board as a Bluetooth speaker is listed under audio.in: %r" % [ep.id for ep in reg.endpoints("audio.in")])
+check([ep.id for ep in reg.endpoints("serial")] == ["bt-serial:port"],
+      "its Bluetooth serial port is listed under serial, and no UART its config doesn't name: %r"
+      % [ep.id for ep in reg.endpoints("serial")])
 check(UsbEndpoints.registered == [reg], "the USB host port's devices are registered")
 check(UsbCore.started == [False], "and on an ESP32-P4 the port is started, at high speed: %r" % UsbCore.started)
 check(connections.usb_host() is True and UsbEndpoints.registered == [reg] and UsbCore.started == [False],
@@ -312,8 +446,30 @@ connections._machine = lambda: "ESP32P4"
 # A board whose firmware has a USB stack but no host port, btclassic
 # without the A2DP source, and an audio_out that isn't a factory role: it
 # registers none of them, and says nothing about it.
-UsbCore.host = False
+# A btclassic with only the sink still lists it.
 del Btclassic.AudioSource
+del Btclassic.Serial
+del connections._done[:]
+del connections._usb[:]
+_audio_endpoints._routes[:] = []
+import boardserial  # noqa: E402
+from audiodev import bt_audio  # noqa: E402
+
+bt_audio._registered[:] = []
+boardserial._providers[:] = []
+reg = endpointkit.Registry()
+names = connections.register(reg)
+check("btclassic" in names and "serial" not in names and [ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
+      "a btclassic with only the A2DP sink lists it, and no serial port: %r" % (names,))
+UsbCore.started[:] = []
+bt_audio._registered[:] = []
+
+UsbCore.host = False
+del Btclassic.AudioSink
+BoardMidi.found = []
+BoardMidi.registered[:] = []
+Lora.has_radio = False
+Lora.registered[:] = []
 BoardPeripherals.FACTORY_ROLES = frozenset()
 BoardPeripherals.audio_out = ("an object, not a factory",)
 UsbEndpoints.registered[:] = []
@@ -323,9 +479,12 @@ del connections._usb[:]
 _audio_endpoints._routes[:] = []
 reg = endpointkit.Registry()
 names = connections.register(reg)
-check(names == ["wifinet"], "a board without them registers wifinet alone: %r" % (names,))
+check(names == ["wifinet", "medialink", "assistants"],
+      "a board without them registers wifinet, the medialink peers and its assistant servers alone: %r" % (names,))
+check(not Lora.registered, "a board config with no LoRa radio lists none, and says nothing: %r" % Lora.registered)
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")
+check(not BoardMidi.registered, "no MIDI link, no midiports")
 check(not heard, "and nothing is printed: %r" % heard)
 
 # A board whose screen is drawn in memory gets the browser mirror, with the
@@ -366,6 +525,137 @@ del connections._done[:]
 del connections._usb[:]
 check("mirror" not in connections.register(endpointkit.Registry()), "an older castdisplay has no mirror")
 del sys.modules["board_config"]
+
+# An ESP32-P4 with its own camera and castif: the camera is listed under
+# camera, and what castif sends to under cast.target, from the Cast app's
+# remembered receivers. A board without the camera role, or a cameraif that
+# isn't for this chip, lists no camera; a castdisplay from before castif's
+# targets lists none; each says nothing.
+
+
+class Cameraif:
+    ok = True
+
+    @staticmethod
+    def available():
+        return Cameraif.ok
+
+
+class Castif:
+    class Cast:
+        pass
+
+    class Rtsp:
+        pass
+
+
+receivers = []
+
+
+def _register_receivers(registry=None, keep=None):
+    receivers.append(keep)
+    registry.register(endpointkit.fake.FakeProvider("cast.target", "castif", [("rtsp", "RTSP from this board")]))
+
+
+def p4_names(camera=True, chip=True, targets=True):
+    Cameraif.ok = chip
+    if camera:
+        BoardPeripherals.camera = staticmethod(lambda **kw: "the camera")
+    elif hasattr(BoardPeripherals, "camera"):
+        del BoardPeripherals.camera
+    if targets:
+        Rokus.register_receivers = staticmethod(_register_receivers)
+    elif hasattr(Rokus, "register_receivers"):
+        del Rokus.register_receivers
+    del receivers[:]
+    del heard[:]
+    del connections._done[:]
+    del connections._usb[:]
+    r = endpointkit.Registry()
+    got = [n for n in connections.register(r) if n in ("cameraif", "castif")]
+    return got, r
+
+
+sys.modules["cameraif"] = Cameraif
+sys.modules["castif"] = Castif
+got, r = p4_names()
+check(got == ["cameraif", "castif"], "a P4 with a camera and castif registers both: %r" % (got,))
+check([(ep.id, ep.label, ep.caps.get("type")) for ep in r.endpoints("camera")] == [("board-camera:csi", "Board camera", "csi")],
+      "the board's camera is listed under camera: %r" % ([ep.id for ep in r.endpoints("camera")],))
+check([ep.id for ep in r.endpoints("cast.target")] == ["castif:rtsp"], "castif's targets under cast.target")
+check(len(receivers) == 1 and receivers[0].endswith("/cast/receivers.json"),
+      "from the Cast app's remembered receivers: %r" % (receivers,))
+check(not heard, "and nothing is printed: %r" % heard)
+got, r = p4_names(camera=False)
+check(got == ["castif"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))
+got, r = p4_names(chip=False)
+check(got == ["castif"], "a cameraif that isn't for this chip, no camera: %r" % (got,))
+got, r = p4_names(targets=False)
+check(got == ["cameraif"] and not heard, "an older castdisplay, no cast targets: %r" % (got,))
+del sys.modules["cameraif"]
+del sys.modules["castif"]
+got, r = p4_names()
+check(got == [] and not heard, "a firmware without cameraif or castif registers neither: %r" % (got,))
+if hasattr(BoardPeripherals, "camera"):
+    del BoardPeripherals.camera
+if hasattr(Rokus, "register_receivers"):
+    del Rokus.register_receivers
+# A board's places under Storage, what it can be to a computer over USB, and
+# its Bluetooth keyboard, mouse and gamepad: each registers on a board that
+# has it, without touching the radio, and a firmware that can't be a USB
+# device registers nothing and says nothing.
+class UsbDeviceEndpoints:
+    registered = []
+    refuse = False
+
+    @staticmethod
+    def register(registry=None):
+        if UsbDeviceEndpoints.refuse:
+            raise OSError("this firmware can't be a USB device")
+        UsbDeviceEndpoints.registered.append(registry)
+        return ["a provider"]
+
+
+class UsbDevice:
+    endpoints = UsbDeviceEndpoints
+
+
+class _Hid:
+    KEYBOARD = MOUSE = GAMEPAD = b""
+
+
+Usb.device = UsbDevice
+sys.modules["usb.device"] = UsbDevice
+sys.modules["usb.device.endpoints"] = UsbDeviceEndpoints
+Btclassic.HIDDevice = _Hid
+from appkit import places as _places  # noqa: E402
+
+_host = _places.host
+_places.host = lambda platform=None: "board"
+del heard[:]
+del connections._done[:]
+del connections._usb[:]
+reg = endpointkit.Registry()
+names = connections.register(reg)
+for name in ("storage", "usb.device", "btdevice"):
+    check(name in names, "a board registers %s: %r" % (name, names))
+check("btnet" not in names, "Bluetooth tethering only on a Pico W: %r" % (names,))
+check("storage" in endpointkit.KINDS and [e.id for e in reg.endpoints("storage")][:1] == ["place:flash"],
+      "flash is listed under Storage")
+check(UsbDeviceEndpoints.registered == [reg], "the USB device roles are registered in the device's registry")
+check("keys.out" in endpointkit.KINDS and [e.id for e in reg.endpoints("keys.out")] == ["bt-device-keys-out:0"],
+      "the board's Bluetooth keyboard is listed")
+check(not heard, "and nothing is printed: %r" % heard)
+UsbDeviceEndpoints.refuse = True
+del connections._done[:]
+del connections._usb[:]
+names = connections.register(endpointkit.Registry())
+check("usb.device" not in names and not heard, "firmware that can't be a USB device: left out without a word")
+_places.host = _host
+del Usb.device, Btclassic.HIDDevice
+del sys.modules["usb.device"], sys.modules["usb.device.endpoints"]
+del connections._done[:]
+del connections._usb[:]
 
 # A browser page: its speakers and microphones through audiodev, Web MIDI's
 # ports through midiports, and no Wi-Fi.
@@ -454,6 +744,7 @@ check(_Tabs.name_of is _title, "away from a browser, nothing is named")
 del sys.modules["midiports"]
 del sys.modules["midiports.endpoints"]
 del sys.modules["midiports.tabs"]
+del sys.modules["midiports.onboard"]
 if real_serial is not None:
     sys.modules["webserial"] = real_serial
 else:

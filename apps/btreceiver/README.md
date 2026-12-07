@@ -1,10 +1,10 @@
-![Bluetooth Receiver playing: a large cover on the left; beside it the phone's name, the title, artist, album, track number and genre, a small spectrum, a progress line with the codec between the times, and thin round transport buttons beside shuffle, lit, and repeat over a volume slider](docs/images/playing.png)
+![Bluetooth Receiver playing: a cover on the left with twelve tall spectrum bars under it; beside it the phone's name, the title, artist, album, track number and genre, a progress line with the codec between the times, and thin round transport buttons beside shuffle, lit, and repeat over a volume slider](docs/images/playing.png)
 
 # Bluetooth Receiver
 
 Bluetooth Receiver is a PyDevices app that makes the board a Bluetooth
 speaker. Pair a phone or a computer with it and play anything. The screen
-shows the cover large, and beside it everything the sender says: title,
+shows the cover, and beside it everything the sender says: title,
 artist, album, track number and count, genre, where the track is up to, and
 the codec and rate of the stream. A line the sender leaves empty isn't shown.
 With **Phone calls and battery** turned on, the board is also the phone's
@@ -21,15 +21,18 @@ omip.install("github:PyDevices/apps/apps/btreceiver")
 Home shows it on the Audio page. It needs a firmware with `btclassic`, and
 plays through the board config's `audio_out` on the audio pump. The spectrum
 needs audiodsp's `audiometer`; without it the app plays with no spectrum.
+While a stream plays, twelve spectrum bars move to it under a smaller cover;
+before there's a stream, the cover takes their room.
 The screen lays itself out for the display it's on. At 800 x 480 the cover
-fills the left and the rest stacks beside it. At 480 x 320 and 320 x 240 a
+and its spectrum fill the left and the rest stacks beside it. At 480 x 320 and 320 x 240 a
 smaller cover sits beside the track, and the progress line, the transport and
 the volume run along the bottom. On a square or round screen everything
 stacks down the middle, and the cover, then the album and track details, give
-way when there's no room for them. The cover and its buffers take about
+way when there's no room for them. At 320 x 240 and on round screens the
+cover is too small to give up room, so it shows no spectrum. The cover and its buffers take about
 350 KB, so it wants a board with PSRAM.
 
-![Bluetooth Receiver at 480 x 320: a smaller cover beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
+![Bluetooth Receiver at 480 x 320: a small cover with tall spectrum bars under it beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
 
 ![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen: the track beside its cover, the Phone calls and battery switch on at the top right, and the phone's signal bars and battery above the title](docs/images/board.png)
 
@@ -77,16 +80,22 @@ button starts the phone's player. The battery here shows it charging.
 
 ![Connected and idle: an empty frame with a thin music note, the phone's name as the title and a hint to play something](docs/images/idle.png)
 
-Paused, the spectrum rests as a dashed line and the middle button turns
+Paused, the spectrum rests as a dashed line under the cover and the middle button turns
 back to play. Repeat here is on for one track.
 
-![Paused: the track's details beside its cover, a dashed line where the spectrum was, a play button in the middle and repeat lit with a small 1](docs/images/paused.png)
+![Paused: the track's details beside its cover, a dashed line under the cover where the spectrum was, a play button in the middle and repeat lit with a small 1](docs/images/paused.png)
 
 A track with no cover gets the note in its place, and lines the phone
 doesn't send, here the album and track number, are left out rather than
 shown empty. This phone reports no battery, so none shows.
 
 ![A podcast episode with no cover: the thin note fills the frame, with the title on two lines and the show's name beneath](docs/images/nocover.png)
+
+A computer often streams with no title at all. The music still plays, so
+the screen shows it as playing, under the computer's name, with the spectrum
+moving under the cover.
+
+![A stream with no title: the computer's name as the title under NOW PLAYING, an empty frame with the note, and the spectrum under it](docs/images/untitled.png)
 
 A long title wraps to a second line and pushes the details down, and a low
 battery turns amber. This phone doesn't report shuffle or repeat, so the
@@ -155,7 +164,8 @@ A few seconds after it starts playing, a pretend text arrives, and you hear
 its chime through the computer's speakers.
 
 `BTRECEIVER_DEMO` holds the demo in one state (`pairing`, `idle`,
-`playing`, `paused`, `nocover`, `long`, `incoming`, `call` or `text`).
+`playing`, `paused`, `nocover`, `long`, `untitled`, `incoming`, `call` or
+`text`).
 `text` plays and has a text arrive, and `incoming` rings with its chime once
 Phone calls and battery is on. [`tools/shots.py`](tools/shots.py)
 saves a picture of each screen in [`docs/images`](docs/images), where this

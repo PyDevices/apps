@@ -222,7 +222,6 @@ Write examples are disabled by default. Enable them there:
 {
   "allow_write_examples": true,
   "playlist_id": "your-playlist-id",
-  "user_id": "your-spotify-user-id",
   "playlist_cover_jpeg": "C:\\path\\to\\cover.jpg"
 }
 ```

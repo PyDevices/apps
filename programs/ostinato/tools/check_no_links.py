@@ -8,7 +8,7 @@
 
 The installed app has no way out: no anchors, no window.open, no assignments
 to location, and no URL shown to the user in the UI. Fetches (fonts from
-lvgl-bindings) aren't links and are allowed where listed in ALLOWED.
+omnipython-lvgl) aren't links and are allowed where listed in ALLOWED.
 """
 
 import pathlib
@@ -27,7 +27,7 @@ BAD = [
 ]
 ALLOWED = {
     # fetched, never shown or followed
-    ("app/ui/fonts.py", "https://raw.githubusercontent.com/PyDevices/lvgl-bindings/"),
+    ("app/ui/fonts.py", "https://raw.githubusercontent.com/PyDevices/omnipython-lvgl/"),
 }
 
 

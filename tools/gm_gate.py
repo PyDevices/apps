@@ -17,7 +17,9 @@ kinds of song:
   All Sound Off, All Notes Off and the pedal lifting.
 * Ordinary GM files from ``--songs`` (any ``*.mid``; ``tests/midi`` by
   default), on the GM bank
-  (``--bank``, else ``$SOUNDFONT``, else the first in ``~/soundfonts``): every note
+  (``--bank``, else the one audioinstruments' ``find_bank`` finds:
+  ``$SOUNDFONT``, else the first in ``Documents/OmniPython/soundfonts``, else
+  in ``~/soundfonts``): every note
   played, no part holding a note at the end, no voice sounding after the
   tail, nothing raised, and the WAV silent at its end.
 
@@ -77,6 +79,17 @@ def _parents(path):
 
 def win_path(path):
     return subprocess.run(["wslpath", "-w", path], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _find_bank(audioinstruments):
+    """The bank the sound module would play on this machine, or None."""
+    sys.path.insert(0, os.path.join(audioinstruments, "lib"))
+    from audioinstruments._rack import soundfont
+
+    try:
+        return soundfont.find_bank()
+    except OSError:
+        return None
 
 
 def stage(args):
@@ -255,10 +268,7 @@ def main(argv=None):
     args.micropython = args.micropython or _bin("micropython")
     args.circuitpython = args.circuitpython or _bin("circuitpython")
     if args.bank is None:
-        args.bank = os.environ.get("SOUNDFONT")
-    if args.bank is None:
-        found = sorted(glob.glob(os.path.expanduser("~/soundfonts/*.sf2")))
-        args.bank = found[0] if found else None
+        args.bank = _find_bank(args.audioinstruments)
     os.makedirs(args.stage, exist_ok=True)
     stage(args)
     gen = os.path.join(args.stage, "gate-songs")

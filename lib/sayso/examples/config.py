@@ -5,23 +5,34 @@
 
 Reads ``write_examples.json`` from this folder and checks that write examples are turned on. The write examples import it; it isn't run on its own.
 
-Needs: CPython, and ``examples/write_examples.json``, copied from ``examples/write_examples.json.example``.
+Needs: CPython or MicroPython, and ``examples/write_examples.json``, copied from ``examples/write_examples.json.example``.
 
 Run it: the write examples import it.
 
     from config import load_write_examples_config, require_write_examples
 
-Tested on: CPython 3.12.3 on Linux (WSL2).
+Tested on: CPython 3.12.3 on Linux (WSL2), and imported on MicroPython 1.30.0-preview on a Waveshare ESP32-P4-WIFI6 board, where it found its settings folder.
 """
-
-import os
 
 from sayso import SpotifyConfigError, config_value
 
+try:
+    from os.path import abspath, dirname
+except ImportError:
+    # MicroPython has no os.path: paths there are plain strings split on "/".
+    def abspath(path):
+        return path
+
+    def dirname(path):
+        head = path.rpartition("/")[0]
+        if head:
+            return head
+        return "/" if path.startswith("/") else "."
+
 
 # Where the settings file lives: beside this file.
-EXAMPLES_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_WRITE_EXAMPLES_PATH = os.path.join(EXAMPLES_DIR, "write_examples.json")
+EXAMPLES_DIR = dirname(abspath(__file__))
+DEFAULT_WRITE_EXAMPLES_PATH = EXAMPLES_DIR + "/write_examples.json"
 
 
 def load_write_examples_config(path=None):

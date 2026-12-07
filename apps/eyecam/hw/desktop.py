@@ -15,17 +15,31 @@ key wakes it, and each interval passes in ``MINUTE_MS`` per minute.
 
 import math
 import os
-import time
+from multimer import ticks_diff, ticks_ms
 
 import lvgl as lv
-from appkit import assets
+from appkit import assets, places
+
+try:
+    import jpegio
+except ImportError:  # CPython without Pillow: Eye Camera says what it needs
+    jpegio = None
 
 try:
     import framebuf
-    import jpegio
+except ImportError:  # CPython, and MicroPython builds without it: pygraphics does all it does
+    try:
+        import pygraphics as framebuf
+    except ImportError:
+        framebuf = None
+
+try:
     import ppa
-except ImportError:  # CPython: Eye Camera runs on MicroPython only
-    framebuf = jpegio = ppa = None
+except ImportError:  # CPython: Pillow does the PPA's work
+    try:
+        from .. import softppa as ppa
+    except ImportError:
+        ppa = None
 
 from . import Hardware
 from .photo import Photo
@@ -35,7 +49,8 @@ OUT = 240
 CROPS = (480, 240, 120, 60)  # the crop side at zoom 1..4, in test-picture pixels
 MINUTE_MS = 1000  # one interval minute on the desktop
 
-_here = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
+_cut = max(__file__.rfind("/"), __file__.rfind("\\"))  # Windows names it with backslashes
+_here = __file__[:_cut] if _cut > 0 else "."
 
 
 def rgb(r, g, b):
@@ -49,6 +64,13 @@ def _exists(path):
     try:
         os.stat(path)
         return True
+    except OSError:
+        return False
+
+
+def _is_dir(path):
+    try:
+        return bool(os.stat(path)[0] & 0x4000)
     except OSError:
         return False
 
@@ -71,14 +93,14 @@ class Preview:
         self.buf = bytearray(OUT * OUT * 2)
         self.fb = framebuf.FrameBuffer(self.buf, OUT, OUT, framebuf.RGB565)
         self._shot = None
-        self._t0 = time.ticks_ms()
+        self._t0 = ticks_ms()
         self.rotation = 0
         self.figure = (0, 0, 0, 0)  # on screen: x0, y0, x1, y1
         self.head = (0, 0, 0)  # on screen: x, y, r
 
     def _figure_src(self):
         """The walking figure's feet (x, y) and height, in test-picture pixels."""
-        t = time.ticks_diff(time.ticks_ms(), self._t0) / 1000
+        t = ticks_diff(ticks_ms(), self._t0) / 1000
         return int(SRC_W // 2 + 170 * math.sin(t * 0.5)), 380, 110
 
     def _draw_figure(self, fb, x0, y0, scale):
@@ -123,15 +145,27 @@ class Preview:
 
 
 class Storage:
-    """A stand-in card in the data folder's ``sd``, with the board's folder names."""
+    """A stand-in card, with the board's folder names.
+
+    Given `appkit.places`, photos and video go where it keeps ``photos`` and
+    ``videos`` (Pictures/OmniPython and Videos/OmniPython on a computer), and
+    photos an older version left in the app's data folder's ``sd`` still
+    show. Without it, both live under *root*'s ``sd`` (the browser page's
+    memory)."""
 
     PICS = "photos"
     VIDS = "videos"
 
-    def __init__(self, root):
-        self.root = root + "/sd"
-        _mkdirs(self.root + "/" + self.PICS)
-        _mkdirs(self.root + "/" + self.VIDS)
+    def __init__(self, root, places=None):
+        old = root + "/sd/" + self.PICS
+        if places is None:
+            self.pics, self.vids, self.old = old, root + "/sd/" + self.VIDS, []
+            _mkdirs(self.pics)
+            _mkdirs(self.vids)
+        else:  # write_folder makes them
+            self.pics = places.write_folder(self.PICS)
+            self.vids = places.write_folder(self.VIDS)
+            self.old = [old] if _is_dir(old) else []
         self.card_in = True
         self.full = False
 
@@ -148,14 +182,14 @@ class Storage:
         if self.full:
             return 1024 * 1024
         try:
-            st = os.statvfs(self.root)
+            st = os.statvfs(self.pics)
             return st[0] * st[4]
         except (AttributeError, OSError):
             return 8 * 1024 * 1024 * 1024
 
     def _numbers(self, folder, prefix, suffix):
         out = []
-        for name in os.listdir(self.root + "/" + folder):
+        for name in os.listdir(folder):
             if name.startswith(prefix) and name.endswith(suffix):
                 try:
                     out.append(int(name[len(prefix):-len(suffix)]))
@@ -166,16 +200,21 @@ class Storage:
     def photos(self):
         if not self.card_in:
             return []
-        nums = sorted(self._numbers(self.PICS, "pic_", ".jpg"), reverse=True)
-        return ["%s/%s/pic_%04d.jpg" % (self.root, self.PICS, n) for n in nums]
+        found = []
+        for folder in [self.pics] + self.old:
+            found.extend((n, "%s/pic_%04d.jpg" % (folder, n)) for n in self._numbers(folder, "pic_", ".jpg"))
+        found.sort(reverse=True)
+        return [path for _, path in found]
 
     def next_photo(self):
-        nums = self._numbers(self.PICS, "pic_", ".jpg")
-        return "%s/%s/pic_%04d.jpg" % (self.root, self.PICS, (max(nums) if nums else 0) + 1)
+        nums = []
+        for folder in [self.pics] + self.old:
+            nums.extend(self._numbers(folder, "pic_", ".jpg"))
+        return "%s/pic_%04d.jpg" % (self.pics, (max(nums) if nums else 0) + 1)
 
     def next_video(self):
-        nums = self._numbers(self.VIDS, "video_", ".mjpeg")
-        return "%s/%s/video_%d.mjpeg" % (self.root, self.VIDS, (max(nums) if nums else 0) + 1)
+        nums = self._numbers(self.vids, "video_", ".mjpeg")
+        return "%s/video_%d.mjpeg" % (self.vids, (max(nums) if nums else 0) + 1)
 
     def remove(self, path):
         os.remove(path)
@@ -317,7 +356,7 @@ class Detector:
 
 def build(scope):
     preview = Preview()
-    storage = Storage(scope.data_dir)
+    storage = Storage(scope.data_dir, places)
     lights = Lights()
     return Hardware(
         preview=preview,

@@ -1,0 +1,6 @@
+{
+  "servers": [
+    {"name": "Desk box", "base_url": "http://192.168.0.10:5000/v1", "key_file": "/lite-assistant.key", "chat_model": "gemma-4-E2B-it", "stt_model": "moonshine", "tts_model": "kokoro", "voice": "am_puck"},
+    {"name": "DeepInfra", "base_url": "https://api.deepinfra.com/v1/openai", "key_file": "/deepinfra.key", "chat_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506", "stt_model": "openai/whisper-large-v3-turbo", "tts_model": "inworld-ai/realtime-tts-1.5-mini", "voice": "Dennis"}
+  ]
+}

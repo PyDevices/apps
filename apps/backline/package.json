@@ -143,6 +143,12 @@
       "https://github.com/PyDevices/lib/releases/download/backline-drums-1/backline-drums.sf2"
     ]
   ],
+  "url_hashes": [
+    [
+      "soundfonts/backline-drums.sf2",
+      "6f719656ecfa2b5ae8946402bb64c532086d682bad75816d7c6d58741b1ae095"
+    ]
+  ],
   "deps": [
     [
       "applibs",
@@ -172,6 +178,7 @@
   "applibs": [
     "appkit",
     "chatclient",
+    "controlkit",
     "deskkit",
     "songmodel",
     "touchkit"

@@ -111,6 +111,7 @@ def _find(custom_match=None, **kwargs):
 
 def _start(full_speed=False, classes=None, force=False):
     _Host.started.append((full_speed, classes))
+    _Host.running = True
 
 
 def _stop():
@@ -207,6 +208,11 @@ _shell = types.SimpleNamespace(launcher=types.SimpleNamespace(home="home", info=
 TouchShell.make_home_button(_shell)
 
 import apps.gamepad as gamepad  # noqa: E402
+
+# Until the computer's own section, this interpreter stands in for a board,
+# whose ports are the stand-ins below.
+_real_computer = gamepad._computer
+gamepad._computer = lambda: False
 from apps.gamepad import pad as padmod  # noqa: E402
 
 
@@ -441,10 +447,20 @@ check(_UsbDevice.inits[-1] == 0, "closing the app gives the port back to the ser
 
 # -- The tester side, reading what the gamepad side sent -----------------------
 
+# An ESP32-S2's or S3's one USB port: the Shell says the host isn't ours.
+gamepad._host_ours = lambda: False
+_Host.started.clear()
+scope = Scope()
+check(gamepad.test_gamepad(scope) is None and not _Host.started,
+      "the tester leaves the USB host off while the port isn't its to take")
+shot("tester_port_not_ours")
+scope.close()
+gamepad._host_ours = lambda: True
+
 _Host.pad = None
 scope = Scope()
 st = gamepad.test_gamepad(scope)
-check(_Host.started[-1] == (True, ("hid",)), "the tester starts the host at full speed for HID")
+check(_Host.started[-1] == (False, ("hid",)), "the tester starts the host for HID when nothing runs it")
 scope.run()
 check(st["view"] is None, "with nothing plugged in the tester waits")
 shot("tester_empty")
@@ -491,6 +507,16 @@ scope.run()
 check(st["view"] is None and "went" in w.status, "unplugging it says so and waits again: %r" % (w.status,))
 scope.close()
 check(_Host.stopped == 1, "closing the tester stops the host")
+
+# A launcher's host is joined as it runs, and left running when the tester closes.
+_Host.running = True
+starts, stopped = len(_Host.started), _Host.stopped
+scope = Scope()
+gamepad.test_gamepad(scope)
+check(len(_Host.started) == starts, "the tester joins a host that's running already")
+scope.close()
+check(_Host.stopped == stopped, "closing the tester leaves a host it didn't start running")
+_Host.running = False
 
 # -- A pad in the PS3 layout: pressure and motion after its sticks ----------------
 
@@ -605,6 +631,40 @@ _headless.advance(40)
 check(find_label(scope.root, "no USB port for this") is not None, "a board with neither port says so")
 shot("missing_ports")
 scope.close()
+gamepad._computer = _real_computer
+
+# -- A computer ----------------------------------------------------------------
+
+from gamepad_fakes import FakeJoystick, FakeSdl  # noqa: E402
+
+_real_sdl = gamepad._sdl
+_sdl = FakeSdl()
+gamepad._sdl = lambda: (_sdl, None)
+scope = Scope()
+gamepad.main(scope)
+_headless.advance(40)
+check(gamepad.sides() == ["computer"], "a computer without USB ports reads its gamepads through SDL")
+check(find_label(scope.root, "Be a gamepad") is None, "a computer goes straight to the tester")
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is not None, "it waits for a gamepad")
+_pad = _sdl.plug(FakeJoystick("Xbox Controller"))
+_pad.buttons[0], _pad.axes[0], _pad.hats[0] = 1, 32767, 1
+scope.run()
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is None, "the pad plugged in is drawn")
+tidy("computer tester")
+shot("computer_tester")
+_sdl.unplug(_pad)
+scope.run()
+check(find_label(scope.root, gamepad.COMPUTER_WAITING) is not None, "it waits again once the pad is unplugged")
+scope.close()
+check(_sdl.SDL_WasInit(_sdl.SDL_INIT_JOYSTICK) == 0, "closing the app gives SDL's joysticks back")
+gamepad._sdl = lambda: (None, "libSDL2 not found")
+scope = Scope()
+gamepad.main(scope)
+_headless.advance(40)
+check(find_label(scope.root, "missing: SDL2") is not None, "a computer without SDL2 says so")
+shot("missing_sdl")
+scope.close()
+gamepad._sdl = _real_sdl
 
 # -- A browser page ----------------------------------------------------------------
 

@@ -10,7 +10,8 @@ where it's up to) and about the link (the sender's name, the codec and the
 rate). The buttons drive the sender's player (hold a skip button to fast
 forward or rewind), and the volume slider is the one on the phone. Shuffle
 and repeat show the player's modes and change them, when the sender reports
-them. A spectrum of what plays runs under the title.
+them. While the phone streams, a spectrum of what plays runs under a
+smaller cover; before it does, the cover takes that room.
 
 With the "Phone calls and battery" switch in the header on (it's off until
 you turn it on, and kept in ``config.json``), the board is also the phone's
@@ -41,9 +42,9 @@ from multimer import ticks_diff, ticks_ms
 
 from appkit import data as appdata
 from appkit.shell import is_round
+from controlkit import glyphs
 from touchkit import settings, ui
 
-from . import glyphs
 from .chime import Chimes
 from .screen import BANDS, Screen, calls_switch, switch_header
 
@@ -181,6 +182,11 @@ def _microphone(rate):
     mic = make(AudioFormat(rate, 1, 16))
     mic.open()
     return mic
+
+
+def _streaming(sink):
+    """Whether audio flows from the sender, whatever its player reports."""
+    return sink.connected and bool(getattr(sink, "streaming", False))
 
 
 def _levels(out, demo_mode):
@@ -560,6 +566,12 @@ def main(scope):
             scr.show_track(title, _said(sink.artist), _said(sink.album), sink.track_number, sink.track_count,
                            _said(sink.genre))
             scr.show_status(sink.status)
+        elif _streaming(sink):
+            # Audio with no title, as a computer sends it: the playing view,
+            # named for the sender, so the spectrum shows what plays.
+            scr.show_track(sink.peer_name or "Unknown", "", "", None, None, "")
+            scr.show_status("playing")
+            scr.show_position(None, 0)
         else:
             scr.show_status(None)
             scr.show_idle(sink.peer_name)
@@ -613,7 +625,7 @@ def main(scope):
         changed = sink.changes()
         if changed:
             route()
-        if changed & (bits.CONNECTION | bits.TRACK | bits.PLAYING):
+        if changed & (bits.CONNECTION | bits.TRACK | bits.PLAYING | bits.STREAM):
             show_all()
         elif changed & (bits.PEER | bits.STREAM | bits.FORMAT):
             show_link()
@@ -628,9 +640,11 @@ def main(scope):
 
     def bars(t):
         src = st["levels"]
+        # The spectrum takes room from the cover only while there's a stream.
+        scr.set_bars(src is not None)
         if scr.call_state is not None:
             return  # under the card
-        if src is None or not sink.playing:
+        if src is None or not (sink.playing or _streaming(sink)):
             scr.show_levels(_SILENT)
             return
         scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))

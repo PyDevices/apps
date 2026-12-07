@@ -3,28 +3,31 @@
 # SPDX-License-Identifier: MIT
 """Where the controller's MIDI goes: each way out this board has.
 
-`choices` lists what this board can do, in the order the app offers them:
+`choices` lists what this board can do, in the order the app offers them,
+and `default` picks the one it opens on:
 
-``usb``
-    The board is a USB MIDI device on its native USB port (an ESP32-S2, S3
-    or P4), for a computer, a phone or a host board. Needs midiports and
-    micropython-lib's ``usb-device-midi``.
+``out:<endpoint id>``
+    One of the MIDI outputs the Connections picker lists under MIDI out. On
+    a computer or in a browser page that's a synth, a DAW's virtual port, a
+    loopback, or what Web MIDI offers. On a board it's the board's own
+    links: "Computer over USB" (the board as a USB MIDI device), "Paired
+    device over Bluetooth" (BLE-MIDI a computer or a phone connects to) and
+    "MIDI socket" where the board's config names one. Choosing one here
+    chooses it there, for the whole device, and a choice made there is what
+    the controller plays, every output chosen at once. What comes back is
+    the MIDI ins chosen there. Needs midiports and endpointkit. In a browser
+    the person allows MIDI first: until then the one choice is "Allow MIDI",
+    and choosing it has the browser ask, then plays the first output.
 ``host``
     A synth or a sound module plugged into the board's USB host port (an
     ESP32-P4, say). Every MIDI device on the port hears it, and ones
-    plugged in later join. Needs midiports and ``usb-core``.
+    plugged in later join. Needs midiports and ``usb-core``. Never on a
+    computer: desktop MicroPython carries the USB host's module with no
+    host behind it.
 ``ble``
-    The board advertises BLE-MIDI, for a computer, a phone or a tablet.
-    Needs bledev and firmware with Bluetooth.
-``out:<endpoint id>``
-    On a computer or in a browser page, one of the MIDI outputs the
-    Connections picker lists under MIDI out: a synth, a DAW's virtual port,
-    a loopback, or what Web MIDI offers. Choosing one here chooses it there,
-    for the whole device, and a choice made there is what the controller
-    plays, every output chosen at once. What comes back is the MIDI ins
-    chosen there. Needs midiports and endpointkit. In a browser the person
-    allows MIDI first: until then the one choice is "Allow MIDI", and
-    choosing it has the browser ask, then plays the first output.
+    A computer advertises BLE-MIDI, for a phone or a tablet, where its
+    Bluetooth can be a peripheral (Windows can). Needs bledev. A board's
+    Bluetooth is "Paired device over Bluetooth" among the outputs instead.
 
 `open_link` opens one and hands back a `Link`: ``write`` for the output,
 ``read_into`` for what comes back (CC feedback), a status line, ``close``.
@@ -78,20 +81,6 @@ class Link:
             self._closer()
 
 
-class UsbLink(Link):
-    """The board as a USB MIDI device."""
-
-    def __init__(self, ports, itf, closer):
-        Link.__init__(self, "usb", "USB", ports[1], ports[0], closer)
-        self.itf = itf
-
-    def status(self):
-        is_open = getattr(self.itf, "is_open", None)
-        if is_open is not None and not is_open():
-            return "USB: waiting for a computer"
-        return "USB: connected"
-
-
 class HostLink(Link):
     """Every MIDI device on the board's USB host port."""
 
@@ -102,17 +91,25 @@ class HostLink(Link):
         return "USB host: %d device%s" % (n, "" if n == 1 else "s")
 
 
+def _sleep_ms(asyncio, ms):
+    """MicroPython's ``asyncio.sleep_ms``; CPython's asyncio has ``sleep`` alone."""
+    sleep_ms = getattr(asyncio, "sleep_ms", None)
+    return sleep_ms(ms) if sleep_ms is not None else asyncio.sleep(ms / 1000)
+
+
 async def _yield():
     import asyncio
 
-    await asyncio.sleep_ms(0)
+    await _sleep_ms(asyncio, 0)
 
 
 class BleLink(Link):
-    """BLE-MIDI, served from this board; a central connects to it.
+    """BLE-MIDI, served from this computer; a central connects to it.
 
     bledev runs on asyncio, and appkit runs no event loop, so `poll` runs
-    the loop's ready tasks for one pass each time it's called.
+    the loop's ready tasks for one pass each time it's called. MicroPython
+    has one loop for the program; on CPython the link keeps a loop of its
+    own, since a task needs a loop to belong to.
     """
 
     def __init__(self, bledev_midi, ble, asyncio, name=BLE_NAME):
@@ -121,8 +118,17 @@ class BleLink(Link):
         self._ble = ble
         self._asyncio = asyncio
         self.name = name
-        self.state = "advertising as %s" % name
-        self._task = asyncio.create_task(self._keep())
+        self.state = "advertising as %s" % (name or "this computer")
+        self._loop = None if hasattr(asyncio, "sleep_ms") else asyncio.new_event_loop()
+        if self._loop is None:
+            self._task = asyncio.create_task(self._keep())
+        else:
+            self._task = self._loop.create_task(self._keep())
+
+    def _run(self, coro):
+        if self._loop is None:
+            return self._asyncio.run(coro)
+        return self._loop.run_until_complete(coro)
 
     async def _keep(self):
         while not self.closed:
@@ -130,18 +136,18 @@ class BleLink(Link):
                 port = await self._midi.serve(self._ble, name=self.name)
             except Exception as e:  # noqa: BLE001 - say so, and advertise again
                 self.state = str(e) or "couldn't advertise"
-                await self._asyncio.sleep_ms(1000)
+                await _sleep_ms(self._asyncio, 1000)
                 continue
             self.out = self.inp = port
             self.state = "connected"
             while not self.closed and port.connection.is_connected():
-                await self._asyncio.sleep_ms(200)
+                await _sleep_ms(self._asyncio, 200)
             self.out = self.inp = None
             if not self.closed:
-                self.state = "disconnected, advertising as %s" % self.name
+                self.state = "disconnected, advertising as %s" % (self.name or "this computer")
 
     def poll(self):
-        self._asyncio.run(_yield())
+        self._run(_yield())
 
     def read_into(self, buf):
         try:
@@ -159,7 +165,7 @@ class BleLink(Link):
         self.out = self.inp = None
         if port is not None:
             try:
-                self._asyncio.run(port.close())
+                self._run(port.close())
             except Exception:  # noqa: BLE001 - it's gone either way
                 pass
         self._task.cancel()
@@ -167,20 +173,21 @@ class BleLink(Link):
             self.poll()
         except Exception:  # noqa: BLE001
             pass
+        if self._loop is not None:
+            self._loop.close()
 
 
 #: The platforms that are a browser page.
 BROWSERS = ("webassembly", "emscripten")
-#: The platforms whose MIDI ports the Connections picker lists: computers and browser pages.
-CONNECTED_PLATFORMS = ("win32", "linux", "darwin") + BROWSERS
+#: The platforms that are a computer, under CPython or desktop MicroPython. A
+#: board's MicroPython names its chip instead (esp32, rp2...).
+DESKTOPS = ("win32", "linux", "darwin")
 
 
 def _chosen():
     """``(endpointkit, midiports.endpoints)`` with this device's MIDI ports
-    registered, or None where the picker lists none (a board, or neither
-    library installed)."""
-    if sys.platform not in CONNECTED_PLATFORMS:
-        return None
+    registered, or None where neither library is installed or there's no
+    MIDI here (a computer with no MIDI system, a board with no link)."""
     try:
         import endpointkit
         from midiports import endpoints
@@ -188,7 +195,7 @@ def _chosen():
         return None
     try:
         endpoints.register()  # the Shell's picker registers them too: whichever is first
-    except OSError:  # no MIDI ports on this computer's system
+    except OSError:  # no MIDI ports on this computer, or no MIDI link on this board
         return None
     return endpointkit, endpoints
 
@@ -239,22 +246,28 @@ class ChosenLink(Link):
 
 
 def choices():
-    """``[(key, label), ...]``: each way out this board has."""
-    out = []
+    """``[(key, label), ...]``: each way out this board has. The outputs
+    the Connections picker lists come first."""
+    out = _connected([])
     if sys.platform in BROWSERS:
         # A page has no USB port or radio of its own: a build that carries
         # the USB host's module for boards still reaches no device from here.
-        return _connected(out)
-    try:
-        import machine
+        return out
+    if sys.platform in DESKTOPS:
+        # A computer's Bluetooth, where it can be the peripheral a phone
+        # connects to: a browser's and bleak's (webble, bleak) are central only.
+        try:
+            import bledev.auto
 
-        if hasattr(machine, "USBDevice"):
-            import usb.device.midi  # noqa: F401 - usb-device-midi is what the link needs
-            from midiports import usb_device  # noqa: F401
+            if bledev.auto.backend_name() not in (None, "webble", "bleak"):
+                import bledev.midi  # noqa: F401
 
-            out.append(("usb", "USB device"))
-    except ImportError:
-        pass
+                out.append(("ble", "Bluetooth LE"))
+        except ImportError:
+            pass
+        return out
+    # Desktop MicroPython carries _usbhost, but host_start() there starts
+    # nothing: a computer's MIDI goes out through its own ports.
     try:
         import _usbhost
 
@@ -264,18 +277,20 @@ def choices():
             out.append(("host", "USB host"))
     except ImportError:
         pass
-    try:
-        import bledev.auto
+    return out
 
-        # A browser's and a desktop's BLE (webble, bleak) are central only,
-        # and the controller has to be the peripheral a computer connects to.
-        if bledev.auto.backend_name() not in (None, "webble", "bleak"):
-            import bledev.midi  # noqa: F401
 
-            out.append(("ble", "Bluetooth LE"))
-    except ImportError:
-        pass
-    return _connected(out)
+def default(keys):
+    """The way out to open when none was chosen, from `choices`' *keys*: the
+    first. A computer opens on one of its own MIDI outputs only: with none
+    listed it opens nothing and says why (`missing`), and Bluetooth LE, where
+    it has one, is there to choose in Setup."""
+    if sys.platform in DESKTOPS + BROWSERS:
+        for key in keys:
+            if key.startswith("out:"):
+                return key
+        return None
+    return keys[0] if keys else None
 
 
 def _connected(out):
@@ -297,11 +312,11 @@ def missing():
         for ep in kit.endpoints("midi.out"):
             if ep.state == kit.UNAVAILABLE and ep.caps.get("why"):
                 return "No MIDI out here: %s." % ep.caps["why"]
-        return "No MIDI out here: plug in a MIDI device or start a synth, then choose it in Connections."
+        return "No MIDI out here: plug in a MIDI device or start a synth, then choose it in Connections or Setup."
     if sys.platform in BROWSERS:
         return "No Web MIDI here: this page needs midiports and endpointkit."
-    return ("No way out for MIDI here: this needs a USB device or host port with midiports, "
-            "Bluetooth LE with bledev, or a computer's MIDI ports with endpointkit.")
+    return ("No way out for MIDI here: this needs midiports and endpointkit, with a USB device "
+            "or host port, Bluetooth LE with bledev, or a computer's MIDI ports.")
 
 
 def _start_host():
@@ -319,39 +334,8 @@ def _start_host():
     return usb.core
 
 
-def _free_port():
-    """Stop a USB host that holds the one USB port of an ESP32-S2 or S3.
-
-    The device has to start after the host stops: started while a host
-    runs, it never enumerates, and stopping the host afterwards doesn't
-    bring it back until the board resets.
-    """
-    if not any(chip in getattr(sys.implementation, "_machine", "") for chip in ("ESP32S2", "ESP32S3")):
-        return
-    try:
-        import usb.core
-    except ImportError:
-        return
-    if usb.core.running():
-        usb.core.stop()
-        print("midicontroller: stopped the USB host, which shares this board's USB port")
-
-
 def open_link(key):
     """Open the way out named *key*, one of `choices`' keys."""
-    if key == "usb":
-        import usb.device
-        from midiports import usb_device
-
-        _free_port()
-        itf = usb_device.MIDIPortsInterface()
-        usb.device.get().init(itf, builtin_driver=True)
-
-        def give_back():
-            # The port is the board's serial port alone again.
-            usb.device.get().init(builtin_driver=True)
-
-        return UsbLink(itf.ports, itf, give_back)
     if key == "host":
         from midiports import usb_host
 
@@ -364,7 +348,9 @@ def open_link(key):
         import bledev.auto
         import bledev.midi
 
-        return BleLink(bledev.midi, bledev.auto.adapter(), asyncio)
+        # Windows advertises under the computer's own name, and no other.
+        name = None if bledev.auto.backend_name() == "winrt" else BLE_NAME
+        return BleLink(bledev.midi, bledev.auto.adapter(), asyncio, name)
     if key.startswith("out:"):
         chosen = _chosen()
         if chosen is None:

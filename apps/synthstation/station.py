@@ -132,6 +132,7 @@ class Station:
         self.adapter = None
         self.panel = None
         self.name = None
+        self.touch = None  # made with the first panel
         #: The instruments, by MIDI channel counted from 0, and the channel
         #: the panel shows.
         self.parts = {}
@@ -163,10 +164,6 @@ class Station:
         self._since_log = 0
         self._names = None
         self._panel_midi = False
-        #: Whether the channel list ends with the Bluetooth MIDI switch.
-        self._ble_ok = _midi.ble_available()
-        #: Whether the remembered Bluetooth switch has been acted on.
-        self._ble_started = False
         try:
             import audioinstruments as ai
 
@@ -176,6 +173,9 @@ class Station:
             self.output = Output(scope)
         except ImportError as e:
             self._missing("Synth Station needs the audio libraries: %s." % (e,))
+            return
+        if not self.output.can_play:
+            self._missing("Synth Station needs a board_peripherals module with an audio_out role, which this board's config doesn't have.")
             return
         self.catalog = catalog(ai)
         name = RENAMED.get(self.prefs.get("name"), self.prefs.get("name"))
@@ -194,7 +194,7 @@ class Station:
         # it happens once the splash is on the screen.
         scope.after(50, self._open_midi)
         follow = getattr(scope, "follow", None)
-        if follow is not None and sys.platform in _midi.DESKTOPS + _midi.BROWSERS:
+        if follow is not None:
             follow("midi.in", self._midi_moved)
 
     # ---- the splash and the menu -----------------------------------------------
@@ -267,11 +267,6 @@ class Station:
         text = "%d%s" if self._short else "Ch %d%s"
         star = "*" if self._short else " *"
         options = [text % (c + 1, star if c and c in self.parts else "") for c in range(CHANNELS)]
-        if self._ble_ok:
-            # Last, so it's one more step for an encoder and one tap for a finger.
-            on = self.inputs is not None and self.inputs.ble is not None
-            options.append(("BT on" if on else "BT off") if self._short else
-                           ("Bluetooth on" if on else "Bluetooth off"))
         self.channels.set_options("\n".join(options))
         self.channels.set_selected(self.channel)
 
@@ -352,28 +347,7 @@ class Station:
         self.choose(self.instruments[at][0])
 
     def _channel_changed(self, _event):
-        at = self.channels.get_selected()
-        if at == CHANNELS:
-            self.set_ble(self.inputs is None or self.inputs.ble is None)
-            return
-        self.show(at)
-
-    def set_ble(self, on):
-        """Turn Bluetooth MIDI on or off, and remember it for the next time
-        the app opens. A failure to start is said where the MIDI status is."""
-        inputs = self.inputs
-        if inputs is None:
-            return
-        self.prefs["ble"] = bool(on)
-        self._ble_started = True
-        try:
-            inputs.set_ble(on, self.parser)
-        except Exception as e:  # said on the status line by ble_text()
-            print("synthstation: Bluetooth MIDI didn't start:", e)
-            self.prefs["ble"] = False
-        self._fill_channels()
-        self._shown = None
-        self._status_tick()
+        self.show(self.channels.get_selected())
 
     def _show_in_menu(self, name):
         for i, (module, _) in enumerate(self.instruments):
@@ -393,6 +367,10 @@ class Station:
         every input again when none is."""
         if self.inputs is None:
             return  # not open yet, or reopening below
+        if self.inputs.kind in ("board", "usb"):
+            self.inputs.open_chosen()  # a board's hub is left as it is
+            self._show_midi()
+            return
         self.inputs.close()
         self.inputs = None
         if any(ep.error for ep in endpoints):
@@ -417,11 +395,7 @@ class Station:
         self.pick(self.prefs["name"])
 
     def _midi_text(self):
-        text = self._inputs_text()
-        ble = self.inputs.ble_text() if self.inputs is not None else None
-        if ble is not None and ble != "Bluetooth":  # while connected, it's one of the names
-            text += " " + ble + "."
-        return text
+        return self._inputs_text()
 
     def _inputs_text(self):
         inputs = self.inputs
@@ -437,6 +411,8 @@ class Station:
         if not names:
             if inputs.kind == "usb":
                 return "No MIDI keyboard: plug one into the USB host port, or play the pads."
+            if inputs.kind == "board":
+                return "No MIDI: choose a link in Connections, or play the pads."
             if inputs.kind == "web" and inputs.ports[0].why:
                 return "No MIDI: the browser refused it. The pads play notes."
             return "No MIDI keyboard: the pads play notes."
@@ -763,12 +739,6 @@ class Station:
         self._fill_menus()
         self._open_panel()
         self.loading = False
-        if self._ble_ok and self.prefs.get("ble") and not self._ble_started:
-            # After the sound: on a board short of internal RAM, Bluetooth
-            # failing to start is said on the status line, and the
-            # instrument still plays.
-            self._ble_started = True
-            self.set_ble(True)
         self._status_tick()
 
     def _open_panel(self):
@@ -819,12 +789,33 @@ class Station:
             # here would open another.
             driver = sys.modules.get("display_driver")
             if driver is not None and hasattr(driver, "set_wheel_mapping"):
-                driver.set_wheel_mapping(adjust_axis="h", adjust_sign=1, navigate=True, navigate_sign=-1)
+                driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
                 two_wheels = True
                 self._wheels = driver
-        return panel_view.build(
+        from controlkit.multitouch import MultiTouch  # beside the panel, which draws with controlkit
+
+        if self.touch is None:
+            # Where the screen reports every finger, the note pads play chords.
+            app = getattr(self.scope, "app", None)
+            self.touch = MultiTouch(app.devices, self.scope.subscribe) if app is not None else MultiTouch(())
+        self.touch.clear()
+        panel = panel_view.build(
             adapter, screen=self.root, title=title, subtitle=None if self.has_midi() else "No MIDI",
             two_wheels=two_wheels)
+        if self.touch.active and isinstance(adapter, _pads.NotePads):
+            self._touch_pads(panel, adapter)
+        return panel
+
+    def _touch_pads(self, panel, shown):
+        """Every finger on bank A's pads plays its note; the pad LVGL's one
+        pointer pressed is still picked as before, without a second note."""
+        shown.touched = True
+        for k, entry in enumerate(panel.pads[: len(shown.notes)]):
+            def down(x, y, k=k):
+                if panel.bank == 0:
+                    self._pad_note(shown.notes[k][0])
+
+            self.touch.add(entry[0], down, lambda: None)
 
     def _pad_note(self, note):
         adapter = self.adapter
@@ -1021,11 +1012,6 @@ class Station:
         """The display's second line: render load and underruns."""
         load, worst, underruns = self.output.load()
         text = "LOAD --" if load is None else "LOAD %d%% U%d" % (load, underruns)
-        inputs = self.inputs
-        if inputs is not None and inputs.ble is not None:
-            text += " BT" if inputs.ble.state == "connected" else " BT..."
-        elif inputs is not None and inputs.ble_why:
-            text += " BT!"
         return text
 
     def _status_tick(self, _timer=None):

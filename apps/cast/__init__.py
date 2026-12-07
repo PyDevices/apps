@@ -8,7 +8,8 @@ memory, a second LVGL display that only the receiver shows, and streams it
 over Miracast, about a frame behind, so the remote feels direct: to a Roku
 through its Screen mirroring, or to a Windows PC with its Wireless Display
 app open. Or it serves the screen as HLS for VLC or any HLS player (ten
-seconds behind; fine to watch, slow to drive). The panel shows the remote:
+seconds behind; fine to watch, slow to drive), or as RTSP for VLC, ffplay or
+a recorder (about a second behind). The panel shows the remote:
 the d-pad and OK move round the cast screen, Back returns to its home.
 
 On the cast screen: a clock, the photos the Camera app took, the camera
@@ -23,9 +24,11 @@ It casts with the ``castdisplay`` package, which installs with it.
 when there's no last one to go back to. The receivers cast to before are
 kept in ``receivers.json`` there.
 
-A Roku chosen for ``cast.target`` in the connections picker is picked here
-too, and a cast that's running moves to it. On a board the picker lists
-Rokus only while Cast is open, which is when the board looks for them.
+A target chosen for ``cast.target`` in the connections picker is picked
+here too, and a cast that's running moves to it. The picker lists the
+receivers Cast found before, and the HLS and RTSP streams, from boot
+(castdisplay's ``Receivers``); while Cast is open it adds each receiver
+Cast finds.
 """
 
 import sys
@@ -43,6 +46,8 @@ FPS = 20
 BITRATE = 2_000_000
 DEFAULTS = {"name": "PyDevices", "prefer": None}
 HLS = {"name": "VLC or any HLS player", "host": None, "kind": "hls"}
+RTSP = {"name": "RTSP: VLC, ffplay or a recorder", "host": None, "kind": "rtsp"}
+STREAMS = (HLS, RTSP)
 
 TILES = (
     ("Clock", lv.SYMBOL.BELL, 0x1E6F8C),
@@ -54,8 +59,13 @@ TILES = (
 state = None  # the open app's state, for the console
 
 
+def _key(r):
+    """What tells receivers apart: a receiver's address, or a stream's kind."""
+    return r["host"] or r["kind"]
+
+
 def _find_rokus(scope):
-    """Have castdisplay list the Rokus for ``cast.target`` while Cast is open.
+    """Have an older castdisplay list the Rokus for ``cast.target`` while Cast is open.
 
     A computer's connections registered them already, and they stay. On a
     board Cast registers them, and stops the search when it closes, since it
@@ -74,6 +84,57 @@ def _find_rokus(scope):
     if rokus not in registry.providers("cast.target"):
         registry.register(rokus)  # back after an earlier close took it out
     scope.on_close(lambda: registry.unregister(rokus))
+
+
+def _find_renderers(scope):
+    """List the network's DLNA renderers for ``cast.target`` while Cast is open.
+
+    A computer's connections registered them already, and they stay. On a
+    board Cast registers them, and stops the search when it closes, as it
+    does the Rokus'.
+
+    Returns:
+        A function that returns the renderers found so far, as Cast lists
+        receivers, or None with a castdisplay from before DLNA.
+    """
+    try:
+        import endpointkit
+        from castdisplay import endpoints
+    except ImportError:
+        return None
+    register = getattr(endpoints, "register_renderers", None)
+    if register is None:
+        return None
+    registry = endpointkit.registry
+    there = registry.providers("cast.target")
+    renderers = register()
+    if renderers not in there:
+        if renderers not in registry.providers("cast.target"):
+            registry.register(renderers)  # back after an earlier close took it out
+        scope.on_close(lambda: registry.unregister(renderers))
+
+    def found():
+        return [
+            {"name": ep.label, "host": ep.caps.get("host"), "kind": "dlna", "location": ep.caps.get("location")}
+            for ep in registry.endpoints("cast.target")
+            if ep.provider is renderers and ep.caps.get("host")
+        ]
+
+    return found
+
+
+def _targets(keep):
+    """castdisplay's list of what this board casts to, for ``cast.target``:
+    the one the Shell registered, or one registered now with *keep* as its
+    remembered receivers. None with a castdisplay from before it, or no
+    endpointkit.
+    """
+    try:
+        from castdisplay import endpoints
+    except ImportError:
+        return None
+    register = getattr(endpoints, "register_receivers", None)
+    return register(keep=keep) if register is not None else None
 
 
 def _encoder_room():
@@ -280,7 +341,7 @@ class CastScreen:
 
     def _load_photos(self):
         if not getattr(self, "_card", None):  # the card's photos, read-only, while the app is open
-            self._card = places.hold_card(self.scope)
+            self._card = places.hold(self.scope)
         self.photos = [p for k, p in cam.photos(self.scope)]
         self.photo_i = 0
         self.next_photo(0)
@@ -389,11 +450,15 @@ def main(scope):
 
     conf = settings.config(scope, DEFAULTS)
     folder = scope.data_dir
+    targets = _targets(folder + "/" + receivers.REMEMBER)
+    if targets is None:
+        _find_rokus(scope)  # Cast's search lists them in targets otherwise
+    renderers = _find_renderers(scope)
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
-    st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False}
-    kept = scope.store()  # the receiver last cast to, while the board stays up
+    st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False, "naming": False, "knock": None}
+    kept = scope.store()  # the receiver last cast to (its host, or a stream's kind), while the board stays up
     w = scope.worker
 
     rx = W // 2 + 16
@@ -433,14 +498,14 @@ def main(scope):
     pad(lv.SYMBOL.LEFT + "  Back", "back", cx - 60 - 136, cy + 120, bw=392, bh=72)
 
     def show_targets():
-        t = st["targets"] + [HLS]
+        t = st["targets"] + list(STREAMS)
         keep = dd.get_selected() if st.get("shown") else None
         shown = st.get("shown") or []
-        picked = shown[keep]["host"] if keep is not None and keep < len(shown) else kept.get("host")
+        picked = _key(shown[keep]) if keep is not None and keep < len(shown) else kept.get("host")
         st["shown"] = t
         dd.set_options("\n".join(r["name"] for r in t))
         for i, r in enumerate(t):
-            if r["host"] == picked:
+            if _key(r) == picked:
                 dd.set_selected(i)
                 return
         prefer = conf.get("prefer")
@@ -461,6 +526,9 @@ def main(scope):
                 have[r["host"]] = r
             elif old["name"].endswith(" at " + old["host"]) and not r["name"].endswith(" at " + r["host"]):
                 old["name"] = r["name"]
+        if targets is not None:
+            # listed in the picker too; a DLNA renderer is there already
+            targets.add([r for r in found if r["kind"] != "dlna"])
         show_targets()
 
     def say_found(more):
@@ -476,33 +544,60 @@ def main(scope):
         st["looking"] = True
         add(receivers.remembered(folder))
         msg.set_text("Looking for receivers...")
-        rest = []
+        naming = []  # hosts that answered, waiting for a name
 
-        def swept(value, error):
-            if error is None:
-                add(value)
-            if rest:
-                part = rest[:36]
-                del rest[:36]
-                w.submit(lambda: receivers.sweep(part), swept, key="sweep")
-                say_found(True)
-            else:
+        def name_next():
+            # One name at a time on the worker; when none is left and the
+            # sweep is over, the search is done.
+            if st["naming"]:
+                return
+            if naming:
+                st["naming"] = True
+                h = naming.pop(0)
+                w.submit(lambda: receivers.name(h), named)
+            elif st.get("knock") is None:
                 st["looking"] = False
                 say_found(False)
+
+        def named(value, error):
+            st["naming"] = False
+            if error is None:
+                add([value])
+            else:
+                print("cast: naming:", error)
+            name_next()
+
+        def knock(t):
+            # The subnet sweep runs here, on the main thread, a step at a
+            # time; only the naming of what answered waits on the worker.
+            k = st.get("knock")
+            if k is None:
+                t.deinit()
+                return
+            have = {r["host"] for r in st["targets"]}
+            fresh = [h for h in k.step() if h not in have]
+            naming.extend(fresh)
+            if k.done:
+                st["knock"] = None
+                t.deinit()
+            name_next()
+            if fresh and st["looking"]:
+                say_found(True)
 
         def heard(value, error):
             if error is None:
                 add(value)
             else:
                 print("cast: mDNS:", error)
-            rest.extend(receivers.subnet_hosts(skip=[r["host"] for r in st["targets"]]))
-            swept([], None)
+            st["knock"] = receivers.Knock(receivers.subnet_hosts(skip=[r["host"] for r in st["targets"]]))
+            scope.every(50, knock)
+            say_found(True)
 
         w.submit(receivers.announced, heard, key="announced")
 
     def start():
         r = st["shown"][dd.get_selected()]
-        kept["host"] = r["host"]
+        kept["host"] = _key(r)
         have, need = _encoder_room()
         if have < need:
             msg.set_text(
@@ -517,6 +612,26 @@ def main(scope):
 
                 sink = HlsDisplay(tv=None, width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
                 msg.set_text("Open this in VLC (Media > Open Network Stream):\n" + sink.url)
+            elif r["kind"] == "rtsp":
+                from castdisplay.rtsp_display import RtspDisplay
+
+                sink = RtspDisplay(width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
+                msg.set_text("Open this in VLC or ffplay:\n" + sink.url)
+            elif r["kind"] == "dlna":
+                # A DLNA renderer plays a URL: this board serves HLS and
+                # tells the renderer to open it.
+                from castdisplay import dlna
+                from castdisplay.hls_display import HlsDisplay
+
+                sink = HlsDisplay(tv=None, width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
+                try:
+                    renderer = dlna.Renderer(r["location"])
+                    renderer.show(sink, conf["name"])
+                except Exception:
+                    sink.close()
+                    raise
+                st["renderer"] = renderer
+                msg.set_text("Playing on %s. The picture runs a few seconds behind." % r["name"])
             else:
                 from castdisplay.cast_display import CastDisplay
 
@@ -543,8 +658,14 @@ def main(scope):
     def stop():
         screen, st["screen"] = st["screen"], None
         sink, st["sink"] = st["sink"], None
+        renderer, st["renderer"] = st.get("renderer"), None
         if screen is not None:
             screen.close()
+        if renderer is not None:
+            try:
+                renderer.stop()
+            except OSError as e:
+                print("cast: renderer stop:", e)
         if sink is not None:
             try:
                 sink.close()
@@ -566,6 +687,12 @@ def main(scope):
             look()
 
     def tick(t=None):
+        if renderers is not None:
+            # the renderers castdisplay's search found join the list
+            have = [r["host"] for r in st["targets"]]
+            new = [r for r in renderers() if r["host"] not in have]
+            if new:
+                add(new)
         screen, sink = st["screen"], st["sink"]
         if screen is not None:
             screen.tick()
@@ -581,6 +708,7 @@ def main(scope):
                         s.get("fps", 0),
                         ("%d sessions, %d keyframes asked for" % (s.get("sessions", 0), s.get("idr_requests", 0)))
                         if "sessions" in s
+                        else "%d watching" % s["viewers"] if "viewers" in s
                         else "serving HLS",
                     )
                 )
@@ -588,20 +716,27 @@ def main(scope):
                 pass
 
     def close():
+        k, st["knock"] = st.get("knock"), None
+        if k is not None:
+            k.close()
         if st["sink"] is not None:
             stop()
 
     def moved(endpoints):
-        # The receiver chosen for the whole device: listed, picked, and cast
-        # to now if a cast runs.
+        # The target chosen for the whole device: listed, picked, and cast
+        # to now if a cast runs. A stream from this board has no host.
         for ep in endpoints:
             host = ep.caps.get("host")
-            if not host:
+            kind = ep.caps.get("type") or "roku"
+            stream = [r for r in STREAMS if r["kind"] == kind]
+            if not host and not stream:
                 continue
-            kept["host"] = host
-            add([{"name": ep.label, "host": host, "kind": ep.caps.get("type") or "roku"}])
-            for i, r in enumerate(st["shown"]):
-                if r["host"] == host:
+            if host:
+                add([{"name": ep.label, "host": host, "kind": kind, "location": ep.caps.get("location")}])
+            key = host or kind
+            kept["host"] = key
+            for i, r in enumerate(st.get("shown") or ()):
+                if _key(r) == key:
                     dd.set_selected(i)
             if st["sink"] is not None and not st["busy"]:
                 stop()
@@ -610,7 +745,6 @@ def main(scope):
 
     st["toggle"], st["key"], st["pick"] = toggle, key, dd.set_selected  # for the console
     scope.on_close(close)
-    _find_rokus(scope)
     moved(scope.follow("cast.target", moved))
     scope.every(1000, tick)
 

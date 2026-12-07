@@ -68,7 +68,7 @@ class TransportBar:
         app.tips.add(self.quant.obj, "Quantise recording to sixteenths")
         at += small + px(6)
         # Overdub: a take adds to the pattern (on) or replaces it (off).
-        self.overdub = theme.button(self.root, icon="layers", w=small, h=bh, checkable=True)
+        self.overdub = theme.button(self.root, icon="library_add", w=small, h=bh, checkable=True)
         self.overdub.obj.set_pos(at, cy)
         self.overdub.on(lv.EVENT.CLICKED, app.toggle_overdub)
         app.tips.add(self.overdub.obj, "Overdub: takes add to the pattern (off: a take replaces it)")
@@ -133,7 +133,7 @@ class TransportBar:
 
         at += bh + px(14)
 
-        self.helpbtn = theme.button(self.root, icon="help_outline", w=bh, h=bh)
+        self.helpbtn = theme.button(self.root, icon="help", w=bh, h=bh)
         self.helpbtn.on(lv.EVENT.CLICKED, lambda: app.help.toggle())
         app.tips.add(self.helpbtn.obj, "How to play")
         self.midi = theme.label(self.root, "", "muted")

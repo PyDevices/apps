@@ -296,6 +296,20 @@ def scan_makes_a_missing_init():
 
 
 @check
+def scan_takes_a_compiled_init():
+    parent, folder = _tmp_apps("compiled")
+    try:
+        # As omip puts it on a board from a compiled channel.
+        with open(folder + "/__init__.mpy", "wb") as f:
+            f.write(b"")
+        la = L.Launcher(_app())
+        la.scan(folder)
+        expect(not _exists(folder + "/__init__.py"), "scan() made an __init__.py beside the folder's __init__.mpy")
+    finally:
+        _forget_apps(parent)
+
+
+@check
 def scan_refuses_without_init_when_it_cant_make_one():
     parent, folder = _tmp_apps("readonly")
     import builtins
@@ -375,6 +389,18 @@ def boot_skips_a_pending_script():
     expect(any("run_pending_script" in m for m in L._said[-2:]), "boot() did not say why: %r" % (L._said[-2:],))
     expect(L.read_next() is None, "the pending script was left for the next boot")
     la.stop()
+
+
+@check
+def boot_runs_a_script_app_named_as_pending_as_home_does():
+    # A page opened at ?app=blocks: the script app's own name is pending.
+    L.save_next("blocks", 1)
+    la = L.Launcher(_app(), APPS, home="clock")
+    la.add_script("blocks", "blocks", "some/folder")
+    with _Stub() as stub:
+        la.boot()
+    expect(stub.calls == [("script:blocks", 1, "some/folder")], "boot() went to %r, restarts %r" % (la.current, stub.calls))
+    la._restarting = False
 
 
 # -- run_pending_script() ---------------------------------------------------------
@@ -473,6 +499,19 @@ def _plant_boot_runs_script():
     L.SCRIPT = "never:"
 
 
+def _plant_script_app_name_ignored():
+    # boot() as it was: a pending script app's name falls through to Home.
+    boot = L.Launcher.boot
+
+    def skip_scripts(self, default=None):
+        rec = L.read_next()
+        if rec is not None and rec[0] in self._scripts:
+            L.take_next()
+        return boot(self, default)
+
+    L.Launcher.boot = skip_scripts
+
+
 def _plant_bare_import():
     # scan() as it was: the folder on sys.path, each app by its bare name.
     def scan(self, folder="apps"):
@@ -513,6 +552,24 @@ def _plant_init_silent():
     L._ensure_init = quiet
 
 
+def _plant_init_over_mpy():
+    # The launcher looks for __init__.py alone, so it makes one beside a compiled __init__.mpy.
+    import os
+
+    def ensure(folder, package):
+        path = folder + "/__init__.py"
+        try:
+            os.stat(path)
+            return False
+        except OSError:
+            pass
+        with open(path, "w") as f:
+            f.write(L.INIT_TEXT % (package,))
+        return True
+
+    L._ensure_init = ensure
+
+
 #: plant name -> (how to plant it, the check that must then fail)
 PLANTS = {
     "script-early": (_plant_script_early, "a_pending_script_runs_until_its_app_quits"),
@@ -521,10 +578,12 @@ PLANTS = {
     "pending-taken": (_plant_pending_taken, "a_pending_app_is_left_for_boot"),
     "no-close": (_plant_no_close, "switch_to_a_script_closes_and_restarts_into_it"),
     "boot-runs-script": (_plant_boot_runs_script, "boot_skips_a_pending_script"),
+    "script-app-name-ignored": (_plant_script_app_name_ignored, "boot_runs_a_script_app_named_as_pending_as_home_does"),
     "bare-import": (_plant_bare_import, "an_app_named_like_a_library_runs"),
     "parent-kept": (_plant_parent_kept, "close_purges_the_app_from_its_package"),
     "init-unmade": (_plant_init_unmade, "scan_makes_a_missing_init"),
     "init-silent": (_plant_init_silent, "scan_refuses_without_init_when_it_cant_make_one"),
+    "init-over-mpy": (_plant_init_over_mpy, "scan_takes_a_compiled_init"),
 }
 
 

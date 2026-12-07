@@ -40,9 +40,10 @@ CircuitPython       a file, ``/data/.next_app`` ``supervisor.reload()``, or
                                                 callback; code.py calls ``boot()``
                                                 again
 Other boards        a file, ``/data/.next_app`` the same as ESP32
-Desktop MicroPython ``<data root>/.next_app``   exit with code 75; run the program
-                                                under ``python -m appkit.launcher``
-                                                to have it started again
+Desktop MicroPython ``<data root>/.next_app``   exit with code 75, which
+                                                ``appkit.run()`` and
+                                                ``python -m appkit.launcher``
+                                                answer by starting it again
 CPython             ``<data root>/.next_app``   ``os.execv`` of the same command
 Browser (wasm)      the page URL's ``?app=``    reload the page
 ==================  ==========================  ===================================
@@ -180,6 +181,53 @@ def lacks(needs):
     return None
 
 
+def too_small(screen, size=None):
+    """Why an app made for *screen* can't open on a display of *size*, or None.
+
+    Args:
+        screen (list): What an app's ``app.json`` gives as ``"screen"``: the
+            smallest screen it is made for, as ``[width, height]`` in pixels.
+            None or empty fits any screen.
+        size (tuple): The display's ``(width, height)``. None reads the
+            default LVGL display, where a program has opened one; with no
+            display open, nothing is too small.
+
+    Returns:
+        str: What it needs and what this display is, as in ``"a screen of at
+        least 800 x 480; this one is 480 x 320"``, or None when it fits.
+    """
+    if not screen:
+        return None
+    if size is None:
+        size = _display_size()
+        if size is None:
+            return None
+    w, h = size
+    if w >= screen[0] and h >= screen[1]:
+        return None
+    return "a screen of at least %d x %d; this one is %d x %d" % (screen[0], screen[1], w, h)
+
+
+def _display_size():
+    # Only a display the program opened counts: lvgl isn't imported for this
+    # on CPython. MicroPython keeps a built-in lvgl out of sys.modules, so
+    # there the import only looks it up, and an uninitialized one has none.
+    lv = sys.modules.get("lvgl")
+    if lv is None and sys.implementation.name != "cpython":
+        try:
+            import lvgl as lv
+        except ImportError:
+            return None
+    # Not initialised yet, or not any more: a window closed while the
+    # program starts takes LVGL down with it.
+    if lv is None or not lv.is_initialized():
+        return None
+    disp = lv.display_get_default()
+    if disp is None:
+        return None
+    return disp.get_horizontal_resolution(), disp.get_vertical_resolution()
+
+
 def _has(need):
     module, _, name = need.partition(".")
     try:
@@ -212,16 +260,18 @@ def _identifier(name):
 
 
 def _ensure_init(folder, package):
-    """Make *folder*'s ``__init__.py`` if it has none; OSError, saying what
-    to do, when it can't (a read-only filesystem). True when it made one."""
+    """Make *folder*'s ``__init__.py`` if it has none, compiled or not;
+    OSError, saying what to do, when it can't (a read-only filesystem). True
+    when it made one."""
     import os
 
     path = folder + "/__init__.py"
-    try:
-        os.stat(path)
-        return False
-    except OSError:
-        pass
+    for have in (path, path[:-3] + ".mpy"):
+        try:
+            os.stat(have)
+            return False
+        except OSError:
+            pass
     try:
         with open(path, "w") as f:
             f.write(INIT_TEXT % (package,))
@@ -656,6 +706,9 @@ class Launcher:
         self.shell = shell
         #: Each scanned app's ``app.json``, by name.
         self.info = {}
+        #: The apps `scan` left out, by name, with what each needs that this
+        #: device lacks.
+        self.left_out = {}
         self._hidden = None  # name -> reason, read from the data root when first asked
         self.min_free = min_free
         self.min_block = min_block
@@ -687,6 +740,7 @@ class Launcher:
             multimer.Timer(-1, name="launcher.switch"),
         )
         self._firing = None
+        self._requesting = 0  # calls of `request` under way
         self._on_request_cb = self._on_request
         self._resume_cb = self._resume
         #: ``(t0, reason, free)`` from closing an app for a request whose
@@ -744,12 +798,16 @@ class Launcher:
         ``"needs"`` names something this interpreter lacks (see `lacks`) is
         left out, with a line saying why, so a home screen never offers an
         app that can't start: the REPL, which needs ``os.dupterm``, isn't on
-        CircuitPython's home screen. Returns the apps' ``app.json`` contents,
-        by name.
+        CircuitPython's home screen. So is one whose ``"screen"`` is bigger
+        than the display (see `too_small`). Why each was left out is kept in
+        `left_out`, and `switch` gives that reason for it. Returns the apps'
+        ``app.json`` contents, by name.
 
         Raises:
             OSError: There is no *folder*, no frozen app and, on CPython, no
-                installed package of the folder's name.
+                installed package of the folder's name; or there are no apps
+                in any of them, as when *folder* is relative and the current
+                folder holds an ``apps`` folder that isn't one.
         """
         parent, package = _split_folder(folder)
         sources = []
@@ -780,6 +838,10 @@ class Launcher:
                 sources.append((frozen, [(entry, info, None) for entry, info in index.APPS]))
         if not sources:
             raise OSError("no apps: there is no folder %r and no _appkit_apps module" % (folder,))
+        if not any(entries for _, entries in sources):
+            # A folder of this name that isn't an apps folder (a checkout of
+            # the apps repository, say) would otherwise give an empty Home.
+            raise OSError("no apps: no folder in %r has an app.json, and nothing is frozen in; pass the folder that holds the apps" % (folder,))
         found = {}
         for package, entries in sources:
             for entry, info, path in entries:
@@ -788,8 +850,14 @@ class Launcher:
                     continue  # the folder's copy comes first
                 missing = lacks(info.get("needs"))
                 if missing is not None:
-                    _say("%s is left out: it needs %s, which %s doesn't have" % (name, missing, sys.implementation.name))
+                    missing = "%s, which %s doesn't have" % (missing, sys.implementation.name)
+                else:
+                    missing = too_small(info.get("screen"))
+                if missing is not None:
+                    self.left_out[name] = missing
+                    _say("%s is left out: it needs %s" % (name, missing))
                     continue
+                self.left_out.pop(name, None)
                 script = info.get("script")
                 if script:
                     self.add_script(name, script, path)
@@ -881,10 +949,12 @@ class Launcher:
                 "first thing in main.py" % (pending[0][len(SCRIPT) :],)
             )
             pending = None
-        if pending is not None and pending[0] in self._apps and pending[0] not in self._scripts:
+        if pending is not None and pending[0] in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
-            _say("restarted into %r" % (name,))
+            # A script app named by its app name (a page's ?app=bit_world)
+            # runs as Home runs it: `switch` restarts into the script.
+            _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:
             name = default or self.home
             if name is None:
@@ -905,19 +975,37 @@ class Launcher:
         or event callback, so it isn't closed while it is still running.
         """
         if name not in self._apps:
-            raise ValueError("no app named %r" % (name,))
+            raise ValueError(self._no_app(name))
         # Under a hold: a host that delivers between bytecodes could otherwise
-        # fire it before the name is stored.
-        with multimer.hold():
-            self._cancel_request()
-            self._pending = name
-            a, b = self._request_timers
-            t = b if self._firing is a else a
-            t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
+        # fire it before the name is stored. The hold's end delivers what is
+        # due, and a pause of a millisecond inside it makes the timer due:
+        # `_requesting` has `_on_request` put that delivery off, so the switch
+        # never runs inside the call that asked for it.
+        self._requesting += 1
+        try:
+            with multimer.hold():
+                self._cancel_request()
+                self._pending = name
+                a, b = self._request_timers
+                t = b if self._firing is a else a
+                t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
+        finally:
+            self._requesting -= 1
+
+    def _no_app(self, name):
+        reason = self.left_out.get(name)
+        if reason is not None:
+            return "%s can't open here: it needs %s" % (name, reason)
+        return "no app named %r" % (name,)
 
     def _on_request(self, timer):
         name = self._pending
         if name is None:
+            return
+        if self._requesting:
+            # delivered as `request` let go of its hold: come back after it returns
+            a, b = self._request_timers
+            (b if timer is a else a).init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
             return
         self._firing = timer
         try:
@@ -967,12 +1055,18 @@ class Launcher:
         In-process unless the heap check or the old app's close() says
         otherwise; then the program restarts into *name* (see the module
         docstring). Returns ``"start"``, ``"switch"`` or ``"restart"``
-        (the last only where a restart returns at all: a browser).
+        (the last only where a restart returns at all: a browser), or None
+        once the program has quit: nothing starts after that.
         """
         if name not in self._apps:
-            raise ValueError("no app named %r" % (name,))
+            raise ValueError(self._no_app(name))
         if self._restarting:
             return "restart"
+        if self._quit():
+            # The window closed while the program was starting: there is
+            # nothing left to start on.
+            self._cancel_request()
+            return None
         self._cancel_request()
         if name in self._scripts:
             return self._run_script(name)
@@ -1000,7 +1094,8 @@ class Launcher:
             if self._restart(name, reason):
                 return "restart"
         try:
-            self._start(name)
+            if not self._start(name):
+                return None
         except MemoryError as exc:
             if self._restart(name, "%s starting %r" % (type(exc).__name__, name)):
                 return "restart"
@@ -1064,6 +1159,8 @@ class Launcher:
 
     def _restart(self, name, reason):
         """Restart into *name*; False (and carry on in-process) when that isn't allowed."""
+        if self._quit():
+            return False  # and `_start` starts nothing
         if self._streak >= self.max_restarts:
             _say("%s; not restarting (%d restarts in a row)" % (reason, self._streak))
             return False
@@ -1079,24 +1176,38 @@ class Launcher:
         return True
 
     def _start(self, name):
+        """Start app *name*; False when the program has quit and nothing starts."""
         modname = self._apps[name]
-        scope = AppScope(self.app, name, modules=(modname,))
-        scope.launcher = self
-        self.scope = scope
-        self.current = name
-        try:
-            if self.shell is not None:
-                self.shell.prepare(scope)
-            main = _import(modname).main
-            # Its own timers wait until main() has finished building.
-            with multimer.hold():
+        # No timer runs until the app is built: not its own, and not the one
+        # that reads a closed window. A quit read in the middle would close
+        # the scope under the import (taking the module out of sys.modules)
+        # or close the display under main(); it waits for the hold's end,
+        # and then closes a finished app.
+        with multimer.hold():
+            if self._quit():
+                return False
+            scope = AppScope(self.app, name, modules=(modname,))
+            scope.launcher = self
+            self.scope = scope
+            self.current = name
+            try:
+                if self.shell is not None:
+                    self.shell.prepare(scope)
+                main = _import(modname).main
                 main(scope)
-        except BaseException:
-            self.scope = None
-            self.current = None
-            main = None
-            scope.close()
-            raise
+                # Not held here when a quit closes the app at the hold's end.
+                main = None
+            except BaseException:
+                self.scope = None
+                self.current = None
+                main = None
+                scope.close()
+                raise
+        return True
+
+    def _quit(self):
+        """True once the program has quit: its display is gone."""
+        return self.app is not None and self.app.quit_requested
 
     def stop(self):
         """Close the running app and cancel a pending switch."""
@@ -1132,6 +1243,12 @@ def _take_flag(path):
         return False
 
 
+def _quote_windows(arg):
+    if arg and not any(c in arg for c in ' \t"&|<>^%'):
+        return arg
+    return '"' + arg.replace('"', '\\"') + '"'
+
+
 def supervise(cmd):
     """Run *cmd*, and again each time it exits asking for a restart.
 
@@ -1148,10 +1265,17 @@ def supervise(cmd):
         if MICROPYTHON:
             import os
 
-            status = os.system(
-                "OMNIPYTHON_SUPERVISED=1 APPKIT_RESTART_FILE=%s " % _quote(flag) + " ".join(_quote(a) for a in cmd)
-            )
-            code = (status >> 8) & 0xFF if status & 0x7F == 0 else 128 + (status & 0x7F)
+            # The child inherits these; they would be shell syntax otherwise,
+            # which cmd.exe doesn't have.
+            os.putenv("OMNIPYTHON_SUPERVISED", "1")
+            os.putenv("APPKIT_RESTART_FILE", flag)
+            if sys.platform == "win32":
+                # cmd.exe /c drops the first and last quote of the line, so
+                # give it a pair of its own. Its status is the exit code.
+                code = os.system('"' + " ".join(_quote_windows(a) for a in cmd) + '"')
+            else:
+                status = os.system(" ".join(_quote(a) for a in cmd))
+                code = (status >> 8) & 0xFF if status & 0x7F == 0 else 128 + (status & 0x7F)
         else:
             import os
             import subprocess
@@ -1163,6 +1287,53 @@ def supervise(cmd):
         asked = _take_flag(flag)
         if code != RESTART_EXIT_CODE and not asked:
             return code
+
+
+def rerun_command(name=None, folder="apps", data_root=None, bar=True):
+    """The command line that starts this desktop MicroPython program again.
+
+    A script (``micropython main.py``) runs again as it was started, and a
+    module (``-m``) the same. A ``-c`` command can't be read back, so it
+    becomes ``appkit.run()`` with these arguments. The heap is the size this
+    one has, so an ``-X heapsize`` carries over. The interpreter is
+    ``sys.executable``, or where the port doesn't say (Windows) its name,
+    found on ``PATH`` as the install guide puts it there.
+    """
+    import gc
+
+    exe = getattr(sys, "executable", None) or (sys.implementation.name + (".exe" if sys.platform == "win32" else ""))
+    # What gc reports leaves out the heap's own tables, about 1.2%: add them
+    # back and round up, so the child's heap is never the smaller.
+    heap = (gc.mem_free() + gc.mem_alloc()) * 259 // 256
+    cmd = [exe, "-X", "heapsize=%d" % ((heap + 0xFFFF) & ~0xFFFF)]
+    argv = list(sys.argv)
+    if not argv or argv[0] in ("", "-c"):
+        return cmd + ["-c", "import appkit; appkit.run(%r, %r, data_root=%r, bar=%r)" % (name, folder, data_root, bar)]
+    if argv[0].endswith(".py") or argv[0].endswith(".mpy"):
+        return cmd + argv
+    return cmd + ["-m"] + argv
+
+
+def run_supervised(name=None, folder="apps", data_root=None, bar=True):
+    """On desktop MicroPython, run this program again as a child under
+    `supervise`, so its restarts (into a script app, or after a low heap)
+    happen as a board's do, and end with the child's exit code.
+
+    Returns False at once where there's nothing to do: another host, a
+    program already supervised, or a port with no ``os.system``.
+    """
+    import os
+
+    if host() != "desktop" or data._getenv("OMNIPYTHON_SUPERVISED") or not hasattr(os, "system"):
+        return False
+    if data_root is not None:
+        data.set_root(data_root)
+    code = supervise(rerun_command(name, folder, data_root, bar))
+    # The same as a restart's way out: nothing may keep this process alive.
+    foreground.stop()
+    multimer.stop_all()
+    multimer.keepalive(False)
+    sys.exit(code)
 
 
 def main(argv=None):

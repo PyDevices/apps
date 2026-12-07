@@ -30,6 +30,7 @@ import math
 import lvgl as lv
 
 from . import sprites
+from . import _focus
 from ._safe import safe
 
 LEDS = 16
@@ -168,6 +169,10 @@ class Encoder:
             cell.add_event_cb(safe(self._on_key), lv.EVENT.KEY, None)
             cell.add_event_cb(safe(self._on_focus), lv.EVENT.FOCUSED, None)
             cell.add_event_cb(safe(self._on_defocus), lv.EVENT.DEFOCUSED, None)
+            # One knob both moves focus and turns: its press switches, and
+            # the ring's colour says which it does now.
+            _focus.ring(cell, theme)
+            _focus.knob_toggles(cell, lambda: getattr(self.panel, "_two_wheels", False))
         else:
             cell.remove_flag(lv.obj.FLAG.CLICKABLE)
         self._show(0, force=True)
@@ -263,6 +268,10 @@ class Encoder:
         self._change(start + int(moved * MAX / travel))
 
     def _on_double(self, _event):
+        # A knob's presses switch between moving and turning; two quick ones
+        # mustn't throw away what was just turned.
+        if _focus.by_knob():
+            return
         self._change(self.panel.default_value(self.index))
 
     def _on_key(self, event):

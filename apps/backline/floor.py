@@ -25,6 +25,7 @@ both.
 """
 
 import lvgl as lv
+from appkit import keys
 
 from . import art, glyphs
 from .engine import BAR, meter
@@ -103,10 +104,11 @@ class Floor:
     """The floor view on ``root``, ``size`` = (width, height), showing ``panel``.
 
     With ``on_switch``, a button in the corner calls it: the app shows the
-    desk view there instead.
+    desk view there instead. With ``touch`` (a controlkit `MultiTouch`), each
+    pedal follows its own finger, so one can be held while the other taps.
     """
 
-    def __init__(self, root, size, panel, on_switch=None):
+    def __init__(self, root, size, panel, on_switch=None, touch=None):
         self.root = root
         self.panel = panel
         w, h = size
@@ -207,6 +209,7 @@ class Floor:
 
         # The pedals' lamps: a glow over each, and a touch area that is the pedal.
         self.glows = []
+        self.focusable = []   # what a knob reaches, out of its group while the view hides
         gr = self.glow_r = int(lay.pedal_r * 1.6)
         for i, px in enumerate(lay.pedal_x):
             glow = art.image(base, px - gr, lay.pedal_y - gr, 2 * gr, 2 * gr)
@@ -219,9 +222,15 @@ class Floor:
             pad.set_size(2 * gr, 2 * gr)
             pad.set_pos(px - gr, lay.pedal_y - gr)
             pad.add_flag(lv.obj.FLAG.CLICKABLE)
-            pad.add_event_cb(self._pad(i, True), lv.EVENT.PRESSED, None)
-            pad.add_event_cb(self._pad(i, False), lv.EVENT.RELEASED, None)
-            pad.add_event_cb(self._pad(i, False), lv.EVENT.PRESS_LOST, None)
+            # A knob turns between the pedals and holds one down.
+            pad.set_style_radius(lv.RADIUS_CIRCLE, 0)
+            self.focusable.append(keys.join(pad))
+            if touch is not None:
+                touch.add(pad, lambda x, y, i=i: self.pedal(i, True), lambda i=i: self.pedal(i, False))
+            else:
+                pad.add_event_cb(self._pad(i, True), lv.EVENT.PRESSED, None)
+                pad.add_event_cb(self._pad(i, False), lv.EVENT.RELEASED, None)
+                pad.add_event_cb(self._pad(i, False), lv.EVENT.PRESS_LOST, None)
 
         # Where the screen can show the desk instead, a button for it in the
         # corner above the ring.
@@ -243,6 +252,7 @@ class Floor:
             icon = glyphs.show(btn, "desk", size * 2 // 3, lv.color_hex(0xC8D0DC))
             icon.center()
             btn.add_event_cb(lambda _e: on_switch(), lv.EVENT.CLICKED, None)
+            self.focusable.append(keys.join(btn))
             self.switch = btn
 
         self._draw()
@@ -289,6 +299,8 @@ class Floor:
         and every picture can be collected. `show` draws it again, from the
         text kept in `texts`."""
         self.base.add_flag(lv.obj.FLAG.HIDDEN)
+        for obj in self.focusable:
+            keys.leave(obj)
         if self.hidden:
             return
         self.hidden = True
@@ -320,6 +332,9 @@ class Floor:
             self.shown = {}
             self._tele({})
         self.base.remove_flag(lv.obj.FLAG.HIDDEN)
+        for obj in self.focusable:
+            if obj.get_group() is None:
+                keys.join(obj)
 
     # -- the pedals ------------------------------------------------------------
 

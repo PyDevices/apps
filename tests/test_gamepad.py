@@ -37,7 +37,10 @@ def _load(name):
 padmod = _load("pad")
 Pad, Sender, hat_at, stick_at = padmod.Pad, padmod.Sender, padmod.hat_at, padmod.stick_at
 _watch = _load("watch")
+sys.path.insert(0, TESTS)
+from gamepad_fakes import FakeJoystick, FakeSdl  # noqa: E402
 LOOK_MS, Watch = _watch.LOOK_MS, _watch.Watch
+BtWatch = _watch.BtWatch
 
 
 class HatTest(unittest.TestCase):
@@ -201,6 +204,17 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(w.name, "Logitech Dual Action")
         self.assertEqual(w.layout, ((1, 2, 3), (0x010030, 0x010031), 1, ()))
 
+    def test_it_never_asks_a_stopped_host_to_look(self):
+        # find() starts the host, and on an ESP32-S2 or S3 the port may not be the app's.
+        core = _Core()
+        core.running = lambda: False
+        core.dev = _Dev()
+        w = Watch(core, _hid)
+        self.assertFalse(w.poll(0, _since))
+        self.assertEqual(core.finds, 0)
+        core.running = lambda: True
+        self.assertTrue(w.poll(LOOK_MS, _since))
+
     def test_events_become_what_is_held(self):
         core = _Core()
         core.dev = _Dev()
@@ -352,6 +366,64 @@ class PageWatchTest(unittest.TestCase):
         self.assertIsNone(_watch.page_pads(lambda: None))
 
 
+class SdlWatchTest(unittest.TestCase):
+    def test_it_waits_for_a_pad_and_reads_the_first(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        self.assertEqual(sdl.hints[sdl.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS], "1")
+        self.assertEqual(sdl.events, sdl.SDL_IGNORE, "no SDL window reads the events, so none pile up")
+        self.assertFalse(w.poll())
+        self.assertIsNone(w.layout)
+        pad = sdl.plug(FakeJoystick("Xbox Controller"))
+        pad.buttons[0] = 1
+        pad.axes[0], pad.axes[4] = 16384, -32768
+        pad.hats[0] = 3  # up and right
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Xbox Controller")
+        numbers, codes, hats, extras = w.layout
+        self.assertEqual((numbers, codes, hats), (tuple(range(1, 12)), tuple(range(0x010030, 0x010036)), 1))
+        self.assertEqual(w.buttons, {1})
+        self.assertAlmostEqual(w.axes[0x010030], 0.5, places=3)
+        self.assertEqual(w.axes[0x010034], -1.0)
+        self.assertEqual(w.pad.axes[0x010034], -32768)
+        self.assertEqual(w.hats[0], 1)
+        self.assertFalse(w.poll(), "nothing moved")
+        pad.buttons[0], pad.hats[0] = 0, 0
+        self.assertTrue(w.poll())
+        self.assertEqual((w.buttons, w.hats[0]), (set(), -1))
+
+    def test_an_sdl_window_keeps_its_events(self):
+        sdl = FakeSdl(video=True)
+        _watch.SdlWatch(sdl)
+        self.assertEqual(sdl.events, 1)
+
+    def test_unplugging_drops_the_pad_and_looks_again(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        pad = sdl.plug(FakeJoystick("Pad"))
+        w.poll()
+        sdl.unplug(pad)
+        self.assertTrue(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("went", w.status)
+        self.assertEqual(sdl.opened, [])
+        sdl.plug(FakeJoystick("Other"))
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Other")
+
+    def test_closing_gives_sdl_back(self):
+        sdl = FakeSdl()
+        w = _watch.SdlWatch(sdl)
+        sdl.plug(FakeJoystick("Pad"))
+        w.poll()
+        w.close()
+        self.assertEqual((sdl.opened, sdl.SDL_WasInit(sdl.SDL_INIT_JOYSTICK)), ([], 0))
+
+    def test_sdl_that_cant_start_raises(self):
+        with self.assertRaises(OSError):
+            _watch.SdlWatch(FakeSdl(fail=True))
+
+
 def _omnipython():
     return os.getenv("OMNIPYTHON_DIR") or os.path.join(ROOT, "..", "omnipython")
 
@@ -376,6 +448,66 @@ class ScreenTest(unittest.TestCase):
                 if r.returncode == 2 and not required:
                     self.skipTest(r.stdout.strip())
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+
+class _BtState:
+    # bthid's Pad: what one chosen Bluetooth gamepad holds now.
+    def __init__(self, name="Wireless Pad"):
+        self.name = name
+        self.layout = ((1, 2, 3, 4), (0x010030, 0x010031), 1)
+        self.buttons = set()
+        self.axes = {}
+        self.hats = {}
+        self.events = 0
+
+    def press(self, *buttons, **axes):
+        self.buttons = set(buttons)
+        self.axes = {0x010030: axes.get("x", 0.0), 0x010031: axes.get("y", 0.0)}
+        self.hats = {0: axes.get("hat", -1)}
+        self.events += 1
+
+
+class _BtHid:
+    def __init__(self):
+        self.chosen = None
+
+    def pad(self, endpoint=None):
+        return self.chosen
+
+
+class BtWatchTest(unittest.TestCase):
+    def test_it_waits_until_a_pad_is_chosen(self):
+        bt = _BtHid()
+        w = BtWatch(bt)
+        self.assertFalse(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("Connections", w.waiting)
+
+    def test_the_chosen_pad_is_read(self):
+        bt = _BtHid()
+        bt.chosen = _BtState()
+        w = BtWatch(bt)
+        self.assertTrue(w.poll())
+        self.assertEqual((w.name, w.layout), ("Wireless Pad", ((1, 2, 3, 4), (0x010030, 0x010031), 1, ())))
+        self.assertFalse(w.poll(), "nothing moved")
+        bt.chosen.press(2, 4, x=-1.0, y=0.5, hat=2)
+        self.assertTrue(w.poll())
+        self.assertEqual((w.buttons, w.axes[0x010030], w.hats[0]), ({2, 4}, -1.0, 2))
+        self.assertEqual(w.pad.axes[0x010031], 63)
+
+    def test_a_pad_that_goes_is_waited_for_again(self):
+        bt = _BtHid()
+        bt.chosen = _BtState()
+        w = BtWatch(bt)
+        w.poll()
+        bt.chosen = None
+        self.assertTrue(w.poll())
+        self.assertIsNone(w.layout)
+        self.assertIn("went", w.status)
+        bt.chosen = _BtState("Another Pad")
+        self.assertTrue(w.poll())
+        self.assertEqual(w.name, "Another Pad")
 
 
 if __name__ == "__main__":

@@ -13,8 +13,8 @@
   and ``page_data``, the same page as a module (`page`); tools/songmodel_page.py
   writes the one from the other.
 
-Both of this repo's grooveboxes, Ostinato (``programs/ostinato``) and Vamp
-(``programs/vamp``), edit it.
+Ostinato (``programs/ostinato``) edits it, and Backline (``apps/backline``)
+plays it.
 """
 
 

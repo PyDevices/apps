@@ -2,12 +2,11 @@
 #
 # SPDX-License-Identifier: MIT
 """Which SoundFonts the midiEngine can play: ``$SOUNDFONT`` alone when it
-is set, else every ``.sf2`` in the folders below, each folder's in name
-order. On a desktop the folder is ``~/soundfonts``
-(``%USERPROFILE%\\soundfonts`` on Windows); on a board ``/sd/soundfonts``
-(the card, mounted while the app is open), then ``/soundfonts`` on flash,
-then ``/data/soundfonts`` (`appkit.places`). With more than one, the app
-asks which.
+is set, else every ``.sf2`` in the folders `appkit.places` keeps
+``soundfonts`` in, each folder's in name order: Documents/OmniPython/soundfonts
+on a computer; on a board ``/usb/soundfonts`` and ``/sd/soundfonts`` (the
+drive and card, mounted while the app is open), then ``/soundfonts`` on
+flash, then ``/data/soundfonts``. With more than one, the app asks which.
 
 No LVGL here, so the contract runs it on CPython and MicroPython alike.
 """
@@ -19,7 +18,7 @@ import sys
 #: operating system (micropython.exe, the unix port); appkit.data's test.
 DESKTOP = sys.implementation.name == "cpython" or sys.platform in (
     "linux", "darwin", "win32", "cygwin", "freebsd", "openbsd", "netbsd")
-SOUNDFONTS = "soundfonts"  # the folder name, on the card, flash and the data root
+SOUNDFONTS = "soundfonts"  # the kind of file, for appkit.places
 
 
 def getenv(name):
@@ -27,23 +26,16 @@ def getenv(name):
     return fn(name) if fn is not None else None
 
 
-def home():
-    """A desktop user's folder, with forward slashes (``%USERPROFILE%``,
-    else ``$HOME``): ``os.path.expanduser`` isn't in MicroPython."""
-    return (getenv("USERPROFILE") or getenv("HOME") or "").replace("\\", "/")
-
-
-def folders(desktop):
+def folders():
     """Where to look, in order."""
-    if desktop:
-        return [home() + "/soundfonts"]
-    from appkit import places  # a board's only: the contract runs the desktop side without appkit
+    # Imported here, not at the top: the contract runs candidates() without appkit.
+    from appkit import places
 
     return places.folders(SOUNDFONTS)
 
 
 def where_text():
-    """A board's SoundFont folders, for a message."""
+    """Where to put a SoundFont, for a message."""
     from appkit import places
 
     return places.where_text(SOUNDFONTS)

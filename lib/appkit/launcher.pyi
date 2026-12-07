@@ -20,6 +20,9 @@ def largest_free_block(limit: int | None = None) -> int | None:
 def lacks(needs: list[str] | tuple[str, ...] | None) -> str | None:
     """The first of `needs` this interpreter doesn't have, or None."""
 
+def too_small(screen: list[int] | tuple[int, int] | None, size: tuple[int, int] | None = None) -> str | None:
+    """Why an app made for `screen` can't open on a display of `size`, or None."""
+
 INIT_TEXT: str
 
 def host() -> Literal['board', 'desktop', 'cpython', 'browser', 'circuitpython']:
@@ -45,6 +48,7 @@ class Launcher:
     home: str | None
     shell: Shell | None
     info: dict[str, dict[str, Any]]
+    left_out: dict[str, str]
     min_free: int | None
     min_block: int | None
     max_restarts: int
@@ -91,12 +95,16 @@ class Launcher:
         """Start app `name`; the same as `switch`."""
     def request(self, name: str) -> None:
         """Switch to `name` at the next safe point, after the current callback."""
-    def switch(self, name: str) -> Literal['start', 'switch', 'restart']:
+    def switch(self, name: str) -> Literal['start', 'switch', 'restart'] | None:
         """Close the running app and start app `name`."""
     def stop(self) -> list[str]:
         """Close the running app and cancel a pending switch."""
 
 def supervise(cmd: list[str] | tuple[str, ...]) -> int:
     """Run `cmd`, and again each time it exits asking for a restart; returns its final exit code."""
+def rerun_command(name: str | None = None, folder: str = "apps", data_root: str | None = None, bar: bool = True) -> list[str]:
+    """The command line that starts this desktop MicroPython program again."""
+def run_supervised(name: str | None = None, folder: str = "apps", data_root: str | None = None, bar: bool = True) -> bool:
+    """On desktop MicroPython, run this program again as a supervised child and exit with its code; False elsewhere."""
 def main(argv: list[str] | None = None) -> int:
     """`python -m appkit.launcher [--] <command>`: run a launcher program, restarting it whenever it asks."""

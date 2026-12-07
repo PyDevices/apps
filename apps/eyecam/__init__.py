@@ -37,7 +37,7 @@ eye = None  # the running app, for tests and the REPL
 def main(scope):
     global eye
     if _control.framebuf is None:
-        ui.missing(scope, "no framebuf", "Eye Camera needs MicroPython: this Python has no framebuf module.")
+        ui.missing(scope, "no framebuf", "Eye Camera draws with framebuf or pygraphics, and this Python has neither.")
         return
     try:
         parts = hw.build(scope)

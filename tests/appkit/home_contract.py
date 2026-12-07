@@ -227,7 +227,13 @@ def _plant_round_one_page():
     home.paged = lambda apps, per: [apps[:per]] if per == 4 else real(apps, per)
 
 
+def _plant_landscape_everywhere():
+    # Every screen gets the landscape grid, whatever its shape.
+    home.grid_shape = lambda w, h: (home.COLS, home.ROWS)
+
+
 PLANTS = {
+    "landscape_everywhere": _plant_landscape_everywhere,
     "one_line": _plant_one_line,
     "every_space": _plant_every_space,
     "small_icon": _plant_small_icon,
@@ -246,6 +252,9 @@ PLANTS = {
 plant = os.getenv("HOME_PLANT")
 if plant:
     PLANTS[plant]()
+for size, want in (((800, 480), (4, 2)), ((480, 800), (2, 4)), ((720, 720), (3, 3))):
+    got = home.grid_shape(*size)
+    check(got == want, "a %dx%d screen's grid is %d by %d: %r" % (size + want + (got,)))
 # The launcher unloads an app when it closes, and restarts the program when
 # something still holds it: these checks hold none.
 del home, settings
@@ -516,7 +525,8 @@ if tv is not None:
 system = page_of("System")
 check(all(t in system for t in ("Info", "Settings", "Hidden apps")),
       "Info, Settings and Hidden apps are on the System page: %r" % (system,))
-check(page_of("Games") == ["Gamepad"], "Gamepad is alone on Games: %r" % (page_of("Games"),))
+# Chess is there too where svgio is, which it needs.
+check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad"], "Gamepad is on Games, with Chess at most: %r" % (page_of("Games"),))
 desk = page_of("Desk")
 check("REPL" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
 # The REPL and the Shell need os.dupterm, which CPython lacks, so they aren't

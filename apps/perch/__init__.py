@@ -7,11 +7,12 @@ Every picture is shapes built in Python and drawn by svgio at this screen's
 size. Touch the chameleon and he answers. Touch anywhere else for four
 buttons: the next place, the next season or time of day (at the workbench,
 the next set of colours), a closer view of the same drawing, and something
-for him to do.
+for him to do. With a knob, a press is a touch on him and a turn brings the
+buttons in.
 """
 
 import lvgl as lv
-from appkit import glass
+from appkit import glass, keys
 
 from .stage import TICK_MS, Stage
 
@@ -45,9 +46,26 @@ class _Dock:
             button.set_pos(gap, gap + i * (side + gap))
             button.set_style_radius(lv.RADIUS_CIRCLE, 0)
             button.add_event_cb(self._pressed(action), lv.EVENT.CLICKED, None)
+            # A knob turned onto a button brings the dock in, and keeps it
+            # while one of its buttons has focus.
+            keys.join(button)
+            button.add_event_cb(lambda _e: self.show(), lv.EVENT.FOCUSED, None)
             self.buttons.append(button)
         self.left = 0
-        self.bar.add_flag(lv.obj.FLAG.HIDDEN)
+        self._away()
+
+    @property
+    def away(self):
+        """True while the buttons are gone."""
+        return self.left <= 0
+
+    def _away(self):
+        # Gone but not hidden: LVGL's focus passes over a hidden object, and
+        # a knob turns onto these to bring them back. Out of sight and out
+        # of a finger's reach, a touch where they were lands on the screen.
+        self.bar.set_style_opa(0, 0)
+        for obj in [self.bar] + self.buttons:
+            obj.remove_flag(lv.obj.FLAG.CLICKABLE)
 
     def _pressed(self, action):
         def on_click(_event):
@@ -59,14 +77,18 @@ class _Dock:
     def show(self):
         self.left = _DOCK_TICKS
         self.bar.set_style_opa(255, 0)
-        self.bar.remove_flag(lv.obj.FLAG.HIDDEN)
+        for obj in [self.bar] + self.buttons:
+            obj.add_flag(lv.obj.FLAG.CLICKABLE)
 
     def tick(self):
+        for button in self.buttons:
+            if button.has_state(lv.STATE.FOCUS_KEY):
+                self.left = max(self.left, _FADE_TICKS + 1)
         if self.left <= 0:
             return
         self.left -= 1
         if self.left == 0:
-            self.bar.add_flag(lv.obj.FLAG.HIDDEN)
+            self._away()
         elif self.left < _FADE_TICKS:
             self.bar.set_style_opa(255 * self.left // _FADE_TICKS, 0)
 
@@ -85,6 +107,9 @@ def main(scope):
         turn[0] = (turn[0] + 1) % len(_TURNS)
         stage.cues.append(_TURNS[turn[0]])
 
+    # The screen joins the knob's focus first, so its first press pokes
+    # him; a turn goes on to the dock's buttons.
+    keys.join(root, ring=False)
     dock = _Dock(
         root,
         scope.size,
@@ -101,6 +126,10 @@ def main(scope):
     def touched(_event):
         indev = lv.indev_active()
         if indev is None:
+            return
+        if keys.by_knob():
+            # A knob's press on the screen is a touch on the chameleon.
+            stage.poke()
             return
         indev.get_point(point)
         if not stage.tap(point.x, point.y):

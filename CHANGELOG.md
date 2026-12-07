@@ -1,5 +1,95 @@
 # Changelog
 
+## 0.2.0
+
+- Connections: pick a board's MIDI links (UART, Bluetooth, USB), its Bluetooth keyboards, mice and gamepads, a phone's audio and calls, the board's serial ports, storage places, an ESP32-P4's cast targets and a board's own camera. MIDI Controller, midiEngine and FM Synth use the links you chose, and Gamepad reads Bluetooth pads.
+- Settings has a Brightness slider on boards whose backlight can dim. Songs, photos, models and SoundFonts each live in one place on every device, and an app's downloads carry their sha256 so `omip` fetches them once. `mcuctl omip` installs an app from a computer.
+- MIDI Controller, Synth Station and Backline play keys, pads and pedals together; a knob reaches every control; Gamepad follows each finger and MultiTouch plays chords.
+- Medialink apps fit a 240 x 240 or round screen, Detect and Wake word fetch their model the first time they open, and the Cast receiver sweep no longer ends a WebREPL session. Huey and Backline share one list of assistant servers.
+- Closing the window while Home starts ends quietly, and on an ESP32-S2 or S3 midiEngine leaves the one USB port to the computer.
+- REPL, Shell, Gamepad and Wake word open on a computer, and Home on desktop MicroPython opens a script app and comes back after it.
+## 0.1.4
+
+- `pip install omnipython-apps` installs every app, the libraries they share and everything else they need on a computer, so `omnipython-apps` opens Home, or `omnipython-apps chess` one app, from any folder. On Windows it opens no terminal window, shows why in a message box when Home can't start, and `--add-shortcut` puts OmniPython Apps in the Start menu. It needs omnipython-desktop 0.8.2.dev14 or later.
+- New apps: About, Chess, FM Synth, Home Assistant, Roku camera and Stompbox. Vamp is removed.
+- Home opens Watch on a round or small screen, lays its grid out to the screen's shape, and leaves out an app whose `"screen"` in `app.json` is bigger than the display, on MicroPython and CircuitPython too. appkit's `Launcher.scan()` raises `OSError` when nothing it reads holds an app, instead of giving an empty Home.
+- Apps that make sound or use a camera follow the Connections picker and move when the choice changes. Video Camera, Security cam and Eye Camera run on a computer with its own camera.
+- In a browser on Pyodide, Backline, Clock, Weather, Huey, Roku remote, Spotify and Chess open, MIDI apps hear Web MIDI, and the all-apps page runs a script app given as `?app=`. Ostinato draws its icons with the icons package.
+- FM Synth, Synth Station, the MIDI engine and Gamepad hear a USB keyboard through the USB host Home runs. chatclient runs on CircuitPython.
+
+## 0.1.4.dev12
+
+- `omnipython-apps` and `omnipython-apps-terminal` open Home with every installed app from any folder. Started from a folder holding a folder named `apps`, such as the parent of a checkout of this repository, they used to read that folder and open an empty Home.
+- appkit's `Launcher.scan()` raises `OSError` when neither its folder nor anything frozen in holds an app, instead of giving an empty Home.
+
+## 0.1.4.dev11
+
+- Spotify opens on the Pyodide page as the remote, through the browser's HTTP, instead of stopping with "no sockets"; it still reads its setup files from `/data/spotify`.
+- soundmodule plays from Web MIDI in a browser page (Pyodide or MicroPython's WebAssembly port), and `--play` plays through `boarddev.audio_out` on every host.
+- Bluetooth Receiver shows "TRACK 2" rather than "TRACK 2 OF 1" when the phone's track count is its queue.
+- Needs omnipython-desktop 0.8.2.dev14 or later, which says it needs Python 3.10.
+
+## 0.1.4.dev10
+
+- On Windows, when Home can't start, `omnipython-apps` shows why in a message box, the error first and its traceback under it, instead of closing with nothing on screen.
+- Needs omnipython-desktop 0.8.2.dev13 or later, whose window opens on Python 3.12 (before it, Home there fell back to SDL, and without SDL2.dll didn't open) and which brings SDL2.dll on Windows.
+
+## 0.1.4.dev9
+
+- `omnipython-apps` opens Home, or `omnipython-apps chess` one app, with no terminal window on Windows; `omnipython-apps-terminal` keeps the terminal for what the apps print.
+- On Windows, `omnipython-apps --add-shortcut` puts OmniPython Apps in the Start menu with its icon, and `--remove-shortcut` takes it away. Home has a taskbar identity of its own, which the shortcut carries too, so its taskbar button is named OmniPython Apps.
+- Needs omnipython-desktop 0.8.2.dev12 or later, whose window shows the OmniPython mark on Windows.
+
+## 0.1.4.dev8
+
+- `pip install omnipython-apps` installs every app as the package `apps`, with omnipython-applibs of the same version, LVGL and omnipython-desktop, so `import appkit; appkit.run()` opens Home on a computer. The same package installs with micropip on Pyodide. It needs omnipython-desktop 0.8.2.dev11 or later, which opens an 800 x 480 window.
+- Home Assistant: a new wall panel app for a Home Assistant server's lights, switches and sensors.
+- Every app gets the board's dark theme on a computer too, so Home Assistant's "Not set up" screen and the other apps' white text no longer sit on LVGL's light background.
+- Install: how to put the shared libraries on desktop micropython and circuitpython.
+- The examples say which simpletests ran on OmniPython 0.8.2.dev9.
+
+## 0.1.4.dev7
+
+- chatclient runs on CircuitPython: it opens, writes and reads its connections through omnipython's `sockets`, so it needs omnipython 0.8.2.dev9 or later. sayso finds its HTTP client on its first request, so importing it no longer needs Wi-Fi up.
+- Bluetooth Receiver and Spotify's now-playing screen open on firmware built without svgio: their player icons come from the icons font instead.
+- In the browser, Roku remote, Roku camera and Spotify say a page can't open network sockets instead of waiting at "joining Wi-Fi..." for good. On Pyodide, Chess's Bluetooth guest runs without a thread and FM Synth hears Web MIDI. Baby monitor and Hands free say "No microphone" and why when the browser refuses it. About no longer shows LVGL's version as OmniPython's.
+- chatclient's simpletest says it runs on stock MicroPython.
+
+## 0.1.4.dev6
+
+- Home's grid follows the screen's shape: 4 by 2 tiles on a landscape screen, 2 by 4 on a portrait one and 3 by 3 on a square one.
+- In the browser on Pyodide, Backline, Clock, Weather, Huey, Roku remote and Spotify open instead of stopping on "can't start new thread", and Wake word says what it needs instead of crashing back to Home.
+- FM Synth opens its bank when the app is frozen into the firmware, as on the all-apps browser page.
+- On a computer, MIDI Controller opens on the computer's own MIDI outputs, and Bluetooth LE MIDI works on CPython. Weather starts on the place the computer's IP address is in and leaves its clock alone.
+- Roku remote and Spotify get online on unix MicroPython, and in the browser page they say a page has no sockets instead of "joining Wi-Fi..." for good.
+- Backline's desk view casts over Miracast only; `companion:HOST` is gone.
+- Vamp is removed.
+
+## 0.1.4.dev5
+
+- Synth Station says, in the middle of its screen, that it needs a board with audio out, instead of opening to an empty screen on a board that has none.
+- Baby monitor sends every sound again, thuds and bumps from the cot as well as cries.
+
+## 0.1.4.dev4
+
+- About, a new System app: the board's name and chip, its firmware, OmniPython and package versions, memory, storage, network, and the open-source licences and credits. Its first screen draws in about a second.
+- Chess, a new game: play its engine at five levels, or a friend's board or computer on the same network. In a browser page, Friend connects to a board or computer nearby over Bluetooth.
+- Roku camera, a new app: the board's camera full screen on a Roku over Miracast, with Start, Stop, size, frame rate and picture controls on the board's screen.
+- Spotify takes Bluetooth Receiver's look, and both show twelve spectrum bars under a smaller cover while the board plays. The bars are taller on small screens and show for streams without a title too.
+- FM Synth plays only the Bluetooth device it remembers, shows `BT REFUSED` for another, and its `BT NEW` pad lets a new one in.
+- FM Synth, Synth Station, the MIDI engine and Gamepad join the USB host Home already runs, so a USB keyboard is heard on an ESP32-P4 WIFI6 DEV-KIT.
+- Video doorbell stops talking when the talk button is released.
+
+## 0.1.4.dev3
+
+- FM Synth, a six-operator FM synthesizer played from a MIDI keyboard or over Bluetooth MIDI, with every parameter of a voice on its screen and 32-voice banks in the classic bulk-dump format.
+- An app can name the smallest screen it is made for (`"screen": [800, 480]` in its `app.json`), and Home leaves it out on a smaller one. FM Synth needs 800 x 480.
+
+## 0.1.4.dev2
+
+- Stompbox is a board of up to four pedals from audioeffects, each drawn in the style of the kind of pedal it models, with starter boards, saved boards and a MIDI foot controller that switches the first four.
+- In a browser, Stompbox plays the microphone live through the board, and its delay comes back to a quarter of a second after the page is held up.
+
 ## 0.1.4.dev1
 
 - programkit's press timing works on a computer too, so a desktop board with touch or keys no longer fails on its first press.

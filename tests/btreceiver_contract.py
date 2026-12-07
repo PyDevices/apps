@@ -226,6 +226,13 @@ scope, sink, scr = opened("playing")
 check("the title, artist and album show", (text(scr.title), text(scr.artist), text(scr.album))
       == ("Neon Tides", "Halcyon Drive", "Afterglow Coast"), "%s %s %s" % (text(scr.title), text(scr.artist), text(scr.album)))
 check("the track number, count and genre show", text(scr.meta) == "TRACK 3 OF 11  /  SYNTHWAVE", text(scr.meta))
+sink.track_number, sink.track_count = 2, 1  # a tagged file played alone, as Android reports it
+sink._bits |= demo.TRACK
+scope.run()
+check("a count below the track number isn't shown", text(scr.meta) == "TRACK 2  /  SYNTHWAVE", text(scr.meta))
+sink.track_number, sink.track_count = 3, 11
+sink._bits |= demo.TRACK
+scope.run()
 check("the status shows", text(scr.eyebrow) == "NOW PLAYING", text(scr.eyebrow))
 check("the sender's name heads the column", scr.src_name.get_text() == "Galaxy S21", scr.src_name.get_text())
 hf = app.state["hf"]
@@ -328,6 +335,22 @@ check("a sender with no hands-free link shows no battery or signal", not shown(s
 check("with no cover, the colour goes back to the default", scr.accent == screenmod.TEAL, "%06x" % scr.accent)
 check("a podcast's length shows", text(scr.t_len) == "45:12", text(scr.t_len))
 check("a length over an hour reads h:mm:ss", screenmod.clock(3725000) == "1:02:05", screenmod.clock(3725000))
+scope.close()
+
+# ---- Audio with no title -------------------------------------------------------
+
+scope, sink, scr = opened("untitled", calls=False)
+check("a stream with no title gets the playing view, named for the sender",
+      text(scr.title) == "Desktop PC" and text(scr.eyebrow) == "NOW PLAYING", text(scr.title) + " / " + text(scr.eyebrow))
+check("a stream with no title shows the spectrum under a smaller cover",
+      scr.bars_on and shown(scr.bars.obj) and scr.cover_box.get_width() < scr.lay.cover[2],
+      "%s %s %d" % (scr.bars_on, shown(scr.bars.obj), scr.cover_box.get_width()))
+sink.streaming = False
+sink._bits |= demo.STREAM
+scope.run()
+check("when the stream stops, the idle view and the whole cover come back",
+      text(scr.eyebrow) == "CONNECTED" and not shown(scr.bars.obj) and scr.cover_box.get_width() == scr.lay.cover[2],
+      text(scr.eyebrow) + " %d" % scr.cover_box.get_width())
 scope.close()
 
 # ---- A call ------------------------------------------------------------------

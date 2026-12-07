@@ -1,0 +1,77 @@
+{
+  "description": "FM Synth, an app for Home",
+  "target": "apps/fmsynth",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "algorithms.py",
+      "algorithms.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ],
+    [
+      "app.py",
+      "app.py"
+    ],
+    [
+      "editor.py",
+      "editor.py"
+    ],
+    [
+      "engine.py",
+      "engine.py"
+    ],
+    [
+      "meters.py",
+      "meters.py"
+    ],
+    [
+      "midi.py",
+      "midi.py"
+    ],
+    [
+      "panel_view.py",
+      "panel_view.py"
+    ],
+    [
+      "patches/fmsynth-01.syx",
+      "patches/fmsynth-01.syx"
+    ],
+    [
+      "settings.py",
+      "settings.py"
+    ],
+    [
+      "voice.py",
+      "voice.py"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "latest"
+    ],
+    [
+      "endpointkit",
+      "latest"
+    ],
+    [
+      "icons",
+      "latest"
+    ],
+    [
+      "midiports",
+      "latest"
+    ]
+  ],
+  "applibs": [
+    "appkit",
+    "controlkit"
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

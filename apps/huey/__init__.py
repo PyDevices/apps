@@ -4,16 +4,20 @@
 """Huey: hold the chameleon, ask him something out loud, and he answers.
 
 While you hold Huey he turns to you and the board's microphone records.
+On a board with a knob and no touch, hold the knob down instead.
 Let go, and the question goes to an OpenAI-compatible server three times
 over: for its words, for a reply, and for the reply as speech, which plays
 through the board's speaker and shows in a speech bubble. The reply also
 says how Huey acts it out: a mood, colours, something to hold, a place.
 
-Which server, which models and which key file are in one settings file,
-``settings.json`` in the app's data folder; see ``settings.py``.
+The server is the assistant chosen for the device in the picker, from the
+servers in ``assistants.json`` (`appkit.assistants`). Huey's own
+preferences, such as his voice, are in ``settings.json`` in the app's data
+folder; see ``settings.py``.
 """
 
 import lvgl as lv
+from appkit import keys
 
 from .settings import DEFAULTS
 from .actor import Actor
@@ -245,7 +249,9 @@ def start(scope, post=None, microphone=None, speaker=None):
         if indev is None:
             return
         indev.get_point(point)
-        if stage.hit(point.x, point.y):
+        # A knob, a mouse wheel's click or a key has no place on the screen:
+        # with Huey the whole screen, holding it holds him.
+        if keys.by_knob() or stage.hit(point.x, point.y):
             held[0] = True
             turn.press()
         elif turn.state == "idle":
@@ -257,6 +263,7 @@ def start(scope, post=None, microphone=None, speaker=None):
             turn.release()
 
     root.add_flag(lv.obj.FLAG.CLICKABLE)
+    keys.join(root, ring=False)
     root.add_event_cb(pressed, lv.EVENT.PRESSED, None)
     root.add_event_cb(released, lv.EVENT.RELEASED, None)
     root.add_event_cb(released, lv.EVENT.PRESS_LOST, None)

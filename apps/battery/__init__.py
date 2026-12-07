@@ -6,13 +6,12 @@ screen's brightness.
 
 The battery is the board's ``battery`` role, as the status bar reads it. A
 charger that can be switched (the AXP2101's) gets a switch; one that can't
-is only shown. The brightness slider sets ``display_drv.brightness`` for as
-long as the board runs.
+is only shown. The brightness slider is Settings' own, saved the same way, and
+is only there where the backlight can dim (``appkit.backlight``).
 """
 
-import sys
-
 import lvgl as lv
+from appkit import backlight
 from appkit.bar import battery_percent, board_battery
 
 from touchkit import ui
@@ -74,22 +73,14 @@ def main(scope):
 
         sw.add_event_cb(charge, lv.EVENT.VALUE_CHANGED, None)
 
-    board = sys.modules.get("board_config")
-    drv = getattr(board, "display_drv", None)
-    if drv is not None and hasattr(drv, "brightness"):
+    if backlight.can_dim():
         ui.label(root, "Brightness", ui.small, ui.MUTED)
         slider = lv.slider(root)
         slider.set_width(min(scope.size[0] * 2 // 3, 240))
-        slider.set_range(5, 100)
-        try:
-            slider.set_value(int(drv.brightness * 100), False)
-        except Exception:
-            slider.set_value(100, False)
-
-        def bright(e):
-            drv.brightness = slider.get_value() / 100
-
-        slider.add_event_cb(bright, lv.EVENT.VALUE_CHANGED, None)
+        slider.set_range(backlight.LOW, backlight.FULL)
+        slider.set_value(backlight.level(), False)
+        slider.add_event_cb(lambda e: backlight.set_level(slider.get_value(), save=False), lv.EVENT.VALUE_CHANGED, None)
+        slider.add_event_cb(lambda e: backlight.set_level(slider.get_value()), lv.EVENT.RELEASED, None)
 
     def tick(_t=None):
         try:

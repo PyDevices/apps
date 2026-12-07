@@ -1,8 +1,5 @@
 {
-  "base_url": "https://api.deepinfra.com/v1/openai",
-  "key_file": "/deepinfra.key",
-  "stt_model": "openai/whisper-large-v3-turbo",
-  "chat_model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
-  "tts_model": "inworld-ai/realtime-tts-1.5-mini",
-  "voice": "Dennis"
+  "volume": 60,
+  "listen_seconds": 8,
+  "place": "coast"
 }

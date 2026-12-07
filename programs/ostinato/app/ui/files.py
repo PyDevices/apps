@@ -42,7 +42,7 @@ class Files:
             self.menu = None
             return
         items = [("New", "add", self.new), ("Demo song", "album", self.demo), ("Open...", "folder_open", self.open),
-                 ("Save", "save", lambda: self.save(quick=True)), ("Save as...", "save", self.save), ("Export WAV...", "file_download", self.export_wav),
+                 ("Save", "save", lambda: self.save(quick=True)), ("Save as...", "save", self.save), ("Export WAV...", "download", self.export_wav),
                  ("Export MIDI...", "music_note", self.export_midi)]
         w, h = px(230), px(44)
         self.menu = theme.box(self.app.screen, 0, 0, w + px(12), len(items) * (h + px(4)) + px(8), theme.RAISED, px(8))

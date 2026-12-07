@@ -17,6 +17,7 @@ picked wins while the board stays up.
 """
 
 import lvgl as lv
+from appkit import net as appnet
 
 from touchkit import ecp, net, settings, ui
 
@@ -27,6 +28,13 @@ state = None  # the open remote's state, for the console
 
 def main(scope):
     global state
+    try:
+        appnet.sockets()
+    except ImportError as e:
+        # A browser page: no UDP for SSDP, and no TCP to a TV.
+        ui.missing(scope, "no sockets", "Roku remote finds TVs with SSDP and talks to them over the network, "
+                   "and this Python has no sockets: %s. Run it on a board with Wi-Fi or on a computer." % (e,))
+        return
     conf = settings.config(scope, DEFAULTS)
     root = scope.root
     status = ui.status(scope)

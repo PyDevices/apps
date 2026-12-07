@@ -30,7 +30,8 @@ path. At the end of a file the player repeats it when ``loop`` is set,
 else goes on to the next, wrapping at the last. ``next()`` and ``prev()``
 wrap too, and all three stay within the current piece's genre when
 ``scope`` is ``GENRE`` rather than ``ALL``. With no folder, or no .mid
-file in it, ``message`` says where to put them.
+file in it, ``message`` says where to put them: ``where`` when it is
+given, else the folders' names.
 
 No LVGL here, and the clock is injectable, so a test can run it on
 CPython or MicroPython with a fake sink and a fake clock.
@@ -129,9 +130,9 @@ def _walk(folder, prefix=""):
 
 class Player:
     def __init__(self, folder, sink, now=ticks_ms, loop=False, buffer_size=BUFFER, scope=ALL,
-                 budget_ms=BUDGET_MS):
+                 budget_ms=BUDGET_MS, where=None):
         self.folders = [folder] if isinstance(folder, str) else list(folder)
-        self.folder = " or ".join(self.folders)  # for messages
+        self.folder = where or " or ".join(self.folders)  # for messages
         self.budget_ms = budget_ms  # of real time, whatever clock ``now`` is
         self.sink = sink
         self.now = now

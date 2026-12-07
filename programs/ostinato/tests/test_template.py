@@ -11,8 +11,6 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import iconkit_lib  # noqa: E402
 # The page and the scripts it runs Python from.
 PAGE_SCRIPTS = ("index.html", "workers/host.js", "workers/python_worker.js", "workers/audio_worklet.js")
 
@@ -66,15 +64,13 @@ class TemplateTests(unittest.TestCase):
     def test_worker_files_exist(self):
         """Every Python file app/boot_config.js hands a worker is in the tree
         (vendored ones aside). lib/ is the apps repo's lib/, two folders up, as
-        tools/serve.py serves it: the song model Ostinato shares with Vamp."""
+        tools/serve.py serves it: the song model Ostinato shares with Backline."""
         cfg = json.loads(_read("app/boot_config.js").split("export default", 1)[1].rstrip().rstrip(";"))
         for worker in ("ui", "engine"):
             for src in cfg[worker]["files"]:
                 if src.startswith("vendor/"):
                     continue
-                if src.startswith("lib/iconkit/"):
-                    path = iconkit_lib.find() / src[len("lib/"):]
-                elif src.startswith("lib/"):
+                if src.startswith("lib/"):
                     path = ROOT.parent.parent / src
                 else:
                     path = ROOT / src

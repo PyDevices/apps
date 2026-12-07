@@ -16,7 +16,8 @@ except ImportError:
     from multimer import ticks_diff, ticks_ms
 
 import hmilink
-from appkit import connections
+from appkit import connections, places
+from controlkit.multitouch import MultiTouch
 from hmilink import local, tcp
 from touchkit import ui
 
@@ -294,12 +295,14 @@ def start(scope):
         return
     prefs = scope.store()
     config = _config(scope)
-    # The chat server a song is asked for from: settings.json in the app's
-    # data folder, as Huey keeps its own.
+    # Backline's own settings for asking for a song: settings.json in the
+    # app's data folder. The server is the one chosen for the device.
     ask_settings, trouble = None, None
     try:
         data = scope.data_dir
         kits.data_folder = data
+        kits.places = places
+        places.hold(scope)  # the drive's and the card's SoundFonts, read-only, while the app is open
         ask_settings = askmod.load_settings(data + "/settings.json")
     except (ValueError, AttributeError) as e:
         data, trouble = None, "settings: %s" % (e,)
@@ -369,7 +372,10 @@ def start(scope):
             servicing[0] = False
 
     stop_redraws = art.redraws(service)
-    views = Views(lambda on_switch: floormod.Floor(scope.root, (W, H), panel, on_switch=on_switch),
+    # Where the screen reports every finger, each pedal follows its own.
+    host = getattr(scope, "app", None)
+    touch = MultiTouch(host.devices, scope.subscribe) if host is not None else MultiTouch(())
+    views = Views(lambda on_switch: floormod.Floor(scope.root, (W, H), panel, on_switch=on_switch, touch=touch),
                   make_desk if can_desk else None, on_show, service,
                   lambda: box.engine.transport["playing"])
     floor = views.floor

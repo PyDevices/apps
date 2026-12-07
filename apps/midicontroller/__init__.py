@@ -23,11 +23,11 @@ A touch panel reads no pressure, so a pad's velocity comes from where the
 finger lands: nearer the top is harder. A key is harder nearer its front
 edge. Setup can fix the velocity instead.
 
-MIDI goes out over whichever way this board has: USB as a MIDI device
-(``usb-device-midi``), a synth on the USB host port, Bluetooth LE MIDI
-(bledev), or, on a computer or in a browser page, the MIDI outputs the
-Connections picker lists. Setup picks one when there are several, and an
-output picked there is the one Connections uses too. What comes back moves
+MIDI goes out to the MIDI outputs the Connections picker lists: on a
+board its own links (a computer over USB, a paired device over Bluetooth,
+a MIDI socket), on a computer or in a browser page its MIDI ports. A board
+can also play a synth on its USB host port. Setup picks one when there are
+several, and an output picked there is the one Connections uses too. What comes back moves
 the controls to match, so a DAW's automation turns the knobs, and a note
 played into the board lights its pad.
 
@@ -40,6 +40,7 @@ what differs from the defaults. Fits a screen of 480 x 320 or larger.
 import lvgl as lv
 from controlkit import LampButton, PadGrid, Slider
 from controlkit import encoder as _encoder
+from controlkit.multitouch import MultiTouch
 from controlkit.theme import BLACK
 from multimer import ticks_diff, ticks_ms
 from touchkit import settings, ui
@@ -95,9 +96,11 @@ def _area(obj):
     return a
 
 
-def _frac_up(obj):
-    """How far up *obj* the finger is: 0 at its bottom edge, 1 at its top."""
-    p = _point()
+def _frac_up(obj, p=None):
+    """How far up *obj* the finger at *p* (LVGL's pointer by default) is: 0
+    at its bottom edge, 1 at its top."""
+    if p is None:
+        p = _point()
     if p is None:
         return None
     a = _area(obj)
@@ -105,8 +108,8 @@ def _frac_up(obj):
     return (a.y2 - p[1]) / h
 
 
-def _frac_down(obj):
-    f = _frac_up(obj)
+def _frac_down(obj, p=None):
+    f = _frac_up(obj, p)
     return None if f is None else 1 - f
 
 
@@ -116,13 +119,6 @@ def _button(parent, text, cb, x, y, w, h, font=None, color=None):
     b.set_style_radius(8, 0)
     b.set_style_pad_all(2, 0)
     return b, lbl
-
-
-def _on_edges(obj, down, up):
-    """``down()`` when a finger lands on *obj*, ``up()`` when it lifts or slides off."""
-    obj.add_event_cb(lambda e: down(), lv.EVENT.PRESSED, None)
-    obj.add_event_cb(lambda e: up(), lv.EVENT.RELEASED, None)
-    obj.add_event_cb(lambda e: up(), lv.EVENT.PRESS_LOST, None)
 
 
 class _KnobPanel:
@@ -181,6 +177,9 @@ class Controller:
         self.shown = None
         self._changed_at = None
         self._buf = bytearray(64)
+        # Where the screen reports every finger, the keys and pads play chords.
+        app = getattr(scope, "app", None)
+        self.touch = MultiTouch(app.devices, scope.subscribe) if app is not None else MultiTouch(())
 
         W, H = self.W, self.H
         m = _margin(W)
@@ -222,7 +221,7 @@ class Controller:
         # it stays chosen, and plays once it's there.
         kept = key is not None and key.startswith("out:") and any(k.startswith("out:") for k in keys)
         if key not in keys and not kept:
-            key = self._chosen_now() or (keys[0] if keys else None)
+            key = self._chosen_now() or links.default(keys)
         if self.link is not None:
             self.link.close()
             self.link = None
@@ -294,7 +293,7 @@ class Controller:
         elif not self.choices:
             where = "no MIDI out on this board"
         else:
-            where = "not sending"
+            where = links.missing()  # a computer with no MIDI out of its own: Setup offers the rest
         text = "%s   ch %d" % (where, s.settings["channel"])
         if self.edit and self.view != "setup":
             text = "Editing: tap a control to change what it sends"
@@ -339,6 +338,7 @@ class Controller:
         self.scope.after(10, run)
 
     def _build(self):
+        self.touch.clear()
         self.body.clean()
         self.widgets = {}
         self.parts = {}
@@ -357,7 +357,7 @@ class Controller:
         s = min(BH, W - 3 * m - bank_w)
         x0 = (W - s - m - bank_w) // 2
         grid = PadGrid(self.body, x0, 0, s, s, BLACK, cols=4, rows=4, gap=max(4, s // 60),
-                       on_down=self._pad_down, on_up=self._pad_up)
+                       on_down=self._pad_down, on_up=self._pad_up, touch=self.touch)
         self.grid = grid
         color = BANK_COLORS[self.surface.settings["bank"]]
         for g in range(16):
@@ -384,7 +384,7 @@ class Controller:
         return (3 - row) * 4 + col
 
     def _pad_down(self, grid, g):
-        self.surface.press("pad%d" % self._pad_of(g), _frac_up(grid.pad(g)))
+        self.surface.press("pad%d" % self._pad_of(g), _frac_up(grid.pad(g), grid.point))
         grid.set_color(g, BANK_COLORS[self.surface.settings["bank"]])
 
     def _pad_up(self, grid, g):
@@ -572,9 +572,8 @@ class Controller:
         key.set_style_bg_opa(lv.OPA.COVER, 0)
         key.set_style_bg_color(ui.ACCENT, lv.STATE.PRESSED)
         key.set_style_radius(4, 0)
-        key.add_flag(lv.obj.FLAG.CLICKABLE)
-        key.remove_flag(lv.obj.FLAG.GESTURE_BUBBLE)
-        _on_edges(key, lambda: self.surface.key(k, True, _frac_down(key)), lambda: self.surface.key(k, False))
+        self.touch.add(key, lambda x, y: self.surface.key(k, True, _frac_down(key, (x, y))),
+                       lambda: self.surface.key(k, False))
         self.keys[k] = key
         return key
 

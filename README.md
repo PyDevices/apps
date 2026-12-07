@@ -12,15 +12,17 @@ has the lines for one app at a time):
 
 ```python
 import omip
-omip.install("github:PyDevices/apps/apps")
+omip.install("apps")
 omip.install("github:PyDevices/apps/apps/home/main.py", target="/")
 ```
 
-On a computer, pip installs every app as the package `apps`, from the main
-branch, with the libraries they share and everything else they need:
+On a computer, pip installs every app as the package `apps`, with the
+libraries they share and everything else they need, and `omnipython-apps`
+starts Home:
 
 ```bash
-pip install "omnipython-apps @ git+https://github.com/PyDevices/apps#subdirectory=apps"
+pip install omnipython-apps
+omnipython-apps
 ```
 
 Every app installs, whether or not it can run there; one that can't says why
@@ -39,7 +41,7 @@ and the other libraries that draw need on a computer. On a board, use
 `mip.install("applibs", index="https://lib.omnipython.org")`. To freeze them
 into firmware, name this repository's folder as a module of the build: its [manifest.py](manifest.py) lists them.
 
-To work on the apps, or run the sound module and Vamp from a clone, see
+To work on the apps, or run the sound module from a clone, see
 [install](docs/get-started/install.md).
 
 ## Try it

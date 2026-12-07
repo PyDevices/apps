@@ -23,13 +23,15 @@ backline.desk_main HOST``. ``remote.py`` says how to change the port or turn it 
 
 The desk view can also go to a TV or a PC across the room, drawn at
 1280x720 and cast with castdisplay: set ``cast`` in the app's settings, or
-``$BACKLINE_CAST``, to ``windows:HOST`` (a PC's Wireless Display app),
-``roku:HOST`` (a Roku's Screen mirroring) or ``companion:HOST`` (the
-Companion channel on a Roku). The sound stays on the box (``cast.py``).
+``$BACKLINE_CAST``, to ``windows:HOST`` (a PC's Wireless Display app) or
+``roku:HOST`` (a Roku's Screen mirroring). The sound stays on the box
+(``cast.py``).
 
-A MIDI foot controller can be the pedals, over USB, Bluetooth LE, a 5-pin
-cable or a computer's MIDI ports: set ``midi_in`` in the app's settings, or
-``$BACKLINE_MIDI`` (``midipedal.open_input`` lists the choices). In the
+A MIDI foot controller can be the pedals, over the links chosen for MIDI in
+in Connections (USB, Bluetooth), a 5-pin cable or a computer's MIDI ports:
+with nothing set, Backline reads the chosen links; ``midi_in`` in the app's
+settings, or ``$BACKLINE_MIDI``, names one instead (``midipedal.open_input``
+lists the choices). In the
 desk view's editor, the Pedals button shows the four switches: tap one's
 button and press the switch to learn it, then make it pedal A or B (it must
 send a release: a momentary controller change or a note) or one action:
@@ -40,8 +42,10 @@ Songs are songmodel projects in the app's ``songs`` folder, eight styles
 to start with. The desk's sparkle button asks for a new one in words ("a
 slow 12-bar blues at 72, 4 times through, slowing in the outro") from any
 OpenAI-compatible chat server, such as lite-assistant on your own network
-or DeepInfra: set ``base_url``, ``key_file`` and ``chat_model`` in
-``settings.json`` in the app's data folder (``ask.py``). A song you keep is
+or DeepInfra: the assistant chosen for the device in the picker, from the
+servers in ``assistants.json`` (``appkit.assistants``). ``model`` in
+``settings.json`` in the app's data folder names another chat model to ask
+it for (``ask.py``). A song you keep is
 saved in that folder's ``songs``. The songs play on Backline's own SoundFont
 drum kit, fetched once when the app is installed or first started; the kit
 list also has audioinstruments' drum machines and the drum kit of any other

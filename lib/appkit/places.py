@@ -1,40 +1,86 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Find and save an app's files on the SD card, then flash, then the data root.
+"""Find and save the files a person brings or keeps: songs, photos, SoundFonts, models.
 
-Each kind of file has one folder name, the same in all three places. For
-``photos`` on a board that is:
+Ask by kind, such as ``"music"``, ``"photos"`` or ``"soundfonts"``, and the
+answer is where that kind lives on this device. An app's own settings stay
+in ``scope.data_dir``; this is for the files a person puts in and takes out.
 
-==============  ==============================================
-the SD card     ``/sd/photos``
-flash           ``/photos`` (``/flash/photos`` on an STM32)
-the data root   ``/data/photos`` (``/flash/data/photos`` on an STM32)
-==============  ==============================================
+On a board, each kind has one folder name in every place, looked at in this
+order. For ``music``:
 
-An app reads from all three, in that order, and writes to the first one
-that takes a file: the card when it's in and mounted for writing, else
-flash, else the data root. On a desktop there is no card and no flash, so
-the data root's folder is the only place (``~/.local/share/appkit/photos``
-on Linux).
+======================  =========================================
+a USB flash drive       ``/usb/music``, while one is mounted
+the SD card             ``/sd/music``
+flash                   ``/music`` (``/flash/music`` on an STM32)
+the data root           ``/data/music`` (``/flash/data/music`` on an STM32)
+======================  =========================================
+
+A board reads from all of them and writes to the first that takes a file.
+`hold` mounts the drive and the card while an app is open.
+
+On a computer, each kind lives in the person's own folders
+(`appkit.userfolders` finds them where the system keeps them):
+
+================  =============================================
+``music``         Music
+``guitar-clips``  Music/guitar-clips
+``photos``        Pictures/OmniPython
+``videos``        Videos/OmniPython (Movies/OmniPython on macOS)
+anything else     Documents/OmniPython/<kind>
+================  =============================================
+
+A computer also reads, but never writes, the folders apps used before:
+the data root's ``<kind>`` folder, and ``~/music``, ``~/midi``,
+``~/soundfonts`` and ``~/music/guitar-clips``. Files left there keep
+working; new ones go to the folder above.
+
+In a browser page the files live in the page's own filesystem:
+``/<kind>``, then ``/data/<kind>``.
+
+`where_text` and `shown` give the answer as a person on this device would
+type it, so a computer never shows ``/sd/music``.
 
 Example:
-    Mount the card while the app is open, then save and list::
+    Mount the drive and card while the app is open, then save and list::
 
-        places.hold_card(scope, write=True)
+        places.hold(scope, write=True)
         folder = places.write_folder("photos")
         songs = places.files("music", (".mp3",))
+        print("Put songs in", places.where_text("music"))
 """
 
 import os
 import sys
 
-from . import data
+from . import data, userfolders
 
 #: Where the SD card is mounted.
 SD = "/sd"
+#: Where a USB flash drive is mounted.
+DRIVE = "/usb"
 
 DIR_MODE = 0x4000  # S_IFDIR, in os.stat's mode on every interpreter
+BROWSERS = ("webassembly", "emscripten", "wasi")
+
+#: On a computer, each kind's user folder and the folder inside it. A kind not
+#: here goes in Documents/OmniPython/<kind>.
+COMPUTER = {
+    "music": ("music", ""),
+    "guitar-clips": ("music", "guitar-clips"),
+    "photos": ("pictures", "OmniPython"),
+    "videos": ("videos", "OmniPython"),
+}
+#: A computer's older folders for a kind, under the home folder, still read.
+OLD_HOME = {"music": "music", "midi": "midi", "soundfonts": "soundfonts", "guitar-clips": "music/guitar-clips"}
+
+
+def host(platform=None):
+    """``"board"``, ``"computer"`` or ``"browser"``: which table above applies."""
+    if (platform or sys.platform) in BROWSERS:
+        return "browser"
+    return "computer" if data.desktop() else "board"
 
 
 def flash_root(platform=None):
@@ -43,24 +89,83 @@ def flash_root(platform=None):
     return "/flash" if (platform or sys.platform) == "pyboard" else ""
 
 
+def _home():
+    getenv = getattr(os, "getenv", None)
+    home = (getenv("USERPROFILE") or getenv("HOME")) if getenv is not None else None
+    return home.replace("\\", "/") if home else None
+
+
+def home_folder(name):
+    """Kind *name*'s folder on a computer, where its new files go.
+
+    Raises:
+        OSError: the computer won't say where its user folders are.
+    """
+    base, inside = COMPUTER.get(name, ("documents", "OmniPython/" + name))
+    folder = userfolders.folder(base)
+    return folder + "/" + inside if inside else folder
+
+
+def _same(a, b):
+    if sys.platform in ("win32", "darwin"):  # their filesystems ignore case
+        return a.lower() == b.lower()
+    return a == b
+
+
+def labelled(name):
+    """``[(label, folder)]`` for kind *name*, in the order they're looked at.
+
+    The label says which place it is: ``drive``, ``card``, ``flash`` or
+    ``data`` on a board; ``flash`` and ``data`` in a browser; ``folder`` for
+    a computer's own and ``old`` for one it used before.
+    """
+    where = host()
+    in_data = data.join(data.root(), name).replace("\\", "/")
+    if where == "browser":
+        return [("flash", "/" + name), ("data", in_data)]
+    if where == "board":
+        out = [("drive", DRIVE + "/" + name)] if _exists(DRIVE) else []
+        return out + [("card", SD + "/" + name), ("flash", flash_root() + "/" + name), ("data", in_data)]
+    out = [("folder", home_folder(name))]
+    old = [in_data]
+    home = _home()
+    if home and name in OLD_HOME:
+        old.insert(0, home + "/" + OLD_HOME[name])
+    for path in old:
+        if _is_dir(path) and not any(_same(path, p) for _, p in out):
+            out.append(("old", path))
+    return out
+
+
 def folders(name):
     """The folders a kind of file lives in, in the order they're looked at.
 
     Args:
-        name: the folder name, such as ``"photos"``.
+        name: the kind, such as ``"photos"``.
 
     Returns:
-        The card's, flash's and the data root's folder on a board; the data
-        root's alone on a desktop.
+        A board's drive (while one is mounted), card, flash and data root
+        folders; a computer's own folder, then any older one that's there; a
+        browser page's two.
     """
-    in_data = data.join(data.root(), name)
-    if data.desktop():
-        return [in_data]
-    return [SD + "/" + name, flash_root() + "/" + name, in_data]
+    return [path for _, path in labelled(name)]
+
+
+def shown(path):
+    """*path* as a person on this device writes it: with ``\\`` on Windows."""
+    if sys.platform == "win32":
+        return path.replace("/", "\\")
+    return path
 
 
 def where_text(name):
-    """The folders, for a message: ``/sd/music, /music or /data/music``."""
+    """Where to put kind *name*, for a message.
+
+    A computer's one folder (``C:\\Users\\ana\\Music``); a board's places,
+    ``/sd/music, /music or /data/music``.
+    """
+    if host() == "computer":
+        return shown(home_folder(name))
     places = folders(name)
     if len(places) == 1:
         return places[0]
@@ -95,13 +200,12 @@ def files(name, extensions, deep=False):
     """Every file of a kind, from all its folders.
 
     Args:
-        name: the folder name, such as ``"music"``.
+        name: the kind, such as ``"music"``.
         extensions: a tuple of lowercase endings with the dot, ``(".mp3",)``.
         deep: look in the folders under them too.
 
     Returns:
-        Full paths: the card's first, then flash's, then the data root's,
-        each in name order.
+        Full paths, folder by folder in `folders` order, each in name order.
     """
     found = []
     for folder in folders(name):
@@ -131,16 +235,19 @@ def _scan(folder, extensions, deep):
 def write_folder(name):
     """The first folder a file of this kind can be written in, made if missing.
 
-    That's the card's when it's mounted and writable, else flash's, else the
-    data root's.
+    On a board that's the drive's or the card's when one is mounted and
+    writable, else flash's, else the data root's. On a computer it's the
+    folder `home_folder` names: an older folder is only read.
 
     Raises:
         OSError: none of them takes a file.
     """
     tried = []
-    for folder in folders(name):
-        # Never make /sd itself: with no card in, it would be a folder on flash.
-        if folder.startswith(SD + "/") and not _exists(SD):
+    for label, folder in labelled(name):
+        if label == "old":
+            continue
+        # Never make /sd or /usb itself: with nothing mounted, it would be a folder on flash.
+        if label == "card" and not _exists(SD):
             continue
         try:
             data.makedirs(folder)
@@ -150,8 +257,21 @@ def write_folder(name):
             os.remove(probe)
             return folder
         except OSError as e:
-            tried.append("%s (%s)" % (folder, e))
+            tried.append("%s (%s)" % (shown(folder), e))
     raise OSError("nowhere to write %s: %s" % (name, "; ".join(tried) or "no folders"))
+
+
+# What a card that never finishes init comes back as: FatFs's "not ready" is
+# errno 16 (EBUSY) on MicroPython's ESP32 port, and a timeout 110 or 116.
+_NO_CARD_ERRNOS = (16, 110, 116)
+
+
+def _card_failure(e):
+    """The message for a card that wouldn't mount: "no card" when none answered."""
+    code = e.args[0] if isinstance(e, OSError) and e.args else None
+    if code in _NO_CARD_ERRNOS:
+        return "No SD card answered: the slot is empty, or the card can't be read."
+    return "SD card didn't mount: %s" % e
 
 
 def mount_card(write=False):
@@ -160,9 +280,10 @@ def mount_card(write=False):
     Returns:
         The card, to pass to `unmount_card`; True when something else already
         has it mounted; False when there's no card (the board has no
-        ``sdcard`` role, or the card won't mount).
+        ``sdcard`` role, or the card won't mount), and on a computer or in a
+        browser.
     """
-    if data.desktop():
+    if host() != "board":
         return False
     if _exists(SD):
         return True  # someone else's mount: leave it
@@ -176,7 +297,7 @@ def mount_card(write=False):
     try:
         os.mount(card, SD, readonly=not write)
     except Exception as e:  # noqa: BLE001
-        print("SD card didn't mount:", e)
+        print(_card_failure(e))
         try:
             _release(card)
         except Exception:  # noqa: BLE001
@@ -207,7 +328,93 @@ def unmount_card(card):
 
 
 def hold_card(scope, write=False):
-    """Mount the card while *scope*'s app is open; returns what `mount_card` did."""
+    """Mount the card alone while *scope*'s app is open; returns what
+    `mount_card` did. `hold` mounts a USB drive too."""
     card = mount_card(write)
     scope.on_close(lambda: unmount_card(card))
     return card
+
+
+def mount_drive(write=False):
+    """Mount a USB flash drive at `DRIVE`, through ``usb.host.msc``.
+
+    Only where the board's USB host port is running already (appkit's Shell
+    starts it on a board whose host port is its own), so this never takes
+    the port a REPL is on.
+
+    Returns:
+        The drive, to pass to `unmount_drive`; True when something else
+        already has one mounted there; False when there's none: no USB host
+        in this firmware, the host isn't running, ``usb-host-msc`` isn't
+        installed, nothing is plugged in, or it won't mount.
+    """
+    if host() != "board":
+        return False
+    if _exists(DRIVE):
+        return True
+    try:
+        import usb.core
+        from usb.host.msc import Drive
+    except ImportError:
+        return False
+    running = getattr(usb.core, "running", None)
+    if running is None or not running():
+        return False
+    try:
+        dev = usb.core.find(custom_match=Drive.match)
+        if dev is None:
+            return False
+        drive = Drive(dev)
+    except Exception as e:  # noqa: BLE001
+        print("USB drive didn't answer:", e)
+        return False
+    try:
+        os.mount(drive, DRIVE, readonly=not write)
+    except Exception as e:  # noqa: BLE001
+        print("USB drive didn't mount:", e)
+        return False
+    return drive
+
+
+def unmount_drive(drive):
+    """Undo `mount_drive`; a mount that wasn't ours is left alone."""
+    if drive in (True, False, None):
+        return
+    os.umount(DRIVE)
+
+
+def _is_usb_card(card):
+    # A board with no card slot may hand its USB drive back as the card (the
+    # GIGA's config does): it's at /sd already, so it isn't mounted twice.
+    return card not in (True, False, None) and "usb" in type(card).__name__.lower()
+
+
+def mount(write=False):
+    """Mount the SD card and a USB flash drive, each when there is one.
+
+    Returns:
+        ``(card, drive)``, what `unmount` takes.
+    """
+    card = mount_card(write)
+    drive = False if _is_usb_card(card) else mount_drive(write)
+    return (card, drive)
+
+
+def unmount(mounted):
+    """Undo `mount`."""
+    card, drive = mounted
+    try:
+        unmount_drive(drive)
+    finally:
+        unmount_card(card)
+
+
+def hold(scope, write=False):
+    """Mount the card and a USB drive while *scope*'s app is open.
+
+    Returns:
+        What `mount` did: ``(card, drive)``.
+    """
+    mounted = mount(write)
+    scope.on_close(lambda: unmount(mounted))
+    return mounted

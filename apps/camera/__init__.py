@@ -15,16 +15,19 @@ the picture takes the width with the shutter under it, and the other
 controls are left off.
 
 The shutter takes a JPEG on the P4's encoder (``capture_jpeg``) and saves it
-in ``/sd/photos`` on the SD card, mounted while the app is open. Without a
-card it goes to ``/photos`` on flash, or ``/data/photos`` when flash won't
-take it (`appkit.places`). The last shot shows on the right, and every shot
-in all three folders is on a small web page on the board: open the address
-on the screen from a phone or a PC.
+where `appkit.places` keeps ``photos``: ``/usb/photos`` on a USB flash drive
+or ``/sd/photos`` on the SD card, both mounted while the app is open.
+Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
+flash won't take it. The screen says which folder. The last shot shows on
+the right, and every shot in all those folders is on a small web page on
+the board: open the address on the screen from a phone or a PC.
 
 In a browser page the camera is the one the browser gives the page, chosen
 under Camera in Connections (from Home's bar). The shutter's photos stay
 in the page's memory and are gone when the page reloads, and Light and
-Brightness change nothing there.
+Brightness change nothing there. On a computer running CPython it's the
+computer's camera, chosen the same way (it needs ffmpeg and Pillow), and
+the photos go to Pictures/OmniPython.
 
 Without a camera the app says so, and Home goes back as usual.
 """
@@ -128,8 +131,8 @@ def main(scope):
         for o in (light_b, flip_b, mirror_b, bright_l, slider, thumb, info):
             o.add_flag(lv.obj.FLAG.HIDDEN)
 
-    sd = cam.mount_sd(readonly=False)
-    scope.on_close(lambda: cam.unmount_sd(sd))
+    mounted = cam.mount_sd(readonly=False)
+    scope.on_close(lambda: cam.unmount_sd(mounted))
 
     def show_opts():
         light_l.set_text("Light: " + cam.LIGHT[opts["light"] % len(cam.LIGHT)][0])
@@ -223,7 +226,10 @@ def main(scope):
                     c.close()
             s.close()
 
-        _thread.stack_size(16 * 1024)
+        try:
+            _thread.stack_size(16 * 1024)
+        except ValueError:
+            pass  # CPython: smaller than its least; its default does
         try:
             _thread.start_new_thread(serve, ())
         finally:
@@ -290,7 +296,10 @@ def main(scope):
 
     ip = net.ip()
     name = net.hostname()
-    where = "Photos go to the SD card." if sd else "Photos go to the board's flash."
+    try:
+        where = "Photos go to %s." % (cam.save_folder(),)
+    except OSError as e:
+        where = "Photos can't be saved: %s" % (e,)
     if ip:
         info.set_text(
             "%s\nOpen %shttp://%s:%d to see them."
