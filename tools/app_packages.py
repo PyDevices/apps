@@ -148,7 +148,7 @@ COMPUTER = {"hostcamera", "usdl2"}
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
 #: An app that imports one says so on the screen when it's missing, with
 #: the pip line.
-EXTRAS = {"onnxruntime": ("detect", "onnxruntime")}
+EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-litert")}
 
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.

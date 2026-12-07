@@ -32,6 +32,7 @@ dependencies = [
 # What one app uses when it's there: pip install "omnipython-apps[detect]"
 [project.optional-dependencies]
 detect = ["onnxruntime"]
+wake = ["ai-edge-litert"]
 
 [project.gui-scripts]
 "omnipython-apps" = "apps.desktop:main"

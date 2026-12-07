@@ -143,9 +143,9 @@ in mcuctl's docs has the rest.
 ## Install an app the bundle leaves out
 
 Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
-pictures, so the line that installs every app on a board leaves it out
-(`pip install omnipython-apps` has it). Install it by name, and it lands in
-`/apps/eyecam`, where Home lists it:
+pictures, so the line that installs every app leaves it out, on desktop MicroPython as
+on a board (`pip install omnipython-apps` has it on CPython). Install it by
+name, and it lands in `/apps/eyecam`, where Home lists it:
 
 ```python
 omip.install("github:PyDevices/apps/apps/eyecam")
