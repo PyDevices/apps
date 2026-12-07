@@ -143,24 +143,41 @@ def _has_card():
 
 
 _plugged = [None, False]   # the host's plug counters when last looked, and what was found
+# The USB host modules, once looked for: [(usb.core, Drive)], or [None] where
+# this firmware has no USB host. MicroPython keeps no record of a failed
+# import, so each try searches the filesystem again, and where usb.core is
+# there without the host it's compiled again too: on a classic ESP32 that
+# held the interpreter for half a second at every rescan.
+_host = []
+
+
+def _host_modules():
+    if not _host:
+        try:
+            import usb.core
+            from usb.host.msc import Drive
+        except ImportError:
+            _host.append(None)
+        else:
+            _host.append((usb.core, Drive))
+    return _host[0]
 
 
 def _drive_plugged():
     """True when a USB flash drive is on a running host port. The port's
     devices are looked through again only when its plug counters move."""
-    try:
-        import usb.core
-        from usb.host.msc import Drive
-    except ImportError:
+    modules = _host_modules()
+    if modules is None:
         return False
-    running = getattr(usb.core, "running", None)
+    core, Drive = modules
+    running = getattr(core, "running", None)
     if running is None or not running():
         return False
-    counters = usb.core.counters() if hasattr(usb.core, "counters") else None
+    counters = core.counters() if hasattr(core, "counters") else None
     if counters is not None and counters == _plugged[0]:
         return _plugged[1]
     try:
-        found = usb.core.find(custom_match=Drive.match) is not None
+        found = core.find(custom_match=Drive.match) is not None
     except OSError:
         found = False
     _plugged[0], _plugged[1] = counters, found

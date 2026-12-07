@@ -533,3 +533,37 @@ class WebreplOnTest(unittest.TestCase):
 
     def test_no_listener_does_not(self):
         self.assertFalse(self._on(None))
+
+
+class OptionalModulesTest(unittest.TestCase):
+    """Apps poll `up`, `ip` and `rssi`: where wifi or network is missing, it is
+    looked for once, since a failed import searches the filesystem again."""
+
+    def test_a_missing_module_is_looked_for_once(self):
+        fakes = {
+            "lvgl": mock.MagicMock(),
+            "touchkit.settings": types.SimpleNamespace(
+                get=lambda key, default=None: default, move_hostname=lambda: None
+            ),
+        }
+        tries = []
+        real = __import__
+
+        def missing(name, *args, **kwargs):
+            if name in ("wifi", "network"):
+                tries.append(name)
+                raise ImportError(f"no module named {name!r}")
+            return real(name, *args, **kwargs)
+
+        with mock.patch.dict(sys.modules, fakes):
+            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("touchkit", None)
+            from touchkit import net
+
+            with mock.patch.object(net, "_host_ip", lambda: None), mock.patch("builtins.__import__", missing):
+                for _ in range(2):
+                    self.assertFalse(net.up())
+                    self.assertIsNone(net.ip())
+                    self.assertIsNone(net.rssi())
+            sys.modules.pop("touchkit.net", None)
+        self.assertEqual(sorted(tries), ["network", "wifi"])

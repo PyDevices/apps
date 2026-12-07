@@ -52,6 +52,20 @@ _CP_RETRY_MS = 30_000
 _CP_RETRY_MAX_MS = 300_000
 _retry_ms = 0
 _retry_at = None  # the `_now_ms` before which `up` doesn't try to join again
+# The wifi and network modules, once looked for: the module, or None where
+# this interpreter has none. Apps poll `up`, `ip` and `rssi`, and on
+# MicroPython and CircuitPython a failed import is tried afresh each time,
+# searching the filesystem again.
+_modules = {}
+
+
+def _module(name):
+    if name not in _modules:
+        try:
+            _modules[name] = __import__(name)
+        except ImportError:
+            _modules[name] = None
+    return _modules[name]
 
 
 def _host_ip():
@@ -115,12 +129,7 @@ def _getsockname(s):
 
 def _radio():
     """CircuitPython's ``wifi.radio``, where there is no ``network`` module; else None."""
-    try:
-        import wifi
-
-        return wifi.radio
-    except (ImportError, AttributeError):
-        return None
+    return getattr(_module("wifi"), "radio", None)
 
 
 def hostname():
@@ -154,9 +163,8 @@ def up():
     for seconds, so one is tried now and the next only after a wait that
     grows from 30 s to 5 minutes; an app can still poll this often."""
     global _started
-    try:
-        import wifi
-    except ImportError:
+    wifi = _module("wifi")
+    if wifi is None:
         # No wifi module: a desktop, which has joined its network already
         # (wifi.py is MicroPython's, and CPython can't import it).
         return _host_ip() is not None
@@ -203,11 +211,7 @@ def _needs_polling():
     """True on CircuitPython, where a network that drops is rejoined only by a
     call to `up`: the radio gives up retrying a few seconds after the access
     point goes, and stays off when it comes back."""
-    try:
-        import wifi
-    except ImportError:
-        return False
-    return _CP and hasattr(wifi, "radio")
+    return _CP and hasattr(_module("wifi"), "radio")
 
 
 def _joined():
@@ -344,9 +348,8 @@ def boot():
 
 def _set_clock_if_due(_timer=None):
     global _clock_asked
-    try:
-        import wifi
-    except ImportError:
+    wifi = _module("wifi")
+    if wifi is None:
         return  # a desktop keeps its own time
     from appkit.worker import shared
     from deskkit import localtime  # ImportError when deskkit isn't installed
@@ -398,32 +401,30 @@ def setup_job():
 
 def rssi():
     """The signal from the access point in dBm, or None off the network."""
+    network = _module("network")
     try:
-        import network
-
+        if network is None:
+            r = _radio()
+            info = r.ap_info if r is not None else None
+            return info.rssi if info is not None else None
         return network.WLAN(network.STA_IF).status("rssi")
-    except ImportError:
-        r = _radio()
-        info = r.ap_info if r is not None else None
-        return info.rssi if info is not None else None
     except Exception:
         return None
 
 
 def ip():
     """This board's IPv4 address, or None off the network."""
-    try:
-        import network
-
-        wl = network.WLAN(network.STA_IF)
-        if wl.isconnected():
-            return wl.ifconfig()[0]
-    except ImportError:
+    network = _module("network")
+    if network is None:
         r = _radio()
         if r is None:
             return _host_ip()
         addr = r.ipv4_address
         return str(addr) if addr else None
+    try:
+        wl = network.WLAN(network.STA_IF)
+        if wl.isconnected():
+            return wl.ifconfig()[0]
     except Exception:
         pass
     return None

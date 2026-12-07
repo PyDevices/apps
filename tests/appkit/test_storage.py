@@ -153,6 +153,26 @@ class StorageTest(unittest.TestCase):
         self.reg.select("storage", [])
         self.assertEqual(self.disk.calls[-1], ("umount", "/usb"))
 
+    def test_a_board_without_a_usb_host_looks_for_one_once(self):
+        # A failed import isn't remembered on MicroPython, so looking again
+        # at every rescan held the interpreter each time.
+        tries = []
+        real = __import__
+
+        def no_host(name, *args, **kwargs):
+            if name.startswith("usb"):
+                tries.append(name)
+                raise ImportError("no module named '_usbhost'")
+            return real(name, *args, **kwargs)
+
+        reg = self.ek.Registry()
+        with mock.patch("builtins.__import__", no_host):
+            reg.register(self.storage.Places(rescan_ms=0))
+            reg.poll()
+            reg.poll()
+        self.assertEqual(tries, ["usb.core"])
+        self.assertNotIn("place:drive", [e.id for e in reg.endpoints("storage")])
+
     def test_only_a_board_registers(self):
         self.storage._provider[:] = []
         with mock.patch.object(self.places, "host", lambda platform=None: "computer"):
