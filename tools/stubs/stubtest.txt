@@ -29,6 +29,12 @@ controlkit.dotmatrix
 controlkit.encoder
 controlkit.envelope_view
 controlkit.font5x7
+controlkit.fonts
+controlkit.fonts.latin1_14
+controlkit.fonts.latin1_16
+controlkit.fonts.latin1_24
+controlkit.fonts.latin1_32
+controlkit.fonts.latin1_40
 controlkit.glyphs
 controlkit.lamp_button
 controlkit.meter

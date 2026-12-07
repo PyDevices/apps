@@ -139,28 +139,20 @@ class FolderTest(unittest.TestCase):
         self.assertEqual(facts.folder_facts(self.root, "aboutpkg", True), (None, "MIT License"))
 
 
-class FontTest(unittest.TestCase):
-    def test_a_font_for_each_size(self):
-        tool = _load("about_make_fonts", "apps/about/tools/make_fonts.py")
-        with open(os.path.join(ROOT, "apps", "about", "__init__.py"), encoding="utf-8") as f:
-            self.assertIn("_SIZES = %r" % (tool.SIZES,), f.read())
-        for size in tool.SIZES:
-            self.assertTrue(os.path.isfile(os.path.join(ROOT, "apps", "about", "fonts", "latin1_%d.bin" % size)), size)
-
-
 class CreditsTest(unittest.TestCase):
     def test_credits_follow_the_notices(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "about_credits.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_each_apps_notice_reaches_the_credits(self):
+    def test_each_notice_reaches_the_credits(self):
         credits = _load("about_credits_data", "apps/about/credits.py")
         text = "\n".join(t for _, t in credits.SECTIONS)
-        for name in os.listdir(os.path.join(ROOT, "apps")):
-            path = os.path.join(ROOT, "apps", name, "NOTICE")
-            if os.path.isfile(path):
-                with open(path, encoding="utf-8") as f:
-                    self.assertIn(f.read().strip().rsplit("\n\n", 1)[-1], text, name)
+        for folder in ("apps", "lib"):
+            for name in os.listdir(os.path.join(ROOT, folder)):
+                path = os.path.join(ROOT, folder, name, "NOTICE")
+                if os.path.isfile(path):
+                    with open(path, encoding="utf-8") as f:
+                        self.assertIn(f.read().strip().rsplit("\n\n", 1)[-1], text, name)
 
 
 if __name__ == "__main__":

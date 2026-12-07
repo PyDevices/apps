@@ -1,8 +1,0 @@
-About draws accented letters with fonts made from another project.
-
-Fonts (apps/about/fonts)
-    Montserrat Medium, copyright 2011 The Montserrat Project Authors
-    (https://github.com/JulietaUla/Montserrat), under the SIL Open Font
-    License, Version 1.1 (apps/about/fonts/OFL.txt). The .bin files are
-    bitmap fonts of the Latin-1 letters past ASCII, made with lv_font_conv
-    by tools/make_fonts.py from the TTF LVGL keeps in its repository.
