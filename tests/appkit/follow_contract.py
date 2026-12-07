@@ -84,10 +84,11 @@ PLANTS = (
     "every_event",  # follow calls back on news that changes nothing in use
     "synth_deaf",  # Synth Station's output ignores a new audio.out
     "midi_deaf",  # Synth Station keeps reading its own MIDI ports
+    "synthstation_unpinned",  # Synth Station leaves midi.in unpinned, so the synth reads it too
     "weather_deaf",  # Weather and Clock don't fetch when the network moves
     "pick_ignored",  # Bit World lists the outputs but picks none
     "mp3_deaf",  # the MP3 player ignores a new audio.out
-    "midiengine_deaf",  # midiEngine ignores a new audio.out
+    "board_synth_deaf",  # the synth midiEngine plays through ignores a new audio.out
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
@@ -482,6 +483,19 @@ if Station is not None:
     midi_scope.close()
     R.select("midi.in", None)
 
+# Synth Station pins midi.in while it's open, so the device's synth leaves the
+# inputs to it, and the pin follows an input chosen while it's open.
+if PLANT == "synthstation_unpinned":
+    synth_midi.Pin._keep = lambda self, event=None, kind=None: None
+station_pin = synth_midi.Pin(R)
+check(R.pinned("midi.in") == (synth_midi.OWNER, []), "Synth Station pins midi.in as it opens: %r" % (R.pinned("midi.in"),))
+R.select("midi.in", "fakemidi-midi-in:Keys")
+check(R.pinned("midi.in") == (synth_midi.OWNER, ["fakemidi-midi-in:Keys"]),
+      "its pin moves to an input chosen while it's open: %r" % (R.pinned("midi.in"),))
+station_pin.close()
+check(R.pinned("midi.in") is None, "and closing lifts it")
+R.select("midi.in", None)
+
 # Weather and Clock: when another network connects, the forecast and the clock
 # are asked for again at once.
 from deskkit import forecast, localtime  # noqa: E402
@@ -769,7 +783,8 @@ if lv is not None:
     boarddev.pcm_out = real_pcm_out
     del sys.modules["earful"]
 
-    # midiEngine: the sound module plays on through the chosen device.
+    # midiEngine: the device's synth, which it plays through, plays on
+    # through the chosen device.
     class Part:
         inst = None
         program = 0
@@ -783,10 +798,24 @@ if lv is not None:
 
     class Module:
         reverb_level = chorus_level = master_level = 100
+        loaded = "the bank"
+        error = None
 
-        def __init__(self, rate, channels, bank=None):
+        def __init__(self, rate, channels, bank=None, cache_bytes=None):
             self.output = "the module's output"
             self.parts = [Part() for _ in range(16)]
+
+        def feed(self, data):
+            pass
+
+        def fill(self):
+            pass
+
+        def keep_up(self):
+            pass
+
+        def panic(self):
+            pass
 
         def name(self, channel):
             return "Piano"
@@ -820,6 +849,10 @@ if lv is not None:
         def deferred(module):
             return Deferred()
 
+        @staticmethod
+        def board_cache_bytes():
+            return None
+
     class SoundModule:
         engine = Engine
 
@@ -838,14 +871,20 @@ if lv is not None:
         midiengine = None
         print("SKIPPED: midiEngine:", e)
     if midiengine is not None:
+        from appkit import synth as board_synth
+
+        if PLANT == "board_synth_deaf":
+            board_synth.Synth._audio_moved = lambda self, event, kind: None
         me_scope = screen_scope("midiengine")
         midiengine.main(me_scope)
-        first = midiengine.state["out"]
-        check(first is not None and first.device is None, "midiEngine plays to the default first: %r" % (midiengine.state["error"],))
+        me_synth = midiengine.state["synth"]
+        me_synth.feed(b"\x90\x3c\x40")  # a key: the bank opens and the synth joins the pump
+        first = me_synth.out
+        check(first is not None and first.device is None, "midiEngine's synth plays to the default first: %r" % (me_synth.error,))
         R.select("audio.out", "host-out:usb")
-        now_out = midiengine.state["out"]
+        now_out = me_synth.out
         check(now_out is not first and now_out is not None and now_out.device == "USB Headset",
-              "midiEngine reopens on the chosen device: %r" % (now_out and now_out.device,))
+              "the synth reopens on the chosen device: %r" % (now_out and now_out.device,))
         check(now_out is not None and now_out.sample == "the module's output", "the same sound module plays on there")
         # midiEngine's MIDI: on a computer the inputs chosen for midi.in are
         # read through midiports.endpoints, once midiEngine lets go of them.
@@ -981,6 +1020,7 @@ if lv is not None:
                     midiports.usb_host = real_usb_host
         finally:
             midiengine.sys = real_sys
+            board_synth.unregister()  # its timers would keep the program running
 
     # Cast: the Roku chosen for cast.target is picked, and a running cast moves to it.
     sys.modules["castif"] = Sampler

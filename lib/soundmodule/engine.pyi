@@ -77,7 +77,7 @@ GM_NAMES: tuple[str, ...]
 GM_KITS: tuple[tuple[int, str], ...]
 
 def board_cache_bytes() -> int | None:
-    """The bound for the open bank's samples on a board, or None on CPython."""
+    """The bound for the open bank's samples on a board: the heap over `CACHE_SHARE`; None on CPython."""
 def identity_reply(device_id: int = ...) -> bytes:
     """The Identity Reply this module sends, F0 to F7."""
 def deferred(module: Module | None) -> ContextManager[Any]:
@@ -155,6 +155,7 @@ class Module:
         chorus: bool | None = None,
         instruments: bool | None = None,
         send: Callable[[bytes], Any] | None = None,
+        cache_bytes: int | None = None,
     ) -> None: ...
     @property
     def voice_count(self) -> int | None:

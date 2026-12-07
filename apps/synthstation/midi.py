@@ -40,6 +40,52 @@ READS_PER_POLL = 64
 NO_LINK = "no MIDI in: choose one in Connections"
 
 
+#: The owner of the pin Synth Station holds on ``midi.in`` while it's open.
+OWNER = "synthstation"
+
+
+class Pin:
+    """Synth Station's pin on ``midi.in`` while it's open, which tells the
+    device's synth (`appkit.synth`) to leave the inputs to it.
+
+    The pin follows the device's choice: an input chosen in Connections
+    while Synth Station is open is pinned in its place, so the app moves to
+    it as before. A newer pin of another app's is left alone. Without
+    endpointkit there's nothing to pin.
+    """
+
+    def __init__(self, registry=None):
+        self.registry = registry
+        self._cb = None
+        if registry is None:
+            try:
+                import endpointkit
+            except ImportError:
+                return
+            self.registry = endpointkit.registry
+        self._cb = self.registry.subscribe("midi.in", self._keep)
+        self._keep()
+
+    def _keep(self, event=None, kind=None):
+        registry = self.registry
+        chosen = registry.chosen("midi.in")
+        pin = registry.pinned("midi.in")
+        if pin is not None and (pin[0] != OWNER or pin[1] == chosen):
+            return
+        try:
+            registry.pin("midi.in", chosen, OWNER, confirm=True)
+        except Exception as e:  # noqa: BLE001 - unpinned, the synth reads too: said, not fatal
+            print("Synth Station: can't pin MIDI in: %s" % (e,))
+
+    def close(self):
+        """Lift the pin: the synth reads MIDI in again."""
+        if self._cb is None:
+            return
+        self.registry.unsubscribe(self._cb)
+        self._cb = None
+        self.registry.unpin(OWNER, "midi.in")
+
+
 def open_chosen():
     """``(port, names)`` of the board's links chosen for ``midi.in`` (the
     Connections picker, or ``endpointkit.select``), read as one port through

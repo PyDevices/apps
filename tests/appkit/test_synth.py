@@ -1,0 +1,423 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""appkit.synth: "Board synth" under MIDI out, loaded on the first note and
+let go when it's quiet.
+
+    python -m unittest discover -s tests/appkit -p test_synth.py
+
+It needs endpointkit, midiports (with ``add_backend``) and multimer from the
+omnipython checkout (``OMNIPYTHON_LIB``, or one beside this repository), and
+skips without them. The engine, the audio output, the places and the App's
+timers are stand-ins, so what's checked is when the synth loads, plays,
+leaves and lets go, not the sound.
+"""
+
+import contextlib
+import importlib.util
+import os
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+from _harness import OMNIPYTHON_LIB
+
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib")
+_PACKAGES = None if OMNIPYTHON_LIB is None else OMNIPYTHON_LIB.parent / "packages"
+
+
+def _has_add_backend():
+    if _PACKAGES is None:
+        return False
+    try:
+        with open(_PACKAGES / "midiports" / "midiports" / "endpoints.py") as f:
+            return "def add_backend" in f.read()
+    except OSError:
+        return False
+
+
+class _Timer:
+    def __init__(self, ms, fn):
+        self.ms, self.fn, self.live = ms, fn, True
+
+    def cancel(self):
+        self.live = False
+
+
+class _App:
+    def __init__(self):
+        self.timers = []
+
+    def every(self, ms, fn):
+        t = _Timer(ms, fn)
+        self.timers.append(t)
+        return t
+
+    def live(self, ms):
+        return [t for t in self.timers if t.live and t.ms == ms]
+
+
+class _Pool:
+    def __init__(self):
+        self.now = 0
+
+    def sounding(self):
+        return self.now
+
+
+class _Module:
+    made = []
+
+    def __init__(self, rate, channels, bank=None, cache_bytes=None):
+        self.bank, self.cache_bytes = bank, cache_bytes
+        self.loaded = None
+        self.error = None
+        self.fed = []
+        self.fills = 0
+        self.closed = False
+        self.master_level = 0.7
+        self.on_master = None
+        self.voice_pool = _Pool()
+        self.output = object()
+        _Module.made.append(self)
+
+    def prepare(self):
+        self.loaded = object()
+
+    def feed(self, data):
+        self.fed.append(bytes(data))
+
+    def fill(self):
+        self.fills += 1
+
+    def keep_up(self):
+        pass
+
+    def set_master(self, level):
+        self.master_level = level
+
+    def panic(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+class _Out:
+    opened = []
+
+    def __init__(self, fmt, **kw):
+        self.kw = kw
+        self.app = None
+        self.playing = None
+        self.closed = False
+        _Out.opened.append(self)
+
+    def attach(self, app):
+        self.app = app
+
+    def detach(self):
+        self.app = None
+
+    def play(self, source):
+        self.playing = source
+
+    def stop(self):
+        self.playing = None
+
+    def close(self):
+        self.closed = True
+
+    def set_volume(self, level):
+        pass
+
+
+class _Places:
+    def __init__(self, found=("/sd/soundfonts/gm.sf2",)):
+        self.found = list(found)
+        self.holders = {}
+
+    def hold(self, owner, write=False, on_remount=None):
+        self.holders[id(owner)] = on_remount
+        return (True, None)
+
+    def release(self, owner):
+        self.holders.pop(id(owner), None)
+
+    def files(self, name, suffixes):
+        return list(self.found)
+
+    def where_text(self, name):
+        return "the card's soundfonts folder"
+
+
+class _Case(unittest.TestCase):
+    def setUp(self):
+        for path in (str(_PACKAGES / "endpointkit"), str(_PACKAGES / "midiports"), str(OMNIPYTHON_LIB)):
+            sys.path.insert(0, path)
+            self.addCleanup(sys.path.remove, path)
+        import endpointkit
+        from midiports import endpoints
+
+        self.ek = endpointkit
+        self.endpoints = endpoints
+        self.registry = endpointkit.Registry()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.places = _Places()
+        data = types.SimpleNamespace(
+            desktop=lambda: False,
+            root=lambda: self.tmp.name,
+            join=os.path.join,
+            makedirs=lambda p: None,
+        )
+        package = types.ModuleType("appkit")
+        package.__path__ = [os.path.join(_LIB, "appkit")]
+        package.data, package.places = data, self.places
+        _Module.made, _Out.opened = [], []
+        engine = types.ModuleType("soundmodule.engine")
+        engine.Module = _Module
+        engine.board_cache_bytes = lambda: 2097152
+        engine.deferred = lambda module: contextlib.nullcontext()
+        soundmodule = types.ModuleType("soundmodule")
+        soundmodule.engine = engine
+        audiodev = types.ModuleType("audiodev")
+        audiodev.AudioFormat = lambda rate, channels, bits: (rate, channels, bits)
+        bp = types.ModuleType("board_peripherals")
+        bp.audio_out = _Out
+        bp.powered = []
+        bp.audio_power = lambda on, volume=None: bp.powered.append((on, volume))
+        self.bp = bp
+        patch = mock.patch.dict(sys.modules, {
+            "appkit": package, "soundmodule": soundmodule, "soundmodule.engine": engine,
+            "audiodev": audiodev, "board_peripherals": bp,
+        })
+        patch.start()
+        self.addCleanup(patch.stop)
+        spec = importlib.util.spec_from_file_location("appkit.synth", os.path.join(_LIB, "appkit", "synth.py"))
+        synth = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(synth)
+        self.clock = [1000]
+        synth.ticks_ms = lambda: self.clock[0]
+        synth.ticks_diff = lambda a, b: a - b
+        synth._settings_path = lambda: os.path.join(self.tmp.name, synth.SETTINGS_FILE)
+        self.synth = synth
+        self.app = _App()
+        self.addCleanup(synth.unregister)
+
+    def start(self):
+        service = self.synth.register(self.app, self.registry)
+        self.assertIsNotNone(service)
+        return service
+
+    def play_note(self, note=b"\x90\x3c\x64"):
+        self.registry.select("midi.out", "synth:board")
+        self.endpoints.fan_out().write(note)
+
+
+@unittest.skipIf(not _has_add_backend(), "needs midiports with add_backend from an omnipython checkout")
+class SynthTest(_Case):
+    def test_listed_under_midi_out(self):
+        self.start()
+        ids = [ep.id for ep in self.registry.endpoints("midi.out")]
+        self.assertIn("synth:board", ids)
+        self.assertEqual(self.registry.find("synth:board").label, "Board synth")
+
+    def test_a_browser_page_lists_no_second_board_synth(self):
+        # A page lists the computer's own synth as its "Board synth"; this
+        # one still plays for midiEngine there, unlisted.
+        self.synth.BROWSERS = (sys.platform,)
+        service = self.start()
+        self.assertNotIn("synth:board", [ep.id for ep in self.registry.endpoints("midi.out")])
+        service.write(b"\x90\x3c\x64")
+        self.assertEqual(service.module.fed, [b"\x90\x3c\x64"])
+
+    def test_nothing_loads_until_the_first_note(self):
+        service = self.start()
+        self.assertEqual(_Module.made, [])
+        self.assertEqual(self.places.holders, {})
+        self.play_note()
+        self.assertIsNotNone(service.module)
+        self.assertEqual(service.module.bank, "/sd/soundfonts/gm.sf2")
+        self.assertEqual(service.module.fed, [b"\x90\x3c\x64"])
+        self.assertIn(id(service), self.places.holders)
+
+    def test_first_note_joins_the_pump(self):
+        service = self.start()
+        self.play_note()
+        self.assertTrue(service.playing)
+        out = _Out.opened[0]
+        self.assertIs(out.app, self.app)
+        self.assertIs(out.playing, service.module.output)
+        self.assertEqual(self.bp.powered, [(True, self.synth.CODEC_VOLUME)])
+        fill = self.app.live(self.synth.FILL_MS)
+        self.assertEqual(len(fill), 1)
+        fill[0].fn(fill[0])
+        self.assertEqual(service.module.fills, 1)
+
+    def test_quiet_leaves_the_pump_then_lets_the_bank_go(self):
+        service = self.start()
+        self.play_note()
+        module = service.module
+        look = self.app.live(self.synth.WATCH_MS)[0]
+        self.clock[0] += self.synth.QUIET_MS
+        module.voice_pool.now = 1  # a long note still sounding keeps it playing
+        look.fn(look)
+        self.assertTrue(service.playing)
+        module.voice_pool.now = 0
+        look.fn(look)
+        self.assertFalse(service.playing)
+        self.assertTrue(_Out.opened[0].closed)
+        self.assertEqual(self.app.live(self.synth.FILL_MS), [])
+        self.assertIs(service.module, module)  # the bank stays open a while
+        self.clock[0] += self.synth.DROP_MS
+        look.fn(look)
+        self.assertIsNone(service.module)
+        self.assertTrue(module.closed)
+        self.assertEqual(self.places.holders, {})
+        self.assertFalse(look.live)
+
+    def test_next_note_after_a_drop_loads_again(self):
+        service = self.start()
+        self.play_note()
+        service.drop()
+        self.play_note(b"\x90\x40\x64")
+        self.assertEqual(service.loads, 2)
+        self.assertTrue(service.playing)
+        self.assertEqual(service.module.fed, [b"\x90\x40\x64"])
+
+    def test_shed_gives_the_bank_back_when_nothing_sounds(self):
+        service = self.start()
+        self.assertFalse(self.synth.shed())
+        self.play_note()
+        service.module.voice_pool.now = 2
+        self.assertFalse(self.synth.shed())
+        self.assertIsNotNone(service.module)
+        service.module.voice_pool.now = 0
+        self.assertTrue(self.synth.shed())
+        self.assertIsNone(service.module)
+
+    def test_budget_is_the_boards_unless_settings_say(self):
+        self.start()
+        self.play_note()
+        self.assertEqual(_Module.made[0].cache_bytes, 2097152)
+        self.synth.save({"budget": 1048576})
+        self.assertTrue(_Module.made[0].closed)
+        self.play_note()
+        self.assertEqual(_Module.made[1].cache_bytes, 1048576)
+
+    def test_chosen_soundfont_then_first_found_when_its_gone(self):
+        service = self.start()
+        chosen = os.path.join(self.tmp.name, "piano.sf2")
+        with open(chosen, "wb") as f:
+            f.write(b"RIFF")
+        self.synth.save({"soundfont": chosen})
+        self.play_note()
+        self.assertEqual(service.bank, chosen)
+        os.remove(chosen)
+        service.drop()
+        self.play_note()
+        self.assertEqual(service.bank, "/sd/soundfonts/gm.sf2")
+
+    def test_no_soundfont_says_why_and_holds_nothing(self):
+        self.places.found = []
+        service = self.start()
+        self.play_note()
+        self.assertIsNone(service.module)
+        self.assertIn("No SoundFont", service.error)
+        self.assertEqual(self.places.holders, {})
+        self.assertEqual(_Out.opened, [])
+
+    def test_a_writable_remount_drops_the_bank(self):
+        service = self.start()
+        self.play_note()
+        module = service.module
+        self.places.holders[id(service)]()
+        self.assertIsNone(service.module)
+        self.assertTrue(module.closed)
+
+    def test_off_takes_it_off_the_list_and_on_lists_it_again(self):
+        self.start()
+        self.play_note()
+        module = _Module.made[0]
+        self.synth.save({"on": False})
+        self.assertIsNone(self.registry.find("synth:board"))
+        self.assertTrue(module.closed)
+        self.assertFalse(self.synth.settings()["on"])
+        self.assertIsNone(self.synth.get())
+        real = self.synth.register
+        # Turning it on registers it with endpointkit's own registry; here, with this one.
+        with mock.patch.object(self.synth, "register", lambda: real(self.app, self.registry)):
+            self.synth.save({"on": True})
+        self.assertIsNotNone(self.registry.find("synth:board"))
+
+
+@unittest.skipIf(not _has_add_backend(), "needs midiports with add_backend from an omnipython checkout")
+class MidiInTest(_Case):
+    """"MIDI in plays the synth": read every MIDI_MS, aside while midi.in is pinned."""
+
+    def setUp(self):
+        super().setUp()
+
+        class Keys(self.ek.Provider):
+            kind = "midi.in"
+            name = "keys"
+
+            def scan(self):
+                return [self.endpoint("k1", "Keyboard")]
+
+        self.registry.register(Keys())
+
+    def reading(self):
+        return self.app.live(self.synth.MIDI_MS)
+
+    def test_reads_only_while_an_input_is_chosen(self):
+        self.start()
+        self.assertEqual(self.reading(), [])
+        self.registry.select("midi.in", "keys:k1")
+        self.assertEqual(len(self.reading()), 1)
+        self.registry.select("midi.in", None)
+        self.assertEqual(self.reading(), [])
+
+    def test_a_pin_on_midi_in_steps_it_aside(self):
+        self.start()
+        self.registry.select("midi.in", "keys:k1")
+        self.registry.pin("midi.in", "keys:k1", "synthstation")
+        self.assertEqual(self.reading(), [])
+        self.registry.unpin("synthstation")
+        self.assertEqual(len(self.reading()), 1)
+
+    def test_step_aside_and_back(self):
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        service.step_aside("midiengine")
+        self.assertEqual(self.reading(), [])
+        service.step_back("midiengine")
+        self.assertEqual(len(self.reading()), 1)
+
+    def test_off_stops_listening(self):
+        self.start()
+        self.synth.unregister()
+        self.registry.select("midi.in", "keys:k1")
+        self.assertEqual(self.reading(), [])
+
+    def test_setting_off_stops_reading(self):
+        self.start()
+        self.registry.select("midi.in", "keys:k1")
+        self.synth.save({"midi_in": False})
+        self.assertEqual(self.reading(), [])
+
+    def test_what_it_reads_plays(self):
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        service._inputs = types.SimpleNamespace(read=lambda: b"\x90\x45\x50", close=lambda: None, chosen=lambda: None)
+        timer = self.reading()[0]
+        timer.fn(timer)
+        self.assertEqual(service.module.fed, [b"\x90\x45\x50"])
+        self.assertTrue(service.playing)
+
+
+if __name__ == "__main__":
+    unittest.main()

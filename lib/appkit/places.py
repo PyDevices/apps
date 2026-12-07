@@ -18,7 +18,7 @@ the data root           ``/data/music`` (``/flash/data/music`` on an STM32)
 ======================  =========================================
 
 A board reads from all of them and writes to the first that takes a file.
-`hold` mounts the drive and the card while an app is open.
+`hold` mounts the drive and the card while an app, or a service, holds them.
 
 On a computer, each kind lives in the person's own folders
 (`appkit.userfolders` finds them where the system keeps them):
@@ -409,12 +409,77 @@ def unmount(mounted):
         unmount_card(card)
 
 
-def hold(scope, write=False):
-    """Mount the card and a USB drive while *scope*'s app is open.
+# The mount `hold` shares: [card, drive, write, {id(owner): (owner, write, on_remount)}].
+_held = None
+
+
+def _ours(thing):
+    return thing not in (True, False, None)
+
+
+def hold(owner, write=False, on_remount=None):
+    """Mount the card and a USB drive while *owner* holds them.
+
+    Holders share one mount, which stays until the last lets go. An app's
+    scope lets go when the app closes; anything else that holds, such as a
+    service that keeps a file open across apps, calls `release`. A card or
+    drive that wasn't there for the first holder is looked for again for the
+    next.
+
+    A holder that asks for *write* while the shared mount is read-only gets
+    it mounted again, writable, and every other holder's *on_remount* is
+    called: files they had open there were closed by that.
+
+    Args:
+        owner: an app's scope, or any object that calls `release` itself.
+        write: mount writable.
+        on_remount: called with no arguments when the mount is made again.
 
     Returns:
         What `mount` did: ``(card, drive)``.
     """
-    mounted = mount(write)
-    scope.on_close(lambda: unmount(mounted))
-    return mounted
+    global _held
+    key = id(owner)
+    if _held is None:
+        card, drive = mount(write)
+        _held = [card, drive, write, {}]
+    else:
+        if write and not _held[2] and (_ours(_held[0]) or _ours(_held[1])):
+            _remount(key)
+        _held[2] = _held[2] or write
+        if not _held[0]:
+            _held[0] = mount_card(_held[2])
+        if not _held[1] and not _is_usb_card(_held[0]):
+            _held[1] = mount_drive(_held[2])
+    first = key not in _held[3]
+    _held[3][key] = (owner, write, on_remount)
+    on_close = getattr(owner, "on_close", None)
+    if first and on_close is not None:
+        on_close(lambda: release(owner))
+    return (_held[0], _held[1])
+
+
+def _remount(joining):
+    unmount((_held[0], _held[1]))
+    _held[0] = mount_card(True)
+    _held[1] = False if _is_usb_card(_held[0]) else mount_drive(True)
+    _held[2] = True
+    for key, (owner, write, on_remount) in list(_held[3].items()):
+        if key != joining and on_remount is not None:
+            on_remount()
+
+
+def release(owner):
+    """Let go of what `hold` mounted for *owner*; the last holder unmounts it."""
+    global _held
+    if _held is None or _held[3].pop(id(owner), None) is None:
+        return
+    if not _held[3]:
+        mounted = (_held[0], _held[1])
+        _held = None
+        unmount(mounted)
+
+
+def holders():
+    """How many hold the shared mount now."""
+    return 0 if _held is None else len(_held[3])

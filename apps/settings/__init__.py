@@ -10,7 +10,7 @@ back button; on a wide one the list stays on the left and the page is on the
 right. A device with one page opens on it.
 
 Each page is a column of cards, and each card is a function registered on
-its page in `pages`, in the module for that page (`device`, `network`).
+its page in `pages`, in the module for that page (`device`, `network`, `sound`).
 Another setting is another card function there, or a new module imported
 below.
 """
@@ -22,7 +22,7 @@ from icons import lvgl as lvicons
 from touchkit import ui
 
 from . import pages
-from . import device, network  # noqa: F401  each registers its cards
+from . import device, network, sound  # noqa: F401  each registers its cards
 
 #: A screen at least this wide shows the list and the page side by side.
 WIDE = 600
