@@ -20,9 +20,11 @@ never freezes the screen.
 Its data folder (``/data/spotify`` on the board) holds:
 
 ``sayso.local.json`` and ``tokens.json``
-    say-so's Spotify app credentials and the account's tokens, made once
-    with say-so's own login on a computer. The tokens are read and
-    refreshed here, whatever path ``sayso.local.json`` names.
+    say-so's Spotify app credentials and the account's tokens. With neither,
+    the app's own setup screen takes you through making a Spotify app,
+    typing its client ID and secret and signing in (see ``setup.py``); files
+    made with say-so's own login on a computer work too. The tokens are read
+    and refreshed here, whatever path ``sayso.local.json`` names.
 ``earful.credentials``
     The speaker's pairing, written here after a phone first plays to it.
     Until a phone has picked the speaker once (Spotify's devices button),
@@ -53,6 +55,7 @@ from controlkit import glyphs
 from touchkit import net, settings, ui
 from touchkit.clock import sleep_ms
 
+from . import setup as signin
 from .screen import BANDS, Screen
 
 # A desktop's speaker has a name of its own, so it never takes the board's place in Spotify's devices.
@@ -567,6 +570,12 @@ def main(scope):
     def connect_client():
         st["phase"] = "client"
         dev = st["dev"]
+        if not (signin.has_config(folder) and signin.has_tokens(folder)):
+            # No Spotify app of the user's yet, or no login to it: the screen walks through both.
+            st["phase"] = "ready"
+            status.set_text("set up Spotify")
+            st["setup"] = signin.Setup(scope, folder, lambda work, done: api(work, done, key="setup"), connect_client)
+            return
 
         def done(value, error):
             st["phase"] = "ready"
