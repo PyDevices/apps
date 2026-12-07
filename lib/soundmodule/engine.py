@@ -98,6 +98,11 @@ MicroPython or CircuitPython with stand-in instruments (``create=``).
 
 import sys
 
+try:
+    from audiodev import pump as _pump
+except ImportError:  # no audiodev: keep_up() needs its load figure passed in
+    _pump = None
+
 DRUM_CHANNEL = 9  # MIDI channel 10
 #: The parts ``prepare()`` makes ready: a keyboard plays these with no
 #: program change, so nothing else comes before their first note.
@@ -180,6 +185,16 @@ BOARD = sys.implementation.name in ("micropython", "circuitpython") and sys.plat
 BOARD_VOICES = 48
 RESERVE = 8  # voices kept ready by fading the oldest releases, so a steal is silent rather than a click
 GAIN = 0.2  # every voice's level: headroom for sixteen parts summed, as GM players run these banks
+#: `Module.keep_up`: above HEAVY of real time spent rendering, the module
+#: drops SHED voices, never below FEWEST; after CALM calls in a row under
+#: LIGHT it gives REGAIN back. An ESP32-S31 renders 32 voices of a dense
+#: orchestral file in about 82% of real time, and 48 in more than all of it.
+HEAVY = 0.85
+LIGHT = 0.6
+SHED = 8
+REGAIN = 4
+FEWEST = 16
+CALM = 4
 #: An instrument part's mixer level at full volume: about where one of
 #: them sits beside a SoundFont part at the same CC7.
 PART_LEVEL = 0.35
@@ -426,6 +441,9 @@ class Module:
         self._unbounded = None  # that bank, when its soundfont keeps every sample
         self._kept = 0  # how many samples it held when last looked at
         self.identities = 0  # Identity Requests answered
+        self._wanted = voices  # what voice_count was asked for; keep_up never goes above it
+        self._busy = None  # the pump's (busy_us, wall_us) at the last keep_up
+        self._calm = 0  # keep_up calls in a row under LIGHT
 
     @property
     def voice_count(self):
@@ -439,6 +457,56 @@ class Module:
         if self.voice_pool is None:
             raise ValueError("no shared voices to count")
         self.voice_pool.voice_count = count
+        self._wanted = count
+
+    def keep_up(self, busy=None):
+        """Fit the polyphony to what the processor can render: call it every
+        half second or so while the module plays.
+
+        A passage denser than the board can render in real time would starve
+        the output, and every part would break up. Above ``HEAVY`` this drops
+        ``SHED`` voices instead (down to ``FEWEST``), so the densest moments
+        lose a few notes and the rest plays on. After ``CALM`` calls in a row
+        under ``LIGHT`` it gives ``REGAIN`` back, up to the `voice_count` last
+        set. ``busy`` is the share of real time the audio took since the last
+        call, for a caller that measures it; None reads it from the audio
+        pump's ``health()``, and does nothing on a firmware whose pump doesn't
+        report it. Returns the voice count, or None without shared voices.
+        """
+        pool = self.voice_pool
+        if pool is None:
+            return None
+        if busy is None:
+            busy = self._pump_busy()
+            if busy is None:
+                return pool.voice_count
+        count = pool.voice_count
+        if busy > HEAVY:
+            self._calm = 0
+            if count > FEWEST:
+                pool.voice_count = max(FEWEST, count - SHED)
+        elif busy < LIGHT:
+            self._calm += 1
+            if self._calm >= CALM and count < self._wanted:
+                self._calm = 0
+                pool.voice_count = min(self._wanted, count + REGAIN)
+        else:
+            self._calm = 0
+        return pool.voice_count
+
+    def _pump_busy(self):
+        """The share of real time the pump spent rendering since the last
+        call, or None: the first call, a pump that restarted, or none."""
+        if _pump is None:
+            return None
+        health = _pump.health()
+        if health is None or "busy_us" not in health:
+            return None
+        now = (health["busy_us"], health["wall_us"])
+        last, self._busy = self._busy, now
+        if last is None or now[1] <= last[1]:
+            return None
+        return (now[0] - last[0]) / (now[1] - last[1])
 
     def _make_mixer(self, count):
         import audiomixer

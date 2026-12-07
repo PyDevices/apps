@@ -82,6 +82,7 @@ DESKTOPS = ("win32", "linux", "darwin")  # computers, with MIDI ports of their o
 FILE_MIDI_EVERY = 3  # while a file plays, the port is read every third service (12 ms): a read waits
                      # a millisecond or more for the device, time the file's notes need
 UI_MS = 40
+KEEP_UP_MS = 500  # how often the module fits its polyphony to the processor
 DECAY = 8  # a strip's meter falls this much (of 127) per UI tick: about 0.6 s from full
 SETUP_MS = 500  # how often to look for a keyboard until one is found
 #: The status line on a board whose USB port is the computer's, with no link chosen.
@@ -955,7 +956,12 @@ def main(scope):
                 midi(t)
             serve_player()
 
+    def keep_up(t):
+        if st["module"] is not None:
+            st["module"].keep_up()
+
     scope.every(MIDI_MS, service)
     scope.every(UI_MS, tick)
+    scope.every(KEEP_UP_MS, keep_up)
     show()
     show_player()
