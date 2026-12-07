@@ -1216,6 +1216,10 @@ if lv is not None:
             raise OSError("no peer search in this check: it would announce on the real network")
 
         medialink.MDNS = medialink.Network = no_search
+        # The apps listen on fixed ports (47800, 47810); another program on the
+        # computer may hold one, so each check takes a port the system picks.
+        real_udp = medialink.UDPTransport
+        medialink.UDPTransport = lambda port=0, **kwargs: real_udp(0, **kwargs)
         if PLANT == "sound_keeps_old":
             _old_close = Voice.close
             Voice.close = lambda self: None
@@ -1390,6 +1394,7 @@ if lv is not None:
         looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
               CAMERA=True, PICTURES=None)
         medialink.Intercom = real_intercom
+        medialink.UDPTransport = real_udp
         medialink.MDNS, medialink.Network = real_finders
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
         R.unregister(mics)
