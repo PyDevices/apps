@@ -49,7 +49,7 @@ env:
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
   # and appdev's Touch passing every finger a board's panel reports.
-  OMNIPYTHON_REF: 20ce155864ab5d9d409fb7f6e810f3f492cec1a1
+  OMNIPYTHON_REF: 18429e90d55c5c54d3ddffd7c765ceb252924720
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with

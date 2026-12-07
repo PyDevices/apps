@@ -17,7 +17,8 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "picker_contract.py"
-PLANTS = ("many_moves", "never_asks", "deaf", "keeps_listening", "no_pin_note", "no_address", "grant_asks_first")
+PLANTS = ("many_moves", "never_asks", "deaf", "keeps_listening", "no_pin_note", "no_address", "grant_asks_first",
+          "settings_listed", "back_to_groups")
 
 
 def _run(case, interpreter, plant=None):
