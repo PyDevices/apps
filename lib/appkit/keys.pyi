@@ -33,7 +33,7 @@ def by_knob() -> bool:
 def turns(obj: Any, on_turn: Callable[[int], object], on_end: Callable[[], object] | None = None) -> Any:
     """Let a knob press start and end turning `obj`, calling `on_turn(1)` or `on_turn(-1)` a notch."""
 def keyboard() -> Any:
-    """The on-screen keyboard on `lv.layer_top()`, made hidden the first time."""
+    """The on-screen keyboard on the board's top layer, made hidden the first time."""
 def is_shown() -> bool: ...
 def show(field: Any) -> None:
     """Open the on-screen keyboard on `field`, an `lv.textarea`."""

@@ -1228,6 +1228,10 @@ class Launcher:
                 main = None
                 scope.close()
                 raise
+            finally:
+                built = getattr(self.shell, "built", None)
+                if built is not None:
+                    built(scope)
         return True
 
     def _quit(self):

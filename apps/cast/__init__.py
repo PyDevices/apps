@@ -37,13 +37,13 @@ import time
 import lvgl as lv
 from multimer import ticks_add, ticks_diff, ticks_ms
 
-from appkit import places
-from touchkit import cam, ecp, net, settings, ui
+import endpointkit
+
+from appkit import places, services
+from touchkit import cam, net, settings, ui
 from touchkit.clock import sleep_ms
 
 CAST_W, CAST_H = 1280, 720
-FPS = 20
-BITRATE = 2_000_000
 DEFAULTS = {"name": "PyDevices", "prefer": None}
 HLS = {"name": "VLC or any HLS player", "host": None, "kind": "hls"}
 RTSP = {"name": "RTSP: VLC, ffplay or a recorder", "host": None, "kind": "rtsp"}
@@ -159,21 +159,19 @@ def _encoder_room():
 
 
 class CastScreen:
-    """A second LVGL display over the cast's framebuffer, and what's on it.
+    """The cast screen's pages, on the second screen's display in Cast only.
 
-    LVGL draws straight into the buffer the encoder reads (DIRECT mode); each
-    finished refresh tells the cast a frame changed.
+    That display draws straight into the buffer the encoder reads (DIRECT
+    mode); the second screen tells the cast when a frame changed.
     """
 
-    def __init__(self, scope, sink, name):
+    def __init__(self, scope, screen, name):
         self.scope = scope
-        self.sink = sink
+        self.tv = screen
+        self.sink = screen.sink
         self.name = name
-        self.disp = lv.display_create(CAST_W, CAST_H)
-        self.disp.set_color_format(lv.COLOR_FORMAT.RGB565)
-        buf = sink._buf
-        self.disp.set_buffers(buf, None, len(buf), lv.DISPLAY_RENDER_MODE.DIRECT)
-        self.disp.set_flush_cb(self._flush)
+        self.disp = screen.display
+        buf = self.sink._buf
         self.page = "home"
         self.focus = 0
         self.photos = []
@@ -191,11 +189,6 @@ class CastScreen:
         self.cam_shift = off // 2
         self.cam_h = CAST_H - 1 if off else CAST_H
         self._build()
-
-    def _flush(self, disp, area, px):
-        if disp.flush_is_last():
-            self.sink.show()
-        disp.flush_ready()
 
     def _screen(self):
         prev = lv.display_get_default()
@@ -423,11 +416,16 @@ class CastScreen:
             c.deinit()
 
     def close(self):
+        """Give the TV back to the second screen's own screen, and delete these."""
         self._camera_off()
-        try:
-            self.disp.delete()  # and its screens
-        except Exception as e:
-            print("cast: display delete:", e)
+        if self.tv.display is not self.disp:
+            return  # the cast stopped: its display took these with it
+        self.tv.show_home()
+        for scr in (self.home, self.clock, self.photo, self.camera, self.about):
+            try:
+                scr.delete()
+            except Exception as e:
+                print("cast: screen delete:", e)
 
 
 # -- the panel: the remote ----------------------------------------------------------
@@ -457,7 +455,7 @@ def main(scope):
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
-    st = state = {"targets": [], "sink": None, "screen": None, "busy": False, "looking": False, "naming": False, "knock": None}
+    st = state = {"targets": [], "tv": None, "screen": None, "busy": False, "looking": False, "naming": False, "knock": None}
     kept = scope.store()  # the receiver last cast to (its host, or a stream's kind), while the board stays up
     w = scope.worker
 
@@ -480,7 +478,11 @@ def main(scope):
     def key(k):
         screen = st["screen"]
         if screen is None:
-            msg.set_text("Cast first, then the remote drives the cast screen.")
+            tv = st["tv"]
+            if tv is not None and tv.target is not None:
+                msg.set_text("The TV mirrors this screen. Choose Cast only in Settings > Second screen for the cast screen.")
+            else:
+                msg.set_text("Cast first, then the remote drives the cast screen.")
             return
         screen.key(k)
 
@@ -595,6 +597,21 @@ def main(scope):
 
         w.submit(receivers.announced, heard, key="announced")
 
+    def endpoint(r):
+        # The cast.target endpoint for the receiver *r*: a receiver's or a
+        # stream's from castdisplay's Receivers, listed from boot, so the
+        # cast outlives this app; a DLNA renderer's from its finder.
+        reg = endpointkit.registry
+        if targets is not None and r["kind"] != "dlna":
+            targets.add([r] if r.get("host") else [])
+            reg.refresh("cast.target")
+        for ep in reg.endpoints("cast.target"):
+            c = ep.caps
+            if c.get("type") == r["kind"] and (c.get("host") or c.get("type")) == _key(r):
+                if ep.provider is targets or r["kind"] == "dlna":
+                    return ep
+        return None
+
     def start():
         r = st["shown"][dd.get_selected()]
         kept["host"] = _key(r)
@@ -605,81 +622,76 @@ def main(scope):
                 "and the biggest free piece is %d KB. Restart the board, then cast." % (need // 1024, have // 1024)
             )
             return
+        ep = endpoint(r)
+        if ep is None:
+            msg.set_text("%s isn't listed under Cast to yet. Try again in a moment." % r["name"])
+            return
+        if r["kind"] in ("roku", "windows"):
+            receivers.remember(folder, r)  # now: no flash writes once the stream runs
         st["busy"] = True
         try:
-            if r["kind"] == "hls":
-                from castdisplay.hls_display import HlsDisplay
-
-                sink = HlsDisplay(tv=None, width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
-                msg.set_text("Open this in VLC (Media > Open Network Stream):\n" + sink.url)
-            elif r["kind"] == "rtsp":
-                from castdisplay.rtsp_display import RtspDisplay
-
-                sink = RtspDisplay(width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
-                msg.set_text("Open this in VLC or ffplay:\n" + sink.url)
-            elif r["kind"] == "dlna":
-                # A DLNA renderer plays a URL: this board serves HLS and
-                # tells the renderer to open it.
-                from castdisplay import dlna
-                from castdisplay.hls_display import HlsDisplay
-
-                sink = HlsDisplay(tv=None, width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
-                try:
-                    renderer = dlna.Renderer(r["location"])
-                    renderer.show(sink, conf["name"])
-                except Exception:
-                    sink.close()
-                    raise
-                st["renderer"] = renderer
-                msg.set_text("Playing on %s. The picture runs a few seconds behind." % r["name"])
-            else:
-                from castdisplay.cast_display import CastDisplay
-
-                receivers.remember(folder, r)  # now: no flash writes once the stream runs
-                if r["kind"] == "roku":
-                    try:
-                        ecp.keypress(r["host"], "PowerOn")  # wakes one in standby; one that's on ignores it
-                    except OSError:
-                        pass
-                sink = CastDisplay(
-                    r["host"], CAST_W, CAST_H, kind=r["kind"], fps=FPS, bitrate=BITRATE, name=conf["name"], log=print
-                )
-                msg.set_text("Casting to %s. It may ask once to allow it." % r["name"])
+            tv = screen_service()
+            # The second screen sends to what's chosen, and keeps sending as
+            # you go Home and open other apps.
+            endpointkit.registry.select("cast.target", ep.id)
         except Exception as e:
-            st["busy"] = False
             msg.set_text("couldn't start: %s" % (e,))
             return
-        st["sink"] = sink
-        st["screen"] = CastScreen(scope, sink, conf["name"])
-        go_l.set_text(lv.SYMBOL.STOP + "  Stop")
-        go_b.set_style_bg_color(ui.BAD, 0)
-        st["busy"] = False
+        finally:
+            st["busy"] = False
+        if tv.target is None:
+            msg.set_text(tv.status or "couldn't start")
 
-    def stop():
+    def screen_service():
+        tv = services.get("secondscreen")
+        if tv is None:
+            if not services.ready():
+                services.boot(scope.launcher.app if scope.launcher is not None else scope)
+            tv = services.enable("secondscreen")
+        if st["tv"] is not tv:
+            st["tv"] = tv
+            tv.listen(scope.name, heard)
+        return tv
+
+    def heard(event, value):
+        if event == "target":
+            casting(value)
+        elif event == "status" and value:
+            msg.set_text(value)
+
+    def casting(ep):
+        # The second screen started or stopped sending: the button and the
+        # cast screen follow.
+        tv = st["tv"]
         screen, st["screen"] = st["screen"], None
-        sink, st["sink"] = st["sink"], None
-        renderer, st["renderer"] = st.get("renderer"), None
         if screen is not None:
             screen.close()
-        if renderer is not None:
-            try:
-                renderer.stop()
-            except OSError as e:
-                print("cast: renderer stop:", e)
-        if sink is not None:
-            try:
-                sink.close()
-            except Exception as e:
-                print("cast: close:", e)
-        go_l.set_text(lv.SYMBOL.PLAY + "  Cast")
-        go_b.set_style_bg_color(ui.ACCENT, 0)
+        if ep is None:
+            go_l.set_text(lv.SYMBOL.PLAY + "  Cast")
+            go_b.set_style_bg_color(ui.ACCENT, 0)
+            info.set_text("")
+            return
+        go_l.set_text(lv.SYMBOL.STOP + "  Stop")
+        go_b.set_style_bg_color(ui.BAD, 0)
+        url = getattr(tv.sink, "url", None)
+        if ep.caps.get("type") in ("hls", "rtsp") and url:
+            msg.set_text("Open this in VLC or ffplay:\n" + url)
+        else:
+            msg.set_text("Casting to %s. It may ask once to allow it." % ep.label)
+        if tv.display is not None:
+            st["screen"] = CastScreen(scope, tv, conf["name"])
+
+    def stop():
+        tv = st["tv"]
+        if tv is not None:
+            tv.stop_casting()
         msg.set_text("Stopped.")
-        info.set_text("")
 
     def toggle():
         if st["busy"]:
             return
-        if st["sink"] is not None:
+        tv = st["tv"]
+        if tv is not None and tv.target is not None:
             stop()
         elif st.get("shown"):
             start()
@@ -693,38 +705,42 @@ def main(scope):
             new = [r for r in renderers() if r["host"] not in have]
             if new:
                 add(new)
-        screen, sink = st["screen"], st["sink"]
+        screen, tv = st["screen"], st["tv"]
         if screen is not None:
             screen.tick()
             if screen.page == "photos" and ticks_diff(ticks_ms(), st.get("flip", 0)) > 0:
                 st["flip"] = ticks_add(ticks_ms(), 8000)
                 screen.next_photo(1)
-        if sink is not None:
-            try:
-                s = sink.stats()
-                info.set_text(
-                    "%.0f frames a second, %s"
-                    % (
-                        s.get("fps", 0),
-                        ("%d sessions, %d keyframes asked for" % (s.get("sessions", 0), s.get("idr_requests", 0)))
-                        if "sessions" in s
-                        else "%d watching" % s["viewers"] if "viewers" in s
-                        else "serving HLS",
-                    )
+        if tv is not None and tv.target is not None:
+            s = tv.stats()
+            info.set_text(
+                "%s, %.0f frames a second, %s"
+                % (
+                    "Mirror" if tv.mode == "mirror" else "Cast only",
+                    s.get("fps", 0),
+                    ("%d sessions, %d keyframes asked for" % (s.get("sessions", 0), s.get("idr_requests", 0)))
+                    if "sessions" in s
+                    else "%d watching" % s["viewers"] if "viewers" in s
+                    else "serving HLS",
                 )
-            except Exception:
-                pass
+            )
 
     def close():
+        # The cast goes on without the app: only the remote's pages leave the TV.
         k, st["knock"] = st.get("knock"), None
         if k is not None:
             k.close()
-        if st["sink"] is not None:
-            stop()
+        screen, st["screen"] = st["screen"], None
+        if screen is not None:
+            screen.close()
+        tv = st["tv"]
+        if tv is not None:
+            tv.release(scope.name)
 
     def moved(endpoints):
-        # The target chosen for the whole device: listed, picked, and cast
-        # to now if a cast runs. A stream from this board has no host.
+        # The target chosen for the whole device: listed and picked. The
+        # second screen moves a running cast to it. A stream from this board
+        # has no host.
         for ep in endpoints:
             host = ep.caps.get("host")
             kind = ep.caps.get("type") or "roku"
@@ -738,15 +754,17 @@ def main(scope):
             for i, r in enumerate(st.get("shown") or ()):
                 if _key(r) == key:
                     dd.set_selected(i)
-            if st["sink"] is not None and not st["busy"]:
-                stop()
-                start()
             return
 
     st["toggle"], st["key"], st["pick"] = toggle, key, dd.set_selected  # for the console
     scope.on_close(close)
     moved(scope.follow("cast.target", moved))
     scope.every(1000, tick)
+    if services.get("secondscreen") is not None:
+        # A cast that's running: Stop on the button, and its pages on the TV.
+        tv = screen_service()
+        if tv.target is not None:
+            casting(tv.target)
 
     def setup(t):
         # Look for receivers once Wi-Fi is up (it may still be joining after a boot).

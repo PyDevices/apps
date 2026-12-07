@@ -41,7 +41,11 @@ PAGE_KEY = "omnipython-services"
 
 #: The services this device can run: name -> ``(module, class name)``. A
 #: module is imported only when its service is on, or asked about.
-KNOWN = {"synth": ("appkit.synth", "Synth"), "btspeaker": ("appkit.btspeaker", "Speaker")}
+KNOWN = {
+    "synth": ("appkit.synth", "Synth"),
+    "btspeaker": ("appkit.btspeaker", "Speaker"),
+    "secondscreen": ("appkit.secondscreen", "SecondScreen"),
+}
 #: The services that run until someone turns them off: the board's synth.
 #: The rest are off until someone turns them on.
 ON_BY_DEFAULT = ["synth"]
@@ -80,6 +84,10 @@ class Service:
     #: Its other settings that are on or off, as Settings shows them:
     #: ``(key, what it does)`` pairs, each a switch under the first.
     options = ()
+    #: Its other settings that take one of a few values, as Settings shows
+    #: them: ``(key, what it does, ((value, label), ...))``, each a list
+    #: to pick from under the switches.
+    choices = ()
 
     def __init__(self, app, settings):
         self.app = app
