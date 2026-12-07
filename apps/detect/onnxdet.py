@@ -11,12 +11,12 @@ YOLO11n. The preprocessing and the way boxes are read from the output are the
 page's (``detect.mjs``), so the boxes match the page's. They can differ a
 little from a board's.
 
-It needs the ``onnxruntime`` and ``numpy`` packages:
+It needs the ``numpy`` and ``onnxruntime`` packages (the app checks for
+onnxruntime before it opens a detector):
 ``pip install "omnipython-apps[detect]"``.
 """
 
 import numpy as np
-import onnxruntime as ort
 
 SIZE = 416
 STRIDES = (8, 16, 32)
@@ -127,6 +127,8 @@ class YOLO11:
         self._score = 0.25 if score is None else float(score)
         self._nms = 0.45 if nms is None else float(nms)
         self._topk = int(topk)
+        import onnxruntime as ort  # here, so the module loads without it
+
         try:
             self._s = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
         except Exception as e:

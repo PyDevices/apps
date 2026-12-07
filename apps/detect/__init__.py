@@ -157,8 +157,10 @@ def main(scope):
             _missing(scope, "No vision modules: %s. Object detection needs the board's espdl, image and pygraphics modules." % (e,))
             return
         try:
-            from . import onnxdet  # noqa: F401
+            import onnxruntime  # noqa: F401
             import pygraphics  # noqa: F401
+
+            from . import onnxdet
         except ImportError as e2:
             _missing(scope, _onnx_missing(e2))
             return
