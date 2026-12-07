@@ -10,6 +10,7 @@ appkit.home
 appkit.hover
 appkit.index
 appkit.bar
+appkit.btfiles
 appkit.btspeaker
 appkit.chimes
 appkit.connections
