@@ -29,16 +29,16 @@ class Pump:
     """``audiodev.pump``: a health() whose busy time the test sets."""
 
     def __init__(self):
-        self.busy_us = self.wall_us = 0
+        self.busy_us = self.audio_us = 0
         self.has_busy = True
 
     def health(self):
         if not self.has_busy:
             return {"starved": 0}
-        return {"busy_us": self.busy_us, "wall_us": self.wall_us}
+        return {"busy_us": self.busy_us, "audio_us": self.audio_us}
 
     def run(self, ms, share):
-        self.wall_us += ms * 1000
+        self.audio_us += ms * 1000
         self.busy_us += int(ms * 1000 * share)
 
 
@@ -90,7 +90,7 @@ class KeepUp(unittest.TestCase):
             self.assertEqual(m.keep_up(), 40)
             pump.run(500, 0.8)
             self.assertEqual(m.keep_up(), 40)
-            pump.wall_us = pump.busy_us = 0  # the pump started again, on another output
+            pump.audio_us = pump.busy_us = 0  # the pump started again, on another output
             self.assertEqual(m.keep_up(), 40, "a restart is a new reading, not a load")
             pump.run(500, 0.95)
             self.assertEqual(m.keep_up(), 32)

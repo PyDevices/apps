@@ -442,7 +442,7 @@ class Module:
         self._kept = 0  # how many samples it held when last looked at
         self.identities = 0  # Identity Requests answered
         self._wanted = voices  # what voice_count was asked for; keep_up never goes above it
-        self._busy = None  # the pump's (busy_us, wall_us) at the last keep_up
+        self._busy = None  # the pump's (busy_us, audio_us) at the last keep_up
         self._calm = 0  # keep_up calls in a row under LIGHT
 
     @property
@@ -502,7 +502,7 @@ class Module:
         health = _pump.health()
         if health is None or "busy_us" not in health:
             return None
-        now = (health["busy_us"], health["wall_us"])
+        now = (health["busy_us"], health["audio_us"])
         last, self._busy = self._busy, now
         if last is None or now[1] <= last[1]:
             return None
