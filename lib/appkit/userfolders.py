@@ -32,6 +32,11 @@ _XDG = {"music": ("XDG_MUSIC_DIR", "Music"), "pictures": ("XDG_PICTURES_DIR", "P
         "videos": ("XDG_VIDEOS_DIR", "Videos"), "documents": ("XDG_DOCUMENTS_DIR", "Documents")}
 # macOS and Android name them alike, and call videos Movies.
 _APPLE = {"music": "Music", "pictures": "Pictures", "videos": "Movies", "documents": "Documents"}
+# SHGetKnownFolderPath's KF_FLAG_DONT_VERIFY: answer with where the folder is
+# set to be, whether or not it's on disk yet. Without it Windows fails with
+# ERROR_FILE_NOT_FOUND (0x80070002) for an account that never made, or has
+# deleted, its Music folder.
+_DONT_VERIFY = 0x4000
 # Windows' known folder IDs.
 _GUIDS = {
     "music": (0x4BD8D571, 0x6D19, 0x48D3, b"\xbe\x97\x42\x22\x20\x08\x0e\x43"),
@@ -70,7 +75,8 @@ def folder(name, platform=None, getenv=None, read_text=None):
 
     Raises:
         ValueError: *name* isn't one of `NAMES`.
-        OSError: Windows wouldn't say where the folder is, or there's no home
+        OSError: Windows wouldn't say where the folder is (a folder that isn't
+            on disk yet still has a path), or there's no home
             folder to start from.
     """
     if name not in NAMES:
@@ -131,7 +137,7 @@ def _windows(name):
         import ctypes
 
         out = ctypes.c_wchar_p()
-        hr = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.c_char_p(bytes(guid)), 0, None, ctypes.byref(out))
+        hr = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.c_char_p(bytes(guid)), _DONT_VERIFY, None, ctypes.byref(out))
         try:
             if hr != 0:
                 raise OSError("Windows has no %s folder (SHGetKnownFolderPath: 0x%08x)" % (name, hr & 0xFFFFFFFF))
@@ -146,7 +152,7 @@ def _windows(name):
     out = bytearray(8 if wide else 4)
     get = ffi.open("shell32.dll").func("i", "SHGetKnownFolderPath", "pIPp")
     free = ffi.open("ole32.dll").func("v", "CoTaskMemFree", "P")
-    hr = get(guid, 0, None, out)
+    hr = get(guid, _DONT_VERIFY, None, out)
     ptr = struct.unpack("<Q" if wide else "<I", out)[0]
     try:
         if hr != 0:
