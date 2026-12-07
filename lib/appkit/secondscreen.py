@@ -5,7 +5,7 @@
 
 Turn it on in Settings, on its Second screen page, and choose the receiver
 under Cast to. From then on the cast belongs to the device, not to an app:
-going Home or opening another app leaves it running. It has two modes:
+going Home or opening another app leaves it running. It has three modes:
 
 - **Mirror** (the default): the TV shows the board's screen as it is, scaled
   up to fill it.
@@ -14,24 +14,34 @@ going Home or opening another app leaves it running. It has two modes:
   volume. Home, Settings and Cast stay on the board, as does any app whose
   ``app.json`` says ``"second_screen": false``; while the board is Home, the TV shows the
   board's name and the time.
+- **Split**: each app opens on the TV as in Cast only, and the board's screen
+  becomes its controller (`appkit.split`): a trackpad for a pointer on the
+  TV, and the keyboard when a text field there has the focus.
 
-It needs an ESP32-P4: its encoder makes the stream (``castif``). The
-receivers are castdisplay's ``cast.target`` endpoints: a Roku, a Windows PC's
-Wireless Display app, a DLNA TV, or the board's own HLS and RTSP streams for
-VLC. Mirror to a browser is a ``cast.target`` of its own, and works on any
-board with a frame in memory.
+Sending to a TV needs an ESP32-P4: its encoder makes the stream
+(``castif``). The receivers are castdisplay's ``cast.target`` endpoints: a
+Roku, a Windows PC's Wireless Display app, a DLNA TV, or the board's own HLS
+and RTSP streams for VLC. Mirror to a browser is a ``cast.target`` of its
+own, and works on any board with a frame in memory.
+
+A display wired to the device is a ``cast.target`` too, listed while the
+service is on: on a computer, a second window ("A window on this
+computer"), and on a board, the panel its ``board_config`` names as
+``second_display``. Cast only and Split work on it with no stream; Mirror
+doesn't, since there's nothing to send.
 
     from appkit import services
 
     screen = services.get("secondscreen")   # None while it's off
     if screen is not None and screen.display is not None:
-        ...                                 # Cast only: the TV's LVGL display
+        ...                                 # Cast only or Split: the TV's LVGL display
 """
 
 import sys
 
 import endpointkit
 import lvgl as lv
+from endpointkit import Provider
 
 from . import services
 
@@ -44,9 +54,11 @@ BITRATE = 2_000_000
 #: The kind it follows: what's chosen under Cast to.
 KIND = "cast.target"
 #: The modes, as kept in its settings.
-MIRROR, CAST = "mirror", "cast"
+MIRROR, CAST, SPLIT = "mirror", "cast", "split"
 #: What Settings calls the modes.
-MODES = ((MIRROR, "Mirror"), (CAST, "Cast only"))
+MODES = ((MIRROR, "Mirror"), (CAST, "Cast only"), (SPLIT, "Split"))
+#: The ``type`` in the caps of a display wired to the device.
+WIRED = "display"
 #: How often the TV's home screen reads the clock, and a still picture is
 #: sent again, in milliseconds.
 CLOCK_MS = 1000
@@ -83,6 +95,71 @@ def _font(*sizes):
     return lv.font_get_default()
 
 
+def _can_stream():
+    try:
+        import castif  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _desktop():
+    if sys.platform not in ("linux", "win32", "darwin"):
+        return False
+    try:
+        from displaydev.auto import host_kind
+    except ImportError:
+        return False
+    return host_kind() == "desktop"
+
+
+def _second_panel():
+    """The panel ``board_config.second_display`` names, or None."""
+    bc = sys.modules.get("board_config")
+    if bc is None:
+        try:
+            import board_config as bc
+        except ImportError:
+            return None
+    return getattr(bc, "second_display", None)
+
+
+class Wired(Provider):
+    """The displays wired to the device, as ``cast.target`` endpoints: a
+    second window on a computer, the board's ``second_display`` on a board.
+    The second screen service registers it while it runs."""
+
+    def __init__(self):
+        Provider.__init__(self, KIND, "wired")
+
+    def scan(self):
+        if _second_panel() is not None:
+            return [self.endpoint("panel", "The second display", caps={"type": WIRED})]
+        if _desktop():
+            return [self.endpoint("window", "A window on this computer", caps={"type": WIRED})]
+        return []
+
+
+_wired = {}  # local id -> {"disp", "home", "idle", "clock", "date"}: a wired display lives as long as the program
+
+
+def _wired_display(local_id):
+    """The LVGL display for the wired endpoint *local_id*, made the first time."""
+    if local_id in _wired:
+        return _wired[local_id]
+    import display_driver
+
+    panel = _second_panel()
+    if panel is None:
+        from displaydev.auto import AutoDisplay
+
+        panel = AutoDisplay(width=WIDTH, height=HEIGHT, scale=1.0, title="Second screen", quiet=True)
+    drv = display_driver.attach(panel)
+    entry = {"disp": drv.lv_display, "home": None, "idle": None, "clock": None, "date": None}
+    _wired[local_id] = entry
+    return entry
+
+
 def _drop(d, area, px):
     d.flush_ready()
 
@@ -100,9 +177,9 @@ class SecondScreen(services.Service):
 
     What they read:
 
-    - `mode`: ``"mirror"`` or ``"cast"`` (Cast only);
+    - `mode`: ``"mirror"``, ``"cast"`` (Cast only) or ``"split"``;
     - `target`: the ``cast.target`` endpoint it sends to, or None;
-    - `display`: in Cast only, the TV's LVGL display, else None;
+    - `display`: in Cast only and Split, the TV's LVGL display, else None;
     - `home`: the TV's own screen on that display, shown while no app is
       on it;
     - `status`: why nothing is showing ("Choose a receiver under Cast to"),
@@ -116,17 +193,13 @@ class SecondScreen(services.Service):
     title = "Second screen"
     page = "Second screen"
     defaults = {"on": False, "mode": MIRROR}
-    about = "A TV or other receiver keeps showing as you go Home and open apps. Choose it under Cast to."
+    about = "A TV, receiver or second display keeps showing as you go Home and open apps. Choose it under Cast to."
     options = ()
     choices = (("mode", "What the TV shows", MODES),)
 
     @classmethod
     def available(cls):
-        try:
-            import castif  # noqa: F401
-        except ImportError:
-            return False
-        return True
+        return _can_stream() or _second_panel() is not None or _desktop()
 
     def __init__(self, app, settings):
         services.Service.__init__(self, app, settings)
@@ -140,10 +213,13 @@ class SecondScreen(services.Service):
         self._date = None
         self._sub = None
         self._left = None  # a display stopped while an app was on it
+        self._provider = None
+        self._wired = None  # the wired display's entry while it's the target
 
     @property
     def mode(self):
-        return CAST if self.settings.get("mode") == CAST else MIRROR
+        mode = self.settings.get("mode")
+        return mode if mode in (CAST, SPLIT) else MIRROR
 
     # -- the service ------------------------------------------------------------
 
@@ -151,6 +227,8 @@ class SecondScreen(services.Service):
         services.Service.start(self)
         self._board = lv.display_get_default()
         self._sub = endpointkit.registry.subscribe(KIND, self._moved)
+        if self._provider is None and Wired().scan():
+            self._provider = endpointkit.registry.register(Wired())
         self.every(CLOCK_MS, self._tick)
         self._follow()
 
@@ -159,6 +237,9 @@ class SecondScreen(services.Service):
             endpointkit.registry.unsubscribe(self._sub)
             self._sub = None
         self._close()
+        if self._provider is not None:
+            endpointkit.registry.unregister(self._provider)
+            self._provider = None
         services.Service.stop(self)
 
     def changed(self, key, value):
@@ -196,10 +277,17 @@ class SecondScreen(services.Service):
 
     @staticmethod
     def sends_to(ep):
-        """Whether the second screen sends to the ``cast.target`` *ep*."""
+        """Whether the second screen shows on the ``cast.target`` *ep*: a
+        wired display, or a receiver castdisplay streams to where there's
+        an encoder."""
+        kind = ep.caps.get("type")
+        if kind == WIRED:
+            return True
+        if not _can_stream():
+            return False
         from castdisplay import endpoints
 
-        return ep.caps.get("type") in endpoints.SENDS
+        return kind in endpoints.SENDS
 
     def _say(self, text):
         if text != self.status:
@@ -209,6 +297,11 @@ class SecondScreen(services.Service):
     # -- sending ----------------------------------------------------------------
 
     def _open(self, ep):
+        if ep.caps.get("type") == WIRED:
+            if self.mode == MIRROR:
+                raise ValueError("Mirror needs a receiver that takes a stream; choose Cast only or Split")
+            self._open_wired(_wired_display(ep.local_id))
+            return
         from castdisplay import endpoints
 
         if self.mode == MIRROR:
@@ -224,6 +317,15 @@ class SecondScreen(services.Service):
         was = self.target
         self.target = None
         disp, self.display = self.display, None
+        wired, self._wired = self._wired, None
+        if wired is not None:
+            self.home = None
+            self._clock = self._date = None
+            if self._app_on_wired(wired):
+                self._left = wired
+            else:
+                self._idle(wired)
+            disp = None
         if disp is not None:
             self.home = None
             self._clock = self._date = None
@@ -242,6 +344,18 @@ class SecondScreen(services.Service):
                 print("appkit.secondscreen: close:", exc)
         if was is not None:
             self.tell("target", None)
+
+    def _app_on_wired(self, wired):
+        try:
+            active = wired["disp"].get_screen_active()
+        except Exception:  # noqa: BLE001
+            return False
+        return active is not None and active != wired["home"] and active != wired["idle"]
+
+    @staticmethod
+    def _idle(wired):
+        # A wired display stays: nothing's on it but a dark screen.
+        lv.screen_load(wired["idle"])
 
     def _app_on(self, disp):
         home = self.home
@@ -288,6 +402,28 @@ class SecondScreen(services.Service):
             lv.screen_load(self.home)
         finally:
             board.set_default()
+        self._tick()
+
+    def _open_wired(self, wired):
+        disp = wired["disp"]
+        if wired["home"] is None:
+            from . import shell
+
+            board = lv.display_get_default()
+            disp.set_default()
+            try:
+                shell.theme(disp)
+                wired["idle"] = lv.screen_active()
+                wired["idle"].set_style_bg_color(lv.color_hex(0), 0)
+                wired["home"] = self._make_home()
+                wired["clock"], wired["date"] = self._clock, self._date
+            finally:
+                board.set_default()
+        self.home = wired["home"]
+        self._clock, self._date = wired["clock"], wired["date"]
+        self._wired = wired
+        self.display = disp
+        lv.screen_load(self.home)
         self._tick()
 
     def _make_home(self):
@@ -338,7 +474,10 @@ class SecondScreen(services.Service):
         if self.home is not None:
             lv.screen_load(self.home)
         left, self._left = self._left, None
-        if left is not None:
+        if isinstance(left, dict):
+            # A wired display stays, with nothing on it.
+            self._idle(left)
+        elif left is not None:
             # After the app's scope has deleted its screens.
             self.after(LEFT_MS, lambda t: _delete(left))
 

@@ -14,10 +14,18 @@ BITRATE: int
 KIND: str
 MIRROR: str
 CAST: str
+SPLIT: str
+WIRED: str
 MODES: tuple[tuple[str, str], ...]
 CLOCK_MS: int
 BACKGROUND: int
 LEFT_MS: int
+
+class Wired:
+    """The displays wired to the device, as ``cast.target`` endpoints: a second window, a board's ``second_display``."""
+
+    def __init__(self) -> None: ...
+    def scan(self) -> list[Any]: ...
 
 class SecondScreen(services.Service):
     """The second screen service: the Shell and Cast take it with ``services.get("secondscreen")``."""
@@ -29,10 +37,10 @@ class SecondScreen(services.Service):
     status: str
     @property
     def mode(self) -> str:
-        """``"mirror"`` or ``"cast"`` (Cast only)."""
+        """``"mirror"``, ``"cast"`` (Cast only) or ``"split"``."""
     @staticmethod
     def sends_to(ep: Any) -> bool:
-        """Whether the second screen sends to the ``cast.target`` *ep*."""
+        """Whether the second screen shows on the ``cast.target`` *ep*: a wired display, or a receiver it streams to."""
     def stop_casting(self) -> None:
         """Stop sending: nothing is chosen under Cast to any more. The service stays on."""
     def stats(self) -> dict[str, Any]:
