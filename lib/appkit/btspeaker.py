@@ -622,6 +622,14 @@ class Speaker(services.Service):
         if st["mic"] is not None:
             st["hf"].uplink(None if st["muted"] else st["mic"])
 
+    def ringing(self):
+        """Who's calling while a call rings here: the caller as the phone
+        gives it, "" when it gives none, and None when nothing rings."""
+        hf = self.st["hf"]
+        if hf is None or hf.call != "incoming":
+            return None
+        return hf.caller or ""
+
     def ring(self):
         """A ringing call chimes now and every RING_MS until it's answered or
         gone, over the phone's own ringtone if it sends one: a phone that

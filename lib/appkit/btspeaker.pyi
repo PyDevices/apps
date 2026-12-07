@@ -57,6 +57,8 @@ class Speaker(Service):
         """The call's audio leaves the board."""
     def mute(self) -> None:
         """Turn the call's microphones off, or on again."""
+    def ringing(self) -> str | None:
+        """Who's calling while a call rings here; "" when the phone doesn't say, None when nothing rings."""
     def ring(self) -> None:
         """Chime for a ringing call now and every RING_MS."""
     def open_texts(self) -> None:

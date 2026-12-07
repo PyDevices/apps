@@ -395,7 +395,7 @@ check(bar is not None and shell.home_button is None, "bar=True makes the bar, wi
 check(bar.height == B.height_for(SW, SH) == B.SHORT, "a 320-tall screen gets the short bar: %r" % (bar.height,))
 check(coords(bar.root) == (0, 0, SW, bar.height), "the bar is the top strip: %r" % (coords(bar.root),))
 check(B.height_for(800, 480) == B.TALL and B.height_for(320, 240) == B.SHORT, "480 tall and up gets the tall bar")
-check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery"],
+check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing"],
       "the built-in items this device has: %r" % ([i.name for i in bar.items],))
 clock = text_of(bar, "clock")
 check(clock is not None and len(clock) == 5 and clock[2] == ":", "the clock: %r" % (clock,))
@@ -469,6 +469,43 @@ endpointkit.select("cast.target", None)
 endpointkit.registry.poll()
 bar.tick()
 check(icon_of(bar, "cast") is None, "letting it go takes the icon away")
+
+# A call ringing on the Bluetooth speaker shows whatever app is open, with
+# who's calling, and a tap opens Bluetooth Receiver.
+from appkit import services  # noqa: E402
+
+
+class _Speaker:
+    who = None
+
+    def ringing(self):
+        return self.who
+
+    def stop(self):
+        pass
+
+
+speaker = _Speaker()
+services._running["btspeaker"] = speaker
+bar.tick()
+check(icon_of(bar, "ringing") is None, "a speaker with nothing ringing shows nothing: %r" % (icon_of(bar, "ringing"),))
+speaker.who = "Sam"
+bar.tick()
+check(icon_of(bar, "ringing") == "call" and text_of(bar, "ringing") == "Sam",
+      "a ringing call shows, with who's calling: %r %r" % (icon_of(bar, "ringing"), text_of(bar, "ringing")))
+speaker.who = ""
+bar.tick()
+check(text_of(bar, "ringing") == "Call", "a caller the phone doesn't name is a Call: %r" % (text_of(bar, "ringing"),))
+rung = []
+ringing_bar = B.Bar(on_ringing=lambda: rung.append("btreceiver"), tick_ms=0)
+ringing_bar.tick()
+tap(ringing_bar._shown["ringing"][0])
+check(rung == ["btreceiver"], "tapping it opens the Receiver: %r" % (rung,))
+ringing_bar.close()
+speaker.who = None
+bar.tick()
+check(icon_of(bar, "ringing") is None, "answered or gone, it leaves the bar")
+del services._running["btspeaker"]
 cell.volts = None
 for _ in range(30):
     bar.tick()
@@ -546,7 +583,7 @@ la.info["framed"] = {}
 # The compact cap: the clock, the network and the battery, and a tap opens the picker.
 opened = []
 cap = B.Bar(compact=True, on_picker=opened.append, tick_ms=0)
-check([i.name for i in cap.items] == ["clock", "net", "battery"], "the cap's items: %r" % ([i.name for i in cap.items],))
+check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing"], "the cap's items: %r" % ([i.name for i in cap.items],))
 x, y, w, h = coords(cap.root)
 check(w < SW // 2 and y >= 0, "the cap is small, at the top: %r" % ((x, y, w, h),))
 tap(cap.root)

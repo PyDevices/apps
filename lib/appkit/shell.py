@@ -167,7 +167,10 @@ class Shell:
         on_home = None
         if launcher.home is not None:
             on_home = lambda: launcher.request(launcher.home)  # noqa: E731
-        return Bar(on_home=on_home, on_picker=self.open_picker)
+        on_ringing = None
+        if "btreceiver" in getattr(launcher, "names", ()):
+            on_ringing = lambda: launcher.request("btreceiver")  # noqa: E731
+        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=on_ringing)
 
     def page_name(self):
         """What the page's other tabs call this one: the running app's title,
