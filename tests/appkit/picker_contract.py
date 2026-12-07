@@ -162,6 +162,17 @@ def _plant_settings_listed():
     P.endpointkit.group = lambda kind: endpointkit.OTHER_GROUP if real(kind) == endpointkit.SETTINGS else real(kind)
 
 
+def _plant_midi_in_first():
+    # The MIDI group keeps endpointkit's order, MIDI in first.
+    P.GROUP_FIRST = {}
+
+
+def _plant_empty_says_nothing():
+    # An empty Connections says it's empty and stops there.
+    P.IN_SETTINGS = P.NOTHING
+    P.Picker.open_settings = lambda self: None
+
+
 def _plant_back_to_groups():
     # Back from a kind skips its group's page.
     P.Picker.go_back = lambda self: self.show_group(None)
@@ -170,6 +181,8 @@ def _plant_back_to_groups():
 PLANTS = {
     "settings_listed": _plant_settings_listed,
     "back_to_groups": _plant_back_to_groups,
+    "midi_in_first": _plant_midi_in_first,
+    "empty_says_nothing": _plant_empty_says_nothing,
     "grant_asks_first": _plant_grant_asks_first,
     "no_address": _plant_no_address,
     "pairs_blind": _plant_pairs_blind,
@@ -283,6 +296,8 @@ check(P.groups(reg) == ["Sound", "MIDI", "Screens", "Links"], "the groups in ord
 check(P.kinds(reg, "Sound") == ["audio.out", "audio.in"] and P.kinds(reg, "Links") == ["espnow.peer", "thread.net"],
       "a group's kinds: %r, %r" % (P.kinds(reg, "Sound"), P.kinds(reg, "Links")))
 check(P.group_icon("MIDI") == "piano" and P.group_icon("Nowhere") == P.OTHER_ICON, "each group's icon")
+check(P.kinds(reg, "MIDI") == ["midi.out", "midi.in"],
+      "MIDI out leads its group, though endpointkit lists MIDI in first: %r" % (P.kinds(reg, "MIDI"),))
 
 p = P.Picker(reg)
 check(not p.is_open(), "made hidden")
@@ -293,6 +308,7 @@ check(p.heading.get_text() == "Connections", "the first page's heading")
 names = texts(p)
 check(names == ["Sound", "MIDI", "Screens", "Links"], "a row per group: %r" % (names,))
 check(row(p, "Sound")[2] == "Audio out, Audio in", "a group's row names its kinds: %r" % (row(p, "Sound")[2],))
+check(row(p, "MIDI")[2] == "MIDI out, MIDI in", "MIDI's row names out first: %r" % (row(p, "MIDI")[2],))
 check(all(fits(r[0]) or r[0].get_y() > 0 for r in rows(p)), "rows stay on the screen's width")
 shot("groups")
 tap(row(p, "Screens")[0])
@@ -525,7 +541,7 @@ for g in names:
     tap(p.back)
     if p.section is not None:
         tap(p.back)
-check(reached == [k for k in P.kinds(reg) if endpointkit.group(k) != endpointkit.SETTINGS],
+check(reached == [k for g in P.groups(reg) for k in P.kinds(reg, g)],
       "every kind outside Settings is reached from its group: %r" % (reached,))
 check("net" not in reached, "the network isn't in Connections")
 check(p.kind is None and p.section is None, "back from a group goes to the groups")
@@ -542,12 +558,40 @@ reg.poll()
 check(not p._dirty, "a closed picker isn't told of news")
 check(reg.chosen("audio.out") == ["i2s:0"], "the choice outlives the picker")
 
+
+
+# An empty Connections: with nothing outside Settings, it says where the rest
+# is set and opens Settings; without Settings to open, it only says it's empty.
+bare = endpointkit.Registry()
+asked = []
+p = P.Picker(bare, settings=lambda: asked.append("settings"))
+p.open()
+_headless.advance(20)
+check(p.said == P.IN_SETTINGS, "an empty Connections says what's set in Settings: %r" % (p.said,))
+check(texts(p) == ["Settings"], "with a button to Settings: %r" % (texts(p),))
+shot("empty")
+if row(p, "Settings") is not None:
+    tap(row(p, "Settings")[0])
+check(asked == ["settings"] and not p.is_open(), "the button closes the picker and opens Settings")
+p = P.Picker(bare)
+p.open()
+_headless.advance(20)
+check(p.said == P.NOTHING and texts(p) == [], "with no Settings to open, it only says it's empty")
+p.close()
+
 # The Shell opens one over the running app.
 from appkit.shell import Shell
 
 
 class _Launcher:
     home = None
+
+    def __init__(self, names=()):
+        self.asked = []
+        self.names = names
+
+    def request(self, name):
+        self.asked.append(name)
 
 
 s = Shell(_Launcher())
@@ -556,6 +600,13 @@ check(got is s.picker and got.kind == "net" and got.is_open(), "Shell.open_picke
 got.close()
 check(s.open_picker() is got, "and reuses it the next time")
 got.close()
+check(got._settings is None, "a device without Settings gets no button to it")
+la = _Launcher(("home", "settings"))
+s = Shell(la)
+got = s.open_picker()
+check(got._settings is not None, "the Shell gives the picker a way to Settings where there is one")
+got.open_settings()
+check(la.asked == ["settings"] and not got.is_open(), "which asks the launcher for Settings")
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

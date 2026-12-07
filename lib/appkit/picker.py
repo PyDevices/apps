@@ -9,8 +9,11 @@ the device has providers in (Sound, MIDI, Screens, Links: endpointkit's
 `GROUPS <endpointkit.GROUPS>`); tap one for its kinds (Audio out, Audio in,
 Now playing), each with what is chosen now, and a kind to see its endpoints
 and choose. A group with one kind opens that kind, and a group with none
-isn't listed. A kind that takes one endpoint at a time moves the choice to
-what you tap; one that takes many adds or drops it. The Shell makes one::
+isn't listed; inside MIDI, MIDI out comes first. A Connections with no group
+says the network, keyboards and storage are set in Settings, with a button
+there when the Shell has Settings to open. A kind that takes one endpoint at
+a time moves the choice to what you tap; one that takes many adds or drops
+it. The Shell makes one::
 
     shell.open_picker()             # the list of groups
     shell.open_picker("audio.out")  # straight to one kind
@@ -51,6 +54,16 @@ OTHER_ICON = "cable"
 #: Each of Connections' groups' icon, a Material Symbols name.
 GROUP_ICONS = {"Sound": "volume_up", "MIDI": "piano", "Screens": "cast", "Links": "hub"}
 
+#: Kinds listed first inside their group, in this order: what the device
+#: sends before what it takes in. Every other kind follows in endpointkit's order.
+GROUP_FIRST = {"MIDI": ("midi.out", "midi.in")}
+
+#: What an empty list says.
+NOTHING = "Nothing to connect to here."
+#: What an empty Connections says when it can open Settings, where the
+#: network, keyboards and storage are set.
+IN_SETTINGS = "Nothing to connect to here. The network, keyboards and storage are set in Settings."
+
 #: How often, in milliseconds, the open picker asks endpointkit for news.
 POLL_MS = 250
 
@@ -76,9 +89,14 @@ def icon(kind):
 
 def kinds(registry, group=None):
     """The kinds *registry* has providers for, in the order endpointkit knows
-    them: every one, or those in *group* ("Sound")."""
+    them: every one, or those in *group* ("Sound"), with the group's
+    `GROUP_FIRST` kinds leading."""
     have = [p.kind for p in registry.providers()]
-    return [k for k in endpointkit.kinds() if k in have and (group is None or endpointkit.group(k) == group)]
+    found = [k for k in endpointkit.kinds() if k in have and (group is None or endpointkit.group(k) == group)]
+    if group is None:
+        return found
+    first = [k for k in GROUP_FIRST.get(group, ()) if k in found]
+    return first + [k for k in found if k not in first]
 
 
 def groups(registry):
@@ -176,15 +194,19 @@ class Picker:
         parent: the LVGL object it covers; ``lv.layer_top()`` when None.
         poll_ms (int): how often the open picker polls the registry, or 0
             to leave polling to someone else.
+        settings: a function that opens the Settings app. An empty
+            Connections then says what is set there, with a button to it.
     """
 
-    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS):
+    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS, settings=None):
         self.registry = registry if registry is not None else endpointkit.registry
+        self._settings = settings
         self.kind = None   # the kind on show, or None for a list
         self.section = None   # the group whose kinds are listed, or None for the groups
         self.group = lv.group_create()
         self.asking = None   # the question (a conflict, pairing), while it's open
         self.typing = None   # the pairing question's password or PIN field
+        self.said = None   # what an empty list says, while it's on show
         self._dirty = False
         self._timer = None
         self._listening = None   # the callback subscribed, while open
@@ -316,6 +338,7 @@ class Picker:
         the groups, or the kinds of the group `show_group` chose."""
         self._dirty = False
         self.kind = kind
+        self.said = None
         self.list.clean()
         self.group.remove_all_objs()
         if kind is None:
@@ -332,8 +355,11 @@ class Picker:
                     else:
                         go = lambda e, g=g: self.show_group(g)
                     self._row(group_icon(g), g, group_summary(self.registry, g), go)
-                if not found:
-                    self.list.add_text("Nothing to connect to here.")
+                if not found and self._settings is not None:
+                    self._say(IN_SETTINGS)
+                    self._row("settings", "Settings", None, lambda e: self.open_settings())
+                elif not found:
+                    self._say(NOTHING)
             else:
                 self.heading.set_text(self.section)
                 self.back.remove_flag(lv.obj.FLAG.HIDDEN)
@@ -341,7 +367,7 @@ class Picker:
                 for k in found:
                     self._row(icon(k), title(k), summary(self.registry, k), lambda e, k=k: self.show(k))
                 if not found:
-                    self.list.add_text("Nothing to connect to here.")
+                    self._say(NOTHING)
         else:
             self.heading.set_text(title(kind))
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
@@ -357,12 +383,21 @@ class Picker:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
-                self.list.add_text("Nothing found yet.")
+                self._say("Nothing found yet.")
         self.group.add_obj(self.close_button)
         if kind is not None or self.section is not None:
             self.group.add_obj(self.back)
         if kind is not None:
             self.group.add_obj(self.scan)
+
+    def _say(self, text):
+        self.said = text
+        self.list.add_text(text)
+
+    def open_settings(self):
+        """Close the picker and open Settings, from an empty Connections."""
+        self.close()
+        self._settings()
 
     def _row(self, icon_name, text, detail, on_click):
         b = self.list.add_button(None, None)

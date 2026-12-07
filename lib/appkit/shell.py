@@ -259,9 +259,13 @@ class Shell:
             from .picker import Picker
 
             connections.register()
-            self.picker = Picker()
+            has = "settings" in self.launcher.names
+            self.picker = Picker(settings=self._open_settings if has else None)
         self.picker.open(kind)
         return self.picker
+
+    def _open_settings(self):
+        self.launcher.request("settings")
 
     def prepare(self, scope):
         """Fill *scope* before the app's ``main`` runs: its ``root``, ``size``
