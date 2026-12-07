@@ -441,6 +441,8 @@ bar.tick()
 check(icon_of(bar, "net") == "wifi_off", "Wi-Fi dropping shows: %r" % (icon_of(bar, "net"),))
 fakes["wlan"].set_state("home", endpointkit.CONNECTED)
 bar.tick()
+# A device with no network endpoints, such as a desktop, shows none.
+check(B.net_item(endpointkit.Registry()).read() is None, "no network endpoints shows no network icon")
 endpointkit.select("audio.out", "i2s:0")
 check(icon_of(bar, "audio") == "headphones", "choosing the jack shows at once: %r" % (icon_of(bar, "audio"),))
 endpointkit.select("audio.out", ["a2dp:spk"])
