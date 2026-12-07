@@ -68,13 +68,30 @@ def service_card(scope, parent, name):
         said.add_flag(lv.obj.FLAG.HIDDEN)
 
     main.add_event_cb(turned, lv.EVENT.VALUE_CHANGED, None)
+    shown = [("on", main)]
     for key, text in cls.options:
         sw = _switch(card, now.get(key), text)
+        shown.append((key, sw))
 
         def flipped(e, key=key, sw=sw):
             svc.set_setting(name, key, sw.has_state(lv.STATE.CHECKED))
 
         sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+
+    def follow(changed):
+        # A service can change its own settings as it starts (the Bluetooth
+        # speaker takes calls and texts from the app it replaced).
+        if changed != name:
+            return
+        now = svc.settings(name)
+        for key, sw in shown:
+            if now.get(key):
+                sw.add_state(lv.STATE.CHECKED)
+            else:
+                sw.remove_state(lv.STATE.CHECKED)
+
+    svc.subscribe(follow)
+    card.add_event_cb(lambda e: svc.unsubscribe(follow), lv.EVENT.DELETE, None)
     return card
 
 

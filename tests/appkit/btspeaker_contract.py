@@ -208,10 +208,15 @@ class BluetoothOut(endpointkit.Provider):
         pass
 
 
+class Transport:
+    c_sink_ahead_ms = 10  # a USB speaker's
+
+
 class Out:
     def __init__(self, rate):
         self.rate = rate
         self.closed = False
+        self.transport = Transport()
         OUTS.append(self)
 
     def play(self, sample):
@@ -401,6 +406,10 @@ def the_output_opens_for_a_stream_and_follows_its_rate():
     sink.bits = CONNECTION | STREAM | FORMAT
     svc._tick()
     expect(len(OUTS) == 1 and OUTS[0].rate == 44100, "outputs %r" % [o.rate for o in OUTS])
+    ahead = OUTS[0].transport.c_sink_ahead_ms
+    want = svc_module().AHEAD_MS
+    expect(ahead == want, "the output keeps %d ms ahead, not %d" % (ahead, want))
+    expect(Transport.c_sink_ahead_ms == 10, "every USB speaker now keeps %d ms ahead" % Transport.c_sink_ahead_ms)
     sink.sample_rate = 48000
     sink.bits = FORMAT
     svc._tick()

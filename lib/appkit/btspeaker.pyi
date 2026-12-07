@@ -17,6 +17,7 @@ MAP_TRIES: int
 MAP_PENDING_MS: int
 MAP_BYTES: int
 IDLE_MS: int
+AHEAD_MS: int
 USER: str
 MEDIA: str
 MEDIA_ID: str

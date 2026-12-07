@@ -59,6 +59,10 @@ MAP_BYTES = 4096  # the replies kept: only the phone's answer to notify()
 #: The audio output closes after this long with nothing streaming, chiming
 #: or on a call, and opens again when the phone plays.
 IDLE_MS = 30000
+#: Sound kept queued in an output that would keep less. The phone's music
+#: isn't live, so a little more costs nothing, and while the chip decodes
+#: Bluetooth audio a USB speaker kept 10 ms ahead ran dry once a second.
+AHEAD_MS = 30
 #: What the speaker counts as among the sink's users, and what its pin on
 #: the Now playing choice is called.
 USER = "btspeaker"
@@ -452,6 +456,9 @@ class Speaker(services.Service):
                 if not self.demo:
                     self.say("no audio out")
                 return False
+            transport = getattr(out, "transport", None)
+            if getattr(transport, "c_sink_ahead_ms", AHEAD_MS) < AHEAD_MS:
+                transport.c_sink_ahead_ms = AHEAD_MS  # this output's own; the class keeps its own
             out.play(st["chimes"].mix(rate, self.sink if music else None))
             st["out"] = out
         except Exception as e:  # noqa: BLE001 - the screen still follows the sender
