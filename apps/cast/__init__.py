@@ -86,6 +86,31 @@ def _find_rokus(scope):
     scope.on_close(lambda: registry.unregister(rokus))
 
 
+def _find_renderers(scope):
+    """List the network's DLNA renderers for ``cast.target`` while Cast is open.
+
+    A computer's connections registered them already, and they stay. On a
+    board Cast registers them, and stops the search when it closes, as it
+    does the Rokus'.
+    """
+    try:
+        import endpointkit
+        from castdisplay import endpoints
+    except ImportError:
+        return
+    register = getattr(endpoints, "register_renderers", None)
+    if register is None:
+        return  # a castdisplay from before DLNA
+    registry = endpointkit.registry
+    there = registry.providers("cast.target")
+    renderers = register()
+    if renderers in there:
+        return
+    if renderers not in registry.providers("cast.target"):
+        registry.register(renderers)  # back after an earlier close took it out
+    scope.on_close(lambda: registry.unregister(renderers))
+
+
 def _targets(keep):
     """castdisplay's list of what this board casts to, for ``cast.target``:
     the one the Shell registered, or one registered now with *keep* as its
@@ -416,6 +441,7 @@ def main(scope):
     targets = _targets(folder + "/" + receivers.REMEMBER)
     if targets is None:
         _find_rokus(scope)  # Cast's search lists them in targets otherwise
+    _find_renderers(scope)
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
@@ -489,7 +515,8 @@ def main(scope):
             elif old["name"].endswith(" at " + old["host"]) and not r["name"].endswith(" at " + r["host"]):
                 old["name"] = r["name"]
         if targets is not None:
-            targets.add(found)  # listed in the picker too
+            # listed in the picker too; a DLNA renderer is there already
+            targets.add([r for r in found if r["kind"] != "dlna"])
         show_targets()
 
     def say_found(more):
@@ -578,6 +605,21 @@ def main(scope):
 
                 sink = RtspDisplay(width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
                 msg.set_text("Open this in VLC or ffplay:\n" + sink.url)
+            elif r["kind"] == "dlna":
+                # A DLNA renderer plays a URL: this board serves HLS and
+                # tells the renderer to open it.
+                from castdisplay import dlna
+                from castdisplay.hls_display import HlsDisplay
+
+                sink = HlsDisplay(tv=None, width=CAST_W, height=CAST_H, fps=FPS, bitrate=BITRATE, log=print)
+                try:
+                    renderer = dlna.Renderer(r["location"])
+                    renderer.show(sink, conf["name"])
+                except Exception:
+                    sink.close()
+                    raise
+                st["renderer"] = renderer
+                msg.set_text("Playing on %s. The picture runs a few seconds behind." % r["name"])
             else:
                 from castdisplay.cast_display import CastDisplay
 
@@ -604,8 +646,14 @@ def main(scope):
     def stop():
         screen, st["screen"] = st["screen"], None
         sink, st["sink"] = st["sink"], None
+        renderer, st["renderer"] = st.get("renderer"), None
         if screen is not None:
             screen.close()
+        if renderer is not None:
+            try:
+                renderer.stop()
+            except OSError as e:
+                print("cast: renderer stop:", e)
         if sink is not None:
             try:
                 sink.close()
@@ -666,7 +714,7 @@ def main(scope):
             if not host and not stream:
                 continue
             if host:
-                add([{"name": ep.label, "host": host, "kind": kind}])
+                add([{"name": ep.label, "host": host, "kind": kind, "location": ep.caps.get("location")}])
             key = host or kind
             kept["host"] = key
             for i, r in enumerate(st.get("shown") or ()):

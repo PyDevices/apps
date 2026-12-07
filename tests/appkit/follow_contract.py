@@ -98,6 +98,7 @@ PLANTS = (
     "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
     "cast_hides_found",  # Cast keeps the receivers it finds out of castif's targets
     "cast_ignores_streams",  # Cast ignores a chosen stream from the board
+    "cast_skips_renderers",  # Cast leaves the DLNA renderers unlisted on a board
     "stompbox_deaf",  # Stompbox ignores a new audio.out
     "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
@@ -1110,6 +1111,37 @@ if lv is not None:
     picked = cast_scope.store().get("host")
     check(picked == "rtsp", "Cast picks the board's RTSP stream when it's chosen: %r" % (cast_scope.store(),))
     cast_scope.close()
+    R.select("cast.target", None)
+
+    # With a castdisplay that finds DLNA renderers, Cast lists them while
+    # it's open on a board, and picks the one chosen for cast.target.
+    class RenderersEndpoints(ReceiversEndpoints):
+        cached = []
+
+        @staticmethod
+        def register_renderers(registry=None):
+            if not RenderersEndpoints.cached:
+                caps = {"host": "10.0.0.9", "type": "dlna", "location": "http://10.0.0.9:49152/description.xml"}
+                RenderersEndpoints.cached.append(R.register(Devices("cast.target", "dlna", [("den", "DLNA: Den", caps)])))
+            return RenderersEndpoints.cached[0]
+
+    class Castdisplay3:
+        endpoints = RenderersEndpoints
+
+    def finds_renderers():
+        return [p for p in R.providers("cast.target") if p.name == "dlna"]
+
+    sys.modules["castdisplay"] = Castdisplay3
+    if PLANT == "cast_skips_renderers":
+        cast._find_renderers = lambda scope: None
+    cast_scope = screen_scope("cast")
+    cast.main(cast_scope)
+    check(finds_renderers(), "opening Cast on a board lists the DLNA renderers")
+    R.select("cast.target", "dlna:den")
+    picked = cast_scope.store().get("host")
+    check(picked == "10.0.0.9", "Cast picks the DLNA renderer chosen: %r" % (cast_scope.store(),))
+    cast_scope.close()
+    check(not finds_renderers(), "closing Cast on a board stops the renderer search")
     R.select("cast.target", None)
     R.unregister(targets)
     if real_castdisplay is None:

@@ -32,6 +32,7 @@ PLANTS = (
     "cast_drops_desktop",
     "cast_hides_found",
     "cast_ignores_streams",
+    "cast_skips_renderers",
     "stompbox_deaf",
     "spotify_deaf",
     "spotify_leaks",
