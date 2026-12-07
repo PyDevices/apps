@@ -10,10 +10,24 @@ and each of its plants failing it.
 import sys
 import unittest
 
-from _harness import TESTS, need_micropython, run
+from _harness import OMNIPYTHON_LIB, TESTS, need_micropython, run
 
 CHECKS = TESTS / "connections_checks.py"
 PLANTS = ("no_wifi", "board_finds_rokus", "board_skips_audio", "board_without_midi", "noisy_absence", "starts_usb_host", "never_starts_usb_host", "browser_gets_nothing", "unnamed_tabs", "browser_without_audio", "browser_without_gamepads", "browser_without_serial", "page_forgets", "no_host_camera", "board_without_camera", "board_without_cast_targets", "data_forgets", "net_kept", "no_device_roles", "board_without_serial", "sink_needs_source", "board_without_lora", "no_host_medialink", "host_without_renderers")
+
+
+def _routes_headless():
+    # An omnipython whose audiodev routes a board with no audio of its own.
+    if OMNIPYTHON_LIB is None:
+        return False
+    try:
+        return "NOWHERE" in (OMNIPYTHON_LIB / "audiodev" / "endpoints.py").read_text()
+    except OSError:
+        return False
+
+
+if _routes_headless():
+    PLANTS += ("headless_silent",)
 
 
 def _run(interpreter, plant=None):

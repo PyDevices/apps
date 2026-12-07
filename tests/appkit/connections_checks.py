@@ -62,6 +62,8 @@ elif PLANT == "board_without_cast_targets":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castif")
 elif PLANT == "no_host_camera":
     connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
+elif PLANT == "headless_silent":
+    connections._speakers_elsewhere = lambda: False
 elif PLANT == "board_skips_audio":
     connections.BOARD_PROVIDERS = ()
 elif PLANT == "starts_usb_host":
@@ -529,6 +531,37 @@ check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints(
       "no USB host started, no sound output listed")
 check(not BoardMidi.registered, "no MIDI link, no midiports")
 check(not heard, "and nothing is printed: %r" % heard)
+
+# A headless board, with no audio of its own: with Bluetooth's A2DP source
+# its audio_out plays on the speaker chosen under Audio out, and nothing of
+# the board's is listed; without it, it gets no audio_out at all.
+if hasattr(_audio_endpoints, "NOWHERE"):  # an audiodev that routes such a board
+
+    class _Headless:
+        PERIPHERALS = frozenset()
+        FACTORY_ROLES = frozenset()
+
+    def _headless_register():
+        sys.modules["board_peripherals"] = board = type("Headless", (_Headless,), {})
+        del connections._done[:]
+        del connections._usb[:]
+        _audio_endpoints._routes[:] = []
+        bt_audio._registered[:] = []
+        reg = endpointkit.Registry()
+        return board, reg, connections.register(reg)
+
+    Btclassic.AudioSource = type("AudioSource", (), {})
+    board, reg, names = _headless_register()
+    check("audiodev" in names and isinstance(getattr(board, "audio_out", None), _audio_endpoints.RoutedAudioOut),
+          "a headless board with Bluetooth gets an audio_out that plays where Audio out is chosen: %r" % (names,))
+    check(not [ep.id for ep in reg.endpoints("audio.out") if ep.id.startswith("board-out")],
+          "and no output of its own is listed: %r" % [ep.id for ep in reg.endpoints("audio.out")])
+    del Btclassic.AudioSource
+    board, reg, names = _headless_register()
+    check("audiodev" not in names and getattr(board, "audio_out", None) is None,
+          "one with nowhere to play gets no audio_out: %r" % (names,))
+    check(not heard, "and nothing is printed: %r" % heard)
+    sys.modules["board_peripherals"] = BoardPeripherals
 
 # A board whose screen is drawn in memory gets the browser mirror, with the
 # Shell's keys; one without such a screen, or a castdisplay from before the

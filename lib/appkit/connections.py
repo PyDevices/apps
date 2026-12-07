@@ -14,7 +14,8 @@ bar, so their lists show what the device really has::
 On a board with Wi-Fi that's `wifinet`, the networks in range, joined from
 the picker. Every board also gets the sound outputs its firmware can drive:
 its own output (and its ``audio_out`` then plays wherever ``audio.out`` is
-chosen) and microphones (its ``pcm_in`` records from wherever ``audio.in``
+chosen; a board with none, such as a headless one, gets an ``audio_out``
+that plays on the Bluetooth speaker or USB sound card chosen there) and microphones (its ``pcm_in`` records from wherever ``audio.in``
 is chosen), the USB host port's devices, Bluetooth audio: speakers, the
 board as a speaker a phone plays to, a phone's calls and a headset
 (`audiodev.bt_audio`), and the board's own MIDI links, through midiports:
@@ -178,10 +179,25 @@ def _board_audio(registry):
     import board_peripherals
     from audiodev import endpoints
 
-    if "audio_out" not in getattr(board_peripherals, "FACTORY_ROLES", ()):
-        return False  # no audio out, or one that can't be routed
+    if getattr(board_peripherals, "audio_out", None) is None:
+        if not _speakers_elsewhere():
+            return False  # no audio out, and nowhere else to play
+    elif "audio_out" not in getattr(board_peripherals, "FACTORY_ROLES", ()):
+        return False  # an audio out that can't be routed
     endpoints.route(board_peripherals, registry)
     return True
+
+
+def _speakers_elsewhere():
+    # A board with no audio of its own still plays on a Bluetooth speaker or
+    # a USB sound card chosen under Audio out.
+    try:
+        import btclassic
+    except ImportError:
+        btclassic = None
+    if btclassic is not None and hasattr(btclassic, "AudioSource"):
+        return True
+    return usb_host_ours()
 
 
 def _usb_host(registry):
