@@ -1,0 +1,550 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""``appkit.services`` and the Bluetooth speaker service, on a pretend board.
+
+A plain script so it runs on CPython and MicroPython alike::
+
+    python tests/appkit/btspeaker_contract.py
+    python tests/appkit/btspeaker_contract.py --plant=own-sink   # must FAIL
+
+A stand-in ``btclassic`` and stand-ins for audiodev's Bluetooth providers
+play the board. It prints one PASS/FAIL line per check and exits non-zero on
+any failure. ``--plant=NAME`` breaks the speaker in one known way first (see
+``PLANTS``), and the check that guards against it must fail.
+
+It needs a folder to write in, from ``APPKIT_TEST_DIR``.
+"""
+
+import sys
+
+try:
+    _here = __file__
+except NameError:  # pragma: no cover
+    _here = sys.argv[0]
+_sep = "\\" if "\\" in _here else "/"
+_dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
+sys.path.insert(0, _dir)
+sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
+
+import json
+import os
+
+# endpointkit is a package of omnipython's, beside the lib the harness names,
+# and its source goes ahead of any copy frozen into the interpreter.
+_omni_lib = os.getenv("OMNIPYTHON_LIB")
+if _omni_lib:
+    sys.path.insert(0, _omni_lib.rstrip("/\\").rsplit(_sep, 1)[0] + _sep + "packages" + _sep + "endpointkit")
+
+import endpointkit
+from appkit import data, services
+
+TESTS = []
+ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/btspeaker-data"
+CONNECTION, TRACK, PLAYING, STREAM, FORMAT, PEER, COVER, VOLUME = 1, 2, 4, 8, 16, 32, 64, 128
+AUDIO, CALL, PHONE, NOTIFY = 256, 512, 1024, 2048
+
+
+def check(fn):
+    TESTS.append(fn)
+    return fn
+
+
+def expect(cond, message="expectation failed"):
+    if not cond:
+        raise AssertionError(message)
+
+
+# -- the pretend board -----------------------------------------------------------
+
+
+class Radio:
+    def __init__(self):
+        self.on = False
+
+    def active(self, on=None):
+        if on is None:
+            return self.on
+        self.on = bool(on)
+        return None
+
+    def config(self, key):
+        if key == "name":
+            return "test-speaker"
+        raise ValueError(key)
+
+
+class Sink:
+    def __init__(self):
+        self.stopped = False
+        self.connected = False
+        self.streaming = False
+        self.sample_rate = 0
+        self.bits = 0
+
+    def changes(self):
+        bits, self.bits = self.bits, 0
+        return bits
+
+    def readinto(self, buf):
+        return 0
+
+    def deinit(self):
+        self.stopped = True
+
+
+class Btclassic:
+    """Stands in for ``btclassic``: counts the sinks made."""
+
+    def __init__(self):
+        self.radio = Radio()
+        self.made = []
+        for name, bit in (("CONNECTION", CONNECTION), ("TRACK", TRACK), ("PLAYING", PLAYING), ("STREAM", STREAM),
+                          ("FORMAT", FORMAT), ("PEER", PEER), ("COVER", COVER), ("VOLUME", VOLUME),
+                          ("AUDIO", AUDIO), ("CALL", CALL), ("PHONE", PHONE), ("NOTIFY", NOTIFY)):
+            setattr(self, name, bit)
+
+    def Bluetooth(self):
+        return self.radio
+
+    def AudioSink(self, bt, buffer_ms=0):
+        sink = Sink()
+        self.made.append(sink)
+        bt.active(True)
+        return sink
+
+
+class Timer:
+    def __init__(self, cb):
+        self.cb = cb
+        self.running = True
+
+    def deinit(self):
+        self.running = False
+
+
+class App:
+    """What the speaker's timers run on."""
+
+    def __init__(self):
+        self.timers = []
+        self.once = []
+
+    def every(self, ms, cb):
+        t = Timer(cb)
+        self.timers.append(t)
+        return t
+
+    def after(self, ms, cb):
+        t = Timer(cb)
+        self.once.append(t)
+        return t
+
+    def fire(self):
+        once, self.once = self.once, []
+        for t in once:
+            if t.running:
+                t.running = False
+                t.cb(t)
+
+
+class BluetoothIn(endpointkit.Provider):
+    """Shaped like audiodev's: one sink, counted users, the radio on when it starts."""
+
+    def __init__(self, bc):
+        endpointkit.Provider.__init__(self, "audio.in", "bt-in", ("bt.a2dp",))
+        self.bc = bc
+        self.sink = None
+        self.users = []
+
+    def scan(self):
+        return [self.endpoint("sink", "Bluetooth", device="sink")]
+
+    def start(self, user):
+        if self.sink is None:
+            self.sink = self.bc.AudioSink(self.bc.radio)
+        if user not in self.users:
+            self.users.append(user)
+        return self.sink
+
+    def release(self, user):
+        self.users = [u for u in self.users if u != user]
+        if not self.users:
+            self.stop()
+
+    def apply(self, endpoint, chosen):
+        if chosen:
+            self.start(self.kind)
+        else:
+            self.release(self.kind)
+
+    def stop(self):
+        self.users = []
+        if self.sink is not None:
+            self.sink.deinit()
+            self.sink = None
+
+
+class BluetoothRemote(endpointkit.Provider):
+    def __init__(self, sink):
+        endpointkit.Provider.__init__(self, "media", "bt-remote", ("bt.a2dp",))
+        self.sink = sink
+
+    def scan(self):
+        return [self.endpoint("sink", "Bluetooth", device="sink")]
+
+    def apply(self, endpoint, chosen):
+        if chosen:
+            self.sink.start(self.kind)
+        else:
+            self.sink.release(self.kind)
+
+    def stop(self):
+        self.sink.release(self.kind)
+
+
+class BluetoothOut(endpointkit.Provider):
+    def __init__(self):
+        endpointkit.Provider.__init__(self, "audio.out", "bt-out", ("bt.a2dp",))
+
+    def scan(self):
+        return [self.endpoint("spk", "A Bluetooth speaker")]
+
+    def apply(self, endpoint, chosen):
+        pass
+
+
+class Transport:
+    c_sink_ahead_ms = 10  # a USB speaker's
+
+
+class Out:
+    def __init__(self, rate):
+        self.rate = rate
+        self.closed = False
+        self.transport = Transport()
+        OUTS.append(self)
+
+    def play(self, sample):
+        self.sample = sample
+
+    def stop(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+OUTS = []
+BOARD = {}
+
+
+def board(registered=True):
+    """A fresh pretend board: btclassic, the providers and the services' state."""
+    services._reset()
+    for f in (services.FILE, "btreceiver/config.json"):
+        try:
+            os.remove(ROOT + "/" + f)
+        except OSError:
+            pass
+    bc = Btclassic()
+    sys.modules["btclassic"] = bc
+    reg = endpointkit.Registry()
+    endpointkit.registry = reg
+    endpointkit.add_kind("media", endpointkit.ONE, "Now playing", "music_note")
+    sink = BluetoothIn(bc)
+    if registered:
+        for p in (sink, BluetoothRemote(sink), BluetoothOut()):
+            reg.register(p)
+    app = App()
+    services.boot(app)
+    OUTS[:] = []
+    BOARD.update(bc=bc, reg=reg, provider=sink, app=app)
+    return bc, reg, sink, app
+
+
+def saved():
+    try:
+        with open(ROOT + "/" + services.FILE) as f:
+            return json.loads(f.read())
+    except OSError:
+        return {}
+
+
+# -- the checks ------------------------------------------------------------------
+
+
+@check
+def boot_starts_nothing_and_imports_nothing():
+    board()
+    expect(services.get("btspeaker") is None, "a service started with nothing saved")
+    expect("appkit.btspeaker" not in sys.modules, "boot imported a service that's off")
+    expect(saved() == {}, "boot wrote settings: %r" % saved())
+
+
+@check
+def on_starts_it_and_keeps_only_that():
+    bc, reg, provider, app = board()
+    svc = services.enable("btspeaker", True)
+    expect(svc is not None and svc.running, "it isn't running")
+    expect(services.get("btspeaker") is svc, "get() doesn't return it")
+    expect(saved() == {"btspeaker": {"on": True}}, "saved %r" % saved())
+    services.enable("btspeaker", False)
+    expect(services.get("btspeaker") is None and not svc.running, "off didn't stop it")
+    expect(saved() == {}, "off left %r" % saved())
+
+
+@check
+def it_takes_the_sink_connections_runs():
+    bc, reg, provider, app = board()
+    reg.select("audio.in", "bt-in:sink")
+    running = provider.sink
+    svc = services.enable("btspeaker", True)
+    expect(svc.sink is running, "the speaker made a sink of its own")
+    expect(len(bc.made) == 1, "%d sinks made" % len(bc.made))
+    services.enable("btspeaker", False)
+    expect(not running.stopped, "turning the speaker off stopped the sink audio.in chose")
+    expect(bc.radio.on, "the radio went off under audio.in's sink")
+    expect(provider.users == ["audio.in"], "users left: %r" % provider.users)
+
+
+@check
+def alone_off_stops_the_sink_and_the_radio():
+    bc, reg, provider, app = board()
+    svc = services.enable("btspeaker", True)
+    sink = svc.sink
+    expect(bc.radio.on and not sink.stopped, "the sink isn't running")
+    services.enable("btspeaker", False)
+    expect(sink.stopped, "the sink still runs")
+    expect(provider.sink is None and provider.users == [], "users left: %r" % provider.users)
+    expect(not bc.radio.on, "the radio stayed on")
+
+
+@check
+def a_tick_that_fires_as_it_stops_does_nothing():
+    board()
+    svc = services.enable("btspeaker", True)
+    services.enable("btspeaker", False)
+    svc._tick()  # a timer that had already gone off when it stopped
+
+
+@check
+def with_no_provider_it_opens_its_own_sink():
+    bc, reg, provider, app = board(registered=False)
+    svc = services.enable("btspeaker", True)
+    expect(bc.made == [svc.sink], "sinks made: %r" % bc.made)
+    sink = svc.sink
+    services.enable("btspeaker", False)
+    expect(sink.stopped and not bc.radio.on, "its own sink or the radio still runs")
+
+
+@check
+def it_holds_now_playing_without_saving_it():
+    bc, reg, provider, app = board()
+    services.enable("btspeaker", True)
+    expect(reg.selection("media") == ["bt-remote:sink"], "selection %r" % reg.selection("media"))
+    expect(reg.chosen("media") == [], "the hold was saved as a choice: %r" % reg.chosen("media"))
+    services.enable("btspeaker", False)
+    expect(reg.selection("media") == [], "the hold stayed: %r" % reg.selection("media"))
+
+
+@check
+def choosing_a_bluetooth_speaker_asks_then_turns_it_off():
+    bc, reg, provider, app = board()
+    svc = services.enable("btspeaker", True)
+    sink = svc.sink
+    try:
+        reg.select("audio.out", "bt-out:spk")
+    except endpointkit.Conflict:
+        pass
+    else:
+        raise AssertionError("choosing a Bluetooth speaker didn't ask first")
+    expect(services.get("btspeaker") is svc, "asking turned it off")
+    reg.select("audio.out", "bt-out:spk", confirm=True)
+    app.fire()
+    expect(services.get("btspeaker") is None and not services.enabled("btspeaker"), "it's still on")
+    expect(sink.stopped and not bc.radio.on, "the sink or the radio still runs")
+
+
+@check
+def a_bluetooth_speaker_chosen_keeps_it_off():
+    bc, reg, provider, app = board()
+    reg.select("audio.out", "bt-out:spk")
+    try:
+        services.enable("btspeaker", True)
+    except OSError as e:
+        expect("Bluetooth speaker" in str(e), "it says %r" % str(e))
+    else:
+        raise AssertionError("it turned on over a Bluetooth speaker")
+    expect(services.get("btspeaker") is None and not services.enabled("btspeaker"), "it's on")
+    expect(saved() == {}, "the failed start was saved: %r" % saved())
+    expect(provider.sink is None, "the sink was left running")
+
+
+@check
+def a_restart_brings_it_back():
+    bc, reg, provider, app = board()
+    services.enable("btspeaker", True)
+    # A new program: the same file, nothing running.
+    svc = services.get("btspeaker")
+    svc.stop()
+    services._running.clear()
+    services._settings = None
+    provider.stop()
+    expect(services.boot(App()) == ["btspeaker"], "boot didn't start it")
+    expect(services.get("btspeaker").running, "it isn't running")
+
+
+@check
+def calls_and_texts_move_from_the_old_app():
+    bc, reg, provider, app = board()
+    data.makedirs(ROOT + "/btreceiver")
+    with open(ROOT + "/btreceiver/config.json", "w") as f:
+        f.write(json.dumps({"calls": True, "texts": False, "other": 1}))
+    svc = services.enable("btspeaker", True)
+    expect(svc.settings["calls"] is True and svc.settings["texts"] is False, "settings %r" % svc.settings)
+    expect(saved() == {"btspeaker": {"on": True, "calls": True, "texts": False}}, "saved %r" % saved())
+    with open(ROOT + "/btreceiver/config.json") as f:
+        left = json.loads(f.read())
+    expect(left == {"other": 1}, "config.json kept %r" % left)
+
+
+@check
+def the_output_opens_for_a_stream_and_follows_its_rate():
+    bc, reg, provider, app = board()
+    svc = playing_speaker()
+    sink = svc.sink
+    expect(OUTS == [], "an output opened before any stream")
+    sink.connected = sink.streaming = True
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | STREAM | FORMAT
+    svc._tick()
+    expect(len(OUTS) == 1 and OUTS[0].rate == 44100, "outputs %r" % [o.rate for o in OUTS])
+    ahead = OUTS[0].transport.c_sink_ahead_ms
+    want = svc_module().AHEAD_MS
+    expect(ahead == want, "the output keeps %d ms ahead, not %d" % (ahead, want))
+    expect(Transport.c_sink_ahead_ms == 10, "every USB speaker now keeps %d ms ahead" % Transport.c_sink_ahead_ms)
+    sink.sample_rate = 48000
+    sink.bits = FORMAT
+    svc._tick()
+    expect(len(OUTS) == 2 and OUTS[0].closed and OUTS[1].rate == 48000, "outputs %r" % [o.rate for o in OUTS])
+
+
+@check
+def a_quiet_output_closes_and_opens_again():
+    bc, reg, provider, app = board()
+    svc = playing_speaker()
+    sink = svc.sink
+    sink.connected = sink.streaming = True
+    sink.sample_rate = 44100
+    sink.bits = STREAM | FORMAT
+    svc._tick()
+    expect(not services.shed(), "shed closed the output while it streams")
+    sink.streaming = False
+    sink.bits = STREAM
+    svc._tick()
+    svc._tick()
+    import multimer
+
+    svc.st["idle"] = multimer.ticks_add(multimer.ticks_ms(), -svc_module().IDLE_MS)
+    svc._tick()
+    expect(OUTS[0].closed and svc.st["out"] is None, "a quiet output stayed open")
+    sink.streaming = True
+    sink.bits = STREAM
+    svc._tick()
+    expect(len(OUTS) == 2 and not OUTS[1].closed, "the stream didn't open it again")
+    sink.streaming = False
+    expect(services.shed() and OUTS[1].closed, "shed didn't close a quiet output")
+
+
+@check
+def users_are_counted_and_take_their_listeners():
+    bc, reg, provider, app = board()
+    svc = services.enable("btspeaker", True)
+    heard = []
+    svc.use("btreceiver")
+    svc.use("btreceiver")
+    svc.listen("btreceiver", lambda event, value: heard.append(event))
+    svc.tell("sink", 1)
+    expect(svc.users == ["btreceiver"] and heard == ["sink"], "users %r heard %r" % (svc.users, heard))
+    svc.release("btreceiver")
+    svc.tell("sink", 1)
+    expect(svc.users == [] and heard == ["sink"], "a released user still hears: %r" % heard)
+    expect(svc.running, "the last user's release stopped it: it runs until it's turned off")
+
+
+def svc_module():
+    return sys.modules["appkit.btspeaker"]
+
+
+def playing_speaker():
+    """The speaker on, its output a stand-in that keeps what it opened."""
+    svc = services.enable("btspeaker", True)
+    svc_module()._speaker = Out
+    svc.st["chimes"].mix = lambda rate, music=None: music
+    return svc
+
+
+# -- planted faults: each must make its check fail ---------------------------------
+
+
+def _plant_own_sink():
+    B = svc_module()
+    B._sink_provider = lambda: None
+
+
+def _plant_no_pin():
+    B = svc_module()
+    B.Speaker._pin = lambda self: None
+
+
+def _plant_eager_boot():
+    import appkit.btspeaker  # noqa: F401
+
+
+PLANTS = {
+    "own-sink": (_plant_own_sink, "it_takes_the_sink_connections_runs"),
+    "no-pin": (_plant_no_pin, "choosing_a_bluetooth_speaker_asks_then_turns_it_off"),
+    "eager-boot": (_plant_eager_boot, "boot_starts_nothing_and_imports_nothing"),
+}
+
+
+def run(only=None):
+    failed = 0
+    for fn in TESTS:
+        if only and fn.__name__ not in only:
+            continue
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print("FAIL", fn.__name__, "-", repr(exc))
+        else:
+            print("PASS", fn.__name__)
+    total = len(only) if only else len(TESTS)
+    print("{} checks, {} failed ({})".format(total, failed, sys.implementation.name))
+    return failed
+
+
+def main(argv):
+    data.set_root(ROOT)
+    data.makedirs(ROOT)
+    only = []
+    for arg in argv:
+        if arg.startswith("--plant="):
+            name = arg.split("=", 1)[1]
+            plant, target = PLANTS[name]
+            if name != "eager-boot":
+                import appkit.btspeaker  # noqa: F401
+            plant()
+            only.append(target)
+            print("PLANTED", name, "->", target)
+        else:
+            only.append(arg)
+    code = 1 if run(only) else 0
+    services._reset()
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

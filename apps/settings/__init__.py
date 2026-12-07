@@ -16,6 +16,8 @@ another card function there, or a new module imported below. What the device
 connects to that is set here rather than in Connections (the network,
 keyboards, storage, the board's USB roles, the assistant) is a
 `pages.connections` card, which opens the picker at it.
+What the device keeps running for every app, such as the Bluetooth speaker,
+has a card on its own page from `services`.
 """
 
 import icons
@@ -25,7 +27,7 @@ from icons import lvgl as lvicons
 from touchkit import ui
 
 from . import pages
-from . import device, network, bluetooth, sound, storage, usb, assistants  # noqa: F401  each registers its cards
+from . import device, network, bluetooth, services, sound, storage, usb, assistants  # noqa: F401  each registers its cards
 
 #: A screen at least this wide shows the list and the page side by side.
 WIDE = 600

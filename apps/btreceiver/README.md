@@ -2,14 +2,14 @@
 
 # Bluetooth Receiver
 
-Bluetooth Receiver is a PyDevices app that makes the board a Bluetooth
-speaker. Pair a phone or a computer with it and play anything. The screen
-shows the cover, and beside it everything the sender says: title,
-artist, album, track number and count, genre, where the track is up to, and
-the codec and rate of the stream. A line the sender leaves empty isn't shown.
-With **Phone calls and battery** turned on, the board is also the phone's
-hands-free unit: its battery and signal show at the top, and its calls show
-on the screen.
+Bluetooth Receiver is a PyDevices app that shows the board's Bluetooth
+speaker. Turn the speaker on, pair a phone or a computer with the board and
+play anything: it plays through every app, and this one shows the cover, and
+beside it everything the sender says: title, artist, album, track number and
+count, genre, where the track is up to, and the codec and rate of the stream.
+A line the sender leaves empty isn't shown. With **Phone calls** turned on,
+the board is also the phone's hands-free unit: its battery and signal show
+at the top, and its calls show on the screen.
 
 ## On a board
 
@@ -18,8 +18,10 @@ import omip
 omip.install("github:PyDevices/apps/apps/btreceiver")
 ```
 
-Home shows it on the Audio page. It needs a firmware with `btclassic`, and
-plays through the board config's `audio_out` on the audio pump. The spectrum
+Home shows it on the Audio page. It needs a firmware with `btclassic`. The
+speaker it shows is appkit's Bluetooth speaker service, which plays through
+the board config's `audio_out` on the audio pump, wherever Connections sends
+it. The spectrum
 needs audiodsp's `audiometer`; without it the app plays with no spectrum.
 While a stream plays, twelve spectrum bars move to it under a smaller cover;
 before there's a stream, the cover takes their room.
@@ -44,9 +46,17 @@ taken, so the status reads No service.
 
 ![The pairing screen: the Bluetooth mark in thin rings, the board's name as the title, three numbered steps and the PIN for older devices](docs/images/pairing.png)
 
+The Bluetooth speaker is off until you turn it on. While it's off the app
+says so, with a button that turns it on; Settings has the same switch, as
+**Bluetooth speaker**. It stays on, through every app and across a restart,
+until you turn it off there, and turning it off turns the board's Bluetooth
+off too unless something else uses it. Choosing a Bluetooth speaker or
+headphones to play to in Connections asks first, and turns it off: the board
+can't be a speaker and play to one at once.
+
 Until something connects, the screen shows the name to choose in the phone's
-Bluetooth list. Once paired, the phone is called back each time the app
-opens. The buttons drive the phone's player: tap the middle one to play or
+Bluetooth list. Once paired, the phone can connect whenever the speaker is
+on, whatever app is open. The buttons drive the phone's player: tap the middle one to play or
 pause, the outer ones to skip, and hold an outer one to rewind or fast
 forward. The slider is the phone's own volume, so either one moves both.
 Above it, shuffle and repeat show the modes of the phone's player: tap
@@ -60,9 +70,9 @@ amber when it runs low, and a weak Bluetooth link is noted beside it.
 
 ## Phone calls and battery
 
-The switch at the top right, **Phone calls and battery**, is off until you
-turn it on, on every board, and the board remembers it the next time the app
-opens. Off, the board is a speaker and nothing more.
+**Phone calls**, under Bluetooth speaker in Settings, is off until you turn
+it on, and the board remembers it. The Settings button at the top right of
+this app opens it. Off, the board is a speaker and nothing more.
 
 On, the board also connects as the phone's hands-free unit, the way a car
 kit does. The phone's battery and its signal show at the top right while it's
@@ -71,7 +81,8 @@ screen ([Calls](#calls) below). The phone gives these over its hands-free
 link, so allow Calls for the board in the phone's Bluetooth settings. A
 computer has no hands-free side, and shows neither.
 
-Closing the app lets the phone go.
+Closing the app leaves the speaker playing; only turning it off in
+Settings lets the phone go.
 
 ## Its other screens
 
@@ -105,7 +116,7 @@ volume sits beside the play button.
 
 ## Calls
 
-Calls come to the board with Phone calls and battery turned on.
+Calls come to the board with Phone calls turned on, whatever app is open.
 
 ![An incoming call: a card over the player with a thin handset in rings, the caller's number large, and red decline and green answer rings](docs/images/incoming.png)
 
@@ -132,14 +143,14 @@ card says so. The same goes for any board whose `HandsFree.call_audio` is
 False, such as the Pico W. On an ESP32-S31 board with the setting on, a
 call made through an internet calling app on the phone can reset the board.
 
-With Phone calls and battery off, the board doesn't hear about calls at all:
+With Phone calls off, the board doesn't hear about calls at all:
 the phone only pauses its music, which looks the same as pausing it by hand.
 So a call chimes only with the setting on.
 
 ## Texts
 
-A new text plays a rising two-note chime once, whether Phone calls and
-battery is on or off. Whatever is playing dips under the chime and comes
+A new text plays a rising two-note chime once, whatever app is open and
+whether Phone calls is on or off. Whatever is playing dips under the chime and comes
 back after it. During a call whose
 audio is on the board, a text doesn't chime. The board reads the
 phone's message service for this, so the first time it connects the phone
@@ -147,13 +158,15 @@ asks to allow access to its messages: allow it, or turn Message access on
 for the board in the phone's Bluetooth settings. The board only hears that a
 text arrived; it doesn't read or show the text.
 
-To leave the phone's messages alone, put `{"texts": false}` in the app's
-`config.json`.
+To leave the phone's messages alone, turn **Texts** off under Bluetooth
+speaker in Settings.
 
 ## On a computer
 
 On a computer, with no `btclassic`, the app plays a demo: a pretend phone
-that pairs, plays a few made-up tracks and follows the buttons. From this
+that pairs, plays a few made-up tracks and follows the buttons. The demo
+keeps its own speaker while it's open, and its Phone calls and battery switch
+sits at the top right, kept in the app's `config.json`. From this
 repository's root, with the desktop `lvgl`, `svgio` and `jpegio` installed:
 
 ```bash
