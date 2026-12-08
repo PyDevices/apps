@@ -2,7 +2,7 @@
 
 ## 0.2.1.dev3
 
-- The board synth opens its SoundFont within a tenth of a second of a chosen MIDI controller connecting, in any app, and opens the sound output then too, so the first note no longer waits for either.
+- The board synth starts opening its SoundFont within a tenth of a second of a chosen MIDI controller connecting, in any app, and opens the sound output then too. A note played once the bank has loaded, about 2 s on an ESP32-S31 with it on an SD card, no longer waits for either.
 - MP3 Player starts a song on a Bluetooth speaker with the speaker's buffer mostly full.
 
 ## 0.2.1.dev2
