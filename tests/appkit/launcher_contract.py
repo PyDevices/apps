@@ -370,6 +370,93 @@ def no_free_block_restarts():
     expect(stub.calls == [("counter", 1)], "restart calls: %r" % (stub.calls,))
 
 
+class _Holder:
+    """A running service that holds part of the heap on purpose, as a second
+    screen's stream does; `held` is what it owns up to."""
+
+    name = "stream"
+
+    def __init__(self, size, piece=512):
+        self.pieces = [bytearray(piece) for _ in range(size // piece)]
+        self.size = len(self.pieces) * piece
+        self.held = 0
+
+    def shed(self):
+        return False
+
+
+def _stream_after_home(owned, leak=0):
+    # Home starts, then a stream takes three fifths of what was free: enough
+    # to leave four fifths of min_free once the app has closed. Returns the
+    # restarts the next switch asked for.
+    from appkit import services
+
+    la = _launcher()
+    la.boot("clock")
+    la.min_block = None
+    hog = _Holder(la.baseline[0] - la.min_free * 4 // 5)
+    hog.held = hog.size if owned else 0
+    services._running[hog.name] = hog
+    extra = _Holder(leak) if leak else None
+    try:
+        with _Stub() as stub:
+            try:
+                la.switch("counter")
+            except _Restarted:
+                pass
+        return stub.calls
+    finally:
+        services._running.pop(hog.name, None)
+        hog = extra = None
+        la.stop()
+
+
+@check
+def what_a_service_holds_on_purpose_does_not_restart():
+    # A stream started after Home takes more than half of what was free then.
+    # Owned up to, it isn't an app's leak; the same memory not owned up to is,
+    # and so is an app's leak beside it.
+    if not MICROPYTHON:
+        print("    (CPython has no heap to read: skipped)")
+        return
+    if gc.mem_free() + gc.mem_alloc() < 1 << 20:
+        print("    (a heap under 1 MB is too broken up to hold the stream beside an app: skipped)")
+        return
+    from appkit import services
+
+    calls = _stream_after_home(True)
+    expect(calls == [], "restarted for memory a service holds on purpose: %r" % (L._said[-1:],))
+    calls = _stream_after_home(False)
+    expect(calls == [("counter", 1)], "memory no service owns up to didn't restart: %r" % (calls,))
+    # Beside the stream the line is half of what it leaves: a fifth of the
+    # baseline here, and a leak of a quarter goes under it.
+    gc.collect()
+    calls = _stream_after_home(True, (gc.mem_free() + gc.mem_alloc()) // 4)
+    expect(calls == [("counter", 1)], "a leak beside the stream didn't restart: %r" % (calls,))
+
+    # Measured with the stream running, then the stream stops: what it gave
+    # back was never counted, so the heap reads as before.
+    hog = _Holder(gc.mem_free() * 3 // 5)
+    hog.held = hog.size
+    services._running[hog.name] = hog
+    la = _launcher()
+    try:
+        la.boot("clock")
+        la.min_block = None
+        expect(la.baseline_held == hog.size, "the baseline missed what was held: %r" % (la.baseline_held,))
+        services._running.pop(hog.name, None)
+        hog = None
+        with _Stub() as stub:
+            try:
+                la.switch("counter")
+            except _Restarted:
+                pass
+        expect(stub.calls == [], "restarted after a service gave memory back: %r" % (L._said[-1:],))
+    finally:
+        services._running.pop("stream", None)
+        la.stop()
+
+
 @check
 def close_that_raises_restarts():
     la = _launcher()
