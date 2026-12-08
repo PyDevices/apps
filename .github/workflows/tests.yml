@@ -51,8 +51,9 @@ env:
   # appdev's Touch passing every finger a board's panel reports, and
   # endpointkit's groups, which the picker and appkit's tests read, and
   # midiports taking backends (add_backend), which "This board's screen" and
-  # the board's synth list their ports by.
-  OMNIPYTHON_REF: f5c5c5ad8acdd33aed3ca817e0a68dae2706cdf5
+  # the board's synth list their ports by, and endpointkit's poll(spread=n),
+  # which the status bar polls a share of the providers with.
+  OMNIPYTHON_REF: 29888b22685bbf884a19f1fbbd937c1bff960be6
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
