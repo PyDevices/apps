@@ -513,6 +513,15 @@ whoever listens what changed with `tell(event, value)`. If `start` raises,
 the service stays off and `stop` is called to give back what it took, so a
 `stop` has to cope with a `start` that got part of the way.
 
+## The Spotify speaker
+
+Where the firmware has earful, Spotify Connect's module, the board can be a
+Spotify speaker whatever app is open. Turn it on in Settings under Sound, and
+the board shows in Spotify's list of devices on your phone or computer. The
+Spotify app is its screen and remote. `services.get("spotify")` is the
+running service, and its `dev` is earful's `Device` once the speaker is up;
+the docstring in `spotify.py` has the rest.
+
 ## A second screen
 
 The second screen service keeps a TV or a second display showing while you

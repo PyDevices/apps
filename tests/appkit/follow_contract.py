@@ -110,8 +110,8 @@ PLANTS = (
     "medialink_video_doorbell_deaf",  # the video doorbell ignores a new audio.out and audio.in
     "medialink_videophone_deaf",  # the videophone ignores a new audio.out and audio.in
     "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
-    "spotify_deaf",  # Spotify's speaker ignores a new audio.out
-    "spotify_leaks",  # Spotify leaves the output it moved from open
+    "spotify_deaf",  # the Spotify speaker ignores a new audio.out
+    "spotify_leaks",  # the Spotify speaker leaves the output it moved from open
     "hostcamera_deaf",  # HostCamera ignores a new camera
     "medialink_surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
     "medialink_video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
@@ -605,6 +605,147 @@ else:
     sys.modules["hostcamera"] = real_hostcamera
 R.unregister(cameras)
 
+# Spotify: the speaker service on a computer moves to the chosen device; earful
+# keeps writing to the one output, which closes the device it left.
+class SpotifyDevice:
+    """earful's Device: what the service starts and hands its output to."""
+
+    def __init__(self, name=None, bitrate=None):
+        self.attached = []
+        self.stopped = False
+        self.playing = False
+        self.track = None
+        self.volume = 0
+        self.written = 0
+
+    def start(self):
+        pass
+
+    def attach(self, pcm):
+        self.attached.append(pcm)
+
+    def service(self):
+        # earful's pump: write is the one method an output must have.
+        for pcm in self.attached[-1:]:
+            space = getattr(pcm, "space", None)
+            room = 7056 if space is None else space()
+            if self.playing and room >= 4:
+                self.written += pcm.write(bytes(4)) or 0
+            for name in ("service", "queued_size"):
+                call = getattr(pcm, name, None)
+                if call is not None:
+                    call()
+
+    def events(self):
+        return ()
+
+    def stop(self):
+        self.stopped = True
+
+
+class Earful:
+    Device = SpotifyDevice
+
+    @staticmethod
+    def available():
+        return True
+
+    @staticmethod
+    def has_credentials():
+        return False
+
+    @staticmethod
+    def set_credentials(blob):
+        pass
+
+
+class Sink:
+    """A computer's PCM output, recording where it plays."""
+
+    opened = []
+
+    def __init__(self, fmt, kwargs):
+        self.device = kwargs.get("device")
+        self.closed = False
+        Sink.opened.append(self)
+
+    def open(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+    def write(self, data):
+        return len(data)
+
+    def service(self):
+        pass
+
+    def queued_size(self):
+        return 0
+
+
+class ServiceTimer:
+    running = True
+
+    def deinit(self):
+        self.running = False
+
+
+class ServiceApp:
+    def every(self, ms, callback):
+        return ServiceTimer()
+
+    after = every
+
+
+sys.modules["earful"] = Earful
+real_pcm_out = boarddev.pcm_out
+boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
+from appkit import services  # noqa: E402
+from appkit import spotify as spotify_service  # noqa: E402
+
+spotify_service._computer = lambda: True
+spotify_service._online = lambda: True
+spotify_service._clock_set = lambda: True
+if PLANT == "spotify_deaf":
+    spotify_service.Speaker._follow_output = lambda self, reg: None
+elif PLANT == "spotify_leaks":
+
+    def _leaky_move(self, device):
+        self.device = device
+        self._open()
+
+    spotify_service.Output.move = _leaky_move
+services.boot(ServiceApp(), names=())
+R.select("audio.out", "host-out:spk")
+speaker = services.start("spotify")
+speaker._tick()
+check(speaker.dev is not None and speaker.out._host is Sink.opened[-1], "Spotify's speaker starts")
+check(speaker.out.device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (speaker.out.device,))
+speaker.dev.playing = True
+speaker._tick()
+check(speaker.dev.written, "Spotify plays through a computer's output, which says nothing about room")
+speaker.dev.playing = False
+first = speaker.out._host
+R.select("audio.out", "host-out:usb")
+now_out = speaker.out._host
+check(now_out is not first and now_out.device == "USB Headset",
+      "Spotify's speaker reopens on the chosen device: %r" % (now_out.device,))
+check(speaker.dev.attached == [speaker.out], "earful keeps writing to the one output")
+check(first.closed and not now_out.closed, "Spotify closes the output it left")
+R.select("audio.out", None)
+check(speaker.out.device is None, "the system default again: %r" % (speaker.out.device,))
+sp_dev, sp_out = speaker.dev, speaker.out._host
+services.stop("spotify")
+check(sp_dev.stopped and sp_out.closed, "turning it off stops the speaker and its output")
+n = len(Sink.opened)
+R.select("audio.out", "host-out:spk")
+check(len(Sink.opened) == n, "a stopped speaker doesn't follow")
+R.select("audio.out", None)
+boarddev.pcm_out = real_pcm_out
+del sys.modules["earful"]
+
 # -- the apps on a screen ----------------------------------------------------------
 
 lv = None
@@ -659,129 +800,6 @@ if lv is not None:
     check(now_out is not None and now_out.sample is not None and mp3.state["playing"], "the song plays on there")
     mp3_scope.close()
     R.select("audio.out", None)
-
-    # Spotify: a computer's speaker moves to the chosen device, earful is
-    # handed the new output and the one it left is closed.
-    class Earful:
-        """earful's Device: what the app starts and hands an output to."""
-
-        def __init__(self, name=None, bitrate=None):
-            self.attached = []
-            self.stopped = False
-            self.playing = False
-            self.track = None
-            self.volume = 0
-            self.events = None
-
-        def start(self):
-            pass
-
-        def attach(self, pcm):
-            self.attached.append(pcm)
-
-        def service(self):
-            pass
-
-        def stop(self):
-            self.stopped = True
-
-    class Earfuls:
-        Device = Earful
-        devices = []
-
-        @staticmethod
-        def available():
-            return True
-
-        @staticmethod
-        def has_credentials():
-            return False
-
-        @staticmethod
-        def set_credentials(blob):
-            pass
-
-    class Sink:
-        """A computer's PCM output, recording where it plays."""
-
-        opened = []
-
-        def __init__(self, fmt, kwargs):
-            self.device = kwargs.get("device")
-            self.closed = False
-            Sink.opened.append(self)
-
-        def open(self):
-            pass
-
-        def close(self):
-            self.closed = True
-
-        def write(self, data):
-            pass
-
-        def service(self):
-            pass
-
-        def queued_size(self):
-            return 0
-
-    class SinkWorker:
-        def submit(self, work, done=None, key=None, release=None):
-            pass
-
-        def cancel(self):
-            pass
-
-        def pending(self, key):
-            return False
-
-        busy = False
-
-    sys.modules["earful"] = Earfuls
-    real_pcm_out = boarddev.pcm_out
-    boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
-    try:
-        from apps import spotify
-    except ImportError as e:
-        print("SKIPPED: Spotify's output, since it won't import here:", e)
-        spotify = None
-    if spotify is not None:
-        spotify.net.up = lambda: True
-        if PLANT == "spotify_leaks":
-            spotify._move_pcm = lambda dev, old, fmt, device: (dev.attach(spotify._pump_pcm(fmt, device)) or dev.attached[-1])
-        sp_scope = screen_scope("spotify")
-        timers = []
-        sp_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
-        sp_scope.worker = SinkWorker()
-        R.select("audio.out", "host-out:spk")
-        spotify.main(sp_scope)
-        timer = type("Timer", (), {"deinit": lambda self: None})()
-        for _ in range(2):  # Wi-Fi is up, then the speaker starts
-            for tick in list(timers):
-                if tick.__name__ == "setup":
-                    tick(timer)
-        sp = spotify.state
-        check(sp["dev"] is not None and sp["pcm"] is Sink.opened[-1], "Spotify's speaker starts")
-        check(sp["pcm"].device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (sp["pcm"].device,))
-        first = sp["pcm"]
-        R.select("audio.out", "host-out:usb")
-        now_pcm = sp["pcm"]
-        check(now_pcm is not first and now_pcm.device == "USB Headset",
-              "Spotify's speaker reopens on the chosen device: %r" % (now_pcm.device,))
-        check(sp["dev"].attached == [first, now_pcm], "earful is handed the new output")
-        check(first.closed and not now_pcm.closed, "Spotify closes the output it left")
-        R.select("audio.out", None)
-        check(sp["pcm"].device is None, "the system default again: %r" % (sp["pcm"].device,))
-        sp_dev = sp["dev"]
-        sp_scope.close()
-        check(sp_dev.stopped and Sink.opened[-1].closed, "closing stops the speaker and its output")
-        n = len(Sink.opened)
-        R.select("audio.out", "host-out:spk")
-        check(len(Sink.opened) == n, "a closed Spotify doesn't follow")
-        R.select("audio.out", None)
-    boarddev.pcm_out = real_pcm_out
-    del sys.modules["earful"]
 
     # midiEngine: the device's synth, which it plays through, plays on
     # through the chosen device.

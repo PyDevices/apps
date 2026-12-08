@@ -54,7 +54,7 @@ PLANTS = (
 )
 #: The plants whose checks need no LVGL: every other one skips without it.
 PLAIN_PLANTS = ("forgets_to_unfollow", "every_event", "synth_deaf", "midi_deaf", "synthstation_unpinned", "weather_deaf",
-                "pick_ignored", "stompbox_deaf")
+                "pick_ignored", "stompbox_deaf", "spotify_deaf", "spotify_leaks")
 SCREEN_PLANTS = tuple(p for p in PLANTS if p not in PLAIN_PLANTS)
 
 
