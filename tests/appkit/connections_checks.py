@@ -117,6 +117,14 @@ elif PLANT == "no_device_roles":
                                         if p[0] not in ("storage", "usb.device", "btdevice"))
 elif PLANT == "net_kept":
     connections.NOT_KEPT = ()
+elif PLANT == "keeps_ignored":
+    # Back to remember alone: a provider keeps all of its endpoints or none.
+    def _remember_only(registry, endpoint_id):
+        for p in registry.providers():
+            if endpoint_id.startswith(p.name + ":"):
+                return getattr(p, "remember", True)
+        return True
+    connections._kept = _remember_only
 elif PLANT == "unnamed_tabs":
     connections.name_page = lambda name_of: None
 elif PLANT == "host_without_renderers":
@@ -897,6 +905,45 @@ with open(kept_path, "w") as f:
 d3 = endpointkit.Registry()
 connections.remember_in_data(d3, kept_path)
 check(d3.chosen("net") == [], "a kept network choice is ignored: %r" % (d3.chosen("net"),))
+
+
+class _SomeKept(endpointkit.fake.FakeProvider):
+    # Keeps only its "drive", like the board's USB storage role (under a kind
+    # every endpointkit has).
+    remember = False
+
+    def keeps(self, local_id):
+        return local_id == "drive"
+
+
+class _NoneKept(endpointkit.fake.FakeProvider):
+    remember = False
+
+
+d4 = endpointkit.Registry()
+d4.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+d4.register(_NoneKept("gamepad", "usbkeys", [("kbd", "Keyboard")]))
+connections.remember_in_data(d4, kept_path)
+d4.select("camera", "usbdev:drive")
+d4.select("gamepad", "usbkeys:kbd")
+with open(kept_path) as f:
+    on_disk = json.load(f)
+check(on_disk.get("camera") == ["usbdev:drive"], "a provider keeps the endpoint it says it keeps: %r" % (on_disk,))
+check("gamepad" not in on_disk, "and one that keeps nothing isn't kept: %r" % (on_disk,))
+d5 = endpointkit.Registry()
+connections.remember_in_data(d5, kept_path)
+d5.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+check(d5.chosen("camera") == ["usbdev:drive"], "the drive is back after a restart: %r" % (d5.chosen("camera"),))
+d5.select("camera", "usbdev:files")
+with open(kept_path) as f:
+    on_disk = json.load(f)
+check("camera" not in on_disk, "an endpoint it doesn't keep isn't: %r" % (on_disk,))
+store2 = _Storage()
+p1 = endpointkit.Registry()
+p1.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+connections.remember_in_page(p1, store2)
+p1.select("camera", "usbdev:drive")
+check(json.loads(store2.items.get(connections.PAGE_KEY, "{}")).get("camera") == ["usbdev:drive"], "a page keeps it the same way: %r" % (store2.items,))
 os.remove(kept_path)
 
 if FAILS:

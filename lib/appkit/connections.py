@@ -75,7 +75,9 @@ Every device lists the assistant servers in its ``assistants.json``
 to one has run.
 
 On a board or a computer the device's choices are kept in the data root
-(`remember_in_data`), except the network's, which is whatever is up.
+(`remember_in_data`), except the network's, which is whatever is up, and
+the ones a provider says aren't kept: the board's USB roles come back off,
+apart from the SD card shared as a drive.
 
 A browser page starts again for every app opened from Home, so there the
 choices are kept in the page's storage (`remember_in_page`) and come back
@@ -539,10 +541,9 @@ def remember_in_page(registry, storage=None):
     def save(event, kind):
         if event != endpointkit.SELECTION:
             return
-        forget = [p.name + ":" for p in registry.providers() if not getattr(p, "remember", True)]
         out = {}
         for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if not any(i.startswith(f) for f in forget)]
+            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
             if ids:
                 out[k] = ids
         try:
@@ -551,6 +552,20 @@ def remember_in_page(registry, storage=None):
             print("appkit.connections: the page's choices can't be kept: %s" % exc)
 
     registry.subscribe(None, save)
+    return True
+
+
+def _kept(registry, endpoint_id):
+    """True when *endpoint_id* is kept across a restart: its provider's
+    ``keeps`` says, for a provider that keeps some endpoints and not others
+    (the SD card as a USB drive and not a USB keyboard), else its
+    ``remember``. An id whose provider isn't registered is kept."""
+    for p in registry.providers():
+        if endpoint_id.startswith(p.name + ":"):
+            keeps = getattr(p, "keeps", None)
+            if keeps is not None:
+                return keeps(endpoint_id[len(p.name) + 1:])
+            return getattr(p, "remember", True)
     return True
 
 
@@ -600,10 +615,9 @@ def remember_in_data(registry, path=None):
     def save(event, kind):
         if event != endpointkit.SELECTION or kind in NOT_KEPT:
             return
-        forget = [p.name + ":" for p in registry.providers() if not getattr(p, "remember", True)]
         out = {}
         for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if not any(i.startswith(f) for f in forget)]
+            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
             if ids and k not in NOT_KEPT:
                 out[k] = ids
         try:
