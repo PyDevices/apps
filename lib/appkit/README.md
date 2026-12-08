@@ -571,10 +571,22 @@ on the TV takes the focus, the keyboard fills the board's screen until you
 press Enter.
 
 An app doesn't need to do anything for Cast only or Split: `scope.root` and
-`scope.size` are the TV's. In Split, `scope.control` is what the board's
-screen is (it's None otherwise), and `scope.control.show(name)` switches it
-to another surface while the app runs; `appkit.split` lists them. An app
-that belongs on the board, such as one that's all touch, says so in its
+`scope.size` are the TV's. An app that wants another surface than the
+trackpad names it under `split` in its `app.json`:
+
+```json
+{"name": "snake", "split": "gamepad"}
+```
+
+`gamepad` is the Gamepad app's pad, whose d-pad and buttons are the arrow
+keys, Enter and Escape on the TV. `midi` is MIDI Controller's pads, knobs
+and keys, played into the app's MIDI in as the input "This board's screen";
+an app with no `split` key that follows MIDI in gets it too. `own` calls a
+`split(scope, surface)` function in the app's module once its `main` has
+run, to draw on `surface.room`. In Split, `scope.control` is what the
+board's screen is (it's None otherwise), and `scope.control.show(name)`
+switches it while the app runs; `appkit.split` has the details. An app that
+belongs on the board, such as one that's all touch, says so in its
 `app.json`:
 
 ```json

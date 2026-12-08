@@ -374,10 +374,14 @@ class Shell:
 
     def built(self, scope):
         """*scope*'s app has built (or failed to): the board's display is
-        the default again, if the app built on a second screen."""
+        the default again, if the app built on a second screen, and in Split
+        the board's screen shows the app's surface."""
         board = board_display()
         if board is not None and not same_display(lv.display_get_default(), board):
             board.set_default()
+        control = getattr(scope, "control", None)
+        if control is not None and not scope.closed:
+            control.ready()
 
     # -- the second screen ---------------------------------------------------
 
@@ -428,11 +432,14 @@ class Shell:
 
     def control(self, scope, tv, room):
         """Make *scope*'s controller in Split: ``scope.control``, on *room*,
-        for the app on *tv*'s display. It closes with the app."""
+        for the app on *tv*'s display, showing the surface the app's
+        ``app.json`` names under ``split`` once the app is built. It closes
+        with the app."""
         from . import split
 
         where = tv.target.label if tv.target is not None else ""
-        scope.control = split.Control(scope, room, tv.display, where=where)
+        info = getattr(self.launcher, "info", {}).get(scope.name) or {}
+        scope.control = split.Control(scope, room, tv.display, where=where, name=info.get("split"), later=True)
         scope.on_close(scope.control.close)
         return scope.control
 

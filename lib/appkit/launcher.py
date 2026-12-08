@@ -792,6 +792,11 @@ class Launcher:
         """True when *name* is a plain script rather than an app."""
         return name in self._scripts
 
+    def module(self, name):
+        """The module app *name* is imported as (``"apps.clock"``), or None
+        for a name that isn't registered."""
+        return self._apps.get(name)
+
     def scan(self, folder="apps"):
         """Register every app in *folder*, and every app frozen into the firmware.
 

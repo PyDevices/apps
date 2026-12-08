@@ -440,6 +440,8 @@ class AppScope:
         if not callable(callback):
             raise ValueError("callback must be callable")
         self._check_open()
+        if kind == "midi.in" and self.control is not None:
+            self.control.follows_midi()  # in Split, a MIDI app gets the MIDI surface
         if registry is None:
             try:
                 import endpointkit

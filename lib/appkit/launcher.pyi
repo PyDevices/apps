@@ -76,6 +76,8 @@ class Launcher:
         """Register `name` as a plain script that builds its own `App` when imported."""
     def is_script(self, name: str) -> bool:
         """True when `name` is a plain script rather than an app."""
+    def module(self, name: str) -> str | None:
+        """The module app `name` is imported as (``"apps.clock"``), or None for a name that isn't registered."""
     def scan(self, folder: str = 'apps') -> dict[str, dict[str, Any]]:
         """Register every app in `folder` and every frozen app; returns the apps' `app.json` contents, by name."""
     @property

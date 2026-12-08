@@ -28,6 +28,7 @@ appkit.userfolders
 appkit.scope
 appkit.castmedia
 appkit.castto
+appkit.screenmidi
 appkit.secondscreen
 appkit.services
 appkit.split
