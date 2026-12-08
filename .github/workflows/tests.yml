@@ -80,6 +80,7 @@ jobs:
       backline: ${{ steps.scope.outputs.backline }}
       chess: ${{ steps.scope.outputs.chess }}
       photos: ${{ steps.scope.outputs.photos }}
+      card: ${{ steps.scope.outputs.card }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,6 +112,7 @@ jobs:
             echo "backline=true" >> "$GITHUB_OUTPUT"
             echo "chess=true" >> "$GITHUB_OUTPUT"
             echo "photos=true" >> "$GITHUB_OUTPUT"
+            echo "card=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE...$GITHUB_SHA")
@@ -134,6 +136,7 @@ jobs:
           echo "backline=$(has '^(apps/backline/|lib/(songmodel|chatclient)/|lib/appkit/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "photos=$(has '^(apps/photos/|lib/(touchkit|appkit)/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "card=$(has '^(apps/card/|lib/(touchkit|appkit)/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -274,6 +277,32 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/omnipython/lib
           SDL_VIDEODRIVER: dummy
         run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+  # Sound card on a display with no window, against a stand-in USB sound
+  # card: its buttons make the device's soundcard.out choice, a choice made
+  # in Settings lights its button, and closing the app keeps the choice.
+  card:
+    needs: scope
+    if: needs.scope.outputs.card == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install LVGL and pygraphics for CPython
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
+
+      - name: Sound card's tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          CARD_REQUIRE: "1"
+        run: python -m unittest tests.test_card -v
 
   # appkit's tests on CPython and unix MicroPython, against omnipython from its
   # main branch (appdev, events and multimer come from there). MicroPython keeps
