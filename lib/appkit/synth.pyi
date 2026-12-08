@@ -19,6 +19,7 @@ FILL_MS: int
 KEEP_UP_MS: int
 WATCH_MS: int
 MIDI_MS: int
+LINK_MS: int
 HOST_SYNTHS: tuple[str, ...]
 HOST: str
 SOUNDFONTS: str
