@@ -20,7 +20,9 @@ or ``/sd/photos`` on the SD card, both mounted while the app is open.
 Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
 flash won't take it. The screen says which folder. The last shot shows on
 the right, and every shot in all those folders is on a small web page on
-the board: open the address on the screen from a phone or a PC.
+the board: open the address on the screen from a phone or a PC. Share, on
+the last shot, casts it to a TV or sends it to a phone, when the device can
+(`appkit.fileactions`).
 
 In a browser page the camera is the one the browser gives the page, chosen
 under Camera in Connections (from Home's bar). The shutter's photos stay
@@ -36,6 +38,7 @@ import os
 
 import lvgl as lv
 
+from appkit import fileactions
 from touchkit import cam, net, ui
 from touchkit.clock import sleep_ms
 
@@ -130,6 +133,13 @@ def main(scope):
     if not wide:
         for o in (light_b, flip_b, mirror_b, bright_l, slider, thumb, info):
             o.add_flag(lv.obj.FLAG.HIDDEN)
+    # What the device can do with the last shot: on its thumbnail, or over
+    # the picture's corner where there's no room for one.
+    share = fileactions.button(root, scope, lambda: st["last"], font=ui.small)
+    if wide:
+        share.align_to(thumb, lv.ALIGN.BOTTOM_RIGHT, 0, 0)
+    else:
+        share.align_to(shutter, lv.ALIGN.OUT_TOP_RIGHT, 0, -6)
 
     mounted = cam.mount_sd(readonly=False)
     scope.on_close(lambda: cam.unmount_sd(mounted))
@@ -198,6 +208,7 @@ def main(scope):
             px, tw, th = ui.decode_jpeg(img, THUMB)
             ui.rgb565_image(thumb, px, tw, th, keep)
         status.set_text("saved %s (%d KB)" % (path.rsplit("/", 1)[1], len(img) // 1024))
+        fileactions.refresh(share)
 
     # -- the web page: every shot, newest first ----------------------------------
 

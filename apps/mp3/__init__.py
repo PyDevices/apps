@@ -16,7 +16,9 @@ are unreliable on this board) and only while the app is open.
 
 It plays to the sound output chosen for the whole device (``audio.out`` in
 the connections picker), and choosing another while a song plays moves the
-song there: it starts again from the top on the new output.
+song there: it starts again from the top on the new output. Share, beside
+the song's name, casts it to a TV or sends it to a phone, when the device can
+(`appkit.fileactions`).
 """
 
 import gc
@@ -27,6 +29,7 @@ import lvgl as lv
 import spectrum
 from appkit import connections
 from appkit import data as appdata
+from appkit import fileactions
 from appkit import places
 from touchkit import ui
 
@@ -226,6 +229,20 @@ def main(scope):
     title.set_pos(MARGIN, at["title"])
     title.set_width(W - 2 * MARGIN)
     title.set_long_mode(lv.label.LONG_MODE.DOTS)
+
+    # What the device can do with the song playing, at the end of its line.
+    share = fileactions.button(scr, scope, lambda: songs[st["i"]] if songs else None, font=ui.small)
+    share.set_style_pad_ver(2, 0)  # no taller than the line it sits on
+
+    def fit_title():
+        share.update_layout()
+        room = 0 if share.has_flag(lv.obj.FLAG.HIDDEN) else share.get_width() + GAP
+        title.set_width(W - 2 * MARGIN - room)
+        share.set_pos(W - MARGIN - share.get_width(), at["title"] - (share.get_height() - ui.font.line_height) // 2)
+
+    fileactions.listen(fit_title)
+    share.add_event_cb(lambda e: fileactions.unlisten(fit_title), lv.EVENT.DELETE, None)
+    fit_title()
 
     def halt():
         # Stop what plays and forget what was decoded ahead; the output, the
