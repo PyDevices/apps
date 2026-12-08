@@ -1007,7 +1007,8 @@ class Launcher:
         """Start the app a restart asked for, else *default*, else ``home``.
 
         Call it once, where the program starts (``main.py`` on a board).
-        Returns the name of the app it started.
+        Returns the name of the app it started. An app that opens on a
+        second screen not reached yet starts once it is (`Shell.wait_for`).
         """
         pending = None
         try:
@@ -1034,8 +1035,17 @@ class Launcher:
                 if not self._apps:
                     raise ValueError("no apps registered")
                 name = self.names[0]
+        wait = getattr(self.shell, "wait_for", None)
+        if wait is not None and name not in self._scripts and wait(name, lambda: self._waited(name)):
+            return name  # the shell starts it once the second screen is reached
         self.switch(name)
         return name
+
+    def _waited(self, name):
+        # `boot` held *name* back for the second screen (`Shell.wait_for`):
+        # start it now, unless something else has been started meanwhile.
+        if self.scope is None and self._pending is None:
+            self.request(name)
 
     def start(self, name):
         """Start app *name*; the same as `switch`."""

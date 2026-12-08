@@ -568,7 +568,10 @@ volume. In Split each app opens on the TV the same way, and the board's
 screen becomes a trackpad for it: slide to move a pointer on the TV, tap to
 click, and scroll with two fingers or down the right edge. When a text field
 on the TV takes the focus, the keyboard fills the board's screen until you
-press Enter.
+press Enter. An app the board starts as it comes up, such as one it
+restarts into, waits for the TV: the board's screen says it's opening the
+app on the TV, and the app starts there once the TV is found, or on the
+board after 20 seconds.
 
 An app doesn't need to do anything for Cast only or Split: `scope.root` and
 `scope.size` are the TV's. An app that wants another surface than the

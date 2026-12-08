@@ -46,6 +46,9 @@ class SecondScreen(services.Service):
     def mode(self) -> str:
         """``"mirror"``, ``"cast"`` (Cast only) or ``"split"``."""
     @property
+    def coming(self) -> bool:
+        """Whether the TV is chosen but not reached yet: a receiver chosen under Cast to that nothing has found so far."""
+    @property
     def home_page(self) -> str:
         """What the TV shows while the board is Home: ``"clock"``, ``"photos"``, ``"camera"`` or ``"about"``."""
     @staticmethod

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Shell: what's around an app, and what it hands each app's scope."""
 
+from collections.abc import Callable
 from typing import Any
 
 from . import data as data
@@ -30,6 +31,7 @@ def round_corner(size: int, d: int, margin: int = ...) -> tuple[int, int]:
 BACKGROUND: int
 
 STOP_MS: int
+TV_WAIT_MS: int
 
 def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
@@ -87,6 +89,8 @@ class Shell:
         """After the app's `main` has run: the board's display is the default again."""
     def second_screen(self, scope: AppScope) -> SecondScreen | None:
         """The second screen the app opens on in Cast only or Split, or None to stay on the board."""
+    def wait_for(self, name: str, go: Callable[[], object]) -> bool:
+        """At boot, hold app *name* back until the second screen it opens on is sending, then call *go*; False when there's nothing to wait for."""
     def cast_card(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
         """The board's card while the app is on the TV: Stop goes Home, then stops the cast."""
     def split_room(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
