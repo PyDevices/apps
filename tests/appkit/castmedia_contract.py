@@ -8,9 +8,9 @@ A plain script so it runs on CPython and MicroPython alike::
     python tests/appkit/castmedia_contract.py
     python tests/appkit/castmedia_contract.py --plant=page-owns   # must FAIL
 
-Stand-ins for castdisplay's DLNA renderers, its renderer finder and its file
-server play the network, and a worker that answers at once plays the
-thread. It prints one PASS/FAIL line per check and exits non-zero on any
+Stand-ins for castdisplay's DLNA renderers, its renderer and Roku finders,
+its file server and its media server play the network, and a worker that
+answers at once plays the thread. It prints one PASS/FAIL line per check and exits non-zero on any
 failure. ``--plant=NAME`` breaks the service in one known way first (see
 ``PLANTS``), and the check that guards against it must fail.
 
@@ -130,12 +130,19 @@ class Rokus(endpointkit.Provider):
 
 class Endpoints:
     finder = []
+    rokus = []
 
     @staticmethod
     def register_renderers(registry=None):
         if not Endpoints.finder:
             Endpoints.finder.append((registry or endpointkit.registry).register(Finder()))
         return Endpoints.finder[0]
+
+    @staticmethod
+    def register(registry=None):
+        if not Endpoints.rokus:
+            Endpoints.rokus.append((registry or endpointkit.registry).register(Rokus()))
+        return Endpoints.rokus[0]
 
 
 class FileServer:
@@ -177,6 +184,42 @@ class FileServer:
         self.closed = True
 
 
+class Entry:
+    def __init__(self):
+        self.withdrawn = False
+
+    def withdraw(self):
+        self.withdrawn = True
+
+
+class MediaServer(FileServer):
+    """Stands in for ``castdisplay.mediaserver.MediaServer``."""
+
+    libraries = []
+
+    def __init__(self, name=None, port=8091):
+        FileServer.__init__(self, port)
+        self.name = name or "omnipython-a1b2c3"
+        self.folders = []
+        self.files = []
+        self.entry = None
+        MediaServer.libraries.append(self)
+
+    def share_folder(self, path, title=None):
+        self.folders.append((path, title))
+
+    def share_file(self, path, title=None):
+        self.files.append((path, title))
+
+    def advertise(self):
+        self.entry = Entry()
+        return self.entry
+
+
+class Mediaserver:
+    MediaServer = MediaServer
+
+
 class Fileserve:
     FileServer = FileServer
 
@@ -189,9 +232,11 @@ class Castdisplay:
     dlna = Dlna
     endpoints = Endpoints
     fileserve = Fileserve
+    mediaserver = Mediaserver
 
 
 sys.modules["castdisplay"] = Castdisplay
+sys.modules["castdisplay.mediaserver"] = Mediaserver
 sys.modules["castdisplay.dlna"] = Dlna
 sys.modules["castdisplay.endpoints"] = Endpoints
 sys.modules["castdisplay.fileserve"] = Fileserve
@@ -219,6 +264,8 @@ worker.shared = lambda: Now()
 held = []
 places.hold = lambda owner, write=False, on_remount=None: held.append(owner)
 places.release = lambda owner: held.remove(owner) if owner in held else None
+# Where it looks for each kind of file: two places hold music.
+places.labelled = lambda kind: [("flash", ROOT + "/" + kind)] + ([("card", ROOT + "/sd/" + kind)] if kind == "music" else [])
 
 
 class Timer:
@@ -263,10 +310,12 @@ def fresh():
     Renderer.states.clear()
     Renderer.refuse.clear()
     del Endpoints.finder[:]
+    del Endpoints.rokus[:]
     del FileServer.made[:]
+    del MediaServer.libraries[:]
     reg = endpointkit.Registry()
     endpointkit.registry = reg
-    reg.register(Rokus())
+    Endpoints.register(reg)  # the Shell's connections list Rokus already
     app = App()
     services.boot(app)
     return reg, app
@@ -325,7 +374,7 @@ def follows_cast_to():
     media, heard = on()
     reg.refresh(KIND)
     reg.select(KIND, "roku:tv")
-    expect(media.target is None, "a Roku plays a screen, not a file: it's left alone")
+    expect(media.target is not None and media.target.id == "roku:tv", "a Roku found on the network is one it plays on")
     reg.select(KIND, "dlna:den")
     expect(media.target is not None and media.target.id == "dlna:den", "the DLNA receiver chosen is the one it plays on")
     expect(("target", media.target) in heard, "and it says so")
@@ -434,6 +483,74 @@ def off_stops_everything():
     expect(not [t for t in app.timers if t.running], "and its timers end")
 
 
+def _file(path):
+    folder = path.rsplit("/", 1)[0]
+    data.makedirs(folder)
+    with open(path, "w") as f:
+        f.write("not really a song")
+    return path
+
+
+def roku_chosen():
+    reg, app = fresh()
+    for kind in ("videos", "music", "sd/music"):
+        data.makedirs(ROOT + "/" + kind)  # photos has no folder
+    media, heard = on()
+    reg.refresh(KIND)
+    reg.select(KIND, "roku:tv")
+    return reg, app, media, heard
+
+
+@check
+def a_roku_lists_the_files():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1] if MediaServer.libraries else None
+    expect(lib is not None and lib.entry is not None, "choosing a Roku offers the files as a media server, announced")
+    titles = [t for _, t in lib.folders]
+    expect(titles == ["Videos", "Music (flash)", "Music (card)"], "its videos, music and photos, each place named when there are two: %r" % (titles,))
+    expect(media._shelved and held and held[-1] is media._shelved, "and the card stays mounted while it's listed")
+    song = _file(ROOT + "/music/Blue Monday.mp3")
+    media.play(song)
+    n = media.now()
+    expect(n["state"] == "ON_TV" and n["title"] == "Blue Monday", "a file cast to it waits on the TV: %r" % (n,))
+    expect(not lib.files, "a file in a listed folder isn't listed twice: %r" % (lib.files,))
+    steps = media.steps(n["title"])
+    expect(steps == "Open Roku Media Player, choose All, then omnipython-a1b2c3, and pick Blue Monday.", "it says where to find it: %r" % (steps,))
+    expect(not calls, "and nothing is sent to the TV: %r" % (calls,))
+    before = lib.polls
+    app.run(20, 3)
+    expect(lib.polls > before, "the media server is served")
+    media.pause()
+    expect(not calls, "pause is the TV remote's")
+    other = _file(ROOT + "/elsewhere/clip.mp4")
+    media.play(other, "Clip")
+    expect(lib.files == [(other, "Clip")], "a file from elsewhere is listed by itself: %r" % (lib.files,))
+
+
+@check
+def moves_off_a_roku():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1]
+    media.play(_file(ROOT + "/videos/clip.mp4"))
+    reg.select(KIND, "dlna:den")
+    expect(lib.closed and lib.entry.withdrawn, "choosing another receiver takes the media server off the network")
+    expect(media._shelved not in held, "and lets the card go")
+    plays = [c for c in calls if c[1] == "play"]
+    expect(plays and plays[-1][0] == "http://192.0.2.7:49152/d.xml" and plays[-1][2][0].endswith("/1/clip.mp4"), "and the file plays on the new one: %r" % (plays,))
+    services.enable("castmedia", False)
+    reg.select(KIND, "roku:tv")
+    expect(len(MediaServer.libraries) == 1, "off, choosing a Roku offers nothing")
+
+
+@check
+def off_takes_the_roku_list_away():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1]
+    services.enable("castmedia", False)
+    expect(lib.closed and lib.entry.withdrawn, "turning it off takes the media server off the network")
+    expect(not held, "and lets the card go")
+
+
 @check
 def offers_cast_to_while_on():
     from appkit import fileactions
@@ -470,7 +587,7 @@ def _plant_never_ends():
 def _plant_finder_left():
     from appkit import castmedia
 
-    castmedia.CastMedia._ours = property(lambda self: False, lambda self, v: None)
+    castmedia.CastMedia._ours = property(lambda self: [], lambda self, v: None)
 
 
 def _plant_with_castif():
@@ -503,7 +620,19 @@ def _plant_offer_left():
     castmedia._offer = lambda on: offer(True)
 
 
+def _plant_dlna_only():
+    from appkit import castmedia
+
+    castmedia.CastMedia.plays_on = staticmethod(lambda ep: ep.caps.get("type") == "dlna")
+
+
+def _plant_never_withdrawn():
+    Entry.withdraw = lambda self: None
+
+
 PLANTS = {
+    "dlna-only": (_plant_dlna_only, "a_roku_lists_the_files"),
+    "never-withdrawn": (_plant_never_withdrawn, "moves_off_a_roku"),
     "never-offers": (_plant_never_offers, "offers_cast_to_while_on"),
     "offer-left": (_plant_offer_left, "offers_cast_to_while_on"),
     "page-owns": (_plant_page_owns, "keeps_playing_when_the_page_goes"),
