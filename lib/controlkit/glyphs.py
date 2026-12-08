@@ -4,8 +4,8 @@
 """A player's icons, drawn once by svgio and kept as LVGL images.
 
 The transport (play, pause, next, previous), the volume, a music note for an
-empty cover, the Bluetooth mark, and a phone call's buttons (a handset, hang
-up, the microphone and the phone).
+empty cover, the Bluetooth mark, a phone call's buttons (a handset, hang
+up, the microphone and the phone), and a phone's keypad and texts.
 
 Each icon is white on a 24-unit grid. `image(name, px)` draws it at *px*
 pixels the first time it's asked for and hands back the same descriptor
@@ -51,6 +51,11 @@ SVG = {
     "mic_off": '<path ' + _LINE % "1.6" + ' d="' + _MIC + 'M4.5 4.5l15 15"/>',
     "phone": '<path ' + _LINE % "1.6" + ' d="M8.4 2.8h7.2c.9 0 1.6.7 1.6 1.6v15.2c0 .9-.7 1.6-1.6 1.6H8.4'
     'c-.9 0-1.6-.7-1.6-1.6V4.4c0-.9.7-1.6 1.6-1.6zM10.8 18h2.4"/>',
+    # A phone's keypad and its texts.
+    "dialpad": "".join('<circle fill="#fff" cx="%d" cy="%d" r="1.7"/>' % (x, y)
+                       for y in (4, 9.3, 14.6) for x in (6, 12, 18)) + '<circle fill="#fff" cx="12" cy="20" r="1.7"/>',
+    "message": '<path ' + _LINE % "1.6" + ' d="M5 4.5h14c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.5 3.5v-3.5H5'
+    'c-.8 0-1.5-.7-1.5-1.5V6c0-.8.7-1.5 1.5-1.5zM7.5 9h9M7.5 12.5h6"/>',
     # Drawn large, where a cover goes: a fine line at that size.
     "note": '<path ' + _LINE % ".45" + ' d="M9 18V6.5l10-2V16"/>'
     '<circle ' + _LINE % ".45" + ' cx="6.6" cy="18" r="2.4"/><circle ' + _LINE % ".45" + ' cx="16.6" cy="16" r="2.4"/>',
@@ -67,6 +72,8 @@ SYMBOL = {
     "handset": "call",
     "hangup": "call_end",
     "mic": "mic",
+    "dialpad": "dialpad",
+    "message": "chat",
     "mic_off": "mic_off",
     "phone": "smartphone",
     "note": "music_note",

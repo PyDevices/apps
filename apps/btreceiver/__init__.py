@@ -18,16 +18,23 @@ runs under a smaller cover; before it does, the cover takes that room.
 With the speaker's "Phone calls" setting on (it's off until you turn it on,
 in Settings), the board is also the phone's hands-free unit, as a car kit
 is: the phone's battery and signal show at the top right, and a call shows a
-card over the player with the caller's number, to answer or decline. An
+card over the player with the caller's name from the phone's contacts (or
+their number, for someone who isn't in them), to answer or decline. An
 answered call plays through the board's speaker and sends its microphones to
 the phone, and the music comes back when the call ends. On a board whose
 Bluetooth can't carry a call's audio (``HandsFree.call_audio`` is False), the
 card answers and hangs up, and you talk on the phone. A ringing call chimes
 every few seconds, whatever app is open.
 
+The keypad button beside the phone's signal opens its keypad, which dials
+a number or calls the last one again (Redial), and its texts.
+
 A new text chimes once, over the music (but not over a call's audio on the
-board), with the speaker's "Texts" setting on, as it is until you turn it
-off. The phone asks its owner to allow this the first time.
+board), and shows its sender and its start in a card along the bottom, with
+the speaker's "Texts" setting on, as it is until you turn it off. Tap the
+card, or the text in the keypad button's Texts page, to read all of it and
+answer: a tap on a short answer sends it, or write your own. The phone asks
+its owner to allow this the first time, and sends the answers itself.
 
 The speaker is `appkit.btspeaker`; it needs a firmware with ``btclassic``.
 On a computer with no Bluetooth module the app plays a demo: a pretend phone
@@ -42,7 +49,7 @@ import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
 from appkit import data as appdata
-from appkit import btspeaker, services
+from appkit import btspeaker, keys, services
 from appkit.btspeaker import (  # noqa: F401 - the demo's speaker reaches these here
     MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, Speaker, _microphone, _speaker,
 )
@@ -50,6 +57,7 @@ from appkit.shell import is_round
 from controlkit import glyphs
 from touchkit import settings, ui
 
+from .phone import CARD_MS, Phone, TextCard
 from .screen import BANDS, Screen, calls_switch, settings_link, switch_header
 
 BARS_MS = 66  # how often the spectrum moves
@@ -58,7 +66,7 @@ COVER_JPEG = 96 * 1024  # room for the cover's JPEG
 USER = "btreceiver"  # what the app counts as, among the speaker's users
 SERVICE = "btspeaker"
 # The keys the open screen adds to the speaker's state, taken out when it closes.
-VIEW_KEYS = ("screen", "levels", "levels_for", "answered", "switch", "config")
+VIEW_KEYS = ("screen", "levels", "levels_for", "answered", "switch", "config", "phone", "card", "pad")
 
 state = None  # the speaker's state while the app is open, for the console
 # What Android sends for a field it doesn't know, the title included when
@@ -113,6 +121,14 @@ def _open_messages(bt, sink, bits):
     return btspeaker._open_messages(bt, sink, bits)
 
 
+def _open_book(bt, bits):
+    """The demo's contacts, for a caller's name."""
+    demo_book = getattr(bits, "DemoBook", None)
+    if demo_book is not None:
+        return demo_book()
+    return btspeaker._open_book(bt, bits)
+
+
 def _load_config(scope):
     """The demo's settings: DEFAULTS, overridden by its ``config.json``."""
     try:
@@ -131,6 +147,11 @@ def _save_config(scope, config):
             f.write(json.dumps(changed))
     except (OSError, ValueError, AttributeError) as e:
         print("btreceiver: couldn't save the settings:", e)
+
+
+def _linked(unit):
+    """Whether the phone's hands-free link or message service is open."""
+    return unit is not None and bool(unit.connected)
 
 
 def _streaming(sink):
@@ -309,16 +330,24 @@ def _view(scope, sp, config, set_calls, stopped):
         else:
             st["hf"].connect_audio()
 
+    def open_phone():
+        # The keypad with calls on; the texts when they're all there is.
+        st["card"].hide()
+        st["phone"].open("keypad" if _linked(st["hf"]) else "texts")
+
     on = {"play": toggle, "next": sink.next, "previous": sink.previous, "seek": sink.seek, "volume": volume,
           "repeat": repeat, "shuffle": shuffle, "answer": answer, "hangup": hangup, "mute": mute,
-          "route": route_audio}
+          "route": route_audio, "phone": open_phone}
     W, H = scope.size
     rect = getattr(scope, "rect", None) or (0, 0, W, H)
     round_ = W == H and tuple(rect[:2]) == (0, 0) and is_round()
     scr = Screen(scope.root, scope.size, on, switch=switch_header(scope) is None, round_=round_)
     st = state = sp.st
     st.update(screen=scr, levels=None, levels_for=None, answered=None, switch=None,
-              config=config if config is not None else sp.settings)
+              config=config if config is not None else sp.settings, pad=None)
+    texts_on = {"dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
+    st["phone"] = Phone(scope.root, scope.size, texts_on, scr.lay)
+    st["card"] = TextCard(scope.root, scope.size, lambda text: st["phone"].open(text=text), scr.lay)
     jpeg = bytearray(COVER_JPEG)
     # Covers decode into two buffers made once, taking turns, so LVGL never
     # shows the one being written and a new cover makes no garbage.
@@ -354,7 +383,9 @@ def _view(scope, sp, config, set_calls, stopped):
                 st["answered"] = ticks_ms()
         else:
             st["answered"] = None
-        scr.show_call(call, hf.caller, sink.peer_name, hf.audio, st["muted"], demo_mode or st["mic"] is not None,
+        if call in ("incoming", "dialing", "alerting", "active", "held") and st["phone"].is_open:
+            st["phone"].close()  # the call's card takes the screen
+        scr.show_call(call, sp.name_of(hf.caller), sink.peer_name, hf.audio, st["muted"], demo_mode or st["mic"] is not None,
                       st["takes_audio"])
         show_time()
 
@@ -452,6 +483,14 @@ def _view(scope, sp, config, set_calls, stopped):
             show_call()
             if not value:
                 show_link()
+        elif event == "caller":
+            show_call()
+        elif event == "text":
+            phone = st["phone"]
+            if phone.page == "texts":
+                phone.list_texts()
+            elif not phone.is_open:
+                st["card"].show(value, ticks_ms())
         elif event == "out":
             levels()
         elif event == "status":
@@ -461,6 +500,14 @@ def _view(scope, sp, config, set_calls, stopped):
             stopped()
 
     def follow(t):
+        pad = _linked(st["hf"]) or _linked(st["msgs"])
+        if pad != st["pad"]:
+            st["pad"] = pad
+            scr.show_pad(pad)
+        card = st["card"]
+        if card.text is not None and ticks_diff(ticks_ms(), card.since) >= CARD_MS:
+            card.hide()
+        st["phone"].tick(keys.is_shown())
         if st["hf"] is not None:
             if st["hf"].call not in ("active", "held"):
                 st["muted"] = False

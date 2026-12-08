@@ -16,6 +16,11 @@ MAP_WAIT_MS: int
 MAP_TRIES: int
 MAP_PENDING_MS: int
 MAP_BYTES: int
+TEXTS_KEPT: int
+TEXT_START: int
+BOOK_BYTES: int
+BOOK_MS: int
+BOOK_WAIT_MS: int
 IDLE_MS: int
 AHEAD_MS: int
 USER: str
@@ -35,6 +40,7 @@ class Speaker(Service):
     demo: bool
     status: str
     st: dict[str, Any]
+    texts: list[dict[str, Any]]
     def __init__(self, app: Any, settings: dict[str, Any], parts: Any = None) -> None: ...
     def say(self, text: str) -> None:
         """Set `status`, and tell the listeners."""
@@ -59,7 +65,11 @@ class Speaker(Service):
     def mute(self) -> None:
         """Turn the call's microphones off, or on again."""
     def ringing(self) -> str | None:
-        """Who's calling while a call rings here; "" when the phone doesn't say, None when nothing rings."""
+        """Who's calling while a call rings here, by name where the contacts know them; "" when the phone doesn't say, None when nothing rings."""
+    def name_of(self, number: str | None) -> str:
+        """The contact's name for *number*, else *number*."""
+    def dial(self, number: str | None = None) -> None:
+        """Call *number* from the phone, or its last number again."""
     def ring(self) -> None:
         """Chime for a ringing call now and every RING_MS."""
     def open_texts(self) -> None:
@@ -69,4 +79,8 @@ class Speaker(Service):
     def call_messages(self) -> None:
         """Ask the phone's message service, a few times if it fails."""
     def follow_texts(self) -> None:
-        """Chime once for any new texts the phone reported."""
+        """Chime once for any new texts the phone reported, and keep them in `texts`."""
+    def read_text(self, text: dict[str, Any]) -> dict[str, Any]:
+        """*text*, one of `texts`, filled in whole from the phone."""
+    def reply(self, text: dict[str, Any], words: str, folder: str = "outbox") -> None:
+        """Send *words* to *text*'s sender."""
