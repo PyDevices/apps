@@ -8,9 +8,9 @@ A plain script so it runs on CPython and MicroPython alike::
     python tests/appkit/castmedia_contract.py
     python tests/appkit/castmedia_contract.py --plant=page-owns   # must FAIL
 
-Stand-ins for castdisplay's DLNA renderers, its renderer finder and its file
-server play the network, and a worker that answers at once plays the
-thread. It prints one PASS/FAIL line per check and exits non-zero on any
+Stand-ins for castdisplay's DLNA renderers, its renderer and Roku finders,
+its file server and a Roku's ECP port play the network, and a worker that
+answers at once plays the thread. It prints one PASS/FAIL line per check and exits non-zero on any
 failure. ``--plant=NAME`` breaks the service in one known way first (see
 ``PLANTS``), and the check that guards against it must fail.
 
@@ -130,12 +130,47 @@ class Rokus(endpointkit.Provider):
 
 class Endpoints:
     finder = []
+    rokus = []
 
     @staticmethod
     def register_renderers(registry=None):
         if not Endpoints.finder:
             Endpoints.finder.append((registry or endpointkit.registry).register(Finder()))
         return Endpoints.finder[0]
+
+    @staticmethod
+    def register(registry=None):
+        if not Endpoints.rokus:
+            Endpoints.rokus.append((registry or endpointkit.registry).register(Rokus()))
+        return Endpoints.rokus[0]
+
+
+ecp = []  # (host, method, path) for every ECP request
+
+
+class Ecp:
+    """Stands in for a Roku's ECP port: `player` is what its media player
+    says, and `missing` makes it answer 404 to a URL, as a Roku without
+    Play on Roku does."""
+
+    player = "close"
+    missing = False
+
+    @staticmethod
+    def request(host, method, path, timeout=8):
+        ecp.append((host, method, path))
+        if path.startswith("/input/15985"):
+            if Ecp.missing:
+                return 404, ""
+            Ecp.player = "play"
+            return 200, ""
+        if path == "/query/media-player":
+            return 200, '<player error="false" state="%s"><position>83000 ms</position><duration>214000 ms</duration></player>' % Ecp.player
+        if path == "/keypress/Play":
+            Ecp.player = "pause" if Ecp.player == "play" else "play"
+        elif path == "/keypress/Home":
+            Ecp.player = "close"
+        return 200, ""
 
 
 class FileServer:
@@ -197,7 +232,9 @@ sys.modules["castdisplay.endpoints"] = Endpoints
 sys.modules["castdisplay.fileserve"] = Fileserve
 sys.modules.pop("castif", None)
 
-from appkit import data, places, services, worker  # noqa: E402
+from appkit import data, places, rokuplay, services, worker  # noqa: E402
+
+rokuplay.request = Ecp.request
 
 
 class Now:
@@ -263,10 +300,14 @@ def fresh():
     Renderer.states.clear()
     Renderer.refuse.clear()
     del Endpoints.finder[:]
+    del Endpoints.rokus[:]
     del FileServer.made[:]
+    del ecp[:]
+    Ecp.player = "close"
+    Ecp.missing = False
     reg = endpointkit.Registry()
     endpointkit.registry = reg
-    reg.register(Rokus())
+    Endpoints.register(reg)  # the Shell's connections list Rokus already
     app = App()
     services.boot(app)
     return reg, app
@@ -325,7 +366,7 @@ def follows_cast_to():
     media, heard = on()
     reg.refresh(KIND)
     reg.select(KIND, "roku:tv")
-    expect(media.target is None, "a Roku plays a screen, not a file: it's left alone")
+    expect(media.target is not None and media.target.id == "roku:tv", "a Roku found on the network is one it plays on")
     reg.select(KIND, "dlna:den")
     expect(media.target is not None and media.target.id == "dlna:den", "the DLNA receiver chosen is the one it plays on")
     expect(("target", media.target) in heard, "and it says so")
@@ -435,6 +476,45 @@ def off_stops_everything():
 
 
 @check
+def plays_on_a_roku_over_ecp():
+    reg, app = fresh()
+    media, heard = on()
+    reg.refresh(KIND)
+    reg.select(KIND, "roku:tv")
+    media.play("/music/Blue Monday.mp3")
+    opened = [e for e in ecp if e[2].startswith("/input/15985?")]
+    expect(opened and opened[-1][0] == "192.0.2.9" and opened[-1][1] == "POST", "the Roku's media player is opened: %r" % (ecp,))
+    path = opened[-1][2]
+    expect("t=a&u=http%3A%2F%2F192.0.2.5%3A8091%2F1%2FBlue%20Monday.mp3&" in path, "as a song, at this device's address: %r" % (path,))
+    expect("songName=Blue%20Monday" in path and "songFormat=mp3" in path, "titled and typed by the file: %r" % (path,))
+    app.run(2000)
+    n = media.now()
+    expect(n["state"] == "PLAYING" and n["position"] == 83 and n["duration"] == 214, "it reads the player back: %r" % (n,))
+    media.pause()
+    expect(ecp[-1][2] == "/keypress/Play" and Ecp.player == "pause", "pause presses Play while it plays: %r" % (ecp[-2:],))
+    media.pause()
+    expect(ecp[-1][2] == "/query/media-player", "and not again while it's paused: %r" % (ecp[-2:],))
+    media.resume()
+    expect(ecp[-1][2] == "/keypress/Play" and Ecp.player == "play", "resume presses it again")
+    media.stop_playing()
+    expect(ecp[-1][2] == "/keypress/Home" and media.path is None, "stop closes the player")
+    expect(not [e for e in ecp if e[0] != "192.0.2.9"], "and nothing else was asked")
+
+
+@check
+def a_roku_without_play_on_roku_is_said():
+    reg, app = fresh()
+    media, heard = on()
+    reg.refresh(KIND)
+    reg.select(KIND, "roku:tv")
+    Ecp.missing = True
+    media.play("/videos/clip.mp4")
+    expect(media.path is None, "nothing plays")
+    expect("Play on Roku" in media.status, "and it says what the Roku needs: %r" % (media.status,))
+    expect(FileServer.made[-1].closed, "and nothing is served")
+
+
+@check
 def offers_cast_to_while_on():
     from appkit import fileactions
 
@@ -470,7 +550,7 @@ def _plant_never_ends():
 def _plant_finder_left():
     from appkit import castmedia
 
-    castmedia.CastMedia._ours = property(lambda self: False, lambda self, v: None)
+    castmedia.CastMedia._ours = property(lambda self: [], lambda self, v: None)
 
 
 def _plant_with_castif():
@@ -503,7 +583,24 @@ def _plant_offer_left():
     castmedia._offer = lambda on: offer(True)
 
 
+def _plant_dlna_only():
+    from appkit import castmedia
+
+    castmedia.CastMedia.plays_on = staticmethod(lambda ep: ep.caps.get("type") == "dlna")
+
+
+def _plant_no_channel_note():
+    from appkit import rokuplay
+
+    def play(self, url, title="", mime=None):
+        raise OSError("the Roku answered 404")
+
+    rokuplay.Player.play = play
+
+
 PLANTS = {
+    "dlna-only": (_plant_dlna_only, "plays_on_a_roku_over_ecp"),
+    "no-channel-note": (_plant_no_channel_note, "a_roku_without_play_on_roku_is_said"),
     "never-offers": (_plant_never_offers, "offers_cast_to_while_on"),
     "offer-left": (_plant_offer_left, "offers_cast_to_while_on"),
     "page-owns": (_plant_page_owns, "keeps_playing_when_the_page_goes"),

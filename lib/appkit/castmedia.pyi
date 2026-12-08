@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Cast media: a TV or other DLNA receiver plays this device's videos, music and photos."""
+"""Cast media: a Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos."""
 
 from typing import Any
 
@@ -34,7 +34,7 @@ class CastMedia(services.Service):
     served: int
     @staticmethod
     def plays_on(ep: Any) -> bool:
-        """Whether it plays files on the ``cast.target`` *ep*: a DLNA renderer."""
+        """Whether it plays files on the ``cast.target`` *ep*: a DLNA renderer or a Roku."""
     def play(self, path: str, title: str | None = None) -> None:
         """Play *path* on the chosen receiver: a file on this device, or an ``http://`` URL."""
     def pause(self) -> None:

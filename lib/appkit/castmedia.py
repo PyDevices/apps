@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Cast media: a TV or other DLNA receiver plays this device's videos, music and photos.
+"""Cast media: a Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos.
 
 Turn it on in Settings, on its Second screen page, choose the receiver under
 Cast to, and choose Cast to on a file: Share in the Camera or the MP3
@@ -14,8 +14,10 @@ closing the tab that shows the device leaves it playing.
 It's the second screen of a board with no video encoder (``castif``), such
 as an ESP32-S3 or ESP32-S31: it doesn't draw a screen for the TV, it hands
 the TV what's already a file. The receivers are castdisplay's DLNA
-renderers (``castdisplay.endpoints.Renderers``): a smart TV, Kodi, VLC's or
-gmrender's renderer, or a network speaker for music.
+renderers (``castdisplay.endpoints.Renderers``), such as a smart TV, Kodi,
+VLC's or gmrender's renderer or a network speaker for music, and the Rokus
+it finds (``castdisplay.endpoints.Rokus``), whose media player it opens over
+ECP (`appkit.rokuplay`). A Roku needs its Play on Roku channel for that.
 
     from appkit import services
 
@@ -77,7 +79,8 @@ class CastMedia(services.Service):
 
     What they read:
 
-    - `target`: the DLNA ``cast.target`` endpoint it plays on, or None;
+    - `target`: the ``cast.target`` endpoint it plays on, a DLNA renderer
+      or a Roku, or None;
     - `status`: why nothing can play ("Choose a receiver under Cast to"),
       or what went wrong, or "";
     - `showing`: the title the receiver shows, while something plays;
@@ -92,7 +95,7 @@ class CastMedia(services.Service):
     title = "Cast media"
     page = "Second screen"
     defaults = {"on": False}
-    about = "A TV or other DLNA receiver plays this device's videos, music and photos, and keeps playing as you go Home or close the page. Choose it under Cast to."
+    about = "A Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos, and keeps playing as you go Home or close the page. Choose it under Cast to."
     options = ()
     choices = ()
 
@@ -125,14 +128,14 @@ class CastMedia(services.Service):
         self.position = 0
         self.duration = 0
         self.served = 0
-        self._finder = None
-        self._ours = False  # whether it registered the finder
+        self._finders = []  # the renderer finder and the Roku finder
+        self._ours = []  # those it registered itself
         self._sub = None
         self._files = None  # the FileServer, while there's a file to serve
         self._key = None
         self._serving = None
         self._watching = None
-        self._renderers = {}  # location -> dlna.Renderer, read once
+        self._renderers = {}  # location or host -> dlna.Renderer (read once) or rokuplay.Player
         self._played = False  # the receiver has said PLAYING this session
         self._session = 0  # ends a done() from a session that's over
         self._held = False
@@ -160,10 +163,11 @@ class CastMedia(services.Service):
         if self._sub is not None:
             reg.unsubscribe(self._sub)
             self._sub = None
-        if self._ours and self._finder in reg.providers(KIND):
-            reg.unregister(self._finder)
-        self._finder = None
-        self._ours = False
+        for finder in self._ours:
+            if finder in reg.providers(KIND):
+                reg.unregister(finder)
+        self._finders = []
+        self._ours = []
         self.target = None
         _offer(False)
         services.Service.stop(self)
@@ -181,19 +185,22 @@ class CastMedia(services.Service):
             self._follow()
 
     def _find(self):
-        # The renderer finder lists receivers under Cast to for as long as
-        # the service runs. Settings' Second screen page takes its own out as
-        # it closes, so one that has gone is put back.
+        # The renderer and Roku finders list receivers under Cast to for as
+        # long as the service runs. Settings' Second screen page takes its
+        # renderer finder out as it closes, so one that has gone is put back.
         from castdisplay import endpoints
 
         reg = endpointkit.registry
-        there = reg.providers(KIND)
-        finder = endpoints.register_renderers(reg)  # registers it, the first time
-        if finder not in there:
-            if finder not in reg.providers(KIND):
-                reg.register(finder)
-            self._ours = True
-        self._finder = finder
+        self._finders = []
+        for register in (endpoints.register_renderers, endpoints.register):
+            there = reg.providers(KIND)
+            finder = register(reg)  # registers it, the first time
+            if finder not in there:
+                if finder not in reg.providers(KIND):
+                    reg.register(finder)
+                if finder not in self._ours:
+                    self._ours.append(finder)
+            self._finders.append(finder)
 
     def _look(self, _t=None):
         # A receiver chosen before a restart is only found by searching, and
@@ -219,7 +226,7 @@ class CastMedia(services.Service):
             elif not reg.selected(KIND):
                 self._say("Looking for the receiver chosen under Cast to")
             else:
-                self._say("Cast media plays on a TV or other DLNA receiver: choose one under Cast to")
+                self._say("Cast media plays on a Roku or a DLNA receiver: choose one under Cast to")
         else:
             self._say("")
             if self.path is not None:
@@ -232,8 +239,11 @@ class CastMedia(services.Service):
 
     @staticmethod
     def plays_on(ep):
-        """Whether it plays files on the ``cast.target`` *ep*: a DLNA renderer."""
-        return ep.caps.get("type") == "dlna" and bool(ep.caps.get("location"))
+        """Whether it plays files on the ``cast.target`` *ep*: a DLNA renderer or a Roku."""
+        kind = ep.caps.get("type")
+        if kind == "dlna":
+            return bool(ep.caps.get("location"))
+        return kind == "roku" and bool(ep.caps.get("host"))
 
     def _say(self, text):
         if text != self.status:
@@ -402,15 +412,22 @@ class CastMedia(services.Service):
     def _renderer_call(self, ep, call, done, key=None):
         # The receiver's answers block, for up to its timeout: they run on the
         # worker, and *done* hears back on the main thread.
-        location = ep.caps["location"]
+        caps = dict(ep.caps)
+        key_ = caps.get("location") or caps.get("host")
         made = self._renderers
 
         def work():
-            from castdisplay import dlna
-
-            r = made.get(location)
+            r = made.get(key_)
             if r is None:
-                r = made[location] = dlna.Renderer(location)
+                if caps.get("type") == "roku":
+                    from . import rokuplay
+
+                    r = rokuplay.Player(caps["host"])
+                else:
+                    from castdisplay import dlna
+
+                    r = dlna.Renderer(caps["location"])
+                made[key_] = r
             return call(r)
 
         worker.shared().submit(work, done, key=key, owner=self if done is not None else None)
