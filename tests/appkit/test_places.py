@@ -121,6 +121,46 @@ class CardTest(unittest.TestCase):
         self.assertEqual(card.freed, 1)
 
 
+class SharedAsDriveTest(unittest.TestCase):
+    """While the card is out over USB as a drive, the board stays off it."""
+
+    def _kit(self, mode, local_id="0", resources=("sd.0",)):
+        provider = types.SimpleNamespace(mode=mode)
+        ep = types.SimpleNamespace(provider=provider, local_id=local_id, resources=resources)
+        return types.SimpleNamespace(kinds=lambda: ["storage", "storage.out"],
+                                     selected=lambda kind: [ep] if kind == "storage.out" else [])
+
+    def _mount(self, kit):
+        places = _places()
+        made = []
+        board = types.SimpleNamespace(sdcard=lambda: made.append("card") or _SpiCard())
+        os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)),
+                                    mount=lambda dev, path, readonly=True: made.append("mount"))
+        modules = {"board_peripherals": board, "endpointkit": kit}
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(places, "os", os_):
+            got = places.mount_card(write=True)
+        return got, made
+
+    def test_a_card_shared_as_a_drive_isnt_touched(self):
+        got, made = self._mount(self._kit(mode="0"))
+        self.assertIs(got, False)
+        self.assertEqual(made, [])
+
+    def test_a_drive_chosen_but_refused_leaves_the_card_to_the_board(self):
+        got, made = self._mount(self._kit(mode=None))
+        self.assertIsNot(got, False)
+        self.assertEqual(made, ["card", "mount"])
+
+    def test_sharing_files_leaves_the_card_to_the_board(self):
+        got, made = self._mount(self._kit(mode="files", local_id="files", resources=()))
+        self.assertEqual(made, ["card", "mount"])
+
+    def test_no_usb_roles_leaves_the_card_to_the_board(self):
+        kit = types.SimpleNamespace(kinds=lambda: ["storage"], selected=lambda kind: 1 / 0)
+        got, made = self._mount(kit)
+        self.assertEqual(made, ["card", "mount"])
+
+
 class SharedHoldTest(unittest.TestCase):
     """A service and an app hold the card at once: the last to let go unmounts it."""
 

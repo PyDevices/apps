@@ -280,13 +280,16 @@ def mount_card(write=False):
     Returns:
         The card, to pass to `unmount_card`; True when something else already
         has it mounted; False when there's no card (the board has no
-        ``sdcard`` role, or the card won't mount), and on a computer or in a
-        browser.
+        ``sdcard`` role, or the card won't mount), while the card is shared
+        over USB as a drive (`card_shared`), and on a computer or in a browser.
     """
     if host() != "board":
         return False
     if _exists(SD):
         return True  # someone else's mount: leave it
+    if card_shared():
+        print("the SD card is shared over USB as a drive: the board stays off it")
+        return False
     try:
         import board_peripherals as bp
 
@@ -304,6 +307,23 @@ def mount_card(write=False):
             pass
         return False
     return card
+
+
+def card_shared():
+    """True while the card is handed over USB as a drive (``storage.out``'s
+    "SD card, as a drive"), to a computer or a TV. The board doesn't mount it
+    then, even read-only: the other side owns the filesystem until sharing
+    stops, and `mount_card` answers as if there were no card."""
+    try:
+        import endpointkit
+    except ImportError:
+        return False
+    if "storage.out" not in endpointkit.kinds():
+        return False
+    for ep in endpointkit.selected("storage.out"):
+        if "sd.0" in ep.resources and getattr(ep.provider, "mode", None) == ep.local_id:
+            return True
+    return False
 
 
 def _release(card):
