@@ -13,7 +13,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CHECKS = TESTS / "receivers_checks.py"
-PLANTS = ("model_name", "asks_everyone", "forgets_chosen", "hands_on_after_close")
+PLANTS = ("model_name", "asks_everyone", "forgets_chosen", "knocks_everyone", "hands_on_after_close")
 
 
 def _run(interpreter, plant=None):

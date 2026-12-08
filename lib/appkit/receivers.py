@@ -20,8 +20,8 @@ comes:
 * **Listening.** A Windows PC with its Wireless Display app open announces
   itself only over Wi-Fi Direct, which a board can't hear, but it listens
   on Miracast's port, 7250. `Knock` knocks on that port at every address on
-  the subnet, a few at a time (the firmware has ten sockets), and `name`
-  asks each one that answers for its name.
+  the subnet that `ask` allows, a few at a time (the firmware has ten
+  sockets), and `name` asks each one that answers for its name.
 
 A Roku is listed by the name its owner gave it in its settings ("Bedroom
 TV"), read from its control port (ECP's ``user-device-name``), not by the
@@ -140,7 +140,8 @@ def name(host):
 
 class Knock:
     """Knock on Miracast's port at each of *hosts*, a few at a time, without
-    waiting: call `step` from a timer on the main thread until `done`.
+    waiting: call `step` from a timer on the main thread until `done`. A host
+    that `ask` leaves out is never knocked on.
 
     It never sleeps or blocks, so it belongs on the main thread. On an ESP32
     a background thread that waits (a sleep, or ``poll`` with a timeout) also
@@ -150,7 +151,7 @@ class Knock:
     """
 
     def __init__(self, hosts):
-        self.hosts = list(hosts)
+        self.hosts = [h for h in hosts if _asked(h)]
         self.next = 0
         self.open = {}  # id(socket): (socket, host, when it was opened)
         self.poll = select.poll()
