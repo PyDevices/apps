@@ -408,9 +408,13 @@ class SecondScreen(services.Service):
                 self._idle(wired)
             disp = None
         if disp is not None:
+            # Asked before home is forgotten: with no home, any screen counts
+            # as an app's, and a display parked for a close that never comes
+            # keeps its frame for good.
+            app_on = self._app_on(disp)
             self.home = None
             self._clock = self._date = None
-            if self._app_on(disp):
+            if app_on:
                 # An app's screens are on it until the Shell closes the app,
                 # which `show_home` hears: it goes then, not under the app.
                 disp.set_flush_cb(_drop)
