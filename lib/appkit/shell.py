@@ -228,13 +228,16 @@ class Shell:
     def start_services(self):
         """Start what the device keeps running for every app, such as the
         Bluetooth speaker, where its setting is on (`appkit.services`), on
-        the launcher's App. Returns the names started."""
-        from . import services
+        the launcher's App, and offer Send over Bluetooth on every file
+        where the board can (`appkit.btsend`). Returns the names started."""
+        from . import btsend, services
 
         app = getattr(self.launcher, "app", None)
         if app is None:
             return []
-        return services.boot(app)
+        started = services.boot(app)
+        btsend.offer()
+        return started
 
     def make_host_keys(self):
         """A keyboard on the board's USB host port types into the focused
