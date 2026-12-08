@@ -4,6 +4,7 @@ appkit.assets
 appkit.assistants
 appkit.backlight
 appkit.data
+appkit.fileactions
 appkit.foreground
 appkit.glass
 appkit.home
