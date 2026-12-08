@@ -153,6 +153,33 @@ class StorageTest(unittest.TestCase):
         self.reg.select("storage", [])
         self.assertEqual(self.disk.calls[-1], ("umount", "/usb"))
 
+    def test_a_poll_with_nothing_plugged_in_looks_at_the_card_only(self):
+        # Where nothing is mounted, /usb is a lookup in flash that took
+        # milliseconds at every rescan.
+        looked = []
+        stat = self.disk.stat
+
+        def counted(path):
+            looked.append(path)
+            return stat(path)
+
+        self.disk.stat = counted
+        for _ in range(3):
+            self.assertFalse(self.reg.poll())
+        self.assertEqual(looked, ["/sd"] * 3)
+        self.plugged[0] = True
+        self.assertTrue(self.reg.poll())
+        self.assertEqual(looked[-1], "/usb")
+
+    def test_a_drive_mounted_before_the_first_look_is_followed_until_it_goes(self):
+        self.disk.mounted["/usb"] = "theirs"
+        reg = self.ek.Registry()
+        reg.register(self.storage.Places(drive=lambda: False, rescan_ms=0))
+        self.assertEqual(reg.find("place:drive").state, self.ek.CONNECTED)
+        del self.disk.mounted["/usb"]
+        self.assertTrue(reg.poll())
+        self.assertIsNone(reg.find("place:drive"))
+
     def test_a_board_without_a_usb_host_looks_for_one_once(self):
         # A failed import isn't remembered on MicroPython, so looking again
         # at every rescan held the interpreter each time.

@@ -82,26 +82,36 @@ class Places(endpointkit.Provider):
     def poll(self):
         if _ticks_diff(_ticks_ms(), self._last) < self.rescan_ms:
             return None
-        before = self._seen
-        found = self._list()
-        return found if self._seen != before else None
-
-    def _list(self):
         self._last = _ticks_ms()
+        before = self._seen
+        if self._look() == before:
+            return None
+        return self._list(look=False)
+
+    def _look(self):
+        # What's there, as (card mounted, drive listed, drive mounted). Where
+        # nothing is, /usb is a lookup in flash that takes milliseconds, so
+        # it's looked at only while a drive is plugged in, mounted or was
+        # there at the last look; the first look always checks.
+        card = self.card and _mounted(places.SD)
+        last = self._seen
+        plugged = "drive" in self.mounts or self.drive()
+        on = (last is None or last[2] or plugged) and _mounted(places.DRIVE)
+        listed = on or plugged
+        self._seen = (card, listed, on)
+        return self._seen
+
+    def _list(self, look=True):
+        self._last = _ticks_ms()
+        card, listed, on = self._look() if look else self._seen
         flash = places.flash_root() or "/"
         found = [self.endpoint("flash", "Flash", endpointkit.CONNECTED, {"path": flash})]
-        seen = []
         if self.card:
-            on = _mounted(places.SD)
-            seen.append(("card", on))
-            state = endpointkit.CONNECTED if on else endpointkit.AVAILABLE
+            state = endpointkit.CONNECTED if card else endpointkit.AVAILABLE
             found.append(self.endpoint("card", "SD card", state, {"path": places.SD}, ("sd.0",)))
-        on = _mounted(places.DRIVE)
-        if on or "drive" in self.mounts or self.drive():
-            seen.append(("drive", on))
+        if listed:
             state = endpointkit.CONNECTED if on else endpointkit.AVAILABLE
             found.append(self.endpoint("drive", "USB flash drive", state, {"path": places.DRIVE}))
-        self._seen = seen
         return found
 
     def apply(self, endpoint, chosen):
