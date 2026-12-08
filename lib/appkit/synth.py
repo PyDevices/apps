@@ -36,8 +36,11 @@ it's set, is a computer's first choice.
 With "MIDI in plays the synth" on, the MIDI inputs chosen under MIDI in play
 it with no app open, read every `MIDI_MS`. The bank and the output open as
 soon as a device chosen there connects, so its first note doesn't wait for
-them. An app that reads MIDI in itself pins ``midi.in`` while it runs, and
-the synth leaves the inputs to it until the pin goes.
+them. An input whose link stops with an error is said once on the console,
+left alone, and opened again every `RETRY_MS`, so a controller that comes
+back plays again; the others keep playing meanwhile. An app that reads MIDI
+in itself pins ``midi.in`` while it runs, and the synth leaves the inputs to
+it until the pin goes.
 
 It's one of `appkit.services`: the Shell starts it, its timers run on the
 App, and the launcher asks it to `shed` before a restart for a low heap. Its
@@ -86,6 +89,9 @@ MIDI_MS = 4
 #: While no chosen MIDI input's device is reached, how often the synth asks
 #: endpointkit for news itself, so the bank opens as one connects.
 LINK_MS = 100
+#: How long a chosen MIDI input whose link stopped is left before the synth
+#: opens it again, as choosing it again would.
+RETRY_MS = 2000
 #: The names a computer's own General MIDI synth is listed under.
 HOST_SYNTHS = ("General MIDI Synth", "Microsoft GS Wavetable Synth", "FluidSynth", "TiMidity")
 #: The prefix of a ``soundfont`` setting that names a computer's synth.
@@ -263,6 +269,7 @@ class Synth(services.Service):
         self._midi_timer = None
         self._inputs = None
         self._reads = 0
+        self._asked = {}  # provider name -> the poll error said last
         self._aside = []
         self._provider = None
         self._backend = _Backend(self)
@@ -614,8 +621,13 @@ class Synth(services.Service):
         for provider in {ep.provider for ep in chosen}:
             try:
                 news = provider.poll() is not None or news
-            except Exception as e:  # noqa: BLE001 - the next poll says it too
-                print("appkit.synth: MIDI in: %s" % (e,))
+            except Exception as e:  # noqa: BLE001 - said once; the next ask tries again
+                text = str(e) or e.__class__.__name__
+                if self._asked.get(provider.name) != text:
+                    self._asked[provider.name] = text
+                    print("appkit.synth: MIDI in %s: %s" % (provider.name, text))
+            else:
+                self._asked.pop(provider.name, None)
         if news:
             self.registry.refresh("midi.in")
 
@@ -650,19 +662,36 @@ class Synth(services.Service):
 
 class _Inputs:
     """The MIDI inputs chosen under MIDI in, read as one: a board's links and
-    a computer's ports through midiports' merged input, and, while a device
-    on the board's USB host port is chosen, every MIDI device there, through
-    ``midiports.usb_host``."""
+    a computer's ports through midiports' providers, and, while a device on
+    the board's USB host port is chosen, every MIDI device there, through
+    ``midiports.usb_host``.
+
+    Each port is read on its own, so one whose link stopped doesn't keep
+    the others from playing. A port that raises has stopped: its error is
+    said once, it isn't read, and after `RETRY_MS` it's opened again, as
+    choosing it again would. The error is said again only once the input
+    has worked in between, or says something else.
+    """
+
+    #: The key the USB host port's errors are kept under.
+    HUB = "usb-host"
 
     def __init__(self, registry):
         self.registry = registry
-        self.merged = midi_endpoints.merged_in() if midi_endpoints is not None else None
+        merged = midi_endpoints.merged_in() if midi_endpoints is not None else None
+        self.providers = merged.providers if merged is not None else []
         self.hub = None
+        self.stopped = {}  # endpoint id (or HUB) -> when it stopped
+        self.said = {}  # endpoint id (or HUB) -> the error said last
         self.chosen()
 
     def chosen(self):
-        """Open the hub when one of its devices is chosen; close it when none is."""
-        want = any(ep.provider.name == HUB_PROVIDER for ep in self.registry.selected("midi.in"))
+        """Open the hub when one of its devices is chosen; close it when none is.
+
+        Forgets what was said of an input that's no longer chosen, or whose
+        device is reached again, so its next stop is said."""
+        selected = self.registry.selected("midi.in")
+        want = any(ep.provider.name == HUB_PROVIDER for ep in selected)
         if want and self.hub is None:
             try:
                 from midiports import usb_host
@@ -673,20 +702,61 @@ class _Inputs:
         elif not want and self.hub is not None:
             self.hub.close()
             self.hub = None
+            self.said.pop(self.HUB, None)
+            self.stopped.pop(self.HUB, None)
+        working = [ep.id for ep in selected if ep.state == CONNECTED]
+        ids = [ep.id for ep in selected]
+        for key in list(self.said):
+            if key in working or (key != self.HUB and key not in ids):
+                del self.said[key]
+                self.stopped.pop(key, None)
 
     def read(self):
         got = b""
-        for port in (self.merged, self.hub):
-            if port is None:
-                continue
-            try:
-                if port.any():
-                    more = port.read()
-                    if more:
-                        got += more
-            except Exception as e:  # noqa: BLE001 - a link that stopped: choosing it again reopens it
-                print("appkit.synth: MIDI in: %s" % (e,))
+        for provider in self.providers:
+            for local, port in list(provider.open.items()):
+                got += self._take("%s:%s" % (provider.name, local), port)
+        if self.hub is not None:
+            got += self._take(self.HUB, self.hub)
+        if self.stopped:
+            self._retry()
         return got
+
+    def _take(self, key, port):
+        if key in self.stopped:
+            return b""  # stopped: left until it's opened again
+        try:
+            if not hasattr(port, "any") or port.any():
+                more = port.read()
+                if more:
+                    self.said.pop(key, None)
+                    return more
+        except Exception as e:  # noqa: BLE001 - a link that stopped: said once, opened again later
+            self._stop(key, e)
+        return b""
+
+    def _stop(self, key, e):
+        self.stopped[key] = ticks_ms()
+        text = str(e) or e.__class__.__name__
+        if self.said.get(key) != text:
+            self.said[key] = text
+            print("appkit.synth: MIDI in %s stopped: %s (opened again every %d s)" % (key, text, RETRY_MS // 1000))
+
+    def _retry(self):
+        now = ticks_ms()
+        selection = self.registry.selection("midi.in")
+        for key in list(self.stopped):
+            if ticks_diff(now, self.stopped[key]) < RETRY_MS:
+                continue
+            del self.stopped[key]
+            ep = self.registry.find(key) if key in selection else None
+            if ep is None:
+                continue  # the hub, or one no longer chosen: read it again
+            try:
+                ep.provider.apply(ep, False)
+                ep.provider.apply(ep, True)
+            except Exception as e:  # noqa: BLE001 - still stopped; tried again later
+                self._stop(key, e)
 
     def close(self):
         if self.hub is not None:
