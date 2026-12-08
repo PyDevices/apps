@@ -29,6 +29,11 @@ here too, and a cast that's running moves to it. The picker lists the
 receivers Cast found before, and the HLS and RTSP streams, from boot
 (castdisplay's ``Receivers``); while Cast is open it adds each receiver
 Cast finds.
+
+On a board without the encoder, such as an ESP32-S3 or ESP32-S31, Cast lists
+the board's videos, music and photos instead, and the DLNA receiver chosen
+under Cast to plays the one you pick (``media``). It keeps playing after
+Cast closes.
 """
 
 import sys
@@ -436,12 +441,18 @@ def main(scope):
     try:
         import castif  # noqa: F401
     except ImportError as e:
-        # The sender is the board's H.264 encoder and Miracast task. Nothing
-        # is scanned for here: a device without castif has no stream to send.
+        # The sender is the board's H.264 encoder and Miracast task. Without
+        # it there's no screen to stream, but a DLNA receiver can still play
+        # the board's own files.
+        if services.available("castmedia"):
+            from . import media
+
+            media.main(scope)
+            return
         ui.missing(
             scope,
             "missing: castif",
-            "Cast needs castif, the board's H.264 encoder and Miracast sender, which this device lacks: %s." % (e,),
+            "Cast needs castif, the board's H.264 encoder and Miracast sender, or castdisplay's DLNA file server, which this device lacks: %s." % (e,),
         )
         return
     from . import receivers

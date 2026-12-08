@@ -47,6 +47,7 @@ KNOWN = {
     "secondscreen": ("appkit.secondscreen", "SecondScreen"),
     "btfiles": ("appkit.btfiles", "FileReceiver"),
     "spotify": ("appkit.spotify", "Speaker"),
+    "castmedia": ("appkit.castmedia", "CastMedia"),
 }
 #: The services that run until someone turns them off: the board's synth.
 #: The rest are off until someone turns them on.

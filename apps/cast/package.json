@@ -11,6 +11,10 @@
       "app.json"
     ],
     [
+      "media.py",
+      "media.py"
+    ],
+    [
       "receivers.py",
       "receivers.py"
     ]

@@ -552,6 +552,14 @@ The on-screen keyboard and the picker always open on the board.
 is the TV's LVGL display in Cast only and Split; the docstring in
 `secondscreen.py` has the rest.
 
+A board without the P4's encoder casts files instead. Turn on Cast media
+under Second screen, choose a DLNA receiver (a smart TV, Kodi, or a
+software renderer) under Cast to, and pick a video, song or photo in Cast.
+The receiver fetches it from the board and plays it, and it keeps playing
+when you go Home or close the browser page that shows the board.
+`services.get("castmedia")` is the running service; `castmedia.py` has the
+rest.
+
 ## Assistant servers
 
 An app that talks to an OpenAI-compatible server, such as Huey or Backline,
