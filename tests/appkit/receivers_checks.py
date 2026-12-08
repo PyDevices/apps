@@ -162,6 +162,14 @@ elif PLANT == "asks_everyone":
     receivers._asked = lambda host: True
 elif PLANT == "forgets_chosen":
     receivers.chosen_hosts = lambda registry=None, kind="cast.target": []
+elif PLANT == "knocks_everyone":
+    def _knocks_everyone(self, hosts):
+        self.hosts = list(hosts)
+        self.next = 0
+        self.open = {}
+        self.poll = receivers.select.poll()
+
+    receivers.Knock.__init__ = _knocks_everyone
 elif PLANT == "hands_on_after_close":
     receivers.Search.close = lambda self: None
 elif PLANT not in (None, ""):
@@ -221,6 +229,64 @@ check([r["host"] for r in found] == [ROKU, TV], "then the browse's, each receive
 check(not timers, "no sweep: no timer: %r" % (timers,))
 check(done == [1] and not s.looking, "and it says it's done: %r" % (done,))
 check(OTHER_ROKU not in asked, "the search asks nothing `ask` leaves out: %r" % (asked,))
+
+# -- the sweep: no knock on a host `ask` leaves out ------------------------------
+
+knocked = []  # the hosts a socket was opened to
+
+
+class _Sock:
+    def setblocking(self, flag):
+        pass
+
+    def connect(self, addr):
+        knocked.append(addr[0])
+
+    def recv(self, n):
+        raise OSError(111)
+
+    def close(self):
+        pass
+
+
+class _Socket:
+    socket = _Sock
+    AF_INET = 2
+    SOCK_DGRAM = 2
+
+    @staticmethod
+    def getaddrinfo(host, port):
+        return [(2, 1, 0, "", (host, port))]
+
+
+class _Poll:
+    def register(self, s, mask):
+        pass
+
+    def unregister(self, s):
+        pass
+
+    def poll(self, ms):
+        return []
+
+
+class _Select:
+    POLLOUT = 4
+    poll = _Poll
+
+
+real_socket, real_select = receivers.socket, receivers.select
+receivers.socket, receivers.select = _Socket, _Select
+k = receivers.Knock([OTHER_ROKU, TV])
+k.step()
+check(knocked == [TV], "the knock skips a host `ask` leaves out: %r" % (knocked,))
+k.close()
+del timers[:]
+s3 = receivers.Search(found.extend, every, sweep=True)
+check(s3._knock is not None and OTHER_ROKU not in s3._knock.hosts and "192.0.2.31" in s3._knock.hosts,
+      "a sweep never lines up a host `ask` leaves out: %r" % (s3._knock and s3._knock.hosts[:40],))
+s3.close()
+receivers.socket, receivers.select = real_socket, real_select
 
 # -- closed, it hands nothing on --------------------------------------------------
 
