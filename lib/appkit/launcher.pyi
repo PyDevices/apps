@@ -15,7 +15,7 @@ RESTART_EXIT_CODE: int
 PROBE_LIMIT: int
 MICROPYTHON: bool
 
-def largest_free_block(limit: int | None = None) -> int | None:
+def largest_free_block(limit: int | None = None, within: int = 64) -> int | None:
     """The largest bytearray that can be allocated now, in bytes; None where the heap can't be read."""
 def lacks(needs: list[str] | tuple[str, ...] | None) -> str | None:
     """The first of `needs` this interpreter doesn't have, or None."""
