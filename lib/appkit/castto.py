@@ -112,7 +112,7 @@ def run(scope, path):
         if media.target is not None and st["pending"] is not None:
             play()
         if media.target is not None:
-            where.set_text("Plays on %s" % media.target.label)
+            where.set_text(("On %s" if media.steps() else "Plays on %s") % media.target.label)
         else:
             where.set_text(media.status or "Choose a receiver under Cast to")
         n = media.now()

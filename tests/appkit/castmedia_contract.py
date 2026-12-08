@@ -515,7 +515,7 @@ def a_roku_lists_the_files():
     expect(n["state"] == "ON_TV" and n["title"] == "Blue Monday", "a file cast to it waits on the TV: %r" % (n,))
     expect(not lib.files, "a file in a listed folder isn't listed twice: %r" % (lib.files,))
     steps = media.steps(n["title"])
-    expect(steps == "On Roku: TV: open Roku Media Player, choose All, then omnipython-a1b2c3, and pick Blue Monday.", "it says where to find it: %r" % (steps,))
+    expect(steps == "Open Roku Media Player, choose All, then omnipython-a1b2c3, and pick Blue Monday.", "it says where to find it: %r" % (steps,))
     expect(not calls, "and nothing is sent to the TV: %r" % (calls,))
     before = lib.polls
     app.run(20, 3)

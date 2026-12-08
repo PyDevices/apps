@@ -330,13 +330,13 @@ class CastMedia(services.Service):
 
     def steps(self, title=None):
         """Where to find *title* on the chosen Roku, or the device's files with
-        no *title*: ``'On Bedroom TV: open Roku Media Player, choose All, then
+        no *title*: ``'Open Roku Media Player, choose All, then
         omnipython-a1b2c3, and pick holiday.'``; "" when no Roku is chosen."""
         if not _roku(self.target):
             return ""
         name = self._library.name if self._library is not None else "this device"
         pick = ", and pick %s" % title if title else ""
-        return "On %s: open Roku Media Player, choose All, then %s%s." % (self.target.label, name, pick)
+        return "Open Roku Media Player, choose All, then %s%s." % (name, pick)
 
     def _open_library(self):
         if self._library is not None:
