@@ -319,6 +319,39 @@ def baseline_probe_is_capped():
     la.stop()
 
 
+class _CountedGC:
+    """The gc module, counting collections: each try of the block probe ends in one."""
+
+    def __init__(self):
+        self.collects = 0
+
+    def collect(self):
+        self.collects += 1
+        gc.collect()
+
+    def mem_free(self):
+        return gc.mem_free()
+
+
+@check
+def baseline_probe_takes_few_tries():
+    # On an ESP32's PSRAM each try takes a quarter second, and the search
+    # runs before the first app shows. The threshold is a quarter of the
+    # block, so the search needn't find it to the byte.
+    if not MICROPYTHON:
+        print("    (CPython has no heap to read: skipped)")
+        return
+    cap = L.PROBE_LIMIT
+    counted = _CountedGC()
+    L.gc, L.PROBE_LIMIT = counted, gc.mem_free() * 4  # more than this heap has, so it searches
+    try:
+        la = _launcher()
+        la._measure_baseline()
+    finally:
+        L.gc, L.PROBE_LIMIT = gc, cap
+    expect(counted.collects <= 10, "the baseline probe took %d tries" % counted.collects)
+
+
 @check
 def forced_low_heap_restarts_into_the_requested_app():
     if not MICROPYTHON:

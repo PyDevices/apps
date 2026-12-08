@@ -102,12 +102,14 @@ def _say(msg):
     print("appkit.launcher: " + msg)
 
 
-def largest_free_block(limit=None):
-    """The largest bytearray that can be allocated now, in bytes (to 64 B).
+def largest_free_block(limit=None, within=64):
+    """The largest bytearray that can be allocated now, in bytes, to
+    *within* bytes below it.
 
     None where the heap can't be read (CPython). It finds the size by
     trying allocations, so it costs a few collections: use it to measure,
-    not on every switch. *limit* caps the search.
+    not on every switch. *limit* caps the search. Each halving of *within*
+    is one more try, and on an ESP32's PSRAM a try takes a quarter second.
     """
     if not hasattr(gc, "mem_free"):
         return None
@@ -119,7 +121,7 @@ def largest_free_block(limit=None):
         return limit
     lo = 0
     hi = gc.mem_free() if limit is None else min(limit, gc.mem_free())
-    while hi - lo > 64:
+    while hi - lo > within:
         mid = ((lo + hi) // 2) & ~15
         try:
             b = bytearray(mid)
@@ -974,7 +976,9 @@ class Launcher:
         if self.baseline is not None:
             return
         free = mem_free()
-        block = largest_free_block(PROBE_LIMIT)
+        # The threshold is a quarter of the block, so finding it to within
+        # 1/64 of the cap is plenty, and takes six tries where 64 B took 14.
+        block = largest_free_block(PROBE_LIMIT, PROBE_LIMIT >> 6)
         self.baseline = (free, block)
         self.baseline_held = _services_held()
         if free is not None:
