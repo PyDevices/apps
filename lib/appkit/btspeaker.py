@@ -71,6 +71,8 @@ BOOK_BYTES = 4096
 #: the phone has to open its phone book: it asks its owner the first time.
 BOOK_MS = 3000
 BOOK_WAIT_MS = 30000
+#: How many times the phone book is asked for on one hands-free link.
+BOOK_TRIES = 2
 #: The audio output closes after this long with nothing streaming, chiming
 #: or on a call, and opens again when the phone plays.
 IDLE_MS = 30000
@@ -310,7 +312,7 @@ class Speaker(services.Service):
         self.st = {"sink": None, "hf": None, "out": None, "rate": 0, "call_out": None, "mic": None,
                    "muted": False, "talking": False, "takes_audio": True, "chimes": Chimes(), "rang": None,
                    "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "hf_tries": 0,
-                   "hf_asked": ticks_ms(), "idle": None, "book": None, "book_asked": None, "names": {}}
+                   "hf_asked": ticks_ms(), "idle": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
         #: The texts that came while it ran, newest first: see the class.
         self.texts = []
         self._pinned = False
@@ -469,6 +471,7 @@ class Speaker(services.Service):
             if changed:
                 self.tell("phone", changed)
             self.ring()
+            self.follow_book()
         if st["msgs"] is not None:
             self.follow_texts()
         changed = self.sink.changes()
@@ -721,35 +724,49 @@ class Speaker(services.Service):
         number = "".join(c for c in (number or "") if c in "0123456789*#+")
         hf.dial(number or None)
 
-    def _look_up(self):
-        """The ringing caller's name from the phone's contacts, once per
-        number. The phone book opens at the first call that needs it (the
-        phone asks its owner the first time), and the name is asked for on a
-        tick after it opens. A lookup holds the screen for up to `BOOK_MS`."""
+    def follow_book(self):
+        """The phone book opens once the hands-free link is up, ahead of any
+        call, so a ringing call only asks it for a name. The phone asks its
+        owner the first time; one that doesn't open in `BOOK_WAIT_MS` is
+        asked again, up to `BOOK_TRIES` times on one link."""
         st = self.st
-        number = st["hf"].caller
-        if not number or number in st["names"]:
-            return
+        hf = st["hf"]
         book = st["book"]
+        if not hf.connected:
+            st["book_tries"] = 0
+            if book is not None:
+                self._close_book()
+            return
         if book is None:
+            if st["book_tries"] >= BOOK_TRIES or hf.call not in (None, "idle"):
+                return  # never on a call's path
             if st["book_asked"] is not None and ticks_diff(ticks_ms(), st["book_asked"]) < BOOK_WAIT_MS:
-                return  # it failed a moment ago: not on every tick
+                return
+            st["book_tries"] += 1
             st["book_asked"] = ticks_ms()
             try:
                 book = st["book"] = self.parts._open_book(self.bt, self.bits)
                 if book is None:
-                    st["names"][number] = ""
+                    st["book_tries"] = BOOK_TRIES  # this firmware has none
                     return
                 book.connect(timeout=0)
             except OSError as e:
-                print("btspeaker: no contacts for the caller's name:", e)
+                print("btspeaker: no contacts for callers' names:", e)
                 self._close_book()
             return
         book.changes()
-        if not book.connected:
-            if ticks_diff(ticks_ms(), st["book_asked"]) >= BOOK_WAIT_MS:
-                print("btspeaker: the phone didn't open its contacts; allow access on the phone")
-                self._close_book()
+        if not book.connected and ticks_diff(ticks_ms(), st["book_asked"]) >= BOOK_WAIT_MS:
+            print("btspeaker: the phone didn't open its contacts; allow access on the phone")
+            self._close_book()
+
+    def _look_up(self):
+        """The ringing caller's name from the phone's contacts, once per
+        number, on a tick after the ring has shown. It needs the phone book
+        `follow_book` opened; a lookup holds the screen for up to `BOOK_MS`."""
+        st = self.st
+        number = st["hf"].caller
+        book = st["book"]
+        if not number or number in st["names"] or book is None or not book.connected:
             return
         try:
             name = book.lookup(number, timeout=BOOK_MS)

@@ -390,7 +390,8 @@ check("the card shows the caller's number", text(scr.caller) == demo.CALLER, tex
 check("the card names the phone", text(scr.call_phone) == "on Galaxy S21", text(scr.call_phone))
 scope.run()
 scope.run()
-check("the caller's name comes from the phone's contacts", text(scr.caller) == "Jordan Lee", text(scr.caller))
+check("a call already ringing when the phone linked keeps its number: the contacts aren't opened on a call's path",
+      text(scr.caller) == demo.CALLER and app.state["book"] is None, "%s %r" % (text(scr.caller), app.state["book"]))
 check("ringing offers answer and decline, not hang up",
       shown(scr.answer.obj) and shown(scr.decline.obj) and not shown(scr.hang.obj) and not shown(scr.mute.obj))
 check("the battery shows over the card", shown(scr.battery) and scr.battery_state == 4, str(scr.battery_state))
@@ -440,6 +441,23 @@ check("a call answered on the board shows the card with its time", shown(scr.car
       and text(scr.call_time) is not None)
 scope.close()
 check("closing the app during a call lets the hands-free link go", not hf.connected and not hf.audio)
+
+# ---- A caller's name ----------------------------------------------------------
+
+scope, sink, scr = opened("idle")
+hf = app.state["hf"]
+scope.run()
+check("the phone's contacts open when its hands-free link comes up, before any call",
+      app.state["book"] is not None and app.state["book"].connected, repr(app.state["book"]))
+hf._ring()
+scope.run()
+check("a call rings with the caller's number first", shown(scr.card) and text(scr.caller) == demo.CALLER, text(scr.caller))
+scope.run()
+check("then the caller's name, from the phone's contacts", text(scr.caller) == "Jordan Lee", text(scr.caller))
+hf.hangup()
+scope.run()
+scope.close()
+check("closing the app closes the contacts", app.state["book"] is None, repr(app.state["book"]))
 
 # ---- A call on a board that can't take its audio ------------------------------
 

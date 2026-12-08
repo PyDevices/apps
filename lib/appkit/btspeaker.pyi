@@ -21,6 +21,7 @@ TEXT_START: int
 BOOK_BYTES: int
 BOOK_MS: int
 BOOK_WAIT_MS: int
+BOOK_TRIES: int
 IDLE_MS: int
 AHEAD_MS: int
 USER: str
@@ -72,6 +73,8 @@ class Speaker(Service):
         """Call *number* from the phone, or its last number again."""
     def ring(self) -> None:
         """Chime for a ringing call now and every RING_MS."""
+    def follow_book(self) -> None:
+        """Open the phone book once the hands-free link is up, ahead of any call, asking up to BOOK_TRIES times."""
     def open_texts(self) -> None:
         """The texts setting on: the phone's message service."""
     def close_texts(self) -> None:
