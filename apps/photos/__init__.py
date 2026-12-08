@@ -17,16 +17,18 @@ shows the phone's small JPEG of it, as does a picture too big for the
 board's memory.
 
 With nothing chosen it shows the photos the camera apps saved on the board
-(`touchkit.cam.photos`).
+(`touchkit.cam.photos`). Opened at a picture (Open in Files, which sets
+``scope.at``), it shows the pictures in that picture's folder, starting with
+that one, until a phone or a camera is chosen.
 """
 
 import gc
 
 import lvgl as lv
-from appkit import connections
+from appkit import connections, places
 from touchkit import cam, ui
 
-from .album import CHUNK, Fetch, FolderAlbum, PhoneAlbum, orientation
+from .album import CHUNK, Fetch, FolderAlbum, PhoneAlbum, opens, orientation, pictures_at
 
 try:
     from usb.host import endpoints, mtp
@@ -177,8 +179,8 @@ def main(scope):
     def step(by):
         open_item(st["at"] + by)
 
-    def use(album):
-        """Show *album*'s pictures from the newest, or say why there are none."""
+    def use(album, first=0):
+        """Show *album*'s pictures from the *first* (the newest), or say why there are none."""
         old = st["album"]
         if old is not None and old is not album:
             stop_fetch()
@@ -208,7 +210,7 @@ def main(scope):
             else:
                 say("No photos yet. Plug in a phone or a camera and choose it under Storage in Connections.")
             return
-        open_item(0)
+        open_item(first)
 
     def own():
         use(FolderAlbum(cam.photos(scope), OWN))
@@ -248,4 +250,10 @@ def main(scope):
 
     scope.on_close(close_album)
     scope.every(TICK_MS, tick)
-    follow(scope.follow("storage", follow))
+    chosen = scope.follow("storage", follow)
+    at = getattr(scope, "at", None)
+    if isinstance(at, str) and opens(at):
+        places.hold(scope)  # the picture may be on the card or a drive
+        use(*pictures_at(at))
+    else:
+        follow(chosen)

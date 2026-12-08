@@ -460,6 +460,36 @@ check(near(colour(MID_X, MID_Y), BLUE), "shown: %r" % (colour(MID_X, MID_Y),))
 s.close()
 os.remove(path)
 
+# -- opened at a picture, as Files opens one
+
+folder = "_photos_at"
+os.mkdir(folder)
+for name, c in (("a.jpg", RED), ("b.JPEG", GREEN), ("c.jpg", BLUE)):
+    with open(folder + "/" + name, "wb") as fh:
+        fh.write(solid(c))
+with open(folder + "/notes.txt", "w") as fh:
+    fh.write("not a picture")
+own_photos[:] = []
+s = Scope([])
+s.at = folder + "/b.JPEG"
+app.main(s)
+s.run()
+check(caption(s) == "b.JPEG, 2 of 3", "opened at a picture: it, among its folder's: %r" % caption(s))
+check(s.status.get_text() == folder, "the status line names the folder: %r" % s.status.get_text())
+check(near(colour(MID_X, MID_Y), GREEN), "the picture opened is shown: %r" % (colour(MID_X, MID_Y),))
+tap_next(s)
+check(caption(s) == "c.jpg, 3 of 3", "Next goes on through the folder: %r" % caption(s))
+s.close()
+s = Scope([])
+s.at = folder + "/gone.jpg"
+app.main(s)
+s.run()
+check(caption(s) == "a.jpg, 1 of 3", "a picture that isn't there starts at the first: %r" % caption(s))
+s.close()
+for name in os.listdir(folder):
+    os.remove(folder + "/" + name)
+os.rmdir(folder)
+
 # -- the picker opens Photos for a phone, not for a drive
 
 connections.shares_photos = lambda ep: ep.id.startswith("usb-storage:") and ep.label == "Galaxy S21"

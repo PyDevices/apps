@@ -1,1 +1,1 @@
-{"name": "photos", "title": "Photos", "category": "Video", "icon": "photo_library", "color": "#8C5A1E", "needs": ["jpegio"]}
+{"name": "photos", "title": "Photos", "category": "Video", "icon": "photo_library", "color": "#8C5A1E", "needs": ["jpegio"], "opens": [".jpg", ".jpeg"]}

@@ -18,6 +18,9 @@ except ImportError:  # no USB host package here: only the board's own pictures
 
 #: How much of a picture one step reads, in bytes.
 CHUNK = 65536
+#: The endings of the pictures Photos opens when it's handed a file (its
+#: ``app.json`` says the same in ``"opens"``).
+OPENS = (".jpg", ".jpeg")
 #: PTP's answer when a device can't narrow a listing by format.
 _BY_FORMAT_UNSUPPORTED = 0x2014
 
@@ -178,6 +181,30 @@ class FolderAlbum:
 
     def close(self):
         pass
+
+
+def opens(path):
+    """Whether *path* is a picture Photos opens: one of `OPENS`."""
+    low = path.lower()
+    return any(low.endswith(e) for e in OPENS)
+
+
+def pictures_at(path):
+    """The pictures in *path*'s folder, in name order, and where *path* is among them.
+
+    Returns:
+        ``(album, i)``: a `FolderAlbum` of every picture there that `opens`,
+        called by the folder's name, and *path*'s index (0 when it isn't
+        one of them).
+    """
+    folder = path.rsplit("/", 1)[0] if "/" in path else "."
+    try:
+        names = sorted(os.listdir(folder or "/"))
+    except OSError:
+        names = []
+    items = [folder + "/" + n for n in names if opens(n)]
+    i = items.index(path) if path in items else 0
+    return FolderAlbum([(item, item) for item in items], folder.rsplit("/", 1)[-1] or "/"), i
 
 
 class Fetch:
