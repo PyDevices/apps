@@ -248,6 +248,10 @@ def main(scope):
     def halt():
         # Stop what plays and forget what was decoded ahead; the output, the
         # decoder, the ring and the meter stay for the next song.
+        # Not playing until play() is done: a step can land anywhere in a
+        # change made off the app's timers, and seeing the output stopped
+        # it played the next song on the output being given up.
+        st["playing"] = False
         st["queue"] = None
         st["next"] = None
         if st["out"] is not None:

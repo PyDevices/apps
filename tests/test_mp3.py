@@ -159,6 +159,7 @@ class _Scope:
     def __init__(self):
         self.root = self.header = mock.MagicMock()
         self.timers = []
+        self.repeating = []
         self.followers = {}
         self.closers = []
 
@@ -166,7 +167,7 @@ class _Scope:
         self.timers.append(callback)
 
     def every(self, ms, callback):
-        pass
+        self.repeating.append(callback)
 
     def follow(self, role, callback):
         self.followers[role] = callback
@@ -261,6 +262,44 @@ class PrimedRingTest(unittest.TestCase):
         self.assertEqual(mp3.state["fed"], mp3.state["i"])
         # Opened again: the ring had taken the decoder past the start.
         self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
+
+
+class StepInsideAMoveTest(unittest.TestCase):
+    """A timer lands between any two bytecodes of code that isn't on a timer
+    itself, such as a choice made from the REPL or a task."""
+
+    _play = OutputChangeTest._play
+
+    def test_a_step_inside_an_output_change_plays_nothing_on_the_old_output(self):
+        made = []
+
+        class Out(_Out):
+            playing = False
+            land = None
+
+            def __init__(self, fmt, **kwargs):
+                _Out.__init__(self, fmt, **kwargs)
+                self.played = []
+                made.append(self)
+
+            def play(self, sample):
+                self.played.append(sample)
+
+            def stop(self):
+                land, Out.land = Out.land, None
+                if land is not None:
+                    land(0)
+
+        mp3, _, _, scope = self._play(Out, move=False)
+        old = made[0]
+        before = len(old.played)
+        Out.land = scope.repeating[0]  # the feed step, landing in the change
+        scope.followers["audio.out"](None)
+        self.assertEqual(len(old.played), before,
+                         "a song played on the output that was given up")
+        self.assertEqual(len(made), 2)
+        self.assertTrue(made[1].played, "nothing played on the new output")
+        self.assertTrue(mp3.state["playing"])
 
 
 class _Tap:
