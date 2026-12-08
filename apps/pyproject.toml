@@ -85,6 +85,7 @@ packages = [
     "apps.security",
     "apps.settings",
     "apps.shell",
+    "apps.snake",
     "apps.spotify",
     "apps.steps",
     "apps.stompbox",
@@ -138,6 +139,7 @@ packages = [
 "apps.security" = ["app.json"]
 "apps.settings" = ["app.json"]
 "apps.shell" = ["app.json"]
+"apps.snake" = ["app.json"]
 "apps.spotify" = ["app.json"]
 "apps.steps" = ["app.json"]
 "apps.stompbox" = ["app.json", "boards.json", "pedals.txt"]

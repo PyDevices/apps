@@ -54,9 +54,10 @@ WATCH_HEAP = "8M"
 #: A tight heap, where leaks and fragmentation show first. These tests
 #: always compile appdev, multimer and appkit from source (omnipython's lib
 #: comes ahead of anything frozen), and MicroPython interns every identifier
-#: it compiles on the heap: 256k was enough until appdev grew a little, and
-#: 288k is the smallest that passes now, so 384k keeps a margin.
-TIGHT_HEAP = os.environ.get("OMNIPYTHON_TIGHT_HEAP", "384k")
+#: it compiles on the heap, so the figure follows appkit's size: the planted
+#: launcher runs pass on 384k with the second screen, 388k with Split's
+#: surfaces, and 400k keeps a little margin over that.
+TIGHT_HEAP = os.environ.get("OMNIPYTHON_TIGHT_HEAP", "400k")
 
 
 def micropython():

@@ -367,7 +367,7 @@ class SynthTest(_Case):
         with open(os.path.join(self.tmp.name, self.services.FILE)) as f:
             self.assertEqual(json.load(f), {"synth": {"on": False, "midi_in": False}})
         self.services._reset()
-        self.assertEqual(self.services.boot(self.app), [])
+        self.assertNotIn("synth", self.services.boot(self.app))  # the alarms are on by default too
         self.assertIsNone(self.registry.find("synth:board"))
 
     def test_settings_a_board_already_kept_still_read(self):
