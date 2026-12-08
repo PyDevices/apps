@@ -536,5 +536,168 @@ class MidiInTest(_Case):
         self.assertTrue(service.playing)
 
 
+class _Link:
+    """A controller's link: what it has waiting, and the error that stopped it."""
+
+    def __init__(self, error=None):
+        self.error = error
+        self.waiting = b""
+        self.connected = False
+        self.closed = False
+        self.asked = 0
+
+
+class _LinkIn:
+    """A port on a `_Link`, as midiports' BLE ports read: once the link has
+    stopped and nothing is left, ``any()`` raises what stopped it, every time."""
+
+    def __init__(self, link):
+        self.link = link
+
+    def any(self):
+        self.link.asked += 1
+        if self.link.error is not None and not self.link.waiting:
+            raise self.link.error
+        return len(self.link.waiting)
+
+    def read(self, nbytes=None):
+        got, self.link.waiting = self.link.waiting, b""
+        return got or None
+
+    def close(self):
+        self.link.closed = True
+
+
+class _Pads:
+    """A midiports backend with two controllers, each opened as a new `_Link`."""
+
+    DIRECTIONS = ("in",)
+    NAMES = {"in": "pads"}
+    LOCAL_IDS = True
+
+    def __init__(self, midiports):
+        self.midiports = midiports
+        self.links = {"p1": [], "p2": []}
+        #: What a link opened from now on has already stopped with, or None.
+        self.opens_stopped = None
+
+    def available(self):
+        return [self.midiports.PortInfo(name, name, self.midiports.IN) for name in self.links]
+
+    def open_port(self, info):
+        link = _Link(self.opens_stopped)
+        self.links[info.id].append(link)
+        return _LinkIn(link)
+
+    def linked(self, info):
+        links = self.links[info.id]
+        return bool(links) and links[-1].connected and links[-1].error is None
+
+
+@unittest.skipIf(not _has_add_backend(), "needs midiports with add_backend from an omnipython checkout")
+class StoppedLinkTest(_Case):
+    """A chosen input whose link stopped: said once, left alone, opened again."""
+
+    ERROR = AttributeError("'NoneType' object has no attribute 'data'")
+
+    def setUp(self):
+        super().setUp()
+        import midiports
+
+        self.pads = _Pads(midiports)
+        self.endpoints.add_backend(self.pads, self.registry)
+        self.addCleanup(self.endpoints.remove_backend, self.pads, self.registry)
+        self.lines = []
+        patch = mock.patch("builtins.print", lambda *a, **k: self.lines.append(" ".join(str(x) for x in a)))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def said(self):
+        return [line for line in self.lines if "MIDI in" in line]
+
+    def choose(self, *ids):
+        self.registry.select("midi.in", ["pads:%s" % i for i in ids])
+        return self.app.live(self.synth.MIDI_MS)[0]
+
+    def run_for(self, timer, ms):
+        for _ in range(ms // self.synth.MIDI_MS):
+            self.clock[0] += self.synth.MIDI_MS
+            timer.fn(timer)
+
+    def test_a_stopped_link_is_said_once_over_many_reads(self):
+        self.start()
+        timer = self.choose("p1")
+        self.pads.opens_stopped = self.ERROR  # opened again, it stops again
+        self.pads.links["p1"][-1].error = self.ERROR
+        self.run_for(timer, 10000)  # 2500 reads: about 4 a second on a board's timer
+        self.assertEqual(len(self.said()), 1, self.said()[:3])
+        self.assertIn("'NoneType' object has no attribute 'data'", self.said()[0])
+        # Left alone between tries: each link opened is asked once or twice, not every read.
+        links = self.pads.links["p1"]
+        self.assertGreater(len(links), 1)
+        self.assertLessEqual(sum(link.asked for link in links), 2 * len(links))
+
+    def test_it_plays_again_when_the_controller_comes_back(self):
+        service = self.start()
+        timer = self.choose("p1")
+        dead = self.pads.links["p1"][-1]
+        dead.error = self.ERROR
+        self.run_for(timer, 100)
+        self.assertEqual(len(self.said()), 1)
+        self.run_for(timer, self.synth.RETRY_MS)  # opened again, as choosing it again would
+        self.assertTrue(dead.closed)
+        link = self.pads.links["p1"][-1]
+        self.assertIsNot(link, dead)
+        link.connected = True  # the controller is back
+        link.waiting = b"\x90\x3c\x64"
+        self.run_for(timer, self.synth.MIDI_MS)
+        self.assertIsNotNone(service.module)
+        self.assertEqual(service.module.fed, [b"\x90\x3c\x64"])
+        # A stop after it worked is said again: once.
+        link.error = self.ERROR
+        self.run_for(timer, 1000)
+        self.assertEqual(len(self.said()), 2)
+
+    def test_the_other_inputs_play_while_one_is_stopped(self):
+        service = self.start()
+        timer = self.choose("p1", "p2")
+        self.pads.links["p1"][-1].error = self.ERROR
+        self.run_for(timer, 100)
+        self.pads.links["p2"][-1].waiting = b"\x90\x40\x64"
+        self.run_for(timer, self.synth.MIDI_MS)
+        self.assertIsNotNone(service.module)
+        self.assertEqual(service.module.fed, [b"\x90\x40\x64"])
+
+    def test_choosing_it_again_says_its_next_stop(self):
+        self.start()
+        timer = self.choose("p1")
+        self.pads.links["p1"][-1].error = self.ERROR
+        self.run_for(timer, 100)
+        self.registry.select("midi.in", None)
+        timer = self.choose("p1")
+        self.pads.links["p1"][-1].error = self.ERROR
+        self.run_for(timer, 100)
+        self.assertEqual(len(self.said()), 2)
+
+    def test_a_provider_that_fails_its_poll_is_said_once(self):
+        self.start()
+
+        class Broken(self.ek.Provider):
+            kind = "midi.in"
+            name = "broken"
+
+            def scan(self):
+                return [self.endpoint("b1", "Broken")]
+
+            def poll(self):
+                raise OSError("radio gone")
+
+        self.registry.register(Broken())
+        self.registry.select("midi.in", "broken:b1")
+        timer = self.app.live(self.synth.MIDI_MS)[0]
+        self.run_for(timer, 5000)
+        self.assertEqual(len(self.said()), 1, self.said()[:3])
+
+
 if __name__ == "__main__":
     unittest.main()
