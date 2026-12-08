@@ -25,6 +25,7 @@ the song's name, casts it to a TV or sends it to a phone, when the device can
 
 import gc
 import os
+import sys
 
 import lvgl as lv
 
@@ -77,6 +78,23 @@ def songs_at(path):
     songs = [folder + "/" + n for n in names if n.lower().endswith(".mp3")]
     i = songs.index(path) if path in songs else 0
     return places.shown(folder or "/"), songs, i
+
+
+def draws_spectrum(machine=None):
+    """Whether this chip can draw the spectrum while it plays.
+
+    A classic ESP32 can't: drawing the meter takes about a third of the
+    interpreter's time there, even paced to rest as long as each frame took,
+    and the decoder falls behind into dropouts. The app says so where the
+    spectrum would be. An ESP32-S3, a P4 and every other chip draw it.
+
+    Args:
+        machine: The firmware's ``sys.implementation._machine``, which ends
+            with the chip's name ("... with ESP32"). None reads it.
+    """
+    if machine is None:
+        machine = getattr(sys.implementation, "_machine", "")
+    return machine.rsplit(" with ", 1)[-1].strip().upper() != "ESP32"
 
 
 def layout(width):
@@ -271,6 +289,10 @@ def main(scope):
     def halt():
         # Stop what plays and forget what was decoded ahead; the output, the
         # decoder, the ring and the meter stay for the next song.
+        # Not playing until play() is done: a step can land anywhere in a
+        # change made off the app's timers, and seeing the output stopped
+        # it played the next song on the output being given up.
+        st["playing"] = False
         st["queue"] = None
         st["next"] = None
         if st["out"] is not None:
@@ -395,17 +417,27 @@ def main(scope):
 
     def queued(out):
         """Play the decoder through a ring that songs follow on into, or
-        return None when this output won't play a ring through the pump."""
+        return None when this output won't play a ring through the pump.
+
+        The ring is full before the pump starts on it. Started empty, the
+        pump plays silence until the first decodes land, and a Bluetooth
+        speaker starts with so little buffered that the first slow decode
+        is heard as a gap."""
         if not rings:
             return None
         ring = ring_for(out, st["fmt"])
+        q = Queue(audiocore, st["song"], ring, following)
+        q.feed(st["room"])
         out.play(ring)
         if not getattr(out, "pumped", False):
             out.stop()
             ring.clear()
+            # The decoder plays from where the ring took it to: back to the
+            # start of the song.
+            st["next"] = None
+            st["fed"] = st["i"]
+            load(st["i"])
             return None
-        q = Queue(audiocore, st["song"], ring, following)
-        q.feed(st["room"])
         return q
 
     def show(i):
@@ -462,6 +494,9 @@ def main(scope):
             return
         if not getattr(out, "pumped", False):
             status.set_text("no spectrum: not on the audio pump")
+            return
+        if not draws_spectrum():
+            no_spectrum("this chip can't draw it and decode at once")
             return
         try:
             from spectrum.analyzer import levels_for

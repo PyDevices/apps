@@ -159,6 +159,7 @@ class _Scope:
     def __init__(self):
         self.root = self.header = mock.MagicMock()
         self.timers = []
+        self.repeating = []
         self.followers = {}
         self.closers = []
 
@@ -166,7 +167,7 @@ class _Scope:
         self.timers.append(callback)
 
     def every(self, ms, callback):
-        pass
+        self.repeating.append(callback)
 
     def follow(self, role, callback):
         self.followers[role] = callback
@@ -181,7 +182,7 @@ class OutputChangeTest(unittest.TestCase):
     tap. Made again on every change, they carved a small board's heap into
     pieces until the launcher had no room to go home."""
 
-    def _play(self):
+    def _play(self, out=_Out, move=True):
         mp3 = _mp3()
         mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
         folder = tempfile.TemporaryDirectory()
@@ -197,7 +198,7 @@ class OutputChangeTest(unittest.TestCase):
         levels_for = mock.MagicMock()
         fakes = {
             "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
-            "board_peripherals": mock.MagicMock(audio_out=_Out),
+            "board_peripherals": mock.MagicMock(audio_out=out),
             "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels), pump=pump),
             "audiocore": mock.MagicMock(get_buffer=lambda d: (1, b"ab")),
             "spectrum.analyzer": mock.MagicMock(levels_for=levels_for),
@@ -207,9 +208,10 @@ class OutputChangeTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
             mp3.main(scope)
             scope.timers.pop(0)(0)  # the first Play
-            moved = scope.followers["audio.out"]
-            moved(None)  # Built-in
-            moved(None)  # and back
+            if move:
+                moved = scope.followers["audio.out"]
+                moved(None)  # Built-in
+                moved(None)  # and back
         return mp3, pump_mod, levels_for, scope
 
     def test_an_output_change_keeps_the_ring_and_the_tap(self):
@@ -264,6 +266,80 @@ class OutputChangeTest(unittest.TestCase):
             close()
         pump_mod.rings[0].deinit.assert_called_once_with()
         self.assertIsNone(mp3.state["ring"])
+
+
+class PrimedRingTest(unittest.TestCase):
+    """The ring is full before the pump starts on it. Started empty, a
+    Bluetooth speaker began with almost nothing buffered, and the first slow
+    decode was heard as a gap."""
+
+    _play = OutputChangeTest._play
+
+    def test_the_ring_is_fed_before_the_output_plays_it(self):
+        fed_first = []
+
+        class Out(_Out):
+            def play(self, sample):
+                fed_first.append(sample.write.called)
+
+        self._play(Out, move=False)
+        self.assertEqual(fed_first, [True])
+
+    def test_an_output_off_the_pump_plays_the_song_from_its_start(self):
+        played = []
+
+        class Out(_Out):
+            pumped = False
+
+            def play(self, sample):
+                played.append(sample)
+
+        mp3, pump_mod, _, _ = self._play(Out, move=False)
+        ring = pump_mod.rings[0]
+        ring.clear.assert_called_once_with()
+        self.assertIsNone(mp3.state["queue"])
+        self.assertEqual(played, [ring, mp3.state["song"]])
+        self.assertEqual(mp3.state["fed"], mp3.state["i"])
+        # Opened again: the ring had taken the decoder past the start.
+        self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
+
+
+class StepInsideAMoveTest(unittest.TestCase):
+    """A timer lands between any two bytecodes of code that isn't on a timer
+    itself, such as a choice made from the REPL or a task."""
+
+    _play = OutputChangeTest._play
+
+    def test_a_step_inside_an_output_change_plays_nothing_on_the_old_output(self):
+        made = []
+
+        class Out(_Out):
+            playing = False
+            land = None
+
+            def __init__(self, fmt, **kwargs):
+                _Out.__init__(self, fmt, **kwargs)
+                self.played = []
+                made.append(self)
+
+            def play(self, sample):
+                self.played.append(sample)
+
+            def stop(self):
+                land, Out.land = Out.land, None
+                if land is not None:
+                    land(0)
+
+        mp3, _, _, scope = self._play(Out, move=False)
+        old = made[0]
+        before = len(old.played)
+        Out.land = scope.repeating[0]  # the feed step, landing in the change
+        scope.followers["audio.out"](None)
+        self.assertEqual(len(old.played), before,
+                         "a song played on the output that was given up")
+        self.assertEqual(len(made), 2)
+        self.assertTrue(made[1].played, "nothing played on the new output")
+        self.assertTrue(mp3.state["playing"])
 
 
 class _Tap:
@@ -379,6 +455,43 @@ class CoveredMeterTest(unittest.TestCase):
 
 
 @unittest.skipIf(pygraphics is None, "the spectrum draws with pygraphics")
+class PacedMeterTest(unittest.TestCase):
+    """A meter whose frames cost more than its period leaves the rest of the
+    app at least as much time as it takes."""
+
+    def _run(self, frame_ms, ticks):
+        from spectrum import analyzer
+
+        clock = [1000]
+        drawn = [0]
+
+        class Slow(_Levels):
+            def levels(self, t):  # one frame's whole cost, spent here
+                drawn[0] += 1
+                clock[0] += frame_ms
+                return super().levels(t)
+
+        with mock.patch.object(analyzer, "ticks_ms", lambda: clock[0]):
+            m = analyzer.Spectrum(_Display(), Slow(), bands=8, height=24, y=24)
+            m.start(_App())
+            busy = 0
+            for _ in range(ticks):
+                start = clock[0]
+                m.tick()
+                busy += clock[0] - start
+                clock[0] += analyzer.FRAME_MS
+        return drawn[0], busy, ticks * analyzer.FRAME_MS + busy
+
+    def test_a_slow_meter_takes_at_most_half_the_time(self):
+        frames, busy, span = self._run(131, 60)
+        self.assertGreater(frames, 1, "the paced meter stopped drawing")
+        self.assertLessEqual(busy, span // 2 + 131, "the meter took %d of %d ms" % (busy, span))
+
+    def test_a_fast_meter_draws_every_period(self):
+        frames, _, _ = self._run(5, 30)
+        self.assertEqual(frames, 30)
+
+@unittest.skipIf(pygraphics is None, "the spectrum draws with pygraphics")
 class SpectrumMemoryTest(unittest.TestCase):
     """The meter on a 480 x 320 screen fits a board with 2 MB of PSRAM: it
     draws from columns one bar wide, never from a frame of its own."""
@@ -424,6 +537,21 @@ class OpenedAtTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             open(os.path.join(d, "a.mp3"), "wb").close()
             self.assertEqual(mp3.songs_at(d + "/gone.mp3")[1:], ([d + "/a.mp3"], 0))
+
+
+class SpectrumChipTest(unittest.TestCase):
+
+    def test_a_classic_esp32_draws_no_spectrum(self):
+        mp3 = _mp3()
+        self.assertFalse(mp3.draws_spectrum("Adafruit QT Py ESP32 Pico with ESP32"))
+        self.assertFalse(mp3.draws_spectrum("Generic ESP32 module with SPIRAM with ESP32"))
+
+    def test_other_chips_draw_it(self):
+        mp3 = _mp3()
+        for machine in ("Generic ESP32S3 module with ESP32S3",
+                        "Generic ESP32P4 module with ESP32P4",
+                        "Raspberry Pi Pico 2 W with RP2350", ""):
+            self.assertTrue(mp3.draws_spectrum(machine), machine)
 
 
 if __name__ == "__main__":

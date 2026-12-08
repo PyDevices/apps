@@ -126,12 +126,17 @@ def _uplink_icon(ep):
 
 def net_item(registry):
     """The network carrying traffic: Wi-Fi, Ethernet, USB or Bluetooth by its
-    icon, or Wi-Fi off when nothing is connected."""
+    icon, or Wi-Fi off when the device has Wi-Fi and nothing is connected.
+    Nothing on a device with no network of its own to show, such as a
+    desktop, whose network is the computer's."""
 
     def read():
-        up = [ep for ep in registry.endpoints("net") if ep.state == endpointkit.CONNECTED]
+        nets = registry.endpoints("net")
+        up = [ep for ep in nets if ep.state == endpointkit.CONNECTED]
         if not up:
-            return "wifi_off", None
+            if any("radio.wifi" in ep.resources for ep in nets):
+                return "wifi_off", None
+            return None
         chosen = registry.selection("net")
         up.sort(key=lambda ep: ep.id not in chosen)   # the device's choice first
         return _uplink_icon(up[0]), None
