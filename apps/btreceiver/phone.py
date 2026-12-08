@@ -16,6 +16,8 @@ and the words). Each may raise OSError, and the panel shows why.
 """
 
 import lvgl as lv
+from multimer import ticks_diff, ticks_ms
+
 from appkit import keys
 from controlkit import glyphs
 from controlkit.nowplaying import BG, F_BIG, F_BODY, F_SMALL, F_TITLE, LINE, MUTED, SUB, TEAL, TEXT
@@ -32,6 +34,9 @@ QUICK = ("OK", "On my way", "Call you later", "Can't talk now")
 DIGITS = 24
 #: How long the card shows a new text, in milliseconds.
 CARD_MS = 15000
+#: How long the keypad waits for a call it asked for before it says the
+#: phone didn't make one, in milliseconds. A phone refuses without a word.
+DIAL_MS = 8000
 
 
 def _button(parent, text, fn, w, h, font=F_BODY, colour=KEY_BG, fg=TEXT):
@@ -92,7 +97,12 @@ class Phone:
         self.page = None
         self.text = None  # the text open in the reader
         self.number = ""
+        self.dialed = None  # (when, number) of a call asked for and not yet seen
         x, y, w, h, right, below = inside(size[0], size[1], lay)
+        if lay is None or not lay.round:
+            # A square screen's panel keeps the player's margin to its edges.
+            m = lay.m if lay is not None else 8
+            x, y, w, h, right = x + m, y + m, w - 2 * m, h - 2 * m, right - m
         self.small = h < 260
         panel = self.panel = _box(root, 0, 0, size[0], size[1])
         panel.add_flag(lv.obj.FLAG.CLICKABLE)  # nothing under it takes a touch
@@ -253,6 +263,7 @@ class Phone:
     def close(self):
         self.page = None
         self.text = None
+        self.dialed = None
         _show(self.panel, False)
         keys.hide()
 
@@ -280,6 +291,13 @@ class Phone:
         if self.page == "reader":
             _show(self.words, not typing)
             _show(self.quick, not typing)
+        # A call that starts closes the panel; one still open hasn't started.
+        if self.dialed is not None and ticks_diff(ticks_ms(), self.dialed[0]) >= DIAL_MS:
+            number = self.dialed[1]
+            self.dialed = None
+            if self.page == "keypad":
+                self.say("The phone didn't make the call" if number else
+                         "The phone didn't call: it may have no last number")
 
     # -- the keypad -----------------------------------------------------------
 
@@ -320,6 +338,7 @@ class Phone:
         except OSError as e:
             self.say(str(e))
             return
+        self.dialed = (ticks_ms(), number)
         self.say("Calling %s" % number if number else "Calling the last number again")
 
     # -- texts ----------------------------------------------------------------

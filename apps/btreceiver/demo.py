@@ -423,7 +423,7 @@ class DemoHandsFree:
             raise OSError("not connected")
         number = number or self.dialed
         if not number:
-            raise OSError("no number to redial")
+            return  # a phone with no last number refuses without a word, as a real one does
         self.dialed = self.caller = number
         self.call = "alerting"
         self._bits |= CALL

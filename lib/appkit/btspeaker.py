@@ -711,12 +711,13 @@ class Speaker(services.Service):
 
     def dial(self, number=None):
         """Have the phone call *number*, or call the last number again with
-        None. The call then shows as any other.
+        None. The call then shows as any other. A phone that won't make
+        the call, with no last number say, refuses without a word: no call
+        shows.
 
         Raises:
             OSError: there's no hands-free link to the phone (the calls
-                setting is off, or the phone isn't connected), or the phone
-                refused.
+                setting is off, or the phone isn't connected).
         """
         hf = self.st["hf"]
         if hf is None or not hf.connected:

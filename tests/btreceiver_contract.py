@@ -42,6 +42,7 @@ _shell = _NS(launcher=_NS(home="home", info={"btreceiver": {"title": "Bluetooth 
 import apps.btreceiver as app  # noqa: E402
 from apps.btreceiver import demo  # noqa: E402
 from apps.btreceiver import screen as screenmod  # noqa: E402
+from apps.btreceiver import phone as phone_mod  # noqa: E402
 
 failures = []
 
@@ -574,6 +575,15 @@ tap(scr.hang.obj)
 scope.run()
 tap(scr.pad_btn)
 scope.run()
+hf.dialed = ""
+tap(find(phone.keypad, "Redial"))
+scope.run()
+check("redial with no last number waits for the phone", phone.is_open and "again" in phone.status.get_text(),
+      phone.status.get_text())
+phone.dialed = (ticks_add(ticks_ms(), -phone_mod.DIAL_MS), None)
+scope.run()
+check("and says when the phone made no call", phone.is_open and "no last number" in phone.status.get_text(),
+      phone.status.get_text())
 hf.dialed = "5550199"
 tap(find(phone.keypad, "Redial"))
 scope.run()
