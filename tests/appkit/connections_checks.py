@@ -468,6 +468,13 @@ check(not heard, "nothing is printed: %r" % heard)
 check("castdisplay" not in names and not Rokus.registered, "a board doesn't look for Rokus: %r" % (names,))
 check(reg.selection("net") == ["wifi:Home"], "the network the board is on is chosen: %r" % reg.selection("net"))
 reg.poll()
+check(ids(reg) == ["wifi:Home"], "a poll lists the network the board is on and doesn't scan: %r" % ids(reg))
+reg.refresh("net")  # the picker's Scan button
+for _ in range(300):  # on MicroPython the scan runs on a thread of its own
+    reg.poll()
+    if len(ids(reg)) > 1:
+        break
+    __import__("time").sleep(0.01)
 check(ids(reg) == ["wifi:Home", "wifi:Cafe"], "the networks in range are listed after a scan: %r" % ids(reg))
 check(reg.find("wifi:Cafe").state == endpointkit.NEEDS_PAIRING, "a new secured network asks for its password")
 check(not reg.providers("net") or all(p.name != "host-net" for p in reg.providers("net")), "a board doesn't report a host link")

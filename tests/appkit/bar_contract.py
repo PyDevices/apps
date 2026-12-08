@@ -132,6 +132,10 @@ def _plant_redraws_all():
     B.Bar._draw = lambda self, item, force=False: real(self, item, True)
 
 
+def _plant_polls_whole():
+    B.Bar._step = B.Bar.tick
+
+
 def _plant_root_under_bar():
     Shell.make_root = lambda self, scope: scope.screen()
 
@@ -281,6 +285,7 @@ def _plant_home_icon_corner():
 
 PLANTS = {
     "redraws_all": _plant_redraws_all,
+    "polls_whole": _plant_polls_whole,
     "root_under_bar": _plant_root_under_bar,
     "items_stay": _plant_items_stay,
     "overlays_die": _plant_overlays_die,
@@ -443,6 +448,15 @@ fakes["wlan"].set_state("home", endpointkit.CONNECTED)
 bar.tick()
 # A device with no network endpoints, such as a desktop, shows none.
 check(B.net_item(endpointkit.Registry()).read() is None, "no network endpoints shows no network icon")
+# The bar's own timer asks a share of the providers at a time, so no tick
+# holds a board for the whole poll.
+asked = []
+_poll = endpointkit.registry.poll
+endpointkit.registry.poll = lambda spread=1: asked.append((spread, _poll(spread=spread)))
+settle(B.TICK_MS)
+del endpointkit.registry.poll
+check(len(asked) >= B.SPREAD - 1 and set(a[0] for a in asked) == {B.SPREAD},
+      "the bar's timer polls a 1/%d share each step: %r" % (B.SPREAD, asked))
 endpointkit.select("audio.out", "i2s:0")
 check(icon_of(bar, "audio") == "headphones", "choosing the jack shows at once: %r" % (icon_of(bar, "audio"),))
 endpointkit.select("audio.out", ["a2dp:spk"])

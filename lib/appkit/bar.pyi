@@ -11,6 +11,7 @@ from .scope import AppScope
 HEIGHT: int
 ICON: int
 TICK_MS: int
+SPREAD: int
 BACKGROUND: int
 FOREGROUND: int
 FULL_MIN: tuple[int, int]
