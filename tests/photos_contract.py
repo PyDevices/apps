@@ -446,6 +446,38 @@ s.fire_later()
 check(caption(s) == "IMG_0003.jpg, 1 of 4", "once allowed, its photos show: %r" % caption(s))
 s.close()
 
+# -- tapping Allow restarts the phone's USB: the phone opened before is gone,
+# and the same phone comes back a moment later under the same endpoint
+
+phone = Phone(FILES)
+phone.locked = True
+s, ep = opened(phone)
+_headless.refresh()
+phone.pulled = True
+del plugged[ep.id]
+s.fire_later()
+check(note(s) == "Opening Galaxy S21", "the phone going away as it's allowed: %r" % note(s))
+s.fire_later()
+check(note(s) == "Opening Galaxy S21", "it's looked for again while it's away: %r" % note(s))
+check(phone.closed, "and the phone that went away is closed")
+again = Phone(FILES)
+plugged[ep.id] = Dev(again)
+s.fire_later()
+check(caption(s) == "IMG_0003.jpg, 1 of 4", "once it's back, its photos show: %r" % caption(s))
+s.close()
+
+phone = Phone(FILES)
+phone.locked = True
+s, ep = opened(phone)
+phone.pulled = True
+del plugged[ep.id]
+s.fire_later()
+for _ in range(app.REOPEN_TRIES + 1):
+    s.fire_later()
+check(note(s) == "Galaxy S21 was unplugged", "one that doesn't come back is said: %r" % note(s))
+check(not s.later, "and isn't looked for any more")
+s.close()
+
 # -- the board's own photos
 
 path = "_photos_own.jpg"

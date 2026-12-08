@@ -22,6 +22,7 @@ With nothing chosen it shows the photos the camera apps saved on the board
 that one, until a phone or a camera is chosen.
 """
 
+import errno
 import gc
 
 import lvgl as lv
@@ -39,6 +40,9 @@ except ImportError:  # no USB host: only the board's own photos
 TICK_MS = 10
 #: How often a phone that isn't sharing its files yet is asked again, in ms.
 RETRY_MS = 2000
+#: How many times a phone that went away while being opened is looked for
+#: again, `RETRY_MS` apart, before Photos says it's gone.
+REOPEN_TRIES = 5
 #: Memory kept free beside a picture being read, in bytes.
 MARGIN = 256 * 1024
 #: How LVGL turns a picture, by its EXIF orientation, in tenths of a degree clockwise.
@@ -179,8 +183,9 @@ def main(scope):
     def step(by):
         open_item(st["at"] + by)
 
-    def use(album, first=0):
-        """Show *album*'s pictures from the *first* (the newest), or say why there are none."""
+    def use(album, first=0, ep=None):
+        """Show *album*'s pictures from the *first* (the newest), or say why
+        there are none. *ep* is the phone's endpoint, for a phone."""
         old = st["album"]
         if old is not None and old is not album:
             stop_fetch()
@@ -198,7 +203,12 @@ def main(scope):
             caption.set_text("")
             if mtp is not None and isinstance(e, mtp.NoStorageError):
                 say("Unlock %s and tap Allow when it asks to allow access to its data." % album.name)
-                scope.after(RETRY_MS, lambda _t=None: st["album"] is album and use(album))
+                scope.after(RETRY_MS, lambda _t=None: st["album"] is album and use(album, ep=ep))
+            elif ep is not None and getattr(e, "errno", None) == errno.ENODEV:
+                # Tapping Allow restarts the phone's USB, so the phone opened
+                # before is gone; the same phone comes back a moment later.
+                say("Opening %s" % album.name)
+                scope.after(RETRY_MS, lambda _t=None: st["album"] is album and reopen(ep, REOPEN_TRIES))
             else:
                 say("Can't list the pictures on %s: %s" % (album.name, e))
             return
@@ -227,9 +237,17 @@ def main(scope):
         if ep is None:
             own()
             return
+        open_phone(ep)
+
+    def open_phone(ep, tries=0):
+        """Open the phone *ep* and show its pictures. While *tries* are
+        left, a phone that isn't there is looked for again."""
         dev = endpoints.device(ep)
         if dev is None:
-            say("%s was unplugged" % ep.label)
+            if tries:
+                scope.after(RETRY_MS, lambda _t=None: st["endpoint"] == ep.id and open_phone(ep, tries - 1))
+            else:
+                say("%s was unplugged" % ep.label)
             return
         try:
             phone = mtp.MTP(dev)
@@ -237,7 +255,14 @@ def main(scope):
             blank()
             say("Can't open %s: %s" % (ep.label, e))
             return
-        use(PhoneAlbum(phone, ep.label))
+        use(PhoneAlbum(phone, ep.label), ep=ep)
+
+    def reopen(ep, tries):
+        """Open the phone *ep* again, after the one opened went away."""
+        if st["endpoint"] != ep.id:
+            return
+        close_album()
+        open_phone(ep, tries)
 
     def close_album():
         album = st["album"]
