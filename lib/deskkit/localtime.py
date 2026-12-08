@@ -270,8 +270,6 @@ def follow_ip_zone():
         bool: True when the offset now comes from the IP.
     """
     global offset_s, zone, _ip_retry_at, _ip_wait_s
-    from . import forecast  # here: forecast imports this module
-
     if forecast.place() is not None:
         zone = None
         _ip_retry_at = None
@@ -329,8 +327,6 @@ def restore():
     _restored = True
     if offset_s is not None or keeps_zone():
         return
-    from . import forecast  # here: forecast imports this module
-
     if forecast.place() is not None:
         return  # reading the place set its offset
     try:
@@ -387,3 +383,9 @@ def clock_time():
 
 # The status bar's clock (appkit.bar) reads the same local time as Clock.
 net.set_local_time(now)
+
+# Last, because forecast imports this module. Imported here, forecast is whole
+# before anything can call `restore` or `follow_ip_zone`. Imported inside them,
+# the bar's first draw and the clock worker could both import it at once,
+# and MicroPython hands the second a module that isn't finished.
+from . import forecast  # noqa: E402

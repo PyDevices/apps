@@ -426,6 +426,18 @@ class IpZoneTest(unittest.TestCase):
         self.assertEqual((lt.zone, lt.offset_s), ("America/Chicago", -21600))
         self.http.get.assert_not_called()
 
+    def test_the_kept_zone_is_read_while_a_worker_is_importing_forecast(self):
+        lt = self._localtime(reply=self.CHICAGO)
+        self.assertTrue(lt.follow_ip_zone())
+        lt = self._restarted()
+        # The clock worker is part way through importing deskkit.forecast: on
+        # MicroPython a second import at that moment gets this half-built module.
+        half_built = types.ModuleType("deskkit.forecast")
+        sys.modules["deskkit.forecast"] = half_built
+        sys.modules["deskkit"].forecast = half_built
+        with mock.patch.object(lt.time, "time", return_value=1793673000):  # 02:30 UTC
+            self.assertEqual(lt.clock_time()[:2], (20, 30), "the zone found before the restart, not UTC")
+
     def test_a_restarted_board_reads_back_the_chosen_place(self):
         lt = self._localtime(reply=self.CHICAGO)
         self.assertTrue(lt.follow_ip_zone())  # kept Chicago's zone
