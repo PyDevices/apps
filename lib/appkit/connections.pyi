@@ -57,6 +57,9 @@ def device(endpoints: list[Any]) -> str | None:
 def opens(endpoint: Any) -> str | None:
     """The name of the app that shows `endpoint` once it's chosen, or None."""
 
+def shares_photos(endpoint: Any) -> bool:
+    """Whether `endpoint`, under storage, is a phone or a camera sharing its pictures over USB."""
+
 class Sound:
     """A talking app's speaker and microphone, moving with the picker's choice."""
 

@@ -77,6 +77,7 @@ packages = [
     "apps.midiengine",
     "apps.mp3",
     "apps.perch",
+    "apps.photos",
     "apps.repl",
     "apps.roku",
     "apps.rokucam",
@@ -128,6 +129,7 @@ packages = [
 "apps.midiengine" = ["app.json"]
 "apps.mp3" = ["app.json"]
 "apps.perch" = ["app.json"]
+"apps.photos" = ["app.json"]
 "apps.repl" = ["app.json"]
 "apps.roku" = ["app.json"]
 "apps.rokucam" = ["app.json"]
