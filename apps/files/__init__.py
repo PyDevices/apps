@@ -88,10 +88,24 @@ class View:
         top = ui.CAP_BOTTOM + ui.small.line_height + 8 if self.round else (4 if self.small else 8)
         bottom = W // 8 if self.round else 0
 
+        bar_w = W - 2 * side
+        list_top = top + bar_h + 4
+        home = self._home_corner()
+        if home is not None and home[1] < top + bar_h and home[2] > side:
+            # A Home button in the corner (on a round screen, or under the
+            # compact cap) reaches into the header: end the header short of
+            # it, or start below it when what's left is too narrow.
+            narrow = home[0] - 4 - side
+            if narrow >= 3 * (bar_h + 8):
+                bar_w = narrow
+            else:
+                top = home[3] + 4
+            list_top = max(top + bar_h + 4, home[3] + 4)
+
         bar = _plain(lv.obj(root))
         bar.remove_flag(lv.obj.FLAG.SCROLLABLE)
         bar.set_pos(side, top)
-        bar.set_size(W - 2 * side, bar_h)
+        bar.set_size(bar_w, bar_h)
         self.back, _ = ui.button(bar, lv.SYMBOL.LEFT, self.go_back, w=bar_h + 8, h=bar_h - 4, font=font, color=ui.KEY)
         self.back.align(lv.ALIGN.LEFT_MID, 0, 0)
         wide = not (self.small or self.round)
@@ -103,13 +117,28 @@ class View:
         self.bar = bar
 
         lst = lv.list(root)
-        lst.set_pos(side, top + bar_h + 4)
-        lst.set_size(W - 2 * side, H - top - bar_h - 4 - bottom)
+        lst.set_pos(side, list_top)
+        lst.set_size(W - 2 * side, H - list_top - bottom)
         lst.set_style_bg_color(ui.BG, 0)
         lst.set_style_border_width(0, 0)
         lst.set_style_pad_all(0, 0)
         lst.set_style_pad_row(2, 0)
         self.list = lst
+
+    def _home_corner(self):
+        """The shell's corner Home button, where it covers Files: ``(x1, y1,
+        x2, y2)`` in ``scope.root``'s coordinates, or None when none is showing."""
+        shell = getattr(self.launcher, "shell", None)
+        b = getattr(shell, "home_button", None)
+        if b is None or b.has_flag(lv.obj.FLAG.HIDDEN):
+            return None
+        b.update_layout()
+        self.scope.root.update_layout()
+        a = lv.area_t()
+        b.get_coords(a)
+        r = lv.area_t()
+        self.scope.root.get_coords(r)
+        return a.x1 - r.x1, a.y1 - r.y1, a.x2 - r.x1, a.y2 - r.y1
 
     def _fit_title(self):
         self.bar.update_layout()

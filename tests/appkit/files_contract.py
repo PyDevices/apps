@@ -68,7 +68,7 @@ _headless.pointer()
 
 import apps.files as files  # noqa: E402
 from apps.files import browse  # noqa: E402
-from appkit import fileactions, places  # noqa: E402
+from appkit import fileactions, net, places  # noqa: E402
 
 SHOTS = None
 _n = [0]
@@ -115,6 +115,11 @@ class Launcher:
             "hidden": {"title": "Not here", "opens": [".wav"]},  # its info, but not registered
         }
         self.names = ("mp3", "files")
+        self.shell = Shell()
+
+
+class Shell:
+    home_button = None  # a check puts one in the corner
 
 
 class Scope:
@@ -442,7 +447,18 @@ def info_says_the_size_and_where():
         got = sheet(v)
         expect("Size: 2.0 KB" in got, "info: %r" % (got,))
         expect(any(t.startswith("Where: ") and t.endswith("/music") for t in got), "info: %r" % (got,))
+        # In the zone the status bar shows: a board's clock is UTC until a library finds its zone.
+        when = os.stat(board.flash + "/music/b song.mp3")[8]
+        net.set_local_time(lambda: time.localtime(time.time() + 5 * 3600))
+        v.dismiss()
+        tap(find(v.list, "b song.mp3"))
+        tap(find(v.asking, "Info"))
+        got = sheet(v)
+        lt = time.localtime(when + 5 * 3600)
+        changed = "Changed: %04d-%02d-%02d %02d:%02d" % lt[:5]
+        expect(changed in got, "wanted %r in the zone: %r" % (changed, got))
     finally:
+        net.set_local_time(time.localtime)
         closed(board, scope)
 
 
@@ -454,6 +470,40 @@ def closing_takes_files_actions_away():
     left = [a for a in fileactions.offered() if a in (files.OPEN, files.RENAME, files.DELETE, files.INFO)]
     expect(left == [], "still offered after closing: %r" % (left,))
     expect(files.state is None, "the view outlived the app")
+
+
+def _overlap(a, b):
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+
+def _area(obj):
+    obj.update_layout()
+    a = lv.area_t()
+    obj.get_coords(a)
+    return (a.x1, a.y1, a.x2, a.y2)
+
+
+@check
+def a_corner_home_button_covers_nothing():
+    # The round screen's Home button, scaled to this screen: on the diagonal near the top right.
+    home = lv.button(lv.layer_top())
+    home.set_size(64, 64)
+    home.set_pos(W - 120, 40)
+    Shell.home_button = home
+    board, scope, view = opened()
+    try:
+        tap(find(view.list, "Flash"))  # New folder and Back show in a place
+        spot = _area(home)
+        first = walk(view.list, lv.list_button_class)[0]
+        for name, obj in (("New folder", view.new), ("Back", view.back), ("the first row", first)):
+            expect(not _overlap(_area(obj), spot), "%s is under the Home button" % name)
+        tap(view.new)  # a finger on it reaches it, not Home
+        expect(view.asking is not None, "tapping New folder didn't ask for a name")
+        view.dismiss()
+    finally:
+        Shell.home_button = None
+        home.delete()
+        closed(board, scope)
 
 
 # -- plants ----------------------------------------------------------------------
@@ -497,7 +547,19 @@ def _plant_tap_on_hold():
     files.View._row = row
 
 
+def _plant_under_home():
+    # The header and list ignore a Home button in the corner.
+    files.View._home_corner = lambda self: None
+
+
+def _plant_utc():
+    # Info shows a file's time in the board's UTC, not the zone the status bar shows.
+    browse.zone = lambda: 0
+
+
 PLANTS = {
+    "utc": (_plant_utc, "info_says_the_size_and_where"),
+    "under-home": (_plant_under_home, "a_corner_home_button_covers_nothing"),
     "no-ask": (_plant_no_ask, "delete_asks_first_and_cancel_keeps_it"),
     "in-order": (_plant_in_order, "a_file_offers_open_first_and_files_own_last"),
     "stays": (_plant_stays, "closing_takes_files_actions_away"),
