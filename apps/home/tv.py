@@ -171,6 +171,9 @@ class Pages:
         title.set_pos(120, 60)
         self.about_text = self._label(scr, "", ui.big, 0xFFFFFF)
         self.about_text.set_pos(120, 180)
+        # The machine's name can be longer than the TV is wide: wrap it.
+        self.about_text.set_width(self.tv_size()[0] - 240)
+        self.about_text.set_long_mode(lv.label.LONG_MODE.WRAP)
 
     def _about(self):
         name = net.hostname()
