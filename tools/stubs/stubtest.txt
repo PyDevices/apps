@@ -8,6 +8,7 @@ appkit.fileactions
 appkit.foreground
 appkit.glass
 appkit.home
+appkit.hotspot
 appkit.hover
 appkit.index
 appkit.alarmcard
