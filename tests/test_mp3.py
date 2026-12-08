@@ -404,5 +404,27 @@ class SpectrumMemoryTest(unittest.TestCase):
         self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
 
+class OpenedAtTest(unittest.TestCase):
+    """Opened at a song, as Files' Open does: that song's folder, that song first."""
+
+    def test_the_songs_are_that_folder_s_and_it_comes_first(self):
+        mp3 = _mp3()
+        mp3.places.shown = lambda p: p
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("b.mp3", "A.MP3", "c.mp3", "notes.txt"):
+                open(os.path.join(d, name), "wb").close()
+            folder, songs, i = mp3.songs_at(d + "/c.mp3")
+            self.assertEqual(folder, d)
+            self.assertEqual(songs, [d + "/A.MP3", d + "/b.mp3", d + "/c.mp3"])
+            self.assertEqual(i, 2)
+
+    def test_a_song_that_isn_t_there_starts_at_the_first(self):
+        mp3 = _mp3()
+        mp3.places.shown = lambda p: p
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "a.mp3"), "wb").close()
+            self.assertEqual(mp3.songs_at(d + "/gone.mp3")[1:], ([d + "/a.mp3"], 0))
+
+
 if __name__ == "__main__":
     unittest.main()

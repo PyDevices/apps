@@ -470,7 +470,12 @@ def _remount(joining):
 
 
 def release(owner):
-    """Let go of what `hold` mounted for *owner*; the last holder unmounts it."""
+    """Let go of what `hold` mounted for *owner*; the last holder unmounts it.
+
+    When the holders left all asked for read-only, a mount made writable for
+    the one leaving is made read-only again, and their *on_remount* is called:
+    nothing stays writable for a holder that's gone.
+    """
     global _held
     if _held is None or _held[3].pop(id(owner), None) is None:
         return
@@ -478,6 +483,15 @@ def release(owner):
         mounted = (_held[0], _held[1])
         _held = None
         unmount(mounted)
+        return
+    if _held[2] and not any(w for _, w, _ in _held[3].values()) and (_ours(_held[0]) or _ours(_held[1])):
+        unmount((_held[0], _held[1]))
+        _held[0] = mount_card(False)
+        _held[1] = False if _is_usb_card(_held[0]) else mount_drive(False)
+        _held[2] = False
+        for owner_, write, on_remount in list(_held[3].values()):
+            if on_remount is not None:
+                on_remount()
 
 
 def holders():
