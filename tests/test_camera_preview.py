@@ -205,6 +205,31 @@ class PreviewTest(unittest.TestCase):
         o = ((y + h // 2) * SIZE + x + w // 2) * 2
         self.assertEqual(bytes(d.fb[o : o + 2]), RED.to_bytes(2, "little"))
 
+    def test_camera_on_a_framebuffer_panel_leaves_the_top_layer_alone(self):
+        # The Connections picker opens on LVGL's top layer over the whole
+        # screen. A frame written to the panel under it would draw over it.
+        cover = lv.obj(lv.layer_top())
+        cover.set_size(SIZE, SIZE)
+        lv.refr_now(None)
+        try:
+            d = PanelDisplay()
+            cam = self.run_app("camera", d)
+            self.assertEqual(cam.frames, 0)
+            self.assertEqual(d.flushed, [])
+            cover.add_flag(lv.obj.FLAG.HIDDEN)
+            cam = self.run_app("camera", d)
+            self.assertEqual(cam.frames, 3)
+        finally:
+            cover.delete()
+
+    def test_a_photo_that_wont_fit_says_where_is_full(self):
+        import errno
+
+        import apps.camera as app
+
+        self.assertEqual(app._why(OSError(errno.ENOSPC, "ENOSPC"), "/photos/IMG_0001.jpg"), "/photos is full")
+        self.assertIn("EIO", app._why(OSError(errno.EIO, "EIO"), "/sd/photos/IMG_0001.jpg"))
+
     def test_security_on_a_panel_with_no_framebuffer_shows_the_picture(self):
         cam = self.run_app("security", BusDisplay())
         self.assertEqual(cam.frames, 3)
