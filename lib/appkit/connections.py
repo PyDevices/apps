@@ -112,6 +112,7 @@ OPENS = {"serial": "terminal"}
 USB_HOST_APART = {"ESP32P4": False, "ESP32S31": False, "STM32H747": True}
 
 _done = []
+_todo = []  # while `start` waits: [registry, keep choices in data?, names, providers left]
 _usb = []
 
 
@@ -470,6 +471,60 @@ def register(registry=None):
         return _done[0]
     if endpointkit is None:
         return []  # the picker and the bar have nothing to show either
+    if not _todo:
+        _begin(registry)
+    registry, own, names, providers = _todo
+    # One at a time off the list, so a provider that asks for the rest while
+    # it registers doesn't register any of them twice.
+    while providers:
+        name, add = providers.pop(0)
+        try:
+            if add(registry) is False:
+                continue
+        except ImportError:
+            continue
+        except Exception as exc:  # noqa: BLE001 - one library can't keep the rest off the picker
+            print("appkit.connections: no %s here: %s" % (name, exc))
+            continue
+        names.append(name)
+    if _done:
+        return _done[0]
+    if sys.platform in BROWSERS:
+        remember_in_page(registry)
+    elif own:
+        remember_in_data(registry)
+    del _todo[:]
+    _done.append(names)
+    return names
+
+
+def start(registry=None):
+    """Register the device's network in *registry* now, and leave its other
+    providers and the kept choices for `register`, which a status bar's
+    first frame doesn't wait for. Returns the names registered so far.
+
+    On a board with Wi-Fi that's `wifinet`; elsewhere nothing registers
+    until `register`. `register` then registers the rest in *registry*, in
+    the order it would have all along, and brings back the kept choices
+    after them, so the picker lists the same endpoints in the same order
+    and a kept choice resolves as it did. Once everything is registered,
+    calling it does nothing.
+    """
+    if _done:
+        return _done[0]
+    if endpointkit is None:
+        return []
+    if not _todo:
+        _begin(registry)
+    return list(_todo[2])
+
+
+def pending():
+    """True after `start` until `register` has registered the rest."""
+    return bool(_todo)
+
+
+def _begin(registry):
     own = registry is None
     registry = registry if registry is not None else endpointkit.registry
     names = []
@@ -483,22 +538,7 @@ def register(registry=None):
         providers = HOST_PROVIDERS
     elif sys.platform in BROWSERS:
         providers = WEB_PROVIDERS
-    for name, add in providers:
-        try:
-            if add(registry) is False:
-                continue
-        except ImportError:
-            continue
-        except Exception as exc:  # noqa: BLE001 - one library can't keep the rest off the picker
-            print("appkit.connections: no %s here: %s" % (name, exc))
-            continue
-        names.append(name)
-    if sys.platform in BROWSERS:
-        remember_in_page(registry)
-    elif own:
-        remember_in_data(registry)
-    _done.append(names)
-    return names
+    _todo[:] = [registry, own, names, list(providers)]
 
 
 #: Where a browser page keeps its choices: the page's localStorage, by this key.

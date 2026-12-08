@@ -32,6 +32,7 @@ BACKGROUND: int
 
 STOP_MS: int
 TV_WAIT_MS: int
+DEFER: bool
 
 def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
@@ -63,6 +64,10 @@ class Shell:
         """What the page's other tabs call this one: the running app's title, or "Home"."""
     def start_services(self) -> list[str]:
         """Start what the device keeps running for every app, where its setting is on."""
+    def connect(self) -> None:
+        """Finish what the bar's first frame didn't wait for: connections, host keys, Bluetooth input and services."""
+    def when_connected(self, fn: Callable[[], object]) -> None:
+        """Call *fn* once `connect` has finished: now, if it has."""
     def make_host_keys(self) -> HostKeys | None:
         """What reads a keyboard on the board's USB host port, made once, or None without one."""
     def make_bt_input(self) -> BtInput | None:

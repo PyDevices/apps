@@ -97,6 +97,8 @@ class Launcher:
         """The hidden apps, name to reason; a copy."""
     def heap(self) -> tuple[int | None, int | None]:
         """`(free, largest_free_block)` now, or `(None, None)` on CPython."""
+    def rebase(self, taken: int) -> None:
+        """Count *taken* bytes set up after the first app started as if they'd been there at the baseline."""
     def boot(self, default: str | None = None) -> str:
         """Start the app a restart asked for, else `default`, else `home`; returns its name."""
     def start(self, name: str) -> None:
