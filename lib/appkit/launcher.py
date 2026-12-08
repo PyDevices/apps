@@ -79,6 +79,9 @@ RESTART_EXIT_CODE = 75
 #: heap already half gone.
 PROBE_LIMIT = 1 << 20
 
+#: The smallest block the first switch settles for before it restarts instead.
+_SETTLE_FLOOR = 4096
+
 MICROPYTHON = sys.implementation.name == "micropython"
 
 #: Whether this host can read its heap, and so checks it after a close.
@@ -724,11 +727,13 @@ class Launcher:
     in 1 MB pieces, since a heap that grows on demand reads low. Left as
     None they are half the free heap and a quarter of the largest free
     block (looked for up to ``PROBE_LIMIT``, 1 MB), measured when the
-    launcher first starts an app. What the running services hold on purpose
-    (`appkit.services.held`) beyond what they held then moves *min_free* in
-    proportion, as if the baseline had been measured beside it: a second
-    screen's stream, started after Home, takes megabytes the next app
-    can't have back, and isn't the app's leak.
+    launcher first starts an app. Where the first switch can't have that
+    block, it halves it until it can, and takes a quarter of that instead.
+    What the running services hold on purpose (`appkit.services.held`)
+    beyond what they held then moves *min_free* in proportion, as if the
+    baseline had been measured beside it: a second screen's stream, started
+    after Home, takes megabytes the next app can't have back, and isn't the
+    app's leak.
     Hosts that can't read their heap (CPython) skip the check and rely on
     ``close()``'s own report. *max_restarts* bounds restarts in a row, so a
     threshold the program can never meet doesn't restart it forever.
@@ -773,6 +778,9 @@ class Launcher:
         self.baseline = None
         #: What the services held then, in bytes (`appkit.services.held`).
         self.baseline_held = 0
+        # The block threshold measured at the start, until the first switch
+        # has checked it can be met; see `_settle_block`.
+        self._start_block = None
         #: How the last switch went: ``(how, ms, free)`` with how one of
         #: ``"start"``, ``"switch"``, ``"restart"``.
         self.last = None
@@ -973,7 +981,26 @@ class Launcher:
             if self.min_free is None:
                 self.min_free = free // 2
             if self.min_block is None:
-                self.min_block = block // 4
+                self.min_block = self._start_block = block // 4
+
+    def _settle_block(self):
+        # At the start, on an ESP32 with PSRAM, the largest block counts PSRAM
+        # the heap could still grow into. What the program allocates outside
+        # the heap once it runs (a framebuffer, a Bluetooth ring) can take that
+        # PSRAM for good, and a restart takes it again, so no restart brings
+        # the block back. So at the first switch, if the block measured at the
+        # start can't be had, it's halved until it can, and the threshold
+        # becomes a quarter of that: one allocation a step, where measuring
+        # the block exactly would take seconds of searching in PSRAM.
+        start = self._start_block
+        self._start_block = None
+        if start is None or self.min_block != start or _can_allocate(start):
+            return
+        n = start // 2
+        while n >= _SETTLE_FLOOR and not _can_allocate(n):
+            n //= 2
+        if n >= _SETTLE_FLOOR:
+            self.min_block = n // 4
 
     def heap(self):
         """``(free, largest_free_block)`` now, or ``(None, None)`` on CPython."""
@@ -1182,6 +1209,8 @@ class Launcher:
             # briefly reachable mustn't count against the first app.
             free = mem_free()
         self._measure_baseline()
+        if how == "switch":
+            self._settle_block()
         if reason is None:
             reason = self._low(free)
         if reason is not None and _shed_services():

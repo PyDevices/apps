@@ -459,6 +459,31 @@ def what_a_service_holds_on_purpose_does_not_restart():
 
 
 @check
+def a_start_block_no_restart_can_bring_back_settles_at_the_first_switch():
+    # On an ESP32 with PSRAM the block measured at the start counts PSRAM the
+    # heap could still grow into, which the running program can take for
+    # good. The first switch settles for what it can have rather than
+    # restart into the same shortfall.
+    if not MICROPYTHON:
+        print("    (CPython has no heap to read: skipped)")
+        return
+    la = _launcher()
+    la.boot("clock")
+    whole = gc.mem_free() + gc.mem_alloc()
+    la.min_block = la._start_block = whole * 2  # as if measured before the heap was taken
+    with _Stub() as stub:
+        la.switch("counter")
+        expect(stub.calls == [], "restarted at the first switch: %r" % (stub.calls,))
+        expect(la.min_block < whole, "threshold left at %d B" % la.min_block)
+        la.min_block = whole * 2  # the next switch keeps the threshold it's given
+        try:
+            la.switch("clock")
+        except _Restarted:
+            pass
+    expect(stub.calls == [("clock", 1)], "restart calls: %r" % (stub.calls,))
+
+
+@check
 def close_that_raises_restarts():
     la = _launcher()
     la.boot("clock")
