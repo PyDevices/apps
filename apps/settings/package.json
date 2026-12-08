@@ -67,6 +67,10 @@
     [
       "icons",
       "latest"
+    ],
+    [
+      "github:PyDevices/omnipython/packages/castdisplay",
+      "main"
     ]
   ],
   "applibs": [
