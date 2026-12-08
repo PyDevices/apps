@@ -115,6 +115,11 @@ class Spectrum:
         self.report = report
         self.last_report = ""
         self.timer = None
+        self._period = FRAME_MS
+        # After a frame that took longer than its period, the meter rests
+        # for as long as that frame took, from when it ended.
+        self._rest = 0
+        self._rest_from = 0
         # A panel that needs presenting (the P4's DSI panel samples its
         # framebuffer only when told to) gets just the changed rows presented
         # after each frame, rather than appdev's whole-frame refresh every
@@ -186,6 +191,11 @@ class Spectrum:
 
         A meter placed with ``y=`` paints only its own rows; one at the
         default place clears the whole panel first.
+
+        A frame that takes longer than ``period_ms`` to draw is followed by a
+        rest as long as the frame, so on a slow display the meter takes at
+        most about half the interpreter and the rest of the app keeps going.
+        Where frames fit their period, it draws every period.
         """
         d, view = self.display_drv, self.view
         fill = getattr(d, "fill_rect", None)
@@ -194,6 +204,8 @@ class Spectrum:
         self.repaint()
         self._t0 = self._last = ticks_ms()
         self._stats = [0, 0, 0, 0, self._t0]
+        self._period = period_ms
+        self._rest = 0
         self.timer = app.every(self.tick, period=period_ms)
         return self
 
@@ -217,6 +229,10 @@ class Spectrum:
     def tick(self, _=None):
         """Draw one frame. ``start`` calls this from a timer."""
         now = ticks_ms()
+        if self._rest:
+            if ticks_diff(now, self._rest_from) < self._rest:
+                return
+            self._rest = 0
         if self.covered is not None:
             if self.covered():
                 self._covered_at = now
@@ -242,6 +258,11 @@ class Spectrum:
                 self.display_drv.flush_rect(self.x, dirty[0], view.width, dirty[1] - dirty[0])
             elif self.present_all:
                 self.display_drv.show()
+        end = ticks_ms()
+        cost = ticks_diff(end, now)
+        if cost > self._period:
+            self._rest = cost
+            self._rest_from = end
         if not self.report:
             return
         d = ticks_us()

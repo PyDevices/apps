@@ -339,6 +339,43 @@ class CoveredMeterTest(unittest.TestCase):
 
 
 @unittest.skipIf(pygraphics is None, "the spectrum draws with pygraphics")
+class PacedMeterTest(unittest.TestCase):
+    """A meter whose frames cost more than its period leaves the rest of the
+    app at least as much time as it takes."""
+
+    def _run(self, frame_ms, ticks):
+        from spectrum import analyzer
+
+        clock = [1000]
+        drawn = [0]
+
+        class Slow(_Levels):
+            def levels(self, t):  # one frame's whole cost, spent here
+                drawn[0] += 1
+                clock[0] += frame_ms
+                return super().levels(t)
+
+        with mock.patch.object(analyzer, "ticks_ms", lambda: clock[0]):
+            m = analyzer.Spectrum(_Display(), Slow(), bands=8, height=24, y=24)
+            m.start(_App())
+            busy = 0
+            for _ in range(ticks):
+                start = clock[0]
+                m.tick()
+                busy += clock[0] - start
+                clock[0] += analyzer.FRAME_MS
+        return drawn[0], busy, ticks * analyzer.FRAME_MS + busy
+
+    def test_a_slow_meter_takes_at_most_half_the_time(self):
+        frames, busy, span = self._run(131, 60)
+        self.assertGreater(frames, 1, "the paced meter stopped drawing")
+        self.assertLessEqual(busy, span // 2 + 131, "the meter took %d of %d ms" % (busy, span))
+
+    def test_a_fast_meter_draws_every_period(self):
+        frames, _, _ = self._run(5, 30)
+        self.assertEqual(frames, 30)
+
+@unittest.skipIf(pygraphics is None, "the spectrum draws with pygraphics")
 class SpectrumMemoryTest(unittest.TestCase):
     """The meter on a 480 x 320 screen fits a board with 2 MB of PSRAM: it
     draws from columns one bar wide, never from a frame of its own."""
