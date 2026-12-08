@@ -82,6 +82,7 @@ PLANT = os.getenv("FOLLOW_PLANT")
 PLANTS = (
     "forgets_to_unfollow",  # close() leaves the subscription behind
     "every_event",  # follow calls back on news that changes nothing in use
+    "unknown_kind_raises",  # follow refuses a kind no library has added yet
     "synth_deaf",  # Synth Station's output ignores a new audio.out
     "midi_deaf",  # Synth Station keeps reading its own MIDI ports
     "synthstation_unpinned",  # Synth Station leaves midi.in unpinned, so the synth reads it too
@@ -142,6 +143,14 @@ if PLANT == "forgets_to_unfollow":
     AppScope.follow = _forgetful
 elif PLANT == "every_event":
     S._in_use = lambda endpoints: object()
+elif PLANT == "unknown_kind_raises":
+    _follow = AppScope.follow
+
+    def _strict(self, kind, callback, registry=None):
+        (registry if registry is not None else endpointkit.registry).selected(kind)
+        return _follow(self, kind, callback, registry)
+
+    AppScope.follow = _strict
 
 
 # -- the stand-ins ---------------------------------------------------------------
@@ -282,6 +291,23 @@ try:
     check(False, "a closed scope refuses to follow")
 except RuntimeError:
     pass
+
+# A kind no library has added yet (storage on a computer) is followed all
+# the same: nothing is in use, until a library adds it and it's chosen.
+late = AppScope(app, "late")
+heard_late = []
+try:
+    now = late.follow("late.kind", lambda eps: heard_late.append(ids(eps)), registry=reg)
+    check(now == [], "nothing is in use for a kind nobody added: %r" % (now,))
+except ValueError as exc:
+    check(False, "follow refused a kind nobody added: %r" % (exc,))
+endpointkit.add_kind("late.kind", endpointkit.ONE)
+reg.register(FakeProvider("late.kind", "late", [("x", "X")]))
+reg.select("audio.out", "fake:b")
+check(heard_late == [], "news of another kind isn't news: %r" % (heard_late,))
+reg.select("late.kind", "late:x")
+check(heard_late == [["late:x"]], "a choice for the kind, once added, reaches the app: %r" % (heard_late,))
+check(late.close() == [] and not reg._subs, "close unsubscribed from the registry: %d left" % len(reg._subs))
 
 # Without endpointkit nothing is ever chosen.
 saved = sys.modules.pop("endpointkit")
