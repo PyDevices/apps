@@ -97,7 +97,7 @@ def main(scope):
     for kind, paths in castmedia.media():
         if not paths:
             continue
-        listing.add_text(kind.capitalize())
+        listing.add_text(kind[:1].upper() + kind[1:])
         for path in paths:
             b = listing.add_button(SYMBOLS.get(kind, lv.SYMBOL.FILE), castmedia.title_of(path))
             b.add_event_cb(lambda e, p=path: play(p), lv.EVENT.CLICKED, None)
@@ -122,7 +122,7 @@ def main(scope):
         stop_b.remove_state(lv.STATE.DISABLED)
         pause_l.set_text(lv.SYMBOL.PLAY if n["state"] == "PAUSED_PLAYBACK" else lv.SYMBOL.PAUSE)
         times = " %s / %s" % (_clock(n["position"]), _clock(n["duration"])) if n["duration"] else ""
-        playing.set_text("%s: %s%s" % (STATES.get(n["state"], n["state"].capitalize()), n["title"], times))
+        playing.set_text("%s: %s%s" % (STATES.get(n["state"], n["state"]), n["title"], times))
 
     media.use(scope.name)
     media.listen(scope.name, show)
