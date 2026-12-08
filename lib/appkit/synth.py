@@ -558,6 +558,19 @@ class Synth(services.Service):
                 inputs.close()
         elif want and self._inputs is not None:
             self._inputs.chosen()
+        if want and self.module is None and self._linked():
+            # A controller just connected: open the bank now, which takes
+            # seconds, rather than on its first note, which would wait for it.
+            self.load()
+
+    def _linked(self):
+        """Whether a chosen MIDI input's device is connected."""
+        from endpointkit import CONNECTED
+
+        try:
+            return any(ep.state == CONNECTED for ep in self.registry.selected("midi.in"))
+        except (KeyError, ValueError):
+            return False
 
     def _read(self, t=None):
         inputs = self._inputs
