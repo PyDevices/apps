@@ -37,6 +37,13 @@ _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
 sys.path.insert(0, _dir)
 sys.path.insert(0, _dir + _sep + ".." + _sep + "lib")
 
+# The switch run's records (`switch_run`), made before anything is imported:
+# under a tight heap, what the imports leave may hold no 8 KB in one piece.
+_RECORDS = []
+for _arg in sys.argv[1:]:
+    if _arg.startswith("--switches="):
+        _RECORDS = [[0] * int(_arg.split("=", 1)[1]), [0] * int(_arg.split("=", 1)[1])]
+
 import multimer
 from appdev import App
 from appkit import foreground
@@ -926,8 +933,7 @@ def switch_run(n):
 
     L.restart_into = timed_restart
     la.boot(pair[0])
-    frees = [0] * n
-    blocks = [0] * n
+    frees, blocks = _RECORDS if _RECORDS and len(_RECORDS[0]) == n else ([0] * n, [0] * n)
     us = 0
     for i in range(n):
         _exercise(la.app)

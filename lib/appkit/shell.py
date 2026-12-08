@@ -18,11 +18,18 @@ wants a header, its own look or its own buttons subclasses it: override
 `Shell.bar_area`), `Shell.make_home_button` for its own Home button, or
 `Shell.prepare` to hand them other services.
 
+On a board, a Shell with the bar draws Home's first frame before the
+board's slower connections are registered and its services started: they
+take seconds there. `Shell.connect` sets them up at the loop's next turn,
+in the order they've always come in, or at once when an app other than
+Home starts or the picker opens first.
+
 Every Shell puts the board's look on the display first (`apply_theme`):
 LVGL's dark theme, teal and amber, on a near-black screen. The apps draw
 white text for it, so they read the same on a desktop as on a board.
 """
 
+import gc
 import sys
 
 import lvgl as lv
@@ -38,6 +45,11 @@ STOP_MS = 300
 #: The longest an app started at boot waits for the second screen to be
 #: reached before it opens on the board (`Shell.wait_for`), in milliseconds.
 TV_WAIT_MS = 20000
+#: Whether a Shell with the bar draws its first frame before it registers
+#: the device's connections and starts its services (`Shell.connect`): on a
+#: board, where they take seconds. A browser page runs no loop for them to
+#: wait for, and a desktop has them in a moment.
+DEFER = sys.platform not in ("linux", "win32", "darwin", "webassembly", "emscripten")
 #: The screen's colour under every app (`apply_theme`).
 BACKGROUND = 0x0B0E14
 
@@ -154,6 +166,19 @@ def round_corner(size, d, margin=ROUND_MARGIN):
     return r + off - d // 2, r - off - d // 2
 
 
+def _allocated():
+    """Bytes allocated on the GC heap after a collection, or 0 where it can't be read."""
+    fn = getattr(gc, "mem_alloc", None)
+    if fn is None:
+        return 0
+    gc.collect()
+    return fn()
+
+
+def _connect(shell):
+    shell.connect()
+
+
 class Shell:
     """*data_root* moves every app's ``data_dir``, and the launcher's
     restart file, for the whole program (see ``appkit.data``)."""
@@ -179,13 +204,23 @@ class Shell:
             self.home_button = self.make_home_button()
         #: Typing from a keyboard on the board's USB host port
         #: (`appkit.hostkeys.HostKeys`), or None where there's no such port.
-        self.host_keys = self.make_host_keys()
+        self.host_keys = None
         #: Typing and pointing with Bluetooth keyboards and mice
         #: (`appkit.btinput.BtInput`), or None where there's no Bluetooth for them.
-        self.bt_input = self.make_bt_input()
+        self.bt_input = None
         #: The services that were on when the shell started
         #: (`appkit.services`): the names `start_services` started.
-        self.services = self.start_services()
+        self.services = []
+        self._connected = False
+        self._after = []  # what waits for `connect` to finish; None once it has
+        from . import connections
+
+        if self.bar is not None and connections.pending():
+            # Made after the launcher's own timers, so it runs ahead of the
+            # display's refresh: the frame is drawn here, not after `connect`.
+            lv.timer_create(self._first_frame, 0, None)
+        else:
+            self.connect()
 
     def make_bar(self):
         """The status bar, made once when the shell is, with Home on it when
@@ -197,7 +232,10 @@ class Shell:
         app = getattr(self.launcher, "app", None)
         if app is not None:
             services.boot(app, names=("synth",))
-        connections.register()
+        if DEFER:
+            connections.start()  # the rest at the first frame (`connect`)
+        else:
+            connections.register()
         connections.name_page(self.page_name)
         launcher = self.launcher
         on_home = None
@@ -241,6 +279,58 @@ class Shell:
         started = services.boot(app)
         btsend.offer()
         return started
+
+    def connect(self):
+        """Set up what the shell's first frame didn't wait for, once: the
+        rest of the device's connections and the choices kept for them
+        (`appkit.connections.register`), then `make_host_keys`,
+        `make_bt_input` and `start_services`, in that order. Called by the
+        shell itself: at the loop's turn after the first frame on a board
+        with the bar, before an app other than Home or the picker opens, and
+        at once everywhere else. Once the first app has started, the
+        launcher's heap baseline then counts what this took
+        (`appkit.launcher.Launcher.rebase`)."""
+        if self._connected:
+            return
+        self._connected = True
+        from . import connections
+
+        rebase = None
+        if getattr(self.launcher, "baseline", None) is not None:
+            rebase = getattr(self.launcher, "rebase", None)
+        before = _allocated() if rebase is not None else None
+        if connections.pending():
+            connections.register()
+        self.host_keys = self.make_host_keys()
+        self.bt_input = self.make_bt_input()
+        self.services = self.start_services()
+        if before is not None:
+            rebase(_allocated() - before)
+        after, self._after = self._after, None
+        for fn in after:
+            fn()
+
+    def when_connected(self, fn):
+        """Call *fn* once `connect` has finished: now, if it has. Home looks
+        for the second screen this way, since on a board the services start
+        after its first frame."""
+        if self._after is None:
+            fn()
+        else:
+            self._after.append(fn)
+
+    def _first_frame(self, timer):
+        from . import foreground
+
+        if self._connected:
+            timer.delete()
+            return
+        if not foreground.serving():
+            return  # still booting: the loop runs `connect`, so wait for it
+        lv.refr_now(None)
+        timer.delete()
+        if not foreground.next_turn(_connect, self):
+            self.connect()
 
     def make_host_keys(self):
         """A keyboard on the board's USB host port types into the focused
@@ -313,6 +403,7 @@ class Shell:
             from . import connections
             from .picker import Picker
 
+            self.connect()
             connections.register()
             has = "settings" in self.launcher.names
             self.picker = Picker(settings=self._open_settings if has else None, opens=self.open_for)
@@ -339,6 +430,8 @@ class Shell:
         """Fill *scope* before the app's ``main`` runs: its ``root``, ``size``
         and ``rect``. ``worker``, ``data_dir`` and ``store()`` have defaults
         on every scope; a subclass may set others here."""
+        if scope.name != self.launcher.home:
+            self.connect()  # an app finds its connections and services as Home would
         if self.bar is not None:
             self._scope = None   # no app is told while the bar is set up for this one
             if self.bar_mode(scope) == "shell":
@@ -418,6 +511,7 @@ class Shell:
         Returns False, and calls nothing, when there's nothing to wait for."""
         if name == self.launcher.home:
             return False
+        self.connect()  # the second screen is a service
         info = getattr(self.launcher, "info", {}).get(name) or {}
         if info.get("second_screen", True) is False:
             return False

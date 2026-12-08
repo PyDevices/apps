@@ -485,10 +485,18 @@ def main(scope):
     # With the second screen casting, the TV shows the page chosen for Home
     # while Home is open (its clock, the Camera app's photos, the camera, or
     # About). It's only on while Settings has it on, and Home closes to open
-    # Settings, so it's enough to look as Home opens.
+    # Settings, so it's enough to look as Home opens, once the shell has
+    # started the services: on a board that's after Home's first frame.
     from appkit import services
 
-    if services.get("secondscreen") is not None:
-        from .tv import follow
+    def look():
+        if not getattr(scope, "closed", False) and services.get("secondscreen") is not None:
+            from .tv import follow
 
-        follow(scope)
+            follow(scope)
+
+    shell = getattr(scope.launcher, "shell", None)
+    if hasattr(shell, "when_connected"):
+        shell.when_connected(look)
+    else:
+        look()

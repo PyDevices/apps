@@ -783,6 +783,7 @@ class Launcher:
         # The block threshold measured at the start, until the first switch
         # has checked it can be met; see `_settle_block`.
         self._start_block = None
+        self._free_measured = False  # min_free came from the baseline, not the caller
         #: How the last switch went: ``(how, ms, free)`` with how one of
         #: ``"start"``, ``"switch"``, ``"restart"``.
         self.last = None
@@ -984,8 +985,25 @@ class Launcher:
         if free is not None:
             if self.min_free is None:
                 self.min_free = free // 2
+                self._free_measured = True
             if self.min_block is None:
                 self.min_block = self._start_block = block // 4
+
+    def rebase(self, taken):
+        """Count what the device set up after the first app started as if it
+        had been there when the baseline was measured: *taken* bytes come off
+        the baseline's free heap, and off *min_free* with it when that was
+        measured rather than given, and what the services hold now is what
+        they held then. The shell calls it once the connections and services
+        it held back for the first frame are up (`appkit.shell.Shell.connect`).
+        It does nothing before the baseline, or where the heap can't be read."""
+        if self.baseline is None or self.baseline[0] is None:
+            return
+        free = max(0, self.baseline[0] - max(0, taken))
+        self.baseline = (free, self.baseline[1])
+        if self._free_measured:
+            self.min_free = free // 2
+        self.baseline_held = _services_held()
 
     def _settle_block(self):
         # At the start, on an ESP32 with PSRAM, the largest block counts PSRAM

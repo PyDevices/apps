@@ -37,6 +37,12 @@ def remember_in_page(registry: Any, storage: Any = None) -> bool:
 def register(registry: Any = None) -> list[str]:
     """Register the device's providers once; returns the names registered."""
 
+def start(registry: Any = None) -> list[str]:
+    """Register the network now and leave the other providers, and the kept choices, for `register`."""
+
+def pending() -> bool:
+    """True after `start` until `register` has registered the rest."""
+
 def control(scope: Any, device: Any) -> bool:
     """Let OSC, when it's chosen in Connections, drive *device* until the app closes."""
 
