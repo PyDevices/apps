@@ -184,6 +184,8 @@ elif PLANT == "home_on_tv":
         return _make_home(self)
 
     Shell.make_home_button = _on_tv
+elif PLANT == "home_not_told":
+    SS.SecondScreen.changed = lambda self, key, value: (self._close(), self._follow()) if key == "mode" else None
 elif PLANT == "browser_target":
     SS.SecondScreen.sends_to = staticmethod(lambda ep: True)
 elif PLANT not in (None, ""):
@@ -281,6 +283,17 @@ check(disp is not None and disp.get_screen_active() == tv.home, "the TV shows it
 shown = cast.shown
 tv._tick()
 check(cast.shown > shown, "a still picture goes out again each second, for a receiver that joins late")
+
+# What the TV shows while the board is Home is chosen in Settings: the
+# clock, the Camera app's photos or About, and the camera where there's one.
+home_choice = [c for c in tv.choices if c[0] == "home"]
+offered = [v for v, _ in home_choice[0][2]] if home_choice else []
+check(offered == [SS.CLOCK, SS.PHOTOS, SS.ABOUT], "Settings offers the clock, photos and About, and no camera here: %r" % (offered,))
+check(tv.home_page == SS.CLOCK, "the clock until another is chosen: %r" % (tv.home_page,))
+tv.set("home", SS.ABOUT)
+check(tv.home_page == SS.ABOUT and ("home", SS.ABOUT) in heard, "a new choice is told to Home: %r" % ([h for h in heard if h[0] == "home"],))
+check(Endpoints.opened[-1] is cast and not cast.closed, "and the cast carries on")
+tv.set("home", SS.CLOCK)
 
 # An app opens on the TV, and its card on the board. Its keyboard is made
 # afresh while the TV is the default display.
