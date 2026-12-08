@@ -196,7 +196,36 @@ def _plant_opens_twice():
     scopes.following = lambda kind: False
 
 
+def _plant_heading_under_buttons():
+    # The heading centred over the whole bar, where the buttons cover it.
+    real = P.Picker.__init__
+
+    def init(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        self.heading.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
+        self.heading.set_width(lv.SIZE_CONTENT)
+        self.heading.align(lv.ALIGN.CENTER, 0, 0)
+
+    P.Picker.__init__ = init
+
+
+def _plant_rows_clip():
+    # A row's names as wide as their text, cut off at the row's edge.
+    real = P.Picker._row
+
+    def _row(self, *args):
+        b = real(self, *args)
+        words = b.get_child(1)
+        for i in range(words.get_child_count()):
+            words.get_child(i).set_width(lv.SIZE_CONTENT)
+        return b
+
+    P.Picker._row = _row
+
+
 PLANTS = {
+    "heading_under_buttons": _plant_heading_under_buttons,
+    "rows_clip": _plant_rows_clip,
     "opens_nothing": _plant_opens_nothing,
     "opens_twice": _plant_opens_twice,
     "settings_listed": _plant_settings_listed,
@@ -694,6 +723,69 @@ p.close()
 check(s.open_for("audio.out", reg.find("i2s:0")) is False and la.asked == ["repl"], "a kind no app shows opens nothing")
 check(Shell(_Launcher(("home",))).open_for("serial", sreg.find("uart:rs485")) is False,
       "a device without REPL opens nothing")
+
+# On a screen 240 pixels wide, a kind's heading sits clear of the bar's
+# buttons and a long name wraps inside its row, so each is read whole.
+
+
+def area(obj):
+    obj.update_layout()
+    a = lv.area_t()
+    obj.get_coords(a)
+    return a
+
+
+def overlaps(a, b):
+    return a.x1 <= b.x2 and b.x1 <= a.x2 and a.y1 <= b.y2 and b.y1 <= a.y2
+
+
+def inside(a, b):
+    return a.x1 >= b.x1 and a.x2 <= b.x2 and a.y1 >= b.y1 and a.y2 <= b.y2
+
+
+class Cameras(endpointkit.Provider):
+    kind = "camera"
+    name = "medialink"
+
+    def scan(self):
+        return [self.endpoint("bm", "baby-monitor (camera over Wi-Fi)"),
+                self.endpoint("door", "front-door-camera (camera over Wi-Fi)")]
+
+
+class LongPorts(endpointkit.Provider):
+    kind = "serial"
+    name = "usbserial"
+
+    def scan(self):
+        return [self.endpoint("a", "USB serial adapter (CP2102N, 115200 baud)")]
+
+
+nreg = endpointkit.Registry()
+nreg.register(Cameras())
+nreg.register(LongPorts())
+nreg.poll()
+narrow = lv.obj(lv.screen_active())
+narrow.set_size(240, 240)
+narrow.set_style_pad_all(0, 0)
+narrow.set_style_border_width(0, 0)
+p = P.Picker(nreg, parent=narrow)
+for kind in ("camera", "serial"):
+    p.open(kind)
+    _headless.advance(20)
+    head = area(p.heading)
+    check(not any(overlaps(head, area(b)) for b in (p.back, p.scan, p.close_button)),
+          "%s's heading is clear of the bar's buttons at 240 wide" % P.title(kind))
+    found = rows(p)
+    check(len(found) > 0, "%s's page lists its long names" % P.title(kind))
+    for b, text, detail, _ in found:
+        box = area(b)
+        words = b.get_child(1)
+        for i in range(words.get_child_count()):
+            label = words.get_child(i)
+            check(inside(area(label), box), "%r stays inside its row at 240 wide" % label.get_text())
+    shot("narrow_" + kind.replace(".", "_"))
+p.close()
+narrow.delete()
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
