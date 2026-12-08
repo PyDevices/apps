@@ -398,15 +398,26 @@ class MidiInTest(_Case):
             kind = "midi.in"
             name = "keys"
             state = self.ek.AVAILABLE
+            told = state
 
             def scan(self):
                 return [self.endpoint("k1", "Keyboard", self.state)]
+
+            def poll(self):
+                # As midiports' providers do: news only when the state moved.
+                if self.state == self.told:
+                    return None
+                self.told = self.state
+                return self.scan()
 
         self.keys = Keys()
         self.registry.register(self.keys)
 
     def reading(self):
         return self.app.live(self.synth.MIDI_MS)
+
+    def reads_per_ask(self):
+        return -(-self.synth.LINK_MS // self.synth.MIDI_MS)
 
     def test_reads_only_while_an_input_is_chosen(self):
         self.start()
@@ -451,7 +462,7 @@ class MidiInTest(_Case):
         self.keys.state = self.ek.CONNECTED
         self.registry.refresh("midi.in")
         self.assertIsNotNone(service.module)  # ready before the first note
-        self.assertFalse(service.playing)
+        self.assertTrue(service.playing)  # and so is the output
 
     def test_a_connected_controller_chosen_opens_the_bank(self):
         self.keys.state = self.ek.CONNECTED
@@ -459,6 +470,55 @@ class MidiInTest(_Case):
         service = self.start()
         self.registry.select("midi.in", "keys:k1")
         self.assertIsNotNone(service.module)
+
+    def test_the_bank_opens_as_the_controller_connects_with_no_one_else_polling(self):
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        self.keys.state = self.ek.CONNECTED  # no status bar polls endpointkit here
+        timer = self.reading()[0]
+        for _ in range(self.reads_per_ask()):
+            timer.fn(timer)
+        self.assertIsNotNone(service.module)
+        self.assertTrue(service.playing)
+
+    def test_only_the_chosen_inputs_provider_is_asked(self):
+        class Other(self.ek.Provider):
+            kind = "midi.in"
+            name = "other"
+            polls = 0
+
+            def scan(self):
+                return [self.endpoint("o1", "Other")]
+
+            def poll(self):
+                self.polls += 1
+
+        other = self.registry.register(Other())
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        timer = self.reading()[0]
+        for _ in range(3 * self.reads_per_ask()):
+            timer.fn(timer)
+        self.assertEqual(other.polls, 0)
+        self.assertIsNone(service.module)
+
+    def test_a_reached_controller_with_no_bank_isnt_polled_for(self):
+        service = self.start()
+        polls = []
+        keys_poll = self.keys.poll
+        self.keys.poll = lambda: polls.append(1) or keys_poll()
+        self.registry.select("midi.in", "keys:k1")
+        timer = self.reading()[0]
+        for _ in range(3 * self.reads_per_ask()):
+            timer.fn(timer)
+        self.assertEqual(len(polls), 3)  # one every LINK_MS while it's looked for
+        self.keys.state = self.ek.CONNECTED
+        self.registry.refresh("midi.in")
+        service.drop()  # reached, and the bank let go after a long quiet
+        del polls[:]
+        for _ in range(3 * self.reads_per_ask()):
+            timer.fn(timer)
+        self.assertEqual(polls, [])
 
     def test_no_input_chosen_leaves_the_bank_closed(self):
         self.keys.state = self.ek.CONNECTED

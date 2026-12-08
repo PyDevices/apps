@@ -34,9 +34,10 @@ instead ("General MIDI Synth" on Windows, FluidSynth or TiMidity on Linux):
 it's set, is a computer's first choice.
 
 With "MIDI in plays the synth" on, the MIDI inputs chosen under MIDI in play
-it with no app open, read every `MIDI_MS`. An app that reads MIDI in itself
-pins ``midi.in`` while it runs, and the synth leaves the inputs to it until
-the pin goes.
+it with no app open, read every `MIDI_MS`. The bank and the output open as
+soon as a device chosen there connects, so its first note doesn't wait for
+them. An app that reads MIDI in itself pins ``midi.in`` while it runs, and
+the synth leaves the inputs to it until the pin goes.
 
 It's one of `appkit.services`: the Shell starts it, its timers run on the
 App, and the launcher asks it to `shed` before a restart for a low heap. Its
@@ -56,9 +57,10 @@ from . import data, places, services
 
 try:
     import midiports
+    from endpointkit import CONNECTED
     from midiports import endpoints as midi_endpoints
 except ImportError:  # no midiports: nothing to list the synth under
-    midiports = midi_endpoints = None
+    midiports = midi_endpoints = CONNECTED = None
 
 #: This service's name in `appkit.services`, and its key in ``.services.json``.
 KEY = "synth"
@@ -81,6 +83,9 @@ KEEP_UP_MS = 500
 WATCH_MS = 1000
 #: How often "MIDI in plays the synth" reads the chosen inputs.
 MIDI_MS = 4
+#: While no chosen MIDI input's device is reached, how often the synth asks
+#: endpointkit for news itself, so the bank opens as one connects.
+LINK_MS = 100
 #: The names a computer's own General MIDI synth is listed under.
 HOST_SYNTHS = ("General MIDI Synth", "Microsoft GS Wavetable Synth", "FluidSynth", "TiMidity")
 #: The prefix of a ``soundfont`` setting that names a computer's synth.
@@ -257,6 +262,7 @@ class Synth(services.Service):
         self._watch = None
         self._midi_timer = None
         self._inputs = None
+        self._reads = 0
         self._aside = []
         self._provider = None
         self._backend = _Backend(self)
@@ -558,15 +564,14 @@ class Synth(services.Service):
                 inputs.close()
         elif want and self._inputs is not None:
             self._inputs.chosen()
-        if want and self.module is None and self._linked():
-            # A controller just connected: open the bank now, which takes
-            # seconds, rather than on its first note, which would wait for it.
-            self.load()
+        if want and self.module is None and self._linked() and self.load() is not None:
+            # A controller just connected: open the bank and the output now,
+            # which take seconds, rather than on its first note, which would
+            # wait for them. With nothing played, `_look` closes the output again.
+            self._play()
 
     def _linked(self):
         """Whether a chosen MIDI input's device is connected."""
-        from endpointkit import CONNECTED
-
         try:
             return any(ep.state == CONNECTED for ep in self.registry.selected("midi.in"))
         except (KeyError, ValueError):
@@ -585,6 +590,34 @@ class Synth(services.Service):
                     self.write(data_)
             except ImportError:
                 self.write(data_)
+        elif self.module is None:
+            self._ask()
+
+    def _ask(self):
+        # A device connecting is news at endpointkit's next poll, which a
+        # status bar makes once a second, and an app with no bar may not make
+        # at all. Until a chosen one is reached, ask its provider every
+        # LINK_MS, and only it: a whole poll asks every provider of every
+        # kind, which takes tens of milliseconds on a board. With news, scan
+        # MIDI in again, which comes back through `_midi_in` and opens the bank.
+        self._reads += 1
+        if self._reads * MIDI_MS < LINK_MS:
+            return
+        self._reads = 0
+        try:
+            chosen = self.registry.selected("midi.in")
+        except (KeyError, ValueError):
+            return
+        if any(ep.state == CONNECTED for ep in chosen):
+            return
+        news = False
+        for provider in {ep.provider for ep in chosen}:
+            try:
+                news = provider.poll() is not None or news
+            except Exception as e:  # noqa: BLE001 - the next poll says it too
+                print("appkit.synth: MIDI in: %s" % (e,))
+        if news:
+            self.registry.refresh("midi.in")
 
     # -- the list ---------------------------------------------------------------
 
