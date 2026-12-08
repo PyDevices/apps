@@ -686,7 +686,7 @@ class Launcher:
     None they are half the free heap and a quarter of the largest free
     block (looked for up to ``PROBE_LIMIT``, 1 MB), measured when the
     launcher first starts an app. Where the first switch can't have that
-    block, it takes a quarter of the block it can have instead.
+    block, it halves it until it can, and takes a quarter of that instead.
     Hosts that can't read their heap (CPython) skip the check and rely on
     ``close()``'s own report. *max_restarts* bounds restarts in a row, so a
     threshold the program can never meet doesn't restart it forever.
@@ -927,7 +927,9 @@ class Launcher:
         # the heap once it runs (a framebuffer, a Bluetooth ring) can take that
         # PSRAM for good, and a restart takes it again, so no restart brings
         # the block back. So at the first switch, if the block measured at the
-        # start can't be had, the threshold becomes a quarter of what can.
+        # start can't be had, it's halved until it can, and the threshold
+        # becomes a quarter of that: one allocation a step, where measuring
+        # the block exactly would take seconds of searching in PSRAM.
         start = self._start_block
         self._start_block = None
         if start is None or self.min_block != start or _can_allocate(start):
