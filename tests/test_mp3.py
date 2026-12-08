@@ -92,7 +92,7 @@ class _Audiocore:
 
 
 class QueueTest(unittest.TestCase):
-    def _queue(self, songs, order, room=64):
+    def _queue(self, songs, order, room=64, block=1):
         mp3 = _mp3()
         dec = _Decoder(songs, order[0])
         ring = _Ring(room)
@@ -104,7 +104,7 @@ class QueueTest(unittest.TestCase):
             dec.file = left.pop(0)
             return dec.file
 
-        return mp3.Queue(_Audiocore, dec, ring, following), ring
+        return mp3.Queue(_Audiocore, dec, ring, following, block), ring
 
     def test_a_song_that_ends_runs_straight_into_the_next(self):
         q, ring = self._queue({"a": [b"aaaa", b"aa"], "b": [b"bbb"]}, ["a", "b"])
@@ -120,6 +120,14 @@ class QueueTest(unittest.TestCase):
         ring.play(5)
         q.feed(1000)
         self.assertEqual(bytes(ring.data), b"abbb")
+
+    def test_the_last_part_block_is_filled_so_the_ring_plays_out(self):
+        # The output takes whole blocks: left as it was, the tail stayed in
+        # the ring, and a song of another format never started.
+        q, ring = self._queue({"a": [b"aaaa", b"a"]}, ["a"], room=8, block=4)
+        q.feed(1000)
+        self.assertTrue(q.stopped)
+        self.assertEqual(bytes(ring.data), b"aaaaa\0\0\0")
 
     def test_a_song_with_nothing_in_it_stops_the_queue(self):
         q, ring = self._queue({"a": [b"aa"], "e": [], "b": [b"bb"]}, ["a", "e", "b"])
@@ -182,7 +190,7 @@ class OutputChangeTest(unittest.TestCase):
     tap. Made again on every change, they carved a small board's heap into
     pieces until the launcher had no room to go home."""
 
-    def _play(self, out=_Out, move=True):
+    def _play(self, out=_Out, move=True, pump_mod=None):
         mp3 = _mp3()
         mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
         folder = tempfile.TemporaryDirectory()
@@ -190,7 +198,7 @@ class OutputChangeTest(unittest.TestCase):
         with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
             f.write(b"ID3")
         dec = mock.MagicMock(sample_rate=44100, channel_count=2)
-        pump_mod = _PumpModule()
+        pump_mod = pump_mod or _PumpModule()
         pump = mock.MagicMock()
         pump.available.return_value = True
         pump.module.return_value = pump_mod
@@ -302,6 +310,68 @@ class PrimedRingTest(unittest.TestCase):
         self.assertEqual(mp3.state["fed"], mp3.state["i"])
         # Opened again: the ring had taken the decoder past the start.
         self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
+
+
+class _CarvedHeap(_PumpModule):
+    """A heap in pieces: no ring deeper than *largest* blocks fits."""
+
+    def __init__(self, largest):
+        _PumpModule.__init__(self)
+        self.largest = largest
+        self.asked = []
+
+    def Ring(self, **kwargs):
+        self.asked.append(kwargs["capacity"])
+        if kwargs["capacity"] > self.largest:
+            raise MemoryError("memory allocation failed, allocating %d bytes" % (kwargs["capacity"] * 1024,))
+        return _PumpModule.Ring(self, **kwargs)
+
+
+class CarvedHeapTest(unittest.TestCase):
+    """A 2 MB-PSRAM board's heap can be in pieces, with hundreds of KB free
+    and no hole as big as the ring. Play then failed inside a timer, and
+    the player sat silent with nothing on its screen."""
+
+    _play = OutputChangeTest._play
+
+    def _status(self, mp3):
+        return mp3.ui.status.return_value.set_text.call_args[0][0]
+
+    def test_a_shallower_ring_plays_and_says_so(self):
+        heap = _CarvedHeap(40)
+        mp3, _, _, scope = self._play(move=False, pump_mod=heap)
+        full = heap.asked[0]
+        self.assertGreater(full, 40)
+        self.assertEqual(len(heap.rings), 1)
+        self.assertTrue(mp3.state["playing"])
+        self.assertTrue(mp3.state["short"])
+        self.assertGreaterEqual(heap.asked[-1] * 2, full, "shallower than half the depth")
+        self.assertEqual(mp3.state["room"], heap.asked[-1] * 1024)
+        for tick in scope.repeating:
+            tick(0)
+        self.assertIn("low memory", self._status(mp3))
+
+    def test_no_room_at_all_stops_and_says_why(self):
+        heap = _CarvedHeap(1)
+        mp3, _, _, scope = self._play(move=False, pump_mod=heap)
+        self.assertFalse(heap.rings)
+        self.assertFalse(mp3.state["playing"])
+        self.assertIsNone(mp3.state["queue"])
+        title = mp3.ui.label.return_value.set_text.call_args[0][0]
+        self.assertIn("Can't play", title)
+        self.assertIn("KB", title)
+        for tick in scope.repeating:
+            tick(0)
+        self.assertEqual(self._status(mp3), "can't play")
+
+    def test_a_shallow_ring_is_kept_for_the_next_song(self):
+        heap = _CarvedHeap(40)
+        mp3, _, _, _ = self._play(move=False, pump_mod=heap)
+        asked = len(heap.asked)
+        press_next = mp3.ui.button.call_args_list[2][0][2]
+        press_next()
+        self.assertTrue(mp3.state["playing"])
+        self.assertEqual(len(heap.asked), asked, "asked for the full depth again")
 
 
 class StepInsideAMoveTest(unittest.TestCase):
