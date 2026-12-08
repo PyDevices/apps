@@ -487,11 +487,28 @@ def aligned(n):
     return memoryview(raw)[off : off + n]
 
 
+def _covered(x, y, w, h):
+    """Whether something on LVGL's top layer, such as the Connections picker
+    or a dialog, is over the panel box (*x*, *y*, *w*, *h*)."""
+    top = lv.layer_top()
+    area = lv.area_t()
+    for i in range(top.get_child_count()):
+        child = top.get_child(i)
+        if child.has_flag(lv.obj.FLAG.HIDDEN):
+            continue
+        child.get_coords(area)
+        if area.x1 < x + w and area.x2 >= x and area.y1 < y + h and area.y2 >= y:
+            return True
+    return False
+
+
 class Preview:
     """The camera's picture in a *w* x *h* box at (*x*, *y*) in *parent*.
 
     On a panel with a framebuffer (an RGB or DSI panel) the scaler writes
-    each frame straight into it and only that box is presented. A panel on
+    each frame straight into it and only that box is presented; while
+    something on LVGL's top layer covers the box (the Connections picker, a
+    dialog) no frame is written, so it stays on top. A panel on
     a bus (SPI or i80) has none, so the frame goes into a buffer of the
     preview's own, shown by an LVGL image: LVGL then sends it to the panel
     with the rest of the screen, and anything drawn over the picture stays
@@ -524,6 +541,8 @@ class Preview:
         came. Without `own` on a panel with a framebuffer it is on the
         panel already; otherwise it's in `buf` until `show`."""
         if self.buf is None:
+            if _covered(self.x, self.y, self.w, self.h):
+                return False  # a picker or a dialog is over the box: writing the panel would draw over it
             if c.capture_scaled(self.fb, self.d.width, self.d.height, x=self.x, y=self.y, w=self.w, h=self.h, timeout=timeout) is None:
                 return False
             self.d.flush_rect(self.x, self.y, self.w, self.h)

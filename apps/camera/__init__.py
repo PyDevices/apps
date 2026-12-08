@@ -34,6 +34,7 @@ the photos go to Pictures/OmniPython.
 Without a camera the app says so, and Home goes back as usual.
 """
 
+import errno
 import os
 
 import lvgl as lv
@@ -53,20 +54,30 @@ state = None  # the open app's state, for the console
 
 
 def _save(path, data):
+    """Write *data* to *path*: None when it's all there, else why it isn't."""
+    why = "the file came out short"
     for attempt in range(3):
         try:
             with open(path, "wb") as f:
                 f.write(data)
             if os.stat(path)[6] == len(data):
-                return True
+                return None
         except OSError as e:
             print("camera: write", path, e)
+            why = _why(e, path)
         sleep_ms(100)
     try:
         os.remove(path)  # don't leave an empty or short file behind
     except OSError:
         pass
-    return False
+    return why
+
+
+def _why(err, path):
+    """A failed write, as a person reads it."""
+    if err.args and err.args[0] == errno.ENOSPC:
+        return "%s is full" % cam.places.shown(path.rsplit("/", 1)[0])
+    return str(err)
 
 
 def main(scope):
@@ -199,8 +210,9 @@ def main(scope):
         except OSError as e:
             status.set_text("nowhere to save: %s" % (e,))
             return
-        if not _save(path, img):
-            status.set_text("couldn't save the photo")
+        why = _save(path, img)
+        if why is not None:
+            status.set_text("couldn't save the photo: %s" % why)
             return
         st["shots"] += 1
         st["last"] = path
