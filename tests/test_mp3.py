@@ -218,6 +218,46 @@ class OutputChangeTest(unittest.TestCase):
         self.assertEqual(levels_for.call_count, 1, "each output made another tap")
         self.assertTrue(mp3.state["playing"])
 
+    def test_nowhere_to_play_stops_and_says_so(self):
+        # A board with no speaker of its own: letting go of the Bluetooth
+        # speaker leaves no output, and opening one raises.
+        mp3 = _mp3()
+        mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
+            f.write(b"ID3")
+        dec = mock.MagicMock(sample_rate=44100, channel_count=2)
+        outputs = [_Out]
+
+        def audio_out(fmt, **kwargs):
+            if not outputs:
+                raise OSError("no audio output chosen")
+            return outputs.pop()(fmt, **kwargs)
+
+        fakes = {
+            "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
+            "board_peripherals": mock.MagicMock(audio_out=audio_out),
+            "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels)),
+            "audiocore": None,
+            "spectrum.analyzer": mock.MagicMock(),
+            "board_config": mock.MagicMock(),
+        }
+        scope = _Scope()
+        ticks = []
+        scope.every = lambda ms, callback: ticks.append(callback)
+        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
+            mp3.main(scope)
+            scope.timers.pop(0)(0)  # the first Play
+            self.assertTrue(mp3.state["playing"])
+            scope.followers["audio.out"](None)  # the speaker let go
+            self.assertFalse(mp3.state["playing"])
+            self.assertIsNone(mp3.state["out"])
+            for tick in ticks:  # the status line's tick keeps saying why
+                tick(0)
+        status = mp3.ui.status.return_value
+        status.set_text.assert_called_with("can't play: no audio output chosen")
+
     def test_closing_the_app_lets_go_of_the_ring(self):
         mp3, pump_mod, _, scope = self._play()
         for close in scope.closers:

@@ -223,7 +223,7 @@ def main(scope):
     # of it by the ring's depth.
     st = state = {"i": 0, "fed": 0, "out": None, "file": None, "song": None, "meter": None, "metered": None,
                   "nometer": None, "fmt": None, "ring": None, "ring_for": None, "room": 0, "queue": None,
-                  "next": None, "vol": VOLUME, "playing": False, "device": None}
+                  "next": None, "vol": VOLUME, "playing": False, "device": None, "why": None}
 
     title = ui.label(scr, "", ui.font, ui.WHITE)
     title.set_pos(MARGIN, at["title"])
@@ -300,6 +300,7 @@ def main(scope):
     def moved(endpoints):
         # Another output was chosen: what plays starts again there.
         st["device"] = connections.device(endpoints)
+        st["why"] = None
         if st["out"] is None:
             return
         playing = st["playing"]
@@ -399,7 +400,14 @@ def main(scope):
         if st["out"] is not None and st["fmt"] != fmt:
             close_out()
         if st["out"] is None:
-            st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            try:
+                st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            except OSError as exc:  # nowhere to play: no output chosen and no speaker
+                stop()
+                st["why"] = "can't play: %s" % (exc,)
+                status.set_text(st["why"])
+                return
+            st["why"] = None
             # service() keeps the output fed from this thread, on the app's
             # timer, so it stops when the app closes.
             st["out"].attach(scope)
@@ -535,7 +543,7 @@ def main(scope):
                 play(nxt)
 
     def tick(t):
-        status.set_text("playing" if st["playing"] else "stopped")
+        status.set_text("playing" if st["playing"] else st["why"] or "stopped")
 
     title.set_text("%d song%s in %s" % (len(songs), "" if len(songs) == 1 else "s", folder))
     scope.after(300, lambda t: play(0))
