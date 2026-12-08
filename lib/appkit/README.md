@@ -184,6 +184,30 @@ Holders share one mount, which stays until the last lets go. Something that
 outlives an app, such as the device's synth with its SoundFont open, holds
 with itself as the owner and calls `places.release(owner)` when it's done.
 
+### What can be done with a file
+
+An app holding a file, such as a photo just taken or the song playing, can
+offer what the device can do with it: cast it to a TV, or send it to a phone.
+`appkit.fileactions` gives it a button that lists those actions:
+
+```python
+from appkit import fileactions
+
+share = fileactions.button(root, scope, lambda: st["last"])  # hidden until something can take a file
+fileactions.refresh(share)                                    # after st["last"] changes
+```
+
+Whatever does the work registers its action while it can, and a tap calls
+`run(scope, path)`:
+
+```python
+fileactions.register("Cast to", lambda path: path.endswith(".jpg"), cast_it)
+fileactions.unregister("Cast to")
+```
+
+`fileactions.actions(path)` gives the `(label, run)` pairs that take a file,
+for an app that lists them its own way.
+
 ## Work too heavy for a timer
 
 Some work can't run from a timer: waiting on each camera frame, or copying
