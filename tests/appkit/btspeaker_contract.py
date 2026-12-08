@@ -321,6 +321,19 @@ def alone_off_stops_the_sink_and_the_radio():
 
 
 @check
+def off_leaves_the_radio_to_another_service_on_it():
+    bc, reg, provider, app = board(registered=False)
+    svc = services.enable("btspeaker", True)
+    sink = svc.sink
+    # Receive files came on after the speaker had turned the radio on.
+    services.take_radio("bluetooth", "btfiles", True)
+    services.enable("btspeaker", False)
+    expect(sink.stopped, "the sink still runs")
+    expect(bc.radio.on, "the radio went off under Receive files")
+    expect(services.give_radio("bluetooth", "btfiles"), "Receive files, last, wasn't told to turn it off")
+
+
+@check
 def a_tick_that_fires_as_it_stops_does_nothing():
     board()
     svc = services.enable("btspeaker", True)
@@ -569,6 +582,11 @@ def _plant_no_pin():
     B.Speaker._pin = lambda self: None
 
 
+def _plant_radio_alone():
+    # Off turns the radio off whenever it found it off, whoever else uses it.
+    services.give_radio = lambda radio, user, was_on=True: not was_on
+
+
 def _plant_eager_boot():
     import appkit.btspeaker  # noqa: F401
 
@@ -577,6 +595,7 @@ PLANTS = {
     "own-sink": (_plant_own_sink, "it_takes_the_sink_connections_runs"),
     "no-pin": (_plant_no_pin, "choosing_a_bluetooth_speaker_asks_then_turns_it_off"),
     "eager-boot": (_plant_eager_boot, "boot_starts_nothing_and_imports_nothing"),
+    "radio-alone": (_plant_radio_alone, "off_leaves_the_radio_to_another_service_on_it"),
 }
 
 

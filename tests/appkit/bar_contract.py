@@ -395,7 +395,7 @@ check(bar is not None and shell.home_button is None, "bar=True makes the bar, wi
 check(bar.height == B.height_for(SW, SH) == B.SHORT, "a 320-tall screen gets the short bar: %r" % (bar.height,))
 check(coords(bar.root) == (0, 0, SW, bar.height), "the bar is the top strip: %r" % (coords(bar.root),))
 check(B.height_for(800, 480) == B.TALL and B.height_for(320, 240) == B.SHORT, "480 tall and up gets the tall bar")
-check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing"],
+check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing", "received"],
       "the built-in items this device has: %r" % ([i.name for i in bar.items],))
 clock = text_of(bar, "clock")
 check(clock is not None and len(clock) == 5 and clock[2] == ":", "the clock: %r" % (clock,))
@@ -506,6 +506,33 @@ speaker.who = None
 bar.tick()
 check(icon_of(bar, "ringing") is None, "answered or gone, it leaves the bar")
 del services._running["btspeaker"]
+
+# A file coming in over Bluetooth shows whatever app is open: while it
+# comes, then its name for a while once it's saved.
+
+
+class _Files:
+    shown = None
+
+    def notice(self):
+        return self.shown
+
+    def stop(self):
+        pass
+
+
+files = _Files()
+services._running["btfiles"] = files
+bar.tick()
+check(icon_of(bar, "received") is None, "Receive files with nothing coming shows nothing")
+files.shown = ("download_done", "photo.jpg")
+bar.tick()
+check(icon_of(bar, "received") == "download_done" and text_of(bar, "received") == "photo.jpg",
+      "a saved file shows with its name: %r %r" % (icon_of(bar, "received"), text_of(bar, "received")))
+files.shown = None
+bar.tick()
+check(icon_of(bar, "received") is None, "after a while it leaves the bar")
+del services._running["btfiles"]
 cell.volts = None
 for _ in range(30):
     bar.tick()
@@ -583,7 +610,7 @@ la.info["framed"] = {}
 # The compact cap: the clock, the network and the battery, and a tap opens the picker.
 opened = []
 cap = B.Bar(compact=True, on_picker=opened.append, tick_ms=0)
-check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing"], "the cap's items: %r" % ([i.name for i in cap.items],))
+check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing", "received"], "the cap's items: %r" % ([i.name for i in cap.items],))
 x, y, w, h = coords(cap.root)
 check(w < SW // 2 and y >= 0, "the cap is small, at the top: %r" % ((x, y, w, h),))
 tap(cap.root)

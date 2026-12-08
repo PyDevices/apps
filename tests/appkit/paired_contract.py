@@ -1,0 +1,391 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Settings' paired devices card, on real LVGL with no window.
+
+A stand-in ``btclassic`` holds the board's Bluetooth Classic pairings and a
+stand-in ``bledev.security`` its Bluetooth LE ones. The card lists them, and
+its Forget asks first, then forgets the one device it was asked about.
+
+    python tests/appkit/paired_contract.py
+    micropython tests/appkit/paired_contract.py
+    python tests/appkit/paired_contract.py --plant=forget-all   # must FAIL
+
+It prints one PASS/FAIL line per check and exits 1 on any failure, 2 if
+something it needs isn't there. ``--plant=NAME`` breaks the card in one
+known way first (see ``PLANTS``), and the check that guards against it must
+fail.
+"""
+
+import os
+import sys
+
+
+def _up(path):
+    return path.rsplit("/", 1)[0] if "/" in path else "."
+
+
+def _join(*parts):
+    return "/".join(parts)
+
+
+_HERE = _up(__file__)
+_TESTS = _up(_HERE)
+_ROOT = _up(_TESTS)
+_LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
+_OMNI = _up(_LIB)
+# lib first: tests/appkit would hide the real appkit.
+_PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _ROOT,
+          _join(_OMNI, "packages", "endpointkit"), _LIB]
+if sys.implementation.name != "micropython":
+    _PATHS.insert(4, _join(_OMNI, "packages", "icons"))
+    _PATHS.append(_join(_OMNI, "utils"))   # ttfio over freetype-py
+sys.path[:0] = _PATHS
+
+
+class _Module:
+    pass
+
+
+# No display driver, BOOT button or battery: only the display made here.
+sys.modules["board_config"] = _Module()
+sys.modules["board_peripherals"] = _Module()
+wm = _Module()
+wm.power_save = lambda: False
+wm._settings = lambda: {}
+wm._bluetooth_on = lambda: False
+sys.modules["wifi_manager"] = wm
+
+try:
+    import boarddev  # noqa: F401
+    import icons  # noqa: F401
+    import lvgl as lv
+except ImportError as e:
+    print("can't run the paired devices checks:", e)
+    sys.exit(2)
+
+import _headless  # noqa: E402
+
+_headless.display(480, 320)
+
+S21 = bytes([0x9C, 0x5F, 0xB0, 0x56, 0x67, 0x1B])
+PC = bytes([0xE0, 0x8F, 0x4C, 0xAC, 0xF9, 0xFD])
+
+# -- the pretend board -----------------------------------------------------------
+
+
+class Radio:
+    """btclassic's Bluetooth: the pairings it keeps."""
+
+    def __init__(self, paired):
+        self.kept = list(paired)
+        self.unpaired = []
+
+    def paired(self):
+        return list(self.kept)
+
+    def unpair(self, addr=None):
+        self.unpaired.append(addr)
+        if addr is None:
+            self.kept = []
+        elif addr in self.kept:
+            self.kept.remove(addr)
+
+
+class Security:
+    """bledev.security: a count of bonds, and forget."""
+
+    def __init__(self, n):
+        self.n = n
+        self.forgot = []
+
+    def bonds(self):
+        return self.n
+
+    def forget(self, address=None):
+        self.forgot.append(address)
+        self.n = 0
+
+
+class Sink:
+    def __init__(self, peer, name):
+        self.peer = peer
+        self.peer_name = name
+
+
+class Speaker:
+    def __init__(self, sink):
+        self.sink = sink
+
+
+class Timer:
+    def __init__(self, cb):
+        self.cb = cb
+        self.running = True
+
+    def deinit(self):
+        self.running = False
+
+
+class Scope:
+    def __init__(self):
+        self.root = lv.obj(lv.screen_active())
+        self.root.set_size(480, 320)
+        self.timers = []
+
+    def every(self, ms, cb):
+        t = Timer(cb)
+        self.timers.append(t)
+        return t
+
+    def tick(self):
+        for t in self.timers:
+            if t.running:
+                t.cb(t)
+
+
+def board(classic=(), le=None, speaker=None):
+    """A pretend board: its Bluetooth Classic pairings, its Bluetooth LE bond
+    count (None for no BLE), and the speaker's sink (None when it's off)."""
+    radio = Radio(classic) if classic is not None else None
+    bc = _Module()
+    bc.Bluetooth = lambda: radio
+    if classic is None:
+        sys.modules.pop("btclassic", None)
+    else:
+        sys.modules["btclassic"] = bc
+    sec = Security(le) if le is not None else None
+    if sec is None:
+        sys.modules.pop("bluetooth", None)
+    else:
+        sys.modules["bluetooth"] = _Module()
+        pkg = _Module()
+        pkg.security = sec
+        sys.modules["bledev"] = pkg
+        sys.modules["bledev.security"] = sec
+    services.get = lambda name: Speaker(speaker) if name == "btspeaker" and speaker is not None else None
+    return radio, sec
+
+
+import apps.settings.bluetooth as page  # noqa: E402
+from apps.settings import pages  # noqa: E402
+from appkit import services  # noqa: E402
+
+TESTS = []
+
+
+def check(fn):
+    TESTS.append(fn)
+    return fn
+
+
+def expect(cond, message="expectation failed"):
+    if not cond:
+        raise AssertionError(message)
+
+
+def walk(obj, cls, out=None):
+    out = [] if out is None else out
+    for i in range(obj.get_child_count()):
+        c = obj.get_child(i)
+        if c.check_type(cls):
+            out.append(c)
+        walk(c, cls, out)
+    return out
+
+
+def texts(obj):
+    return [c.get_text() for c in walk(obj, lv.label_class)]
+
+
+def button(obj, text):
+    for c in walk(obj, lv.label_class):
+        if c.get_text() == text:
+            return c.get_parent()
+    return None
+
+
+def click(obj):
+    obj.send_event(lv.EVENT.CLICKED, None)
+
+
+def shown(scope):
+    """Settings' Bluetooth page as built now: its card on a fresh column."""
+    scope.root.clean()
+    scope.timers[:] = []
+    col = lv.obj(scope.root)
+    for card in pages.cards("Bluetooth"):
+        if card is page.paired_card:
+            return card(scope, col)
+    return None
+
+
+def rows(card):
+    """Each row's name: the labels beside a Forget."""
+    out = []
+    for b in walk(card, lv.button_class):
+        if texts(b) == ["Forget"]:
+            out.append(texts(b.get_parent())[0])
+    return out
+
+
+def question(scope):
+    boxes = walk(scope.root, lv.msgbox_class)
+    return boxes[0] if boxes else None
+
+
+# -- the checks ------------------------------------------------------------------
+
+
+@check
+def each_device_is_listed_the_speakers_phone_by_name():
+    board(classic=[S21, PC], speaker=Sink(S21, "Galaxy S21 5G"))
+    scope = Scope()
+    card = shown(scope)
+    expect(card is not None, "the Bluetooth page has no paired devices card")
+    got = rows(card)
+    expect(got == ["Galaxy S21 5G", "E0:8F:4C:AC:F9:FD"], "rows: %r" % (got,))
+
+
+@check
+def forget_asks_first_and_cancel_keeps_it():
+    radio, _ = board(classic=[S21, PC])
+    scope = Scope()
+    card = shown(scope)
+    click(button(card, "Forget"))
+    box = question(scope)
+    expect(box is not None, "Forget forgot without asking")
+    expect(radio.unpaired == [], "it forgot before the answer: %r" % (radio.unpaired,))
+    expect(any(t.startswith("Forget 9C:5F:B0:56:67:1B") for t in texts(box)), "the question: %r" % (texts(box),))
+    click(button(box, "Cancel"))
+    expect(question(scope) is None, "Cancel left the question open")
+    expect(radio.unpaired == [] and rows(card) == ["9C:5F:B0:56:67:1B", "E0:8F:4C:AC:F9:FD"],
+           "Cancel forgot: %r" % (radio.unpaired,))
+
+
+@check
+def forget_forgets_that_one_only():
+    radio, _ = board(classic=[S21, PC])
+    scope = Scope()
+    card = shown(scope)
+    forgets = [b for b in walk(card, lv.button_class) if texts(b) == ["Forget"]]
+    click(forgets[1])
+    click(button(question(scope), "Forget"))
+    expect(radio.unpaired == [PC], "unpaired: %r" % (radio.unpaired,))
+    expect(radio.kept == [S21], "still paired: %r" % (radio.kept,))
+    expect(rows(card) == ["9C:5F:B0:56:67:1B"] and question(scope) is None, "the card shows %r" % (rows(card),))
+
+
+@check
+def bluetooth_le_bonds_are_one_row_and_forget_forgets_them():
+    radio, sec = board(classic=[S21], le=2)
+    scope = Scope()
+    card = shown(scope)
+    expect(rows(card) == ["9C:5F:B0:56:67:1B", "2 Bluetooth LE devices"], "rows: %r" % (rows(card),))
+    forgets = [b for b in walk(card, lv.button_class) if texts(b) == ["Forget"]]
+    click(forgets[1])
+    click(button(question(scope), "Forget"))
+    expect(sec.forgot == [None] and radio.unpaired == [], "forgot %r, unpaired %r" % (sec.forgot, radio.unpaired))
+    expect(rows(card) == ["9C:5F:B0:56:67:1B"], "rows: %r" % (rows(card),))
+
+
+@check
+def a_device_paired_elsewhere_shows_while_you_look():
+    radio, _ = board(classic=[PC])
+    scope = Scope()
+    card = shown(scope)
+    radio.kept.append(S21)  # the phone pairs from its own settings
+    scope.tick()
+    expect(rows(card) == ["E0:8F:4C:AC:F9:FD", "9C:5F:B0:56:67:1B"], "rows: %r" % (rows(card),))
+
+
+@check
+def nothing_paired_says_how_to_pair():
+    board(classic=[])
+    scope = Scope()
+    card = shown(scope)
+    expect(rows(card) == [] and any(t.startswith("Nothing is paired") for t in texts(card)), "it shows %r" % (texts(card),))
+
+
+@check
+def no_bluetooth_no_card():
+    board(classic=None)
+    expect(page.paired_card not in pages.cards("Bluetooth"), "a board without Bluetooth shows the card")
+
+
+@check
+def the_card_stops_looking_when_it_goes():
+    board(classic=[S21])
+    scope = Scope()
+    card = shown(scope)
+    click(button(card, "Forget"))
+    card.delete()
+    expect(not scope.timers[0].running, "its timer runs on after the card is gone")
+    expect(question(scope) is None, "its question stayed open")
+
+
+# -- plants ----------------------------------------------------------------------
+
+
+def _plant_forget_all():
+    # Forget hands unpair() nothing, which forgets every device.
+    page.forget = lambda stack, key: page._classic().unpair()
+    page.PairedCard.answer = lambda self, stack, key: (self.dismiss(), page.forget(stack, key), self.fill())
+
+
+def _plant_no_ask():
+    # Forget forgets at the tap.
+    page.PairedCard.ask = lambda self, stack, key, title: self.answer(stack, key)
+
+
+def _plant_stale():
+    # The list is what was paired when the page opened.
+    page.PairedCard.look = lambda self, t=None: None
+
+
+def _plant_by_address():
+    # Every device by its address, the phone playing included.
+    page._names = lambda: {}
+
+
+PLANTS = {
+    "forget-all": (_plant_forget_all, "forget_forgets_that_one_only"),
+    "no-ask": (_plant_no_ask, "forget_asks_first_and_cancel_keeps_it"),
+    "stale": (_plant_stale, "a_device_paired_elsewhere_shows_while_you_look"),
+    "by-address": (_plant_by_address, "each_device_is_listed_the_speakers_phone_by_name"),
+}
+
+
+def run(only=None):
+    failed = 0
+    for fn in TESTS:
+        if only and fn.__name__ not in only:
+            continue
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print("FAIL", fn.__name__, "-", repr(exc))
+        else:
+            print("PASS", fn.__name__)
+    total = len(only) if only else len(TESTS)
+    print("%d checks, %d failed (%s)" % (total, failed, sys.implementation.name))
+    return failed
+
+
+def main(argv):
+    only = []
+    for arg in argv:
+        if arg.startswith("--plant="):
+            name = arg.split("=", 1)[1]
+            plant, target = PLANTS[name]
+            plant()
+            only.append(target)
+            print("PLANTED", name, "->", target)
+        else:
+            only.append(arg)
+    return 1 if run(only) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

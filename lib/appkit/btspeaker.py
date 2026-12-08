@@ -71,6 +71,8 @@ MEDIA = "media"
 MEDIA_ID = "bt-remote:sink"
 #: Where Bluetooth Receiver kept these settings before the speaker did.
 OLD_CONFIG = ("btreceiver", "config.json")
+#: The radio, as `services.take_radio` counts its users.
+RADIO = "bluetooth"
 
 
 def _streaming(sink):
@@ -295,6 +297,8 @@ class Speaker(services.Service):
             raise OSError("the Bluetooth speaker needs a firmware with btclassic")
         self.bt, self.sink, self.bits, was_on = opened
         self.was_on = was_on if before is None else before
+        # Receive files may use the radio too: the last of them turns it off.
+        services.take_radio(RADIO, self.name, self.was_on)
         self.st["sink"] = self.sink
         self.demo = not hasattr(self.sink, "readinto")
         self.route()
@@ -322,7 +326,8 @@ class Speaker(services.Service):
         self._unpin()
         sink = self.sink
         self.sink = st["sink"] = None
-        if sink is not None and self.parts._close_sink(sink) and not self.was_on:
+        last = services.give_radio(RADIO, self.name, self.was_on)
+        if sink is not None and self.parts._close_sink(sink) and last:
             self.bt.active(False)
         services.Service.stop(self)
         print("btspeaker: off")
