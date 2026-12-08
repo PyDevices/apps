@@ -4,12 +4,12 @@
 """Apps that follow their kinds: `AppScope.follow`, the apps that move with a choice, and Bit World's pick.
 
 `AppScope.follow` calls an app back when the endpoints in use for a kind
-change and stops when the app closes. Then each app that plays, casts or
+change and stops when the app closes. Then each app that plays or
 connects is run against endpointkit with stand-in providers, and a choice
 made while it runs has to reach it: the MP3 player, Synth Station and
 midiEngine reopen their sound on the chosen device, Synth Station reads the
 chosen MIDI inputs, Weather and Clock fetch again when the network moves,
-Cast moves to the chosen Roku, and Bit World's script picks an output by name.
+and Bit World's script picks an output by name.
 
     APPKIT_DATA=/tmp/follow python tests/appkit/follow_contract.py
     micropython tests/appkit/follow_contract.py
@@ -92,14 +92,6 @@ PLANTS = (
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
-    "cast_deaf",  # Cast ignores the chosen receiver
-    "cast_finds_nothing",  # Cast leaves the Rokus unlisted on a board
-    "cast_keeps_searching",  # Cast's close leaves the Roku search running on a board
-    "cast_finds_once",  # Cast's second open leaves the Rokus unlisted
-    "cast_drops_desktop",  # Cast's close takes a computer's Rokus off the picker
-    "cast_hides_found",  # Cast keeps the receivers it finds out of castif's targets
-    "cast_ignores_streams",  # Cast ignores a chosen stream from the board
-    "cast_skips_renderers",  # Cast leaves the DLNA renderers unlisted on a board
     "stompbox_deaf",  # Stompbox ignores a new audio.out
     "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
@@ -1041,172 +1033,6 @@ if lv is not None:
             from appkit import services as board_services
 
             board_services.stop("synth")  # its timers would keep the program running
-
-    # Cast: the Roku chosen for cast.target is picked. A running cast moves
-    # to it in the second screen service, which the cast belongs to.
-    sys.modules["castif"] = Sampler
-    rokus = Devices("cast.target", "tv", [("YN1", "Roku: Den", {"host": "10.0.0.7", "type": "roku"})])
-    R.register(rokus)
-    from apps import cast  # noqa: E402
-    from touchkit import net as touch_net  # noqa: E402
-
-    class FoundRokus:
-        """castdisplay's endpoints: one Roku finder, registered on first use."""
-
-        cached = []
-
-        @staticmethod
-        def register(registry=None):
-            if not FoundRokus.cached:
-                FoundRokus.cached.append((registry or R).register(Devices("cast.target", "rokus", [])))
-            return FoundRokus.cached[0]
-
-    class Castdisplay:
-        endpoints = FoundRokus
-
-    real_castdisplay = sys.modules.get("castdisplay")
-    sys.modules["castdisplay"] = Castdisplay
-
-    def finds_rokus():
-        return [p for p in R.providers("cast.target") if p.name == "rokus"]
-
-    def keeps_searching(scope):
-        FoundRokus.register()
-
-    def finds_once(scope):
-        there = R.providers("cast.target")
-        rokus = FoundRokus.register()
-        if rokus not in there:
-            scope.on_close(lambda: R.unregister(rokus))
-
-    def drops_desktop(scope):
-        rokus = FoundRokus.register()
-        if rokus not in R.providers("cast.target"):
-            R.register(rokus)
-        scope.on_close(lambda: R.unregister(rokus))
-
-    cast._find_rokus = {
-        "cast_finds_nothing": lambda scope: None,
-        "cast_keeps_searching": keeps_searching,
-        "cast_finds_once": finds_once,
-        "cast_drops_desktop": drops_desktop,
-    }.get(PLANT, cast._find_rokus)
-    touch_net.up = lambda: False  # no looking round the network here
-    cast._encoder_room = lambda: (0, 1)  # a cast that starts stops at once, saying why
-    cast_scope = screen_scope("cast")
-    cast.main(cast_scope)
-    st = cast.state
-    # A board's connections leave the Rokus to Cast, so opening it lists them.
-    check(finds_rokus(), "opening Cast registers castdisplay")
-
-    R.select("cast.target", "tv:YN1")
-    shown = st.get("shown") or []
-    check(any(r["host"] == "10.0.0.7" for r in shown), "Cast lists the chosen Roku: %r" % (shown,))
-    check(cast_scope.store().get("host") == "10.0.0.7", "Cast picks the chosen Roku: %r" % (cast_scope.store(),))
-    cast_scope.close()
-    check(not finds_rokus(), "closing Cast on a board stops the Roku search")
-    cast_scope = screen_scope("cast")
-    cast.main(cast_scope)
-    check(finds_rokus(), "opening Cast again finds the Rokus again")
-    cast_scope.close()
-    # A computer's connections registered the Rokus, and they outlive Cast.
-    rokus = FoundRokus.register()
-    if rokus not in R.providers("cast.target"):
-        R.register(rokus)
-    cast_scope = screen_scope("cast")
-    cast.main(cast_scope)
-    cast_scope.close()
-    check(finds_rokus(), "closing Cast on a computer leaves the Rokus listed")
-    for rokus in finds_rokus():
-        R.unregister(rokus)
-    R.select("cast.target", None)
-
-    # With a castdisplay that lists castif's targets, Cast hands it every
-    # receiver it lists, and a chosen stream from the board is picked too.
-    class Receivers(endpointkit.Provider):
-        """castdisplay's castif targets: the board's RTSP stream, and what Cast adds."""
-
-        def __init__(self):
-            endpointkit.Provider.__init__(self, "cast.target", "castif")
-            self.added = []
-
-        def add(self, found):
-            self.added.extend(r["host"] for r in found)
-
-        def scan(self):
-            return [self.endpoint("rtsp", "RTSP from this board", caps={"host": None, "type": "rtsp"})]
-
-    class ReceiversEndpoints:
-        cached = []
-
-        @staticmethod
-        def register_receivers(registry=None, keep=None):
-            if not ReceiversEndpoints.cached:
-                ReceiversEndpoints.cached.append(R.register(Receivers()))
-            return ReceiversEndpoints.cached[0]
-
-    class Castdisplay2:
-        endpoints = ReceiversEndpoints
-
-    sys.modules["castdisplay"] = Castdisplay2
-    if PLANT == "cast_hides_found":
-        cast._targets = lambda keep: None
-        cast._find_rokus = lambda scope: None
-    elif PLANT == "cast_ignores_streams":
-        cast.STREAMS = (cast.HLS,)
-    cast_scope = screen_scope("cast")
-    cast.main(cast_scope)
-    targets = ReceiversEndpoints.register_receivers()
-    check(not finds_rokus(), "Cast starts no Roku search of its own beside castif's targets")
-    R.select("cast.target", "tv:YN1")
-    check("10.0.0.7" in targets.added, "a receiver Cast lists is listed in the picker too: %r" % (targets.added,))
-    R.select("cast.target", "castif:rtsp")
-    picked = cast_scope.store().get("host")
-    check(picked == "rtsp", "Cast picks the board's RTSP stream when it's chosen: %r" % (cast_scope.store(),))
-    cast_scope.close()
-    R.select("cast.target", None)
-
-    # With a castdisplay that finds DLNA renderers, Cast lists them while
-    # it's open on a board, and picks the one chosen for cast.target.
-    class RenderersEndpoints(ReceiversEndpoints):
-        cached = []
-
-        @staticmethod
-        def register_renderers(registry=None):
-            if not RenderersEndpoints.cached:
-                caps = {"host": "10.0.0.9", "type": "dlna", "location": "http://10.0.0.9:49152/description.xml"}
-                RenderersEndpoints.cached.append(R.register(Devices("cast.target", "dlna", [("den", "DLNA: Den", caps)])))
-            return RenderersEndpoints.cached[0]
-
-    class Castdisplay3:
-        endpoints = RenderersEndpoints
-
-    def finds_renderers():
-        return [p for p in R.providers("cast.target") if p.name == "dlna"]
-
-    sys.modules["castdisplay"] = Castdisplay3
-    if PLANT == "cast_skips_renderers":
-        cast._find_renderers = lambda scope: None
-    cast_scope = screen_scope("cast")
-    timers = []
-    cast_scope.every = lambda ms=None, callback=None, period=None, name=None: timers.append(callback)
-    cast.main(cast_scope)
-    check(finds_renderers(), "opening Cast on a board lists the DLNA renderers")
-    for timer in timers:
-        timer(None)
-    shown = [r["name"] for r in cast.state.get("shown") or ()]
-    check("DLNA: Den" in shown, "Cast lists the DLNA renderer found: %r" % (shown,))
-    R.select("cast.target", "dlna:den")
-    picked = cast_scope.store().get("host")
-    check(picked == "10.0.0.9", "Cast picks the DLNA renderer chosen: %r" % (cast_scope.store(),))
-    cast_scope.close()
-    check(not finds_renderers(), "closing Cast on a board stops the renderer search")
-    R.select("cast.target", None)
-    R.unregister(targets)
-    if real_castdisplay is None:
-        del sys.modules["castdisplay"]
-    else:
-        sys.modules["castdisplay"] = real_castdisplay
 
     # The medialink apps hold a microphone and a speaker in an Intercom: the
     # sound chosen in the picker is opened and swapped in while they run.

@@ -4,7 +4,9 @@
 """Cast media: a TV or other DLNA receiver plays this device's videos, music and photos.
 
 Turn it on in Settings, on its Second screen page, choose the receiver under
-Cast to, and pick a file in Cast. The receiver fetches the file from the
+Cast to, and choose Cast to on a file: Share in the Camera or the MP3
+player, or a file in Files (`appkit.castto`, through `appkit.fileactions`).
+The receiver fetches the file from the
 device by URL and plays it, and from then on the playing belongs to the
 device, not to an app or a browser page: going Home, opening another app or
 closing the tab that shows the device leaves it playing.
@@ -50,6 +52,19 @@ def media():
     return [(kind, places.files(kind, exts)) for kind, exts in KINDS]
 
 
+def _offer(on):
+    # "Cast to" among what an app holding a file can do with it, while this
+    # runs. Where there's no LVGL there's no app to offer it in.
+    try:
+        from . import castto, fileactions
+    except ImportError:
+        return
+    if on:
+        fileactions.register(castto.LABEL, castto.castable, castto.run)
+    else:
+        fileactions.unregister(castto.LABEL)
+
+
 def title_of(path):
     """What a receiver shows for *path*: the file's name without its folder or extension."""
     name = path.replace("\\", "/").rsplit("/", 1)[-1]
@@ -57,8 +72,8 @@ def title_of(path):
 
 
 class CastMedia(services.Service):
-    """The cast media service. `services` makes and starts it; Cast takes it
-    with ``services.get("castmedia")``.
+    """The cast media service. `services` makes and starts it; the Cast to
+    card (`appkit.castto`) takes it with ``services.get("castmedia")``.
 
     What they read:
 
@@ -128,6 +143,7 @@ class CastMedia(services.Service):
     def start(self):
         services.Service.start(self)
         self._closing = False
+        _offer(True)
         self._sub = endpointkit.registry.subscribe(KIND, self._moved)
         self._find()
         self.every(LOOK_MS, self._look)
@@ -149,6 +165,7 @@ class CastMedia(services.Service):
         self._finder = None
         self._ours = False
         self.target = None
+        _offer(False)
         services.Service.stop(self)
 
     def shed(self):
@@ -165,8 +182,8 @@ class CastMedia(services.Service):
 
     def _find(self):
         # The renderer finder lists receivers under Cast to for as long as
-        # the service runs. Cast takes its own out as it closes, so one that
-        # has gone is put back.
+        # the service runs. Settings' Second screen page takes its own out as
+        # it closes, so one that has gone is put back.
         from castdisplay import endpoints
 
         reg = endpointkit.registry
@@ -293,7 +310,7 @@ class CastMedia(services.Service):
             self._renderer_call(self.target, lambda r: r.resume(), None)
 
     def stop_playing(self):
-        """Stop what's playing, as Stop in Cast does. The receiver stays
+        """Stop what's playing, as Stop on the Cast to card does. The receiver stays
         chosen for the next file."""
         if self.path is not None and self.target is not None:
             self._renderer_call(self.target, lambda r: r.stop(), None)

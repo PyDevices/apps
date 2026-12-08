@@ -13,7 +13,7 @@ import sys
 from _harness import ContractCase, need_micropython, run
 
 CONTRACT = "castmedia_contract.py"
-PLANTS = ("page-owns", "never-ends", "finder-left", "with-castif", "old-receiver")
+PLANTS = ("never-offers", "offer-left", "page-owns", "never-ends", "finder-left", "with-castif", "old-receiver")
 
 
 class CastMediaContract(ContractCase):

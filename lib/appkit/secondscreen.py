@@ -196,8 +196,8 @@ def _delete(disp):
 
 
 class SecondScreen(services.Service):
-    """The second screen service. `services` makes and starts it; the Shell
-    and Cast take it with ``services.get("secondscreen")``.
+    """The second screen service. `services` makes and starts it; the Shell,
+    Home and Settings take it with ``services.get("secondscreen")``.
 
     What they read:
 
@@ -309,8 +309,9 @@ class SecondScreen(services.Service):
         # browser mirror, which runs itself) leaves the second screen idle.
         reg = endpointkit.registry
         if self.target is not None and self.target.id in reg.selection(KIND):
-            # Still chosen, even if its finder has stopped listing it (Cast
-            # looks for DLNA renderers only while it's open).
+            # Still chosen, even if its finder has stopped listing it
+            # (Settings looks for DLNA renderers only while its Second
+            # screen page is open).
             return
         chosen = [ep for ep in reg.selected(KIND) if self.sends_to(ep)]
         ep = chosen[0] if chosen else None
