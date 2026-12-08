@@ -397,11 +397,13 @@ class MidiInTest(_Case):
         class Keys(self.ek.Provider):
             kind = "midi.in"
             name = "keys"
+            state = self.ek.AVAILABLE
 
             def scan(self):
-                return [self.endpoint("k1", "Keyboard")]
+                return [self.endpoint("k1", "Keyboard", self.state)]
 
-        self.registry.register(Keys())
+        self.keys = Keys()
+        self.registry.register(self.keys)
 
     def reading(self):
         return self.app.live(self.synth.MIDI_MS)
@@ -441,6 +443,28 @@ class MidiInTest(_Case):
         self.registry.select("midi.in", "keys:k1")
         self.synth.save({"midi_in": False})
         self.assertEqual(self.reading(), [])
+
+    def test_the_bank_opens_when_the_chosen_controller_connects(self):
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        self.assertIsNone(service.module)  # still looking for it
+        self.keys.state = self.ek.CONNECTED
+        self.registry.refresh("midi.in")
+        self.assertIsNotNone(service.module)  # ready before the first note
+        self.assertFalse(service.playing)
+
+    def test_a_connected_controller_chosen_opens_the_bank(self):
+        self.keys.state = self.ek.CONNECTED
+        self.registry.refresh("midi.in")
+        service = self.start()
+        self.registry.select("midi.in", "keys:k1")
+        self.assertIsNotNone(service.module)
+
+    def test_no_input_chosen_leaves_the_bank_closed(self):
+        self.keys.state = self.ek.CONNECTED
+        service = self.start()
+        self.registry.refresh("midi.in")
+        self.assertIsNone(service.module)
 
     def test_what_it_reads_plays(self):
         service = self.start()
