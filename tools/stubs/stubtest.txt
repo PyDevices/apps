@@ -10,6 +10,8 @@ appkit.glass
 appkit.home
 appkit.hover
 appkit.index
+appkit.alarmcard
+appkit.alarms
 appkit.bar
 appkit.btfiles
 appkit.btspeaker

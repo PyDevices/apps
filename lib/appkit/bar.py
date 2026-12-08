@@ -4,8 +4,8 @@
 """The status bar: Home and the running app's title and status line at the
 top left; at the right, from the edge in, the connections button, the
 clock, the network, then Bluetooth, the audio output, casting, the battery,
-a ringing phone while a call rings on the board's Bluetooth speaker, and a file
-coming in over Bluetooth. It is the app's title bar too: there's no second strip under it.
+a bell while an alarm rings or a phone while a call rings on the board's
+Bluetooth speaker, and a file coming in over Bluetooth. It is the app's title bar too: there's no second strip under it.
 
 The Shell makes it when asked (``Shell(launcher, bar=True)``) and gives each
 app the screen below it. An app says in its ``app.json`` whether it wants it::
@@ -33,7 +33,7 @@ and sits left of the built-in ones::
     scope.bar.add(bar.Item("cast", lambda: ("cast", "Living room")), scope)
 
 On a round screen or one under 320x240 the bar is a compact cap at the top
-middle: the clock, the network, the battery and a ringing call, and a tap
+middle: the clock, the network, the battery and a ringing alarm or call, and a tap
 opens the picker.
 
 One timer runs once a second. It polls endpointkit, so slow providers report,
@@ -186,15 +186,23 @@ def cast_item(registry, on_click=None):
 
 
 def ringing_item(on_click=None, caller=True):
-    """A phone, with who's calling when *caller*, while a call rings on the
-    board's Bluetooth speaker (`appkit.btspeaker`), whatever app is open.
-    Nothing otherwise. *on_click* is called when it's tapped: the Shell's
-    opens Bluetooth Receiver, where the call is answered."""
+    """A bell, with the alarm's label or time when *caller*, while an alarm
+    rings (`appkit.alarms`); else a phone, with who's calling, while a call
+    rings on the board's Bluetooth speaker (`appkit.btspeaker`). Either way
+    whatever app is open, and nothing otherwise. *on_click* is called when
+    it's tapped: the Shell's brings back the alarm's card, or opens
+    Bluetooth Receiver, where the call is answered."""
 
     def read():
-        # Only once the speaker is running: the bar never starts it.
+        # Only once a service is running: the bar never starts one.
         services = sys.modules.get("appkit.services")
-        speaker = services.get("btspeaker") if services is not None else None
+        if services is None:
+            return None
+        alarms = services.get("alarms")
+        ring = alarms.ringing() if alarms is not None else None
+        if ring is not None:
+            return "alarm", ((ring["label"] or ring["time"]) if caller else None)
+        speaker = services.get("btspeaker")
         who = speaker.ringing() if speaker is not None else None
         if who is None:
             return None
@@ -301,7 +309,7 @@ class Bar:
         on_home: called when Home is tapped; no Home button when None.
         on_picker: called with a kind or None when the connections button
             (or an item that opens the picker) is tapped.
-        on_ringing: called when the ringing call is tapped.
+        on_ringing: called when the ringing alarm or call is tapped.
         compact (bool): the compact cap; None decides from the screen.
         items (list): the `Item` list to start with; None for the built-in
             ones this device has.
@@ -571,7 +579,8 @@ class Bar:
     def default_items(self):
         """The built-in items this device has: the clock, and with endpointkit
         the network, Bluetooth, audio out and casting, the battery when the
-        board has one, a ringing call, and a file coming in over Bluetooth."""
+        board has one, a ringing alarm or call, and a file coming in over
+        Bluetooth."""
         out = [clock_item()]
         if self.registry is not None:
             out.append(net_item(self.registry))

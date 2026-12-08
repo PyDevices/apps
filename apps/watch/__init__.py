@@ -108,6 +108,18 @@ def steps_text(accel):
         return None
 
 
+def alarm_text():
+    """A bell and the next alarm's time (``"07:00"``) while one is set
+    (`appkit.alarms`), else None."""
+    from appkit import alarms
+
+    found = alarms.next_alarm()
+    if found is None:
+        return None
+    a = found[1]
+    return "%s %s" % (lv.SYMBOL.BELL, alarms.clock_text(a["hour"], a["minute"]))
+
+
 def network_text():
     """``"online"`` or ``"offline"``, from the board's network."""
     from touchkit import net
@@ -126,7 +138,7 @@ def glances(date=True):
     whatever the board can tell."""
     t = localtime.now()
     parts = ["%s %d %s" % (_WEEKDAYS[t[6] % 7], t[2], _MONTHS[(t[1] - 1) % 12])] if date else []
-    for text in (battery_text(_battery()), steps_text(_role("accelerometer")), network_text()):
+    for text in (alarm_text(), battery_text(_battery()), steps_text(_role("accelerometer")), network_text()):
         if text:
             parts.append(text)
     return "  ".join(parts)

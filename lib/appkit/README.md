@@ -310,7 +310,8 @@ and its status line at the left. At the right, from the edge in, are a
 button that opens the picker, the clock, the network, then Bluetooth, the
 audio output, a cast icon while the screen is being mirrored, and the
 battery where the board reports one; an app's own items go left of those.
-While a call rings on the Bluetooth speaker, a phone shows with the caller's
+While an alarm rings, a bell shows with its label on every screen, and a tap
+on it brings back the alarm's card. While a call rings on the Bluetooth speaker, a phone shows with the caller's
 name on every screen, and a tap on it opens the Receiver. While a file comes
 in over Bluetooth, and for a few seconds after it's saved, its name shows
 there too. The bar
@@ -451,10 +452,11 @@ details are in [`synth.py`](synth.py).
 A service is something the device keeps running whatever app is open, or
 with none: the Bluetooth speaker plays a phone through Home, Clock and every
 app in between, Receive files saves what a phone or computer sends over
-Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), and the
-[synth](#the-devices-synth) plays MIDI from any app.
-Each one is off until someone turns it on in Settings (the synth is on until
-someone turns it off), and a restart brings it back. Its setting lives in the data root's
+Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), the
+[synth](#the-devices-synth) plays MIDI from any app, and the alarms ring over
+whatever is open ([`alarms.py`](alarms.py)).
+Each one is off until someone turns it on in Settings (the synth and the
+alarms are on until someone turns them off), and a restart brings it back. Its setting lives in the data root's
 `.services.json` (a browser page's `localStorage`).
 
 ```python
@@ -521,6 +523,28 @@ the board shows in Spotify's list of devices on your phone or computer. The
 Spotify app is its screen and remote. `services.get("spotify")` is the
 running service, and its `dev` is earful's `Device` once the speaker is up;
 the docstring in `spotify.py` has the rest.
+
+## Alarms
+
+The Alarms app sets them, and any app can too. An alarm is a time, the days
+it repeats (0 is Monday; none rings once), a label and on or off:
+
+```python
+from appkit import alarms
+
+a = alarms.save_alarm({"hour": 7, "minute": 0, "days": [0, 1, 2, 3, 4], "label": "Work"})
+alarms.turn(a["id"], False)          # skip it for now
+when, nxt = alarms.next_alarm()      # local wall-clock seconds since 1970, and the alarm
+alarms.remove(a["id"])
+```
+
+When one is due, the service shows a card over whatever app is open, with
+Snooze (9 minutes) and Stop, and chimes through the chosen audio output,
+starting quiet and rising over a minute. It keeps the time by the clock
+Clock shows (`deskkit.localtime` where it's installed), saves what's ringing
+and what's snoozed, and after a restart rings one that came due less than a
+minute ago; later than that, it's skipped. `shed()` never drops an armed
+alarm. [Set an alarm](../../docs/guides/set-an-alarm.md) is the guide.
 
 ## A second screen
 

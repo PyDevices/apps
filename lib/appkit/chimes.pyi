@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Two-note chimes for a ringing call and a new text, over the music."""
+"""Two-note chimes for a ringing call, a new text and an alarm, over the music."""
 
 from typing import Any
 
@@ -25,8 +25,8 @@ class Chimes:
     def __init__(self) -> None: ...
     def mix(self, rate: int, music: Any = None) -> Any:
         """An audiosample for the speaker at *rate*: *music* with the chimes mixed in."""
-    def play(self, kind: str) -> bool:
-        """Chime *kind*, "text" or "call"."""
+    def play(self, kind: str, level: float = ...) -> bool:
+        """Chime *kind*, "text", "call" or "alarm", each note peaking at *level*."""
     @property
     def sounding(self) -> bool:
         """True from a chime's start until the music is back up after it."""

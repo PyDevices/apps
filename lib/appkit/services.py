@@ -48,10 +48,11 @@ KNOWN = {
     "btfiles": ("appkit.btfiles", "FileReceiver"),
     "spotify": ("appkit.spotify", "Speaker"),
     "castmedia": ("appkit.castmedia", "CastMedia"),
+    "alarms": ("appkit.alarms", "Alarms"),
 }
-#: The services that run until someone turns them off: the board's synth.
-#: The rest are off until someone turns them on.
-ON_BY_DEFAULT = ["synth"]
+#: The services that run until someone turns them off: the board's synth,
+#: and the alarms. The rest are off until someone turns them on.
+ON_BY_DEFAULT = ["synth", "alarms"]
 
 _app = None
 _settings = None  # name -> the settings saved for it, defaults left out
