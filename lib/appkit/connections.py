@@ -101,7 +101,7 @@ BROWSERS = ("webassembly", "emscripten")
 
 #: The app that opens what's chosen under a kind, by the kind: the picker
 #: opens it when a tap chooses one (`opens`).
-OPENS = {"serial": "repl"}
+OPENS = {"serial": "terminal"}
 
 #: Chips whose USB host has a controller of its own, so starting it leaves
 #: the REPL's USB port alone, and whether that host is full speed only.
@@ -745,8 +745,8 @@ def device(endpoints):
 
 def opens(endpoint):
     """The name of the app that shows *endpoint* once it's chosen, or None
-    when choosing it is all there is to do: a serial port opens in REPL, a
-    terminal to it, and a phone or a camera under Storage in Photos."""
+    when choosing it is all there is to do: a serial port opens in Terminal,
+    and a phone or a camera under Storage in Photos."""
     if endpoint.kind == "storage":
         return "photos" if shares_photos(endpoint) else None
     return OPENS.get(endpoint.kind)

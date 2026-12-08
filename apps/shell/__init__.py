@@ -3,14 +3,14 @@
 # SPDX-License-Identifier: MIT
 """Shell: look after the board's files from its own screen, typed on a keyboard.
 
-The Shell is the REPL app with micropython-lib's upysh loaded into the
+The Shell is Terminal with micropython-lib's upysh loaded into the
 prompt, as ``from upysh import *`` would: ``ls``, ``pwd``, ``cd("lib")``,
 ``cat("boot.py")``, ``head``, ``cp``, ``mv``, ``rm``, ``mkdir``, ``rmdir``,
-``newfile``, ``clear``, and ``man`` to list them. Everything else the REPL
-app does, keyboards, colors, scrollback and the shared dupterm slot, is the
-same, because it is the REPL app.
+``newfile``, ``clear``, and ``man`` to list them. Everything else Terminal
+does, keyboards, colors, scrollback and the shared dupterm slot, is the
+same, because it is Terminal.
 
-It needs upysh (``mip.install("upysh")``), and what the REPL app needs.
+It needs upysh (``mip.install("upysh")``), and what Terminal needs.
 On CPython, whose ``os`` has no ``ilistdir`` for upysh, the same commands
 come from ``hostsh.py`` beside this file, and nothing needs installing.
 """
@@ -21,7 +21,7 @@ import __main__
 
 from touchkit import ui
 
-from ..repl import main as repl_main
+from ..terminal import main as terminal_main
 
 
 #: Whether upysh's commands come from ``hostsh.py``: on CPython they do.
@@ -48,4 +48,4 @@ def main(scope):
     for name in getattr(upysh, "__all__", None) or dir(upysh):
         if not name.startswith("_"):
             setattr(__main__, name, getattr(upysh, name))
-    repl_main(scope)
+    terminal_main(scope)

@@ -342,6 +342,20 @@ def host():
     return "board"
 
 
+#: Apps that took a new name, by the old one. A `Launcher` given an old name
+#: with no app of that name opens the app under its new one, so what was
+#: saved before the rename still finds it: the app a restart left for the
+#: next boot, a browser page's ``?app=``, the hidden apps list, and a
+#: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
+#: under its old name when the new one is installed beside it.
+RENAMED = {"repl": "terminal"}
+
+
+def current_name(name):
+    """The name app *name* goes by now: its new one if it was renamed, else *name*."""
+    return RENAMED.get(name, name)
+
+
 def _state_path():
     path = data._getenv("OMNIPYTHON_NEXT_APP")
     if path:
@@ -838,7 +852,7 @@ class Launcher:
         `add_script`), looked for in its own folder first. An app whose
         ``"needs"`` names something this interpreter lacks (see `lacks`) is
         left out, with a line saying why, so a home screen never offers an
-        app that can't start: the REPL, which needs ``os.dupterm``, isn't on
+        app that can't start: Terminal, which needs ``os.dupterm``, isn't on
         CircuitPython's home screen. So is one whose ``"screen"`` is bigger
         than the display (see `too_small`). Why each was left out is kept in
         `left_out`, and `switch` gives that reason for it. Returns the apps'
@@ -884,11 +898,16 @@ class Launcher:
             # the apps repository, say) would otherwise give an empty Home.
             raise OSError("no apps: no folder in %r has an app.json, and nothing is frozen in; pass the folder that holds the apps" % (folder,))
         found = {}
+        present = [info.get("name", entry) for _, entries in sources for entry, info, _ in entries]
         for package, entries in sources:
             for entry, info, path in entries:
                 name = info.get("name", entry)
                 if name in found:
                     continue  # the folder's copy comes first
+                if RENAMED.get(name) in present:
+                    # An install of the new name leaves the old folder behind.
+                    _say("%s is left out: it's %s now" % (name, RENAMED[name]))
+                    continue
                 missing = lacks(info.get("needs"))
                 if missing is not None:
                     missing = "%s, which %s doesn't have" % (missing, sys.implementation.name)
@@ -938,7 +957,7 @@ class Launcher:
     def hidden(self):
         """The hidden apps, as a dict of name to the reason given; a copy."""
         if self._hidden is None:
-            self._hidden = _load_hidden()
+            self._hidden = {self._known(name): why for name, why in _load_hidden().items()}
         return dict(self._hidden)
 
     # -- heap -----------------------------------------------------------
@@ -1001,6 +1020,8 @@ class Launcher:
                 "first thing in main.py" % (pending[0][len(SCRIPT) :],)
             )
             pending = None
+        if pending is not None:
+            pending = (self._known(pending[0]), pending[1])
         if pending is not None and pending[0] in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
@@ -1008,7 +1029,7 @@ class Launcher:
             # runs as Home runs it: `switch` restarts into the script.
             _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:
-            name = default or self.home
+            name = self._known(default) if default else self.home
             if name is None:
                 if not self._apps:
                     raise ValueError("no apps registered")
@@ -1029,6 +1050,7 @@ class Launcher:
         scope's ``at`` (Settings opens that page). A restart into the app
         for a low heap doesn't carry it, and the app opens as it usually does.
         """
+        name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         # Under a hold: a host that delivers between bytecodes could otherwise
@@ -1047,6 +1069,11 @@ class Launcher:
                 t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
         finally:
             self._requesting -= 1
+
+    def _known(self, name):
+        # An app's old name opens it under its new one, unless an app still
+        # goes by the old name here.
+        return name if name in self._apps else current_name(name)
 
     def _no_app(self, name):
         reason = self.left_out.get(name)
@@ -1114,6 +1141,7 @@ class Launcher:
         (the last only where a restart returns at all: a browser), or None
         once the program has quit: nothing starts after that.
         """
+        name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         if self._restarting:

@@ -677,7 +677,7 @@ check(got._settings is not None, "the Shell gives the picker a way to Settings w
 got.open_settings()
 check(la.asked == ["settings"] and not got.is_open(), "which asks the launcher for Settings")
 
-# Choosing a serial port opens REPL on it, and the picker closes so it's in
+# Choosing a serial port opens Terminal on it, and the picker closes so it's in
 # view, unless an open app uses the serial ports already. Letting one go, or
 # choosing what no app shows, opens nothing.
 from appkit import scope as scopes
@@ -696,17 +696,17 @@ class Ports(endpointkit.Provider):
 
 sreg = endpointkit.Registry()
 sreg.register(Ports())
-la = _Launcher(("home", "repl"))
+la = _Launcher(("home", "terminal"))
 s = Shell(la)
 p = P.Picker(sreg, opens=s.open_for)
 p.open("serial")
 tap(row(p, "GPS UART")[0])
 check(sreg.chosen("serial") == ["uart:gps_uart"], "the tap chose the port: %r" % (sreg.chosen("serial"),))
-check(la.asked == ["repl"], "choosing a serial port opens REPL: %r" % (la.asked,))
-check(not p.is_open(), "and the picker closes, so REPL is in view")
+check(la.asked == ["terminal"], "choosing a serial port opens Terminal: %r" % (la.asked,))
+check(not p.is_open(), "and the picker closes, so Terminal is in view")
 p.open("serial")
 tap(row(p, "GPS UART")[0])
-check(sreg.chosen("serial") == [] and la.asked == ["repl"] and p.is_open(), "letting it go opens nothing")
+check(sreg.chosen("serial") == [] and la.asked == ["terminal"] and p.is_open(), "letting it go opens nothing")
 
 
 class Following:
@@ -717,12 +717,12 @@ follower = Following()
 scopes._open.append(follower)
 check(scopes.following("serial") and not scopes.following("audio.out"), "scope.following says which kinds an open app follows")
 tap(row(p, "RS485")[0])
-check(la.asked == ["repl"] and p.is_open(), "with REPL already following the serial ports, a choice opens no second one")
+check(la.asked == ["terminal"] and p.is_open(), "with Terminal already following the serial ports, a choice opens no second one")
 scopes._open.remove(follower)
 p.close()
-check(s.open_for("audio.out", reg.find("i2s:0")) is False and la.asked == ["repl"], "a kind no app shows opens nothing")
+check(s.open_for("audio.out", reg.find("i2s:0")) is False and la.asked == ["terminal"], "a kind no app shows opens nothing")
 check(Shell(_Launcher(("home",))).open_for("serial", sreg.find("uart:rs485")) is False,
-      "a device without REPL opens nothing")
+      "a device without Terminal opens nothing")
 
 # On a screen 240 pixels wide, a kind's heading sits clear of the bar's
 # buttons and a long name wraps inside its row, so each is read whole.

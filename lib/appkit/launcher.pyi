@@ -30,6 +30,11 @@ def host() -> Literal['board', 'desktop', 'cpython', 'browser', 'circuitpython']
 
 SCRIPT: str
 
+RENAMED: dict[str, str]
+
+def current_name(name: str) -> str:
+    """The name app `name` goes by now: its new one if it was renamed, else `name`."""
+
 def save_next(name: str, count: int = 1, path: str | None = None) -> None:
     """Keep `name` (and how many restarts in a row led here) for the next boot."""
 def take_next() -> tuple[str, int] | None:

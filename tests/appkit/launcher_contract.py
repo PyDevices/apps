@@ -25,6 +25,7 @@ otherwise searches megabytes and takes seconds.
 """
 
 import gc
+import os
 import sys
 
 try:
@@ -583,6 +584,49 @@ def pending_app_round_trip():
     la = _launcher(home="clock")
     expect(la.boot() == "clock", "boot took an unknown pending app")
     la.stop()
+
+
+@check
+def an_old_name_finds_the_renamed_app():
+    # REPL became Terminal: a name saved before that still opens it.
+    expect(L.RENAMED.get("repl") == "terminal", "no rename from repl: %r" % (L.RENAMED,))
+    apps = dict(APPS, terminal="sample_apps.counter")
+    L.save_next("repl", 1)
+    la = L.Launcher(_app(), apps, home="clock")
+    expect(la.boot() == "terminal" and la.current == "terminal", "a pending repl started %r" % (la.current,))
+    la.switch("clock")
+    la.switch("repl")
+    expect(la.current == "terminal", "switch('repl') started %r" % (la.current,))
+    la.stop()
+    la = L.Launcher(_app(), apps, home="clock")
+    expect(la.boot("repl") == "terminal", "a main.py's default of repl didn't start Terminal")
+    la.stop()
+    # Where the old app is still installed and the new one isn't, it keeps its name.
+    la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
+    expect(la.boot("repl") == "repl", "an installed repl was sent to the missing terminal")
+    la.stop()
+    # Installing the new name leaves the old folder behind: Home lists only the new one.
+    la = L.Launcher(_app())
+    found = la.scan(_dir + _sep + "sample_renamed" + _sep + "apps")
+    expect(sorted(found) == ["terminal"], "both folders gave %r" % (sorted(found),))
+    expect(la._known("repl") == "terminal", "repl then opens %r" % (la._known("repl"),))
+    path = L._hidden_path()
+    try:
+        with open(path) as f:
+            kept = f.read()
+    except OSError:
+        kept = None
+    try:
+        with open(path, "w") as f:
+            f.write('{"repl": "no keyboard", "clock": ""}')
+        hidden = L.Launcher(_app(), apps, home="clock").hidden()
+        expect(hidden == {"terminal": "no keyboard", "clock": ""}, "hidden list naming repl read as %r" % (hidden,))
+    finally:
+        if kept is None:
+            os.remove(path)
+        else:
+            with open(path, "w") as f:
+                f.write(kept)
 
 
 @check

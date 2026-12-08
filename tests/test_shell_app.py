@@ -5,10 +5,10 @@
 
 The app runs here with LVGL, the display, touchkit's screen and ``os.dupterm``
 replaced by stand-ins, and with a stand-in upysh, so what's checked is the
-app's own part: which names reach ``__main__``, and that the REPL app starts.
+app's own part: which names reach ``__main__``, and that Terminal starts.
 On CPython the commands are the app's own ``hostsh``, checked on a real folder.
-The REPL app needs vtterm, found as ``test_repl_app`` finds it; without it the
-test is skipped, and fails when ``REPL_REQUIRE=1`` is set.
+Terminal needs vtterm, found as ``test_terminal_app`` finds it; without it the
+test is skipped, and fails when ``TERMINAL_REQUIRE=1`` is set.
 """
 
 import __main__
@@ -22,14 +22,14 @@ import types
 import unittest
 from unittest import mock
 
-from test_repl_app import ROOT, _Display, _find_vtterm, _Scope
+from test_terminal_app import ROOT, _Display, _find_vtterm, _Scope
 
 
 class ShellAppTest(unittest.TestCase):
     def setUp(self):
         paths = _find_vtterm()
         if paths is None:
-            if os.environ.get("REPL_REQUIRE"):
+            if os.environ.get("TERMINAL_REQUIRE"):
                 self.fail("no vtterm: set VTTERM_PATH")
             self.skipTest("no vtterm checkout: the Shell app's check did NOT run")
         for p in paths:
@@ -60,11 +60,11 @@ class ShellAppTest(unittest.TestCase):
             self.addCleanup(p.stop)
         for name in [n for n in sys.modules if n == "vtterm" or n.startswith("vtterm.")]:
             del sys.modules[name]
-        for name in ("apps.repl", "apps.shell"):
+        for name in ("apps.terminal", "apps.shell"):
             sys.modules.pop(name, None)
         self.shell = importlib.import_module("apps.shell")
         self.shell.CPYTHON = False  # upysh, as on MicroPython
-        sys.modules["apps.repl"].start_all = lambda: ([], [])
+        sys.modules["apps.terminal"].start_all = lambda: ([], [])
         self.slots = slots
 
     def _upysh(self):
@@ -75,7 +75,7 @@ class ShellAppTest(unittest.TestCase):
         self.addCleanup(lambda: [delattr(__main__, n) for n in ("ls", "cat") if hasattr(__main__, n)])
         return upysh
 
-    def test_upysh_names_reach_the_prompt_and_the_repl_starts(self):
+    def test_upysh_names_reach_the_prompt_and_terminal_starts(self):
         upysh = self._upysh()
         scope = _Scope()
         with mock.patch.dict(sys.modules, {"upysh": upysh}):
@@ -83,16 +83,16 @@ class ShellAppTest(unittest.TestCase):
         self.assertIs(__main__.ls, upysh.ls)
         self.assertIs(__main__.cat, upysh.cat)
         self.assertFalse(hasattr(__main__, "_private"), "only upysh's public names, as from upysh import * gives")
-        scope.timers[0]()  # the REPL app's start: the terminal and the dupterm slot
-        self.assertIn(0, self.slots, "the REPL app took the dupterm slot")
+        scope.timers[0]()  # Terminal's start: the terminal and the dupterm slot
+        self.assertIn(0, self.slots, "Terminal took the dupterm slot")
         self.assertEqual(self.missing, [])
 
-    def test_without_upysh_it_says_so_and_leaves_the_repl_alone(self):
+    def test_without_upysh_it_says_so_and_leaves_terminal_alone(self):
         scope = _Scope()
         with mock.patch.dict(sys.modules, {"upysh": None}):
             self.shell.main(scope)
         self.assertEqual(self.missing, ["upysh isn't installed"])
-        self.assertEqual(scope.timers, [], "the REPL app never started")
+        self.assertEqual(scope.timers, [], "Terminal never started")
         self.assertEqual(self.slots, {})
 
     def test_cpython_has_the_same_commands_on_its_own_os(self):

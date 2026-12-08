@@ -7,7 +7,7 @@ The repository's own apps run through a real Launcher under touchkit's
 TouchShell, on a 480x320 screen with the status bar, as on a board. Home has
 a tab per category, the tabs as tall as the bar, and the Home icon as its
 title with nothing else on the bar; the board's own apps (Info, Settings,
-Hidden apps, the REPL and the Shell) are on the System page and Gamepad on
+Hidden apps, Terminal and the Shell) are on the System page and Gamepad on
 Games. Each tile's title takes a second line, broken at a space or a hyphen,
 when it's too long for one, and the tiles have 48 px icons, where a smaller
 screen's keep 24 px. A tab with more apps than its grid holds has a page
@@ -530,11 +530,11 @@ check(all(t in system for t in ("Info", "Settings", "Hidden apps")),
 check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad", "Snake"],
       "Gamepad and Snake are on Games, with Chess at most: %r" % (page_of("Games"),))
 desk = page_of("Desk")
-check("REPL" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
-# The REPL and the Shell need os.dupterm, which CPython lacks, so they aren't
+check("Terminal" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
+# Terminal and the Shell need os.dupterm, which CPython lacks, so they aren't
 # scanned here: their app.json says where they go.
-check(app_json("repl").get("category") == "System" and app_json("shell").get("category") == "System",
-      "the REPL and the Shell are System apps")
+check(app_json("terminal").get("category") == "System" and app_json("shell").get("category") == "System",
+      "Terminal and the Shell are System apps")
 check(not any(e.get("gear") for e in la.info.values()), "no app asks for a gear button")
 check(la.info.get("system", {}).get("tile") is False and "Info" not in desk,
       "the old System folder stands in for Info, off the pages: %r" % (la.info.get("system"),))

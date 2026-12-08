@@ -79,7 +79,6 @@ packages = [
     "apps.mp3",
     "apps.perch",
     "apps.photos",
-    "apps.repl",
     "apps.roku",
     "apps.rokucam",
     "apps.security",
@@ -91,6 +90,7 @@ packages = [
     "apps.stompbox",
     "apps.synthstation",
     "apps.system",
+    "apps.terminal",
     "apps.touchcal",
     "apps.wake",
     "apps.watch",
@@ -133,7 +133,6 @@ packages = [
 "apps.mp3" = ["app.json"]
 "apps.perch" = ["app.json"]
 "apps.photos" = ["app.json"]
-"apps.repl" = ["app.json"]
 "apps.roku" = ["app.json"]
 "apps.rokucam" = ["app.json"]
 "apps.security" = ["app.json"]
@@ -145,6 +144,7 @@ packages = [
 "apps.stompbox" = ["app.json", "boards.json", "pedals.txt"]
 "apps.synthstation" = ["app.json"]
 "apps.system" = ["app.json"]
+"apps.terminal" = ["app.json"]
 "apps.touchcal" = ["app.json"]
 "apps.wake" = ["app.json"]
 "apps.watch" = ["app.json"]

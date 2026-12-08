@@ -854,7 +854,7 @@ jobs:
           path: omnipython
 
       # appkit draws its icons with icons (and icons with ttfio, on CPython
-      # utils/ttfio.py over freetype-py), and the REPL app's test pages
+      # utils/ttfio.py over freetype-py), and Terminal's test pages
       # through vtterm's scrollback, all newer than the pin above.
       - uses: actions/checkout@v7
         with:
@@ -933,6 +933,6 @@ jobs:
           HMILINK_PATH: ${{ github.workspace }}/omnipython/lib
           HMILINK_REQUIRE: "1"
           VTTERM_PATH: ${{ github.workspace }}/omnipython-main/packages
-          REPL_REQUIRE: "1"
+          TERMINAL_REQUIRE: "1"
           PYTHONPATH: ${{ github.workspace }}/omnipython-main/packages/icons:${{ github.workspace }}/omnipython-main/utils
         run: python -m unittest discover -s tests -v

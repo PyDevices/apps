@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The REPL app pages back through vtterm's scrollback on Shift+Page Up.
+"""Terminal pages back through vtterm's scrollback on Shift+Page Up.
 
 The app runs here with LVGL, the display and ``os.dupterm`` replaced by
 stand-ins, so what's checked is its key handling and vtterm's screen. vtterm
 (with palettes, the omnipython ``lib/`` folder and pygraphics) comes from ``$VTTERM_PATH``, else an omnipython
 checkout beside this one; without it the test is skipped, and fails when
-``REPL_REQUIRE=1`` is set.
+``TERMINAL_REQUIRE=1`` is set.
 """
 
 import importlib
@@ -161,13 +161,13 @@ class _WebSerial:
         return port
 
 
-class ReplScrollbackTest(unittest.TestCase):
+class TerminalScrollbackTest(unittest.TestCase):
     def setUp(self):
         paths = _find_vtterm()
         if paths is None:
-            if os.environ.get("REPL_REQUIRE"):
+            if os.environ.get("TERMINAL_REQUIRE"):
                 self.fail("no vtterm: set VTTERM_PATH")
-            self.skipTest("no vtterm checkout: the REPL app's check did NOT run")
+            self.skipTest("no vtterm checkout: Terminal's check did NOT run")
         for p in paths:
             sys.path.insert(0, p)
         self.addCleanup(lambda: [sys.path.remove(p) for p in paths])
@@ -194,15 +194,15 @@ class ReplScrollbackTest(unittest.TestCase):
             self.addCleanup(p.stop)
         for name in [n for n in sys.modules if n == "vtterm" or n.startswith("vtterm.")]:
             del sys.modules[name]
-        sys.modules.pop("apps.repl", None)
-        self.repl = importlib.import_module("apps.repl")
-        self.repl.start_all = lambda: ([self.keyboard], [])
-        self.repl._display_keys = lambda: [self.keyboard]
+        sys.modules.pop("apps.terminal", None)
+        self.terminal = importlib.import_module("apps.terminal")
+        self.terminal.start_all = lambda: ([self.keyboard], [])
+        self.terminal._display_keys = lambda: [self.keyboard]
         self.slots = slots
 
     def test_shift_page_up_pages_back_and_is_not_typed(self):
         scope = _Scope()
-        self.repl.main(scope)
+        self.terminal.main(scope)
         scope.timers[0]()                      # start: the terminal and the dupterm slot
         scope.timers[1]()                      # the other keyboards
         console = self.slots[0]
@@ -222,7 +222,7 @@ class ReplScrollbackTest(unittest.TestCase):
 
     def test_the_first_open_says_it_is_starting_and_keeps_the_keys_typed_meanwhile(self):
         scope = _Scope()
-        self.repl.main(scope)
+        self.terminal.main(scope)
         scope.timers[0]()                      # start; the USB and BLE keyboards come later
         console = self.slots[0]
         screen = console.terminal.screen
@@ -235,15 +235,15 @@ class ReplScrollbackTest(unittest.TestCase):
         """In a browser page, choosing a serial port moves the REPL to the
         board on it, and letting it go brings the page's own back."""
         serial = _WebSerial()
-        self.repl._webserial = lambda: serial
+        self.terminal._webserial = lambda: serial
         scope = _Scope()
         scope.chosen = [types.SimpleNamespace(label="Espressif (303a:1001)")]
-        self.repl.main(scope)
+        self.terminal.main(scope)
         self.assertEqual(scope.follows[0], "serial")
         scope.timers[0]()
         self.assertNotIn(0, self.slots, "the page's own REPL was taken while a board is chosen")
         port = serial.ports[0]
-        self.assertEqual(port.baudrate, self.repl.BAUDRATE)
+        self.assertEqual(port.baudrate, self.terminal.BAUDRATE)
         scope.ticks()
         self.assertEqual(port.sent, b"\r", "the board wasn't asked for a prompt")
         port.inbox = b"\r\n>>> "
@@ -263,13 +263,13 @@ class ReplScrollbackTest(unittest.TestCase):
     def board_port(self, endpoint, modules):
         """Open the app on a board with *endpoint* chosen and *modules* in
         place of boardserial or the USB host's; the scope, once started."""
-        self.assertIsNone(self.repl._webserial(), "this check is a board's, not a browser page's")
+        self.assertIsNone(self.terminal._webserial(), "this check is a board's, not a browser page's")
         patch = mock.patch.dict(sys.modules, modules)
         patch.start()
         self.addCleanup(patch.stop)
         scope = _Scope()
         scope.chosen = [endpoint]
-        self.repl.main(scope)
+        self.terminal.main(scope)
         self.assertEqual(scope.follows[0], "serial", "on a board the app didn't follow Serial ports")
         scope.timers[0]()
         return scope
@@ -320,7 +320,7 @@ class ReplScrollbackTest(unittest.TestCase):
         host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
         mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usb.host.cdc": cdc, "usb.host.endpoints": endpoints}
         scope = self.board_port(ep, mods)
-        self.assertEqual(made, [(dev, self.repl.BAUDRATE)])
+        self.assertEqual(made, [(dev, self.terminal.BAUDRATE)])
         scope.ticks()
         self.assertEqual(port.sent, b"\r")
 
@@ -341,9 +341,9 @@ class PromptTest(unittest.TestCase):
     def setUp(self):
         paths = _find_vtterm()
         if paths is None:
-            if os.environ.get("REPL_REQUIRE"):
+            if os.environ.get("TERMINAL_REQUIRE"):
                 self.fail("no vtterm: set VTTERM_PATH")
-            self.skipTest("no vtterm checkout: the REPL app's prompt check did NOT run")
+            self.skipTest("no vtterm checkout: Terminal's prompt check did NOT run")
         for p in paths:
             sys.path.insert(0, p)
         self.addCleanup(lambda: [sys.path.remove(p) for p in paths])
@@ -359,13 +359,13 @@ class PromptTest(unittest.TestCase):
         self.addCleanup(sys.path.remove, str(ROOT))
         for name in [n for n in sys.modules if n == "vtterm" or n.startswith("vtterm.")]:
             del sys.modules[name]
-        for name in ("apps.repl", "apps.repl.prompt"):
+        for name in ("apps.terminal", "apps.terminal.prompt"):
             sys.modules.pop(name, None)
-        self.repl = importlib.import_module("apps.repl")
-        self.repl._display_keys = lambda: [self.keyboard]
+        self.terminal = importlib.import_module("apps.terminal")
+        self.terminal._display_keys = lambda: [self.keyboard]
         self.as_a_page()
         self.scope = _Scope()
-        self.repl.main(self.scope)
+        self.terminal.main(self.scope)
         self.scope.timers[0]()
         self.mode = self.scope.ticks.__self__
         self.addCleanup(self.mode.stop)
@@ -398,7 +398,7 @@ class PromptTest(unittest.TestCase):
         return [s.text(y).rstrip() for y in range(s.rows) if s.text(y).strip()]
 
     def test_it_is_a_python_prompt(self):
-        self.assertIsInstance(self.mode, self.repl._Prompt)
+        self.assertIsInstance(self.mode, self.terminal._Prompt)
         self.assertEqual(self.screen()[-1], ">>>")
         self.type("x = 6\r")
         self.settle()
@@ -472,10 +472,10 @@ class PagePromptTest(PromptTest):
         def no_thread(*args, **kwargs):
             raise RuntimeError("can't start new thread")
 
-        patch = mock.patch.object(self.repl.prompt, "THREADS", False)
+        patch = mock.patch.object(self.terminal.prompt, "THREADS", False)
         patch.start()
         self.addCleanup(patch.stop)
-        patch = mock.patch.object(self.repl.prompt.threading, "Thread", no_thread)
+        patch = mock.patch.object(self.terminal.prompt.threading, "Thread", no_thread)
         patch.start()
         self.addCleanup(patch.stop)
 
