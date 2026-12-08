@@ -371,17 +371,27 @@ def main(scope):
 
     def queued(out):
         """Play the decoder through a ring that songs follow on into, or
-        return None when this output won't play a ring through the pump."""
+        return None when this output won't play a ring through the pump.
+
+        The ring is full before the pump starts on it. Started empty, the
+        pump plays silence until the first decodes land, and a Bluetooth
+        speaker starts with so little buffered that the first slow decode
+        is heard as a gap."""
         if not rings:
             return None
         ring = ring_for(out, st["fmt"])
+        q = Queue(audiocore, st["song"], ring, following)
+        q.feed(st["room"])
         out.play(ring)
         if not getattr(out, "pumped", False):
             out.stop()
             ring.clear()
+            # The decoder plays from where the ring took it to: back to the
+            # start of the song.
+            st["next"] = None
+            st["fed"] = st["i"]
+            load(st["i"])
             return None
-        q = Queue(audiocore, st["song"], ring, following)
-        q.feed(st["room"])
         return q
 
     def show(i):
