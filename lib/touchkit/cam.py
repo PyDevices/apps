@@ -14,12 +14,12 @@ settings that need a sensor (light, brightness) change nothing but a CSI
 camera.
 
 Flip, mirror, light and brightness are the Camera app's, kept in its
-``scope.store()`` while the board stays up, so Security, Detect and Cast
-see the camera as Camera left it. Photos are where `appkit.places` keeps
-``photos``: Pictures/OmniPython on a computer; on a board ``/usb/photos`` on
-a USB flash drive, ``/sd/photos`` on the card, ``/photos`` on flash and
-``/data/photos``, read from all of them and saved to the first that takes a
-file.
+``scope.store()`` while the board stays up, so Security, Detect and Home's
+camera page on the TV see the camera as Camera left it. Photos are where
+`appkit.places` keeps ``photos``: Pictures/OmniPython on a computer; on a
+board ``/usb/photos`` on a USB flash drive, ``/sd/photos`` on the card,
+``/photos`` on flash and ``/data/photos``, read from all of them and saved
+to the first that takes a file.
 """
 
 import os

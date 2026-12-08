@@ -394,7 +394,8 @@ def _mirror(registry):
 
 #: A board's providers beside wifinet: the name `register` reports, and what
 #: registers it, returning False when the firmware can't drive it. The apps
-#: that need more register it when they open (Cast registers castdisplay).
+#: that need more register it when they open (Settings' Second screen page
+#: registers castdisplay).
 BOARD_PROVIDERS = (
     ("audiodev", _board_audio),
     ("usb.host", _usb_host),

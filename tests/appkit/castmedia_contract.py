@@ -36,6 +36,15 @@ if _omni_lib:
 
 import endpointkit
 
+try:
+    import lvgl  # noqa: F401
+except ImportError:
+    # The file actions only touch LVGL to draw; registering one needs none.
+    class _NoLvgl:
+        pass
+
+    sys.modules["lvgl"] = _NoLvgl
+
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/castmedia-data"
 KIND = "cast.target"
@@ -345,7 +354,7 @@ def keeps_playing_when_the_page_goes():
     media = playing(reg, app)
     media.use("cast")
     media.listen("cast", lambda event, value: None)
-    media.release("cast")  # Cast closed, or the browser tab did
+    media.release("cast")  # the Cast to card closed, or the browser tab did
     before = FileServer.made[-1].sent
     app.run(20, 10)
     expect(media.path == "/videos/clip.mp4", "what plays belongs to the service, not the app")
@@ -425,6 +434,20 @@ def off_stops_everything():
     expect(not [t for t in app.timers if t.running], "and its timers end")
 
 
+@check
+def offers_cast_to_while_on():
+    from appkit import fileactions
+
+    fresh()
+    expect("Cast to" not in fileactions.offered(), "off, no app offers Cast to")
+    on()
+    expect("Cast to" in fileactions.offered(), "on, an app holding a file offers Cast to")
+    takes = [p for p in ("/videos/clip.mp4", "/music/Song.MP3", "/photos/IMG_0001.jpg", "/notes.txt") if [a for a in fileactions.actions(p) if a[0] == "Cast to"]]
+    expect(takes == ["/videos/clip.mp4", "/music/Song.MP3", "/photos/IMG_0001.jpg"], "for a video, a song or a photo: %r" % (takes,))
+    services.enable("castmedia", False)
+    expect("Cast to" not in fileactions.offered(), "turned off, it's offered no more")
+
+
 # -- planted faults: each must make its check fail -----------------------------------
 
 
@@ -467,7 +490,22 @@ def _plant_old_receiver():
     castmedia.CastMedia._follow = follow
 
 
+def _plant_never_offers():
+    from appkit import castmedia
+
+    castmedia._offer = lambda on: None
+
+
+def _plant_offer_left():
+    from appkit import castmedia
+
+    offer = castmedia._offer
+    castmedia._offer = lambda on: offer(True)
+
+
 PLANTS = {
+    "never-offers": (_plant_never_offers, "offers_cast_to_while_on"),
+    "offer-left": (_plant_offer_left, "offers_cast_to_while_on"),
     "page-owns": (_plant_page_owns, "keeps_playing_when_the_page_goes"),
     "never-ends": (_plant_never_ends, "ends_when_the_receiver_does"),
     "finder-left": (_plant_finder_left, "off_stops_everything"),

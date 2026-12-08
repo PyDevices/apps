@@ -392,8 +392,8 @@ whose screen is drawn in memory can also be mirrored: choose "Browser on this
 network" under Cast to, and the picker shows the address to open. The browser
 asks for the board's WebREPL password before it shows the screen or takes
 taps and keys, and a board without one says to set it. The mirror is off
-again after a restart. The Cast app
-adds the Rokus on a board when it opens, so looking for them doesn't slow
+again after a restart. Settings' Second screen page
+adds the Rokus on a board while it's open, so looking for them doesn't slow
 every other screen. On a computer
 it's the operating system's network link (reported only), and the sound
 outputs and inputs, MIDI ports, keyboard, mouse, gamepads and Rokus that
@@ -578,9 +578,11 @@ is the TV's LVGL display in Cast only and Split; the docstring in
 
 A board without the P4's encoder casts files instead. Turn on Cast media
 under Second screen, choose a DLNA receiver (a smart TV, Kodi, or a
-software renderer) under Cast to, and pick a video, song or photo in Cast.
-The receiver fetches it from the board and plays it, and it keeps playing
-when you go Home or close the browser page that shows the board.
+software renderer) under Cast to, and choose Cast to on a video, song or
+photo: Share in the Camera or the MP3 player, or a file in Files. The
+receiver fetches it from the board and plays it, and it keeps playing when
+you go Home or close the browser page that shows the board. The card that
+opens (`castto.py`) pauses, stops and moves it.
 `services.get("castmedia")` is the running service; `castmedia.py` has the
 rest.
 

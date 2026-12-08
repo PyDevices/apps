@@ -385,7 +385,7 @@ class Shell:
         """The second screen service (`appkit.secondscreen`) when *scope*'s
         app opens on it, else None: Cast only is sending, and the app isn't
         Home or one that stays on the board (``"second_screen": false`` in
-        its ``app.json``, as Settings and Cast have)."""
+        its ``app.json``, as Settings has)."""
         if scope.name == self.launcher.home:
             return None
         info = getattr(self.launcher, "info", {}).get(scope.name) or {}
