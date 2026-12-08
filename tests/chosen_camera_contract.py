@@ -179,6 +179,18 @@ try:
 except cam.ChosenCameraError as e:
     check("Connections" in cam.no_camera_text(e, "Camera"), "a webcam that's gone: %s" % (e,))
 
+if sys.implementation.name != "cpython":
+    # A board without the pixel accelerator says so, rather than look for
+    # a computer's camera module.
+    ppa, cam.ppa = cam.ppa, None
+    cam.FIRST_MS = 3000
+    try:
+        cam.open_camera({"flip": False, "mirror": False}, Registry(Endpoint("medialink-camera:kitchen", Provider(Peer(jpeg)))))
+        check(False, "a board without ppa raises")
+    except cam.ChosenCameraError as e:
+        check("ppa" in str(e), "a board without ppa says what it lacks: %s" % (e,))
+    cam.ppa = ppa
+
 if failures:
     print("%d FAILED on %s" % (len(failures), sys.implementation.name))
     sys.exit(1)

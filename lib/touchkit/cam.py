@@ -176,6 +176,9 @@ def open_chosen(ep, opts):
     try:
         if ppa is not None and jpegio is not None:
             return JpegCamera(frames, ep.label, flip=opts["flip"], mirror=opts["mirror"])
+        if sys.implementation.name != "cpython":
+            raise ChosenCameraError("%s: this board can't show it: that needs jpegio and the pixel "
+                                    "accelerator (ppa), which only an ESP32-P4's firmware has" % ep.label)
         import hostcamera
 
         try:
