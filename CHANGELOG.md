@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1.dev1
+
+- Services keep running while you switch apps: a Bluetooth speaker, a Spotify speaker, the board synth under MIDI out, Cast media (a DLNA receiver for the board's own files) and alarms that ring over any app, with Snooze and Stop. A ringing call shows on the status bar.
+- A second screen: Home's pages on a TV, an app kept casting as you go Home and open others, and Split, which puts the app on the TV and turns the board into its trackpad, gamepad or MIDI surface. Casting moved into Settings and a Cast to file action, and the Cast app is gone. A Roku lists the board's videos, music and photos in Roku Media Player.
+- New apps: Alarms, Files (browse flash, the SD card and a USB drive, and act on a file), Photos (the pictures on a phone or camera plugged into the board) and Snake. REPL is now Terminal, and opens a serial port chosen in Connections.
+- File actions: an app holding a file can share it, send it over Bluetooth, cast it or open it in another app. Camera and MP3 Player share the last shot or the song playing.
+- Settings has a page for each part of the device: hotspot sharing, REPL and files over Bluetooth, Improv Wi-Fi setup, paired devices with Forget, received files, the USB sound card role, and link apps' setup so the doorbell or the baby monitor is heard with any app open.
+- Connections is grouped, lists MIDI out before MIDI in, and points to Settings when a group is empty. Camera apps use a USB webcam or a medialink camera chosen there, and Backline follows an OSC app.
+- The SD card shared over USB as a drive is kept across a restart, and apps keep off it while a computer has it.
+- Bluetooth Receiver shows caller names, has a keypad, and reads and answers texts. Security cam streams RTSP with sound beside MJPEG, for a recorder.
+- MP3 Player says why it can't play with no output, fills its buffer before playing, and plays nothing on the old output during a change; a classic ESP32 gets no spectrum.
+
 ## 0.2.1.dev0
 
 - Spotify sets up and signs in from its own screen, on a board as well as a computer: the form stays above the keyboard and MicroPython saves the config.
