@@ -27,6 +27,8 @@ def parse_ip_place(reply: dict[str, Any]) -> dict[str, Any] | None:
     """Return the place an ipwho.is reply points at, for Weather to start on."""
 def follow_ip_zone() -> bool:
     """Take the timezone, and Weather's place until one is chosen, from the public IP address of the board or the browser."""
+def restore() -> None:
+    """Read back the zone from before the board restarted: the chosen place's offset, else the one the last IP lookup found."""
 def keep_board_clock() -> None:
     """Copy the clock to the board's own clock chip (its `rtc` role), where it has one."""
 def resync_if_due() -> None:
