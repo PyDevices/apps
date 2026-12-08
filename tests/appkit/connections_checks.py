@@ -166,9 +166,34 @@ class Medialink:
     endpoints = MedialinkEndpoints
 
 
+class OscEndpoints:
+    """hmilink.endpoints: the OSC port, counting its registrations and the devices served."""
+
+    registered = []
+    served = []
+
+    @staticmethod
+    def register(registry=None, port=8000):
+        OscEndpoints.registered.append(registry)
+
+    @staticmethod
+    def serve(device):
+        OscEndpoints.served.append(device)
+
+        def stop():
+            OscEndpoints.served.remove(device)
+        return stop
+
+
+class _Hmilink:
+    endpoints = OscEndpoints
+
+
 sys.modules["loraradio"] = Lora
 sys.modules["medialink"] = Medialink
 sys.modules["medialink.endpoints"] = MedialinkEndpoints
+sys.modules["hmilink"] = _Hmilink
+sys.modules["hmilink.endpoints"] = OscEndpoints
 
 
 # A computer: the operating system's link, reported.
@@ -226,6 +251,24 @@ check("medialink" in names and MedialinkEndpoints.registered == [reg] and not Lo
       "and the medialink peers it can reach, but no LoRa radio: %r" % (names,))
 check(ids(reg) and ids(reg)[0] == "host-net:default", "the host's link is listed: %r" % ids(reg))
 check(connections.register(reg) is names and len(reg.providers("net")) == 1, "registering again does nothing")
+check("osc" in names and OscEndpoints.registered == [reg], "a computer lists OSC: %r" % (names,))
+
+
+class _Scope:
+    def __init__(self):
+        self.closing = []
+
+    def on_close(self, fn):
+        self.closing.append(fn)
+
+
+_scope = _Scope()
+_device = object()
+check(connections.control(_scope, _device) is True and OscEndpoints.served == [_device],
+      "an app's device is handed to OSC: %r" % OscEndpoints.served)
+for _fn in _scope.closing:
+    _fn()
+check(OscEndpoints.served == [], "and taken back when the app closes")
 
 
 class WLAN:
@@ -392,8 +435,8 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "assistants"],
-      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list and assistant server its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "osc", "assistants"],
+      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list, OSC and assistant server its firmware has: %r" % (names,))
 check(Lora.registered == [reg] and MedialinkEndpoints.registered[-1] is reg, "the LoRa radio and the medialink peers are registered")
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
@@ -479,8 +522,8 @@ del connections._usb[:]
 _audio_endpoints._routes[:] = []
 reg = endpointkit.Registry()
 names = connections.register(reg)
-check(names == ["wifinet", "medialink", "assistants"],
-      "a board without them registers wifinet, the medialink peers and its assistant servers alone: %r" % (names,))
+check(names == ["wifinet", "medialink", "osc", "assistants"],
+      "a board without them registers wifinet, the medialink peers, OSC and its assistant servers alone: %r" % (names,))
 check(not Lora.registered, "a board config with no LoRa radio lists none, and says nothing: %r" % Lora.registered)
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")

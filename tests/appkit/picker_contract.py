@@ -490,6 +490,26 @@ if p.asking is not None:
     p._answer("page:allow", False)
 reg.unregister(grant)
 
+
+# A tap that looks (network MIDI sessions) says what it does in place of
+# "Needs pairing", and a connected endpoint's detail (OSC's address) is shown.
+class _Says(endpointkit.Provider):
+    kind = "midi.in"
+    name = "says"
+
+    def scan(self):
+        return [self.endpoint("allow", "Find network MIDI sessions", endpointkit.NEEDS_PAIRING,
+                              caps={"grant": True, "why": "Tap to look on the network"}),
+                self.endpoint("osc", "OSC on port 8000", endpointkit.CONNECTED,
+                              caps={"detail": "Send to 10.0.0.5, port 8000"})]
+
+
+says = reg.register(_Says())
+said = [r[2] for r in P.rows(reg, "midi.in") if r[0].provider is says]
+check(said == ["Tap to look on the network", "Send to 10.0.0.5, port 8000"],
+      "a tap that looks says so, and a connected endpoint its detail: %r" % (said,))
+reg.unregister(says)
+
 # A pin is shown, and the device's choice under it is kept.
 reg.pin("net", ["eth:0"], "Synth Station")
 summary = P.summary(reg, "net")

@@ -333,6 +333,8 @@ def start(scope):
             box.device.add(ble.serve(name))
         except Exception as e:  # noqa: BLE001 - said on the screen
             box.error = "no desks over Bluetooth: %s" % (e,)
+    # An OSC app drives the box when OSC is chosen in Connections.
+    connections.control(scope, box.device)
     panel = hmilink.Panel(local.connect(listener))
     box.poll()
     panel.poll()
