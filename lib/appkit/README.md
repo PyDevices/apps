@@ -314,7 +314,8 @@ While an alarm rings, a bell shows with its label on every screen, and a tap
 on it brings back the alarm's card. While a call rings on the Bluetooth speaker, a phone shows with the caller's
 name on every screen, and a tap on it opens the Receiver. While a file comes
 in over Bluetooth, and for a few seconds after it's saved, its name shows
-there too. The bar
+there too. A bell shows for half a minute after the doorbell rings, and a baby
+monitor's sound shows while it plays. The bar
 is 32 px tall on a screen under 480 px tall and 40 px from there up. Each app
 gets the screen below it, `scope.root`, and should size itself from
 `scope.size` rather than the display.
@@ -453,8 +454,10 @@ A service is something the device keeps running whatever app is open, or
 with none: the Bluetooth speaker plays a phone through Home, Clock and every
 app in between, Receive files saves what a phone or computer sends over
 Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), the
-[synth](#the-devices-synth) plays MIDI from any app, and the alarms ring over
-whatever is open ([`alarms.py`](alarms.py)).
+[synth](#the-devices-synth) plays MIDI from any app, the alarms ring over
+whatever is open ([`alarms.py`](alarms.py)), and Doorbell's chime and Baby
+monitor's listener ring or play the other room on any screen
+([`linklisten.py`](linklisten.py)).
 Each one is off until someone turns it on in Settings (the synth and the
 alarms are on until someone turns them off), and a restart brings it back. Its setting lives in the data root's
 `.services.json` (a browser page's `localStorage`).

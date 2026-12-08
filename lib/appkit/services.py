@@ -53,6 +53,8 @@ KNOWN = {
     "alarms": ("appkit.alarms", "Alarms"),
     "hotspot": ("appkit.hotspot", "Hotspot"),
     "blerepl": ("appkit.blerepl", "BleRepl"),
+    "doorbell": ("appkit.linklisten", "DoorbellChime"),
+    "babymonitor": ("appkit.linklisten", "BabyListener"),
 }
 #: The services that run until someone turns them off: the board's synth,
 #: and the alarms. The rest are off until someone turns them on.
@@ -83,7 +85,7 @@ class Service:
     #: What Settings calls it.
     title = ""
     #: The Settings page its card is on: Device, Network, Bluetooth, Sound,
-    #: Second screen, Storage, USB or Assistants.
+    #: Second screen, Storage, USB, Assistants or Link.
     page = "Device"
     #: Its settings when nothing is saved. ``on`` is whether it runs: False,
     #: unless the service is in `ON_BY_DEFAULT`.

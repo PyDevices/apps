@@ -228,6 +228,26 @@ def received_item(text=True):
     return Item("received", read)
 
 
+def link_item(text=True):
+    """Someone at the door, or the baby monitor's sound, from the Link apps'
+    listening services (`appkit.linklisten`), whatever app is open, with
+    what happened when *text*. Nothing otherwise."""
+
+    def read():
+        # Only once one is running: the bar never starts them.
+        services = sys.modules.get("appkit.services")
+        if services is None:
+            return None
+        for name in ("doorbell", "babymonitor"):
+            listener = services.get(name)
+            shown = listener.notice() if listener is not None else None
+            if shown is not None:
+                return shown[0], (shown[1] if text else None)
+        return None
+
+    return Item("link", read)
+
+
 def _battery_percent(source):
     """A percentage from a fuel gauge's ``percent`` or, failing that, a
     single LiPo cell's ``voltage`` (3.3 V empty, 4.2 V full). None with no
@@ -579,8 +599,8 @@ class Bar:
     def default_items(self):
         """The built-in items this device has: the clock, and with endpointkit
         the network, Bluetooth, audio out and casting, the battery when the
-        board has one, a ringing alarm or call, and a file coming in over
-        Bluetooth."""
+        board has one, a ringing alarm or call, a file coming in over
+        Bluetooth, and the door or the baby monitor."""
         out = [clock_item()]
         if self.registry is not None:
             out.append(net_item(self.registry))
@@ -593,6 +613,7 @@ class Bar:
             out.append(battery_item(source))
         out.append(ringing_item(self.on_ringing, caller=not self.compact))
         out.append(received_item(text=not self.compact))
+        out.append(link_item(text=not self.compact))
         return out
 
     def _button(self, icon_name, on_click):

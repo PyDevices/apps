@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: MIT
 """See each other, and talk while you hold a button.
 
-Open it from the appkit launcher on two devices, each with a camera, a
-screen, a microphone and a speaker, each with its own NAME and the other's
-as PEER. They find each other by name, and each shows what the other's
+Open it from the launcher on two devices, each with a camera, a screen, a
+microphone and a speaker. Give each its own name and the other's in
+Settings, on the Link page. They find each other by name, and each shows what the other's
 camera sees. Hold the button to talk; one side talks at a time, as on a
 walkie-talkie, and the pictures keep coming both ways while you do.
 
@@ -13,8 +13,8 @@ The panel on the right says how many pictures went and came, how late they
 were, and how the sound went. The same lines go to the console.
 
 Needs: on each side, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
-PICTURES; a display in board_config with jpegio (built into the firmware,
+ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
+the Link page; a display in board_config with jpegio (built into the firmware,
 or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
 network both are on. On a computer, hold the space bar or a mouse button in
 the window that opens.
@@ -23,29 +23,39 @@ On a computer it uses the sound input and output chosen in the picker, and
 moves to another when you choose one while it runs.
 
 What is missing is named on screen, and the rest of the call keeps running.
-Change the settings at the top of this file and open the app again.
+Change the setup in Settings and open the app again.
 """
 
-from appkit import connections
+from appkit import connections, linkapps
 from touchkit import ui
 
-# Change these to match your setup.
-NAME = "phone-1"  # this side's name on the network
-PEER = "phone-2"  # the other side's
-PEER_ADDRESS = None  # or ("192.168.1.20", PORT) to skip the search
-PORT = 47800
-BUTTON_PIN = None  # a board's button GPIO, pressed when low; None for the window
-PICTURES = None  # a folder of JPEG files to send in place of a camera
-FPS = 10  # pictures a second, at most
-SIZE = "QVGA"  # a camera's picture size: "QVGA" is 320x240, "VGA" 640x480
-QUALITY = 60  # 1 to 100; lower is smaller and quicker to send
+APP = "medialink_videophone"
+# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# `_setup` reads it as the app opens.
+NAME = PEER = PEER_ADDRESS = PORT = BUTTON_PIN = PICTURES = FPS = SIZE = QUALITY = None
 RATE = 16000  # sound samples a second
 LOOK_MS = 3000  # how often a side that isn't connected looks for its peer
 STATS_MS = 5000  # how often the numbers are refreshed
 PICTURE_SHARE = 2 / 3  # the part of the app's area the pictures take
 
 
+def _setup():
+    """Read this side's setup from Settings into the names above."""
+    global NAME, PEER, PEER_ADDRESS, PORT, BUTTON_PIN, PICTURES, FPS, SIZE, QUALITY
+    setup = linkapps.config(APP)
+    NAME = setup["name"]
+    PEER = setup["peer"]
+    PEER_ADDRESS = setup["peer_address"]
+    PORT = setup["port"]
+    BUTTON_PIN = setup["button_pin"]
+    PICTURES = setup["pictures"]
+    FPS = setup["fps"]
+    SIZE = setup["size"]
+    QUALITY = setup["quality"]
+
+
 def main(scope):
+    _setup()
     if not ui.need_sockets(scope, "The videophone"):
         return
     # The libraries come in here, not at import time, so a missing one is
@@ -139,7 +149,11 @@ def main(scope):
     def held():
         return on_screen[0] or by_pin_or_window()
 
-    talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    # MicroPython's list has no __setitem__ to call, so a def sets it.
+    def on_press(on):
+        on_screen[0] = on
+
+    talk, _ = ui.hold_button(scope.root, "Hold to talk", on_press, color=ui.PANEL)
     talk_top = ui.at_bottom(scope, talk)
 
     # Listen on PORT with sound and pictures on one link. Without a network

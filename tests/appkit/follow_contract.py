@@ -1106,17 +1106,21 @@ if lv is not None:
             AppSound = connections.Sound
             connections.Sound._in_moved = lambda self, eps: setattr(self.intercom, "mic", self.open_mic())
 
-        def talks(name, module, mic, speaker, label=None, **settings):
-            """Open *module*'s app with its *settings* (a role, say), choose another
-            output and input while it runs."""
-            kept = {key: getattr(module, key) for key in settings}
-            for key, value in settings.items():
-                setattr(module, key, value)
+        def set_up(name, settings, fn, *args):
+            """Run *fn* with *name*'s Link page set to *settings* (its side, say),
+            then put the page back as it was."""
+            from appkit import linkapps
+
+            linkapps.save(name, settings)
             try:
-                _talks(label or name, name, module, mic, speaker)
+                fn(*args)
             finally:
-                for key, value in kept.items():
-                    setattr(module, key, value)
+                linkapps.save(name, linkapps.defaults(name))
+
+        def talks(name, module, mic, speaker, label=None, **settings):
+            """Open *module*'s app set up with *settings*, and choose another
+            output and input while it runs."""
+            set_up(name, settings, _talks, label or name, name, module, mic, speaker)
 
         def _talks(label, name, module, mic, speaker):
             del Intercoms[:]
@@ -1160,16 +1164,9 @@ if lv is not None:
             R.select("audio.in", None)
 
         def looks(name, module, label=None, **settings):
-            """Open *module*'s app on a computer (no board_peripherals) with its *settings*, and choose
-            another camera while it runs."""
-            kept = {key: getattr(module, key) for key in settings}
-            for key, value in settings.items():
-                setattr(module, key, value)
-            try:
-                _looks(label or name, name, module)
-            finally:
-                for key, value in kept.items():
-                    setattr(module, key, value)
+            """Open *module*'s app on a computer (no board_peripherals) set up with
+            *settings*, and choose another camera while it runs."""
+            set_up(name, settings, _looks, label or name, name, module)
 
         def _looks(label, name, module):
             sys.modules["hostcamera"] = FakeHostCamera
@@ -1208,8 +1205,8 @@ if lv is not None:
 
         from apps import medialink_baby_monitor as baby
 
-        talks("medialink_baby_monitor", baby, True, False, "the baby monitor (monitor)", ROLE="monitor")
-        talks("medialink_baby_monitor", baby, False, True, "the baby monitor (listener)", ROLE="listener")
+        talks("medialink_baby_monitor", baby, True, False, "the baby monitor (monitor)", side="monitor")
+        talks("medialink_baby_monitor", baby, False, True, "the baby monitor (listener)", side="listener")
 
         from apps import medialink_doorbell as doorbell
 
@@ -1224,7 +1221,7 @@ if lv is not None:
         pictures = _mkdir(_join(TEST_DIR, "pictures"))
         _touch(_join(pictures, "a.jpg"))
         talks("medialink_surveillance_camera", surveillance, True, False, "the surveillance camera (camera side)",
-              CAMERA=True, PICTURES=pictures)
+              side="camera", pictures=pictures)
 
         class Config:  # board_config, whose display_drv the watching side draws pictures on
             display_drv = object()
@@ -1232,7 +1229,7 @@ if lv is not None:
         real_config = sys.modules.get("board_config")
         sys.modules["board_config"] = Config
         talks("medialink_surveillance_camera", surveillance, False, True, "the surveillance camera (watching side)",
-              CAMERA=False)
+              side="watcher")
         if real_config is None:
             del sys.modules["board_config"]
         else:
@@ -1243,9 +1240,9 @@ if lv is not None:
         pictures = _mkdir(_join(TEST_DIR, "pictures"))
         _touch(_join(pictures, "a.jpg"))
         talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (door)",
-              DOOR=True, PICTURES=pictures)
-        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", DOOR=False)
-        looks("medialink_video_doorbell", videodoorbell, "the video doorbell (door)", DOOR=True, PICTURES=None)
+              side="door", pictures=pictures)
+        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", side="inside")
+        looks("medialink_video_doorbell", videodoorbell, "the video doorbell (door)", side="door")
 
         from apps import medialink_videophone as videophone
 
@@ -1257,21 +1254,20 @@ if lv is not None:
 
         real_config = sys.modules.get("board_config")
         sys.modules["board_config"] = PhoneConfig
-        talks("medialink_videophone", videophone, True, True, "the videophone", PICTURES=pictures)
+        talks("medialink_videophone", videophone, True, True, "the videophone", pictures=pictures)
         if real_config is None:
             del sys.modules["board_config"]
         else:
             sys.modules["board_config"] = real_config
 
         sys.modules["board_config"] = PhoneConfig
-        looks("medialink_videophone", videophone, "the videophone", PICTURES=None)
+        looks("medialink_videophone", videophone, "the videophone")
         if real_config is None:
             del sys.modules["board_config"]
         else:
             sys.modules["board_config"] = real_config
 
-        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)",
-              CAMERA=True, PICTURES=None)
+        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)", side="camera")
         medialink.Intercom = real_intercom
         medialink.UDPTransport = real_udp
         medialink.MDNS, medialink.Network = real_finders

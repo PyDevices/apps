@@ -395,7 +395,7 @@ check(bar is not None and shell.home_button is None, "bar=True makes the bar, wi
 check(bar.height == B.height_for(SW, SH) == B.SHORT, "a 320-tall screen gets the short bar: %r" % (bar.height,))
 check(coords(bar.root) == (0, 0, SW, bar.height), "the bar is the top strip: %r" % (coords(bar.root),))
 check(B.height_for(800, 480) == B.TALL and B.height_for(320, 240) == B.SHORT, "480 tall and up gets the tall bar")
-check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing", "received"],
+check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing", "received", "link"],
       "the built-in items this device has: %r" % ([i.name for i in bar.items],))
 clock = text_of(bar, "clock")
 check(clock is not None and len(clock) == 5 and clock[2] == ":", "the clock: %r" % (clock,))
@@ -533,6 +533,27 @@ files.shown = None
 bar.tick()
 check(icon_of(bar, "received") is None, "after a while it leaves the bar")
 del services._running["btfiles"]
+
+# A ring at the door, or the baby monitor's sound, shows whatever app is
+# open; the door comes first when both have something to say.
+door = _Files()
+monitor = _Files()
+services._running["doorbell"] = door
+services._running["babymonitor"] = monitor
+bar.tick()
+check(icon_of(bar, "link") is None, "the listeners with nothing to say show nothing")
+monitor.shown = ("child_care", "Sound")
+bar.tick()
+check(icon_of(bar, "link") == "child_care" and text_of(bar, "link") == "Sound",
+      "the monitor's sound shows: %r %r" % (icon_of(bar, "link"), text_of(bar, "link")))
+door.shown = ("doorbell", "Someone's at the door")
+bar.tick()
+check(icon_of(bar, "link") == "doorbell", "a ring shows over the monitor's sound: %r" % (icon_of(bar, "link"),))
+door.shown = monitor.shown = None
+bar.tick()
+check(icon_of(bar, "link") is None, "once they're quiet it leaves the bar")
+del services._running["doorbell"]
+del services._running["babymonitor"]
 cell.volts = None
 for _ in range(30):
     bar.tick()
@@ -610,7 +631,7 @@ la.info["framed"] = {}
 # The compact cap: the clock, the network and the battery, and a tap opens the picker.
 opened = []
 cap = B.Bar(compact=True, on_picker=opened.append, tick_ms=0)
-check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing", "received"], "the cap's items: %r" % ([i.name for i in cap.items],))
+check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing", "received", "link"], "the cap's items: %r" % ([i.name for i in cap.items],))
 x, y, w, h = coords(cap.root)
 check(w < SW // 2 and y >= 0, "the cap is small, at the top: %r" % ((x, y, w, h),))
 tap(cap.root)
