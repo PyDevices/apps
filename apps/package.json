@@ -161,6 +161,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/snake",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/spotify",
       "main"
     ],
