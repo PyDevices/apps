@@ -123,7 +123,7 @@ jobs:
           echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bit_world=$(has '^(apps/bit_world/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/(camera|detect)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has '^(apps/gamepad/|lib/(touchkit|appkit)/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has '^(apps/touchcal/|lib/touchkit/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -728,7 +728,8 @@ jobs:
 
   # Camera and Detect on a 240 x 240 display with no window, against a
   # stand-in camera: the picture reaches the screen on a panel with no
-  # framebuffer (an SPI panel) and on one with a framebuffer. Then a
+  # framebuffer (an SPI panel) and on one with a framebuffer. Security cam's
+  # RTSP switch against a stand-in encoder and microphone. Then a
   # medialink camera chosen in Connections, on CPython and unix MicroPython.
   camera_apps:
     needs: scope
@@ -747,11 +748,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
 
-      - name: Camera and Detect's previews
+      - name: Camera, Detect and Security cam's previews, and Security cam's RTSP switch
         env:
           SDL_VIDEODRIVER: dummy
           CAMERA_PREVIEW_REQUIRE: "1"
-        run: python -m unittest tests.test_camera_preview -v
+        run: python -m unittest tests.test_camera_preview tests.test_security_rtsp -v
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
