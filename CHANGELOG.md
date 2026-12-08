@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1.dev2
+
+- The board synth opens its SoundFont as soon as a MIDI controller chosen under MIDI in connects, so the first notes you play are no longer held back by over a second while it loads.
+- MP3 Player plays when the heap is broken into pieces, with a shallower buffer, and says on screen what stops a song. A song that follows an MP3 of another format no longer stalls.
+
 ## 0.2.1.dev1
 
 - Services keep running while you switch apps: a Bluetooth speaker, a Spotify speaker, the board synth under MIDI out, Cast media (a DLNA receiver for the board's own files) and alarms that ring over any app, with Snooze and Stop. A ringing call shows on the status bar.
