@@ -2,6 +2,7 @@
   "libraries": {
     "appkit": {
       "deps": [
+        "bledev",
         "endpointkit",
         "icons"
       ],
@@ -72,6 +73,7 @@
     "touchkit": {
       "deps": [
         "appkit",
+        "bledev",
         "deskkit",
         "endpointkit",
         "icons"

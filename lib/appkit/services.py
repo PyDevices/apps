@@ -52,6 +52,7 @@ KNOWN = {
     "castmedia": ("appkit.castmedia", "CastMedia"),
     "alarms": ("appkit.alarms", "Alarms"),
     "hotspot": ("appkit.hotspot", "Hotspot"),
+    "blerepl": ("appkit.blerepl", "BleRepl"),
 }
 #: The services that run until someone turns them off: the board's synth,
 #: and the alarms. The rest are off until someone turns them on.

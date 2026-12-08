@@ -18,6 +18,9 @@ Once the board is on a network its clock gets set (`keep_time`), and
 again each day, so no app has to ask for it. That works on CircuitPython
 too, through ``appkit.net``.
 
+While the board has no network it can join, it offers Wi-Fi setup over
+Bluetooth (Improv, `touchkit.improv`), and stops once it's on a network.
+
 The board also shows in computers' Network folder (Windows' File Explorer)
 under its name, with OmniPython's ``ssdp`` module, where a double click
 opens its WebREPL page (`network_folder`). Settings has the switch, saved
@@ -29,7 +32,7 @@ import struct
 import sys
 import time
 
-from . import settings
+from . import improv, settings
 
 _CP = sys.implementation.name == "circuitpython"
 _started = False
@@ -335,13 +338,19 @@ def boot():
             _join_failed()  # where a join blocks, the next waits a while
         keep_time()
         up()
+        improv.start()
     import lvgl as lv
 
     def poll(t):
         # On CircuitPython the timer outlives the first join: it is what
         # notices a dropped access point and tries again.
-        if up() and not _needs_polling():
-            t.delete()
+        if up():
+            improv.stop()
+            if not _needs_polling():
+                t.delete()
+        else:
+            # Offered again once whatever held Bluetooth LE lets it go.
+            improv.start()
 
     lv.timer_create(poll, 5000, None)
 
