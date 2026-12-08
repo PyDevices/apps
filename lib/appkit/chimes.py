@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Two-note chimes for a ringing call and a new text, over the music.
+"""Two-note chimes for a ringing call, a new text and an alarm, over the music.
 
-The Bluetooth speaker (`appkit.btspeaker`) plays them.
+The Bluetooth speaker (`appkit.btspeaker`) and the alarms (`appkit.alarms`)
+play them.
 
 `Chimes.mix` puts the music into one voice of an `audiomixer.Mixer`, which
 the speaker plays in place of the music, and keeps the other voice for a
@@ -21,9 +22,9 @@ from array import array
 
 from multimer import after
 
-#: The two notes of each chime, in Hz: a text rises (E5, A5) and a call
-#: falls (A5, E5).
-NOTES = {"text": (659.25, 880.0), "call": (880.0, 659.25)}
+#: The two notes of each chime, in Hz: a text rises (E5, A5), a call
+#: falls (A5, E5), and an alarm rises higher (A5, D6).
+NOTES = {"text": (659.25, 880.0), "call": (880.0, 659.25), "alarm": (880.0, 1174.66)}
 GAP_MS = 180  # from the first note to the second
 LEVEL = 0.8  # each note's peak: the chime peaks at about -3 dBFS where they overlap
 DUCK = 0.18  # the music's level under a chime, about -15 dB
@@ -41,7 +42,7 @@ class Chimes:
     def __init__(self):
         self.synth = None
         self.mixer = None
-        #: The chimes asked for, oldest first: "text" or "call". The last 8.
+        #: The chimes asked for, oldest first: "text", "call" or "alarm". The last 8.
         self.played = []
         self._synthio = None
         self._timer = None
@@ -96,15 +97,17 @@ class Chimes:
         self.mixer = mixer
         return mixer
 
-    def play(self, kind):
-        """Chime *kind*, "text" or "call". False when there's no speaker to
-        play it on."""
+    def play(self, kind, level=LEVEL):
+        """Chime *kind*, "text", "call" or "alarm", each note peaking at
+        *level* (at most `LEVEL`). False when there's no speaker to play it
+        on."""
         self.played.append(kind)
         del self.played[:-8]
         synth = self.synth
         if synth is None:
             return False
         first, second = NOTES[kind]
+        level = min(LEVEL, max(0.0, level))
         voice = self.mixer.voice[1]
         self._cancel()
 
@@ -116,14 +119,14 @@ class Chimes:
                 self._level(1.0, RISE_MS)
 
         def then(t):
-            synth.press(self._note(second))
+            synth.press(self._note(second, level))
             self._timer = after(HOLD_MS, done)
 
         def start(t):
             if not self._sounding:
                 voice.play(synth, loop=True)
                 self._sounding = True
-            synth.press(self._note(first))
+            synth.press(self._note(first, level))
             self._timer = after(GAP_MS, then)
 
         if self._music is None:
@@ -152,8 +155,8 @@ class Chimes:
             self.mixer.level_ramp = self._rate * ms // 1000
         self._music.level = level
 
-    def _note(self, hz):
-        return self._synthio.Note(frequency=hz, amplitude=LEVEL)
+    def _note(self, hz, level):
+        return self._synthio.Note(frequency=hz, amplitude=level)
 
     def _cancel(self):
         t = self._timer

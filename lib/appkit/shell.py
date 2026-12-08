@@ -200,10 +200,21 @@ class Shell:
         on_home = None
         if launcher.home is not None:
             on_home = lambda: launcher.request(launcher.home)  # noqa: E731
-        on_ringing = None
+        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing)
+
+    def open_ringing(self):
+        """What the bar's ringing item does when tapped: bring back a ringing
+        alarm's card (`appkit.alarms`), or open Bluetooth Receiver, where a
+        ringing call is answered."""
+        from . import services
+
+        alarms = services.get("alarms")
+        if alarms is not None and alarms.ringing() is not None:
+            alarms.show_card()
+            return
+        launcher = self.launcher
         if "btreceiver" in getattr(launcher, "names", ()):
-            on_ringing = lambda: launcher.request("btreceiver")  # noqa: E731
-        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=on_ringing)
+            launcher.request("btreceiver")
 
     def page_name(self):
         """What the page's other tabs call this one: the running app's title,

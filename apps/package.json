@@ -13,6 +13,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/alarms",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/backline",
       "main"
     ],
