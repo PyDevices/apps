@@ -181,7 +181,7 @@ class OutputChangeTest(unittest.TestCase):
     tap. Made again on every change, they carved a small board's heap into
     pieces until the launcher had no room to go home."""
 
-    def _play(self):
+    def _play(self, out=_Out, move=True):
         mp3 = _mp3()
         mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
         folder = tempfile.TemporaryDirectory()
@@ -197,7 +197,7 @@ class OutputChangeTest(unittest.TestCase):
         levels_for = mock.MagicMock()
         fakes = {
             "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
-            "board_peripherals": mock.MagicMock(audio_out=_Out),
+            "board_peripherals": mock.MagicMock(audio_out=out),
             "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels), pump=pump),
             "audiocore": mock.MagicMock(get_buffer=lambda d: (1, b"ab")),
             "spectrum.analyzer": mock.MagicMock(levels_for=levels_for),
@@ -207,9 +207,10 @@ class OutputChangeTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
             mp3.main(scope)
             scope.timers.pop(0)(0)  # the first Play
-            moved = scope.followers["audio.out"]
-            moved(None)  # Built-in
-            moved(None)  # and back
+            if move:
+                moved = scope.followers["audio.out"]
+                moved(None)  # Built-in
+                moved(None)  # and back
         return mp3, pump_mod, levels_for, scope
 
     def test_an_output_change_keeps_the_ring_and_the_tap(self):
@@ -224,6 +225,42 @@ class OutputChangeTest(unittest.TestCase):
             close()
         pump_mod.rings[0].deinit.assert_called_once_with()
         self.assertIsNone(mp3.state["ring"])
+
+
+class PrimedRingTest(unittest.TestCase):
+    """The ring is full before the pump starts on it. Started empty, a
+    Bluetooth speaker began with almost nothing buffered, and the first slow
+    decode was heard as a gap."""
+
+    _play = OutputChangeTest._play
+
+    def test_the_ring_is_fed_before_the_output_plays_it(self):
+        fed_first = []
+
+        class Out(_Out):
+            def play(self, sample):
+                fed_first.append(sample.write.called)
+
+        self._play(Out, move=False)
+        self.assertEqual(fed_first, [True])
+
+    def test_an_output_off_the_pump_plays_the_song_from_its_start(self):
+        played = []
+
+        class Out(_Out):
+            pumped = False
+
+            def play(self, sample):
+                played.append(sample)
+
+        mp3, pump_mod, _, _ = self._play(Out, move=False)
+        ring = pump_mod.rings[0]
+        ring.clear.assert_called_once_with()
+        self.assertIsNone(mp3.state["queue"])
+        self.assertEqual(played, [ring, mp3.state["song"]])
+        self.assertEqual(mp3.state["fed"], mp3.state["i"])
+        # Opened again: the ring had taken the decoder past the start.
+        self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
 
 
 class _Tap:
