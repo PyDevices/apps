@@ -50,8 +50,11 @@ def mount_card(write: bool = False) -> Any:
     """Mount the SD card at `SD`.
 
     Returns the card to pass to `unmount_card`; True when something else already
-    has it mounted; False when there's no card.
+    has it mounted; False when there's no card, or while it's shared over USB
+    as a drive.
     """
+def card_shared() -> bool:
+    """True while the card is handed over USB as a drive; the board stays off it then."""
 def unmount_card(card: Any) -> None:
     """Undo `mount_card`; a mount that wasn't ours is left alone."""
 def hold_card(scope: AppScope, write: bool = False) -> Any:
