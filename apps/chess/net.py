@@ -194,6 +194,10 @@ class Matches:
         self.matches = list(matches)
         self.current = None
 
+    def add(self, match):
+        """Listen on *match* as well, such as Bluetooth once Friend is tapped."""
+        self.matches.append(match)
+
     def _of(self, kind):
         for m in self.matches:
             if getattr(m, kind, None) is not None:

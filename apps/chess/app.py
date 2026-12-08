@@ -19,6 +19,7 @@ program runs, so the game is still there when you come back to the app.
 """
 
 import math
+import sys
 
 import lvgl as lv
 from touchkit import ui
@@ -85,8 +86,10 @@ def _device_name():
 
 
 def _ways(name):
-    """The ways this device reaches a friend, and why there are none when
-    there aren't: the network (not in a browser page) and Bluetooth."""
+    """The ways this device reaches a friend without turning a radio on,
+    and why there are none when there aren't: the network (not in a browser
+    page), and in a browser page its Bluetooth chooser, which opens only
+    when asked."""
     from . import ble
 
     ways = []
@@ -97,16 +100,49 @@ def _ways(name):
         except Exception as e:
             why = e
             print("chess: no network: %r" % (e,))
+    else:
+        try:
+            import bledev.auto
+
+            if bledev.auto.backend_name() == "webble":
+                ways.append(ble.Guest(name))
+        except Exception as e:
+            print("chess: no Bluetooth: %r" % (e,))
+    return ways, why
+
+
+def _casting():
+    """True while this board sends a stream to a TV or a browser (the
+    second screen). On an ESP32-P4 the stream holds most of the internal
+    memory Bluetooth needs to start, and Bluetooth starting short of it
+    stops the board."""
+    if sys.platform != "esp32":
+        return False
+    try:
+        from appkit import services
+    except ImportError:
+        return False
+    tv = services.get("secondscreen")
+    return tv is not None and getattr(tv, "sink", None) is not None
+
+
+def _host(name):
+    """A board's or computer's Bluetooth side, which turns the radio on and
+    waits for a browser page; or None, and why not when it's worth saying."""
+    if _casting():
+        return None, "Bluetooth stays off while this board casts"
+    from . import ble
+
     try:
         import bledev.auto
 
-        if bledev.auto.backend_name() == "webble":
-            ways.append(ble.Guest(name))
-        elif bledev.auto.backend_name() is not None:
-            ways.append(ble.Host(name))
+        backend = bledev.auto.backend_name()
+        if backend is None or backend == "webble":
+            return None, None
+        return ble.Host(name), None
     except Exception as e:
         print("chess: no Bluetooth: %r" % (e,))
-    return ways, why
+        return None, None
 
 
 class App:
@@ -146,6 +182,7 @@ class App:
         self._searching = False
         self._search_t = 0
         self._found = []
+        self._hosting = False  # Bluetooth has been asked for, by Friend
         self.status = ui.status(scope)
         scope.root.remove_flag(lv.obj.FLAG.SCROLLABLE)  # the glow may hang over the edge
         scope.root.set_style_bg_color(ui.BG, 0)
@@ -660,15 +697,30 @@ class App:
     # --- two players -----------------------------------------------------------
 
     def _open_match(self, quiet=False):
+        """Start listening for friends. On opening (*quiet*) that's the
+        network alone; Bluetooth comes on with Friend, so the app doesn't
+        take the radio, or the memory it needs, from someone who never
+        looks for a game."""
+        if self.scope.closed:
+            return False
+        name = _device_name()
+        ways, why = _ways(name) if self.match is None else ([], None)
+        if not quiet and not self._hosting:
+            self._hosting = True
+            host, why_not = _host(name)
+            if host is not None:
+                ways.append(host)
+            elif why_not is not None:
+                self.status.set_text(why_not)
         if self.match is None:
-            if self.scope.closed:
-                return False
-            ways, why = _ways(_device_name())
             if not ways:
                 if not quiet:
                     self.status.set_text("No network game here: %s" % (why,))
                 return False
-            self.match = _net.Matches(_device_name(), ways)
+            self.match = _net.Matches(name, ways)
+        else:
+            for way in ways:
+                self.match.add(way)
         return True
 
     def friend_button(self):
