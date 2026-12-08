@@ -32,6 +32,7 @@ BACKGROUND: int
 
 STOP_MS: int
 TV_WAIT_MS: int
+DEFER: bool
 
 def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
