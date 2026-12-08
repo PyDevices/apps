@@ -1,0 +1,1 @@
+{"name": "terminal", "title": "Terminal", "category": "System", "icon": "terminal", "color": "#2E3440", "needs": ["os.dupterm|webserial|codeop.compile_command"]}

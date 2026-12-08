@@ -3,11 +3,16 @@
 # SPDX-License-Identifier: MIT
 """Doorbell: ring a house over the network, then talk to whoever answers.
 
-Open Doorbell from the launcher on each side. Set ROLE in this file first:
-"door" outside, "house" inside. A press of the door's button rings a chime
+Set each side up in Settings, on the Link page: "The door" outside, "The
+house" inside, and the house's name, which the door finds it by. Then open
+Doorbell from the launcher on each side. A press of the door's button rings a chime
 in the house. For a minute after that the door is hands-free: the visitor
 just speaks, and the door sends while they do. Inside, hold the house's
 button to answer, like a walkie-talkie. One side talks at a time.
+
+The house can chime with any app open, too: turn on Doorbell chime on the
+same card, and it listens while Doorbell is closed (`appkit.linklisten`).
+While Doorbell is open the app listens in its place.
 
 The ring travels as a medialink event, which the link sends again until the
 house says it arrived, so a lost packet doesn't lose a visitor.
@@ -15,42 +20,26 @@ house says it arrived, so a lost packet doesn't lose a visitor.
 On a computer it uses the sound input and output chosen in the picker, and moves
 to another when you choose one while it runs.
 
-Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out() reach,
-which an OmniPython board package or omnipython-desktop provides, and a
-network: a board on Wi-Fi, or a computer on the same one.
-On a computer, hold any key or a mouse button in the window. Without a
-microphone, speaker or network port, the screen says which one is
-missing and the app stays open.
+Needs: a microphone and a speaker that boarddev.pcm_in() and pcm_out()
+reach, which an OmniPython board package or omnipython-desktop provides, and
+a network: a board on Wi-Fi, or a computer on the same one. The door can do
+without the speaker, and then doesn't hear the house's answer. On a
+computer, hold any key or a mouse button in the window. Without a
+microphone, speaker or network port, the screen says which one is missing
+and the app stays open.
 """
-
-import math
 
 import events
 import medialink
 import multimer
-from appkit import connections
+from appkit import connections, linkapps, services
+from appkit.linklisten import chime
 from audiodev import AudioFormat
 from touchkit import ui
 
-# Change these to match your setup.
-ROLE = "door"  # "door" outside, "house" inside
-HOUSE = "doorbell-house"  # the house's name on the network
-HOUSE_ADDRESS = None  # on the door, ("192.168.1.20", 47820) skips the search
-PORT = 47820  # this side's port
-BUTTON_PIN = None  # a board's button GPIO, pressed when low; None for the window
+APP = "medialink_doorbell"
 RATE = 16000  # samples a second
 TALK_S = 60  # how long the door stays hands-free after a ring
-
-
-def chime():
-    """Two falling notes that fade, as 16-bit PCM."""
-    pcm = bytearray()
-    for freq, seconds in ((660, 0.35), (520, 0.6)):
-        count = int(RATE * seconds)
-        for n in range(count):
-            level = int(9000 * (1 - n / count) * math.sin(2 * math.pi * freq * n / RATE))
-            pcm += (level & 0xFFFF).to_bytes(2, "little")
-    return bytes(pcm)
 
 
 def _close(thing):
@@ -70,6 +59,15 @@ def _close(thing):
 def main(scope):
     if not ui.need_sockets(scope, "Doorbell"):
         return
+    # This side's setup, from Settings' Link page.
+    setup = linkapps.config(APP)
+    role, house, house_address = setup["side"], setup["house"], setup["peer_address"]
+    port, button_pin = setup["port"], setup["button_pin"]
+    # Doorbell chime, if it's on, gives the app its port while it's open.
+    listening = services.get("doorbell")
+    if listening is not None:
+        listening.use(APP)
+        scope.on_close(lambda: listening.release(APP))
     # Open the microphone and the speaker at one format: mono, 16-bit.
     audio = AudioFormat(RATE, 1, 16)
     sound = connections.Sound(scope, audio)
@@ -78,28 +76,35 @@ def main(scope):
     except Exception as e:
         ui.missing(scope, "no microphone", "Doorbell needs a microphone: %s." % (e,))
         return
+    # The door can do without a speaker: it still rings and the visitor
+    # still talks, but the house's answer isn't heard there.
+    no_speaker = None
     try:
         speaker = sound.open_speaker()
     except Exception as e:
-        _close(mic)
-        ui.missing(scope, "no speaker", "Doorbell needs a speaker: %s." % (e,))
-        return
+        if role != "door":
+            _close(mic)
+            ui.missing(scope, "no speaker", "Doorbell needs a speaker: %s." % (e,))
+            return
+        speaker = None
+        no_speaker = str(e)
+        print("doorbell: no speaker at the door: %s" % (e,))
 
     try:
-        link = medialink.Link(medialink.UDPTransport(PORT), retries=3)
+        link = medialink.Link(medialink.UDPTransport(port), retries=3)
     except Exception as e:
         _close(speaker)
         _close(mic)
-        ui.missing(scope, "no network port", "Doorbell couldn't use port %d: %s." % (PORT, e))
+        ui.missing(scope, "no network port", "Doorbell couldn't use port %d: %s." % (port, e))
         return
 
     # The button is a pin on a board, or a key or mouse button in a window.
     # The window's events arrive through the app's subscriptions.
     pad = {"held": False}
-    if BUTTON_PIN is not None:
+    if button_pin is not None:
         from machine import Pin
 
-        pin = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)
+        pin = Pin(button_pin, Pin.IN, Pin.PULL_UP)
 
         def held():
             return not pin.value()
@@ -125,7 +130,11 @@ def main(scope):
     def held():
         return on_screen[0] or by_pin_or_window()
 
-    talk, _ = ui.hold_button(scope.root, "Ring" if ROLE == "door" else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    # MicroPython's list has no __setitem__ to call, so a def sets it.
+    def on_press(on):
+        on_screen[0] = on
+
+    talk, _ = ui.hold_button(scope.root, "Ring" if role == "door" else "Hold to answer", on_press, color=ui.PANEL)
 
     try:
         finder = medialink.Network()
@@ -133,32 +142,34 @@ def main(scope):
         finder = None
         print("doorbell: no peer search: %s" % (e,))
 
-    voice = medialink.VoiceActivity(RATE) if ROLE == "door" else None
+    voice = medialink.VoiceActivity(RATE) if role == "door" else None
     intercom = medialink.Intercom(link, mic, speaker)
     sound.attach(intercom)
     ding_dong = None
-    if ROLE == "house":
+    if role == "house":
         if finder is not None:
-            finder.advertise(HOUSE, PORT)
-        ding_dong = chime()
+            finder.advertise(house, port)
+        ding_dong = chime(RATE)
 
     # The screen: the link's state on the status line, and what just
     # happened in the middle.
     status = ui.status(scope)
     sound.on_error = status.set_text
-    status.set_text("This is the %s" % ROLE)
+    status.set_text("This is the %s" % role)
     # One column of text, in smaller fonts on a small or round screen.
     small = ui.compact(scope)
     # The button at the bottom, and the text above it.
     top = 0 if small else 40
     col = ui.column(scope, y=top, h=ui.at_bottom(scope, talk) - top - 4)
-    ui.line(col, "Doorbell: %s" % ROLE, ui.font if small else ui.big, ui.WHITE)
-    if ROLE == "door":
+    ui.line(col, "Doorbell: %s" % role, ui.font if small else ui.big, ui.WHITE)
+    if role == "door":
         hint = "Press the button to ring the house."
     else:
         hint = "A ring plays a chime. Hold the button to answer."
-    if finder is None and HOUSE_ADDRESS is None:
-        hint = "No peer search here: set HOUSE_ADDRESS to reach the house."
+    if role == "door" and finder is None and house_address is None:
+        hint = "No peer search here: give the house's address in Settings, on the Link page."
+    elif no_speaker is not None:
+        hint += " There's no speaker here, so the house's answer isn't heard."
     ui.line(col, hint, ui.small if small else ui.font, ui.MUTED)
     msg = ui.line(col, "", ui.font if small else ui.big, ui.ACCENT)
 
@@ -185,11 +196,11 @@ def main(scope):
 
     def look_for_house():
         """Find the house and say hello to it."""
-        if HOUSE_ADDRESS:
-            connect([(HOUSE, HOUSE_ADDRESS)])
+        if house_address:
+            connect([(house, house_address)])
         elif finder is not None and not searching["on"]:
             searching["on"] = True
-            scope.worker.submit(lambda: finder.find(HOUSE, timeout=1), found, key=find_key)
+            scope.worker.submit(lambda: finder.find(house, timeout=1), found, key=find_key)
 
     st = {
         "looked": multimer.ticks_add(multimer.ticks_ms(), -5000),
@@ -212,7 +223,7 @@ def main(scope):
         button, and the audio copy. The program's main loop calls it."""
         if scope.closed:
             return
-        if ROLE == "door" and not link.alive:
+        if role == "door" and not link.alive:
             if multimer.ticks_diff(multimer.ticks_ms(), st["looked"]) > 3000:
                 look_for_house()
                 st["looked"] = multimer.ticks_ms()
@@ -222,7 +233,7 @@ def main(scope):
         pressed = held()
 
         # At the door, a press rings, and the door listens for a while.
-        if ROLE == "door":
+        if role == "door":
             if pressed and not st["held"] and link.alive:
                 try:
                     link.send_event("ring")
@@ -258,7 +269,7 @@ def main(scope):
         # When the other side's turn ends, say so.
         if intercom.stats["spurts"] != st["heard"] and link.floor == medialink.IDLE:
             st["heard"] = intercom.stats["spurts"]
-            show("Heard %s" % ("the visitor" if ROLE == "house" else "the house"))
+            show("Heard %s" % ("the visitor" if role == "house" else "the house"))
         if not intercom.talking:
             multimer.sleep_ms(2)
 

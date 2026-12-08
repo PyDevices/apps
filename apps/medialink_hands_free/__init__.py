@@ -12,9 +12,9 @@ doesn't send the other side's voice back.
 The screen shows whose turn it is and the state of the link to the peer.
 medialink.VoiceActivity decides what counts as speech: audiodsp's speech
 detector where the firmware has it, and a level gate over the room's own
-noise elsewhere. Set WAKE_WORD to a microWakeWord model's manifest and a turn
-starts only with the word, so the room's talk stays home. That needs
-firmware with tflite and audiodsp. The model is looked for in a ``models``
+noise elsewhere. Name a microWakeWord model's manifest as the wake word, in
+Settings on the Link page, and a turn starts only with the word, so the
+room's talk stays home. That needs firmware with tflite and audiodsp. The model is looked for in a ``models``
 folder, as the Wake app does, wherever `appkit.places` keeps ``models``:
 Documents/OmniPython/models on a computer; on a board ``/usb/models`` on a
 USB flash drive and ``/sd/models`` on the SD card (mounted just while it
@@ -31,24 +31,33 @@ on a computer keep its speaker out of
 its microphone. A piece that is missing is named on the screen, and the rest
 of the app keeps running.
 
-To open it, put this app in the apps folder of an app set, run appkit.run()
-from its main.py, and choose "Hands free" on the home screen.
+Give each side its own name and the other's in Settings, on the Link page,
+then choose "Hands free" on the home screen of both.
 """
 
 import medialink
 import multimer
-from appkit import connections, places
+from appkit import connections, linkapps, places
 from audiodev import AudioFormat
 from touchkit import ui
 
-# Change these to match your setup.
-NAME = "hands-free-1"  # this side's name on the network
-PEER = "hands-free-2"  # the other side's
-PEER_ADDRESS = None  # or ("192.168.1.20", 47830) to skip the search
-PORT = 47830  # this side's port
+APP = "medialink_hands_free"
+# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# `_setup` reads it as the app opens.
+NAME = PEER = PEER_ADDRESS = PORT = WAKE_WORD = None
 RATE = 16000  # samples a second
 HOLD_MS = 800  # how long a turn lasts after the last word
-WAKE_WORD = None  # or "hey_jarvis.json", from a models folder, to start a turn by name
+
+
+def _setup():
+    """Read this side's setup from Settings into the names above."""
+    global NAME, PEER, PEER_ADDRESS, PORT, WAKE_WORD
+    setup = linkapps.config(APP)
+    NAME = setup["name"]
+    PEER = setup["peer"]
+    PEER_ADDRESS = setup["peer_address"]
+    PORT = setup["port"]
+    WAKE_WORD = setup["wake_word"]
 
 TICK_MS = 100  # how often the screen and the link are checked
 LOOK_EVERY_MS = 3000  # between searches for the peer while it's gone
@@ -67,6 +76,7 @@ def _wake_word(voice):
 
 
 def main(scope):
+    _setup()
     if not ui.need_sockets(scope, "Hands free"):
         return
     status = ui.status(scope)
@@ -113,7 +123,7 @@ def main(scope):
         if finder is not None:
             finder.deinit()
         finder = None
-        finder_note = "No peer search here (%s), so the peer is found only at PEER_ADDRESS." % (e,)
+        finder_note = "No peer search here (%s), so the peer is found only at the address set in Settings." % (e,)
         print("hands free: peer search:", e)
 
     who.set_text("This is %r, deciding by %s" % (NAME, voice.detector))

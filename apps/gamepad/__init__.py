@@ -247,34 +247,17 @@ def _pad_button(parent, text, x, y, w, h, color, radius, number, st, font=None):
     return b
 
 
-def be_gamepad(scope):
-    """The screen as a gamepad on the board's USB device port."""
-    root = scope.root
-    W, H = scope.size
-    try:
-        import usb_hid
-        from usb.device.hid import HIDInterface  # noqa: F401  # what usb_hid runs over
-    except ImportError as e:
-        print("gamepad:", e)
-        _missing(scope, "missing: usb-device-hid", 'The gamepad needs usb-device-hid:\nomip.install("usb-device-hid")')
-        return None
-    status, row = _status_row(scope)
-    _free_port()
-    usb_hid.enable((usb_hid.Device.GAMEPAD,))
-    scope.on_close(usb_hid.disable)  # the port is the board's serial port alone again
-
-    pad = Pad()
-    sender = Sender(pad, usb_hid.Device.GAMEPAD)
+def controls(scope, root, W, H, row, pad, send, st=None):
+    """Draw the pad's controls on *root*, *W* by *H*, under a row *row*
+    high: the shoulders, Select and Start, the d-pad, the stick and the face
+    buttons. Each changes *pad* (a `Pad`) and calls ``send()``. Returns *st*
+    (a new dict when None) with ``pad``, ``touch``, ``buttons`` (number ->
+    button), ``dpad`` and ``stick`` in it."""
+    st = {} if st is None else st
     # Each control follows a finger of its own, where the screen reports them.
     app = getattr(scope, "app", None)
     touch = MultiTouch(app.devices, scope.subscribe) if app is not None else MultiTouch(())
-    st = {"pad": pad, "sender": sender, "shown": None, "buttons": {}, "touch": touch}
-
-    def send():
-        sender.send()
-        show()
-
-    st["send"] = send
+    st.update({"pad": pad, "buttons": {}, "touch": touch, "send": send})
 
     # Under the status row the shoulders, then the d-pad, the stick and the
     # face buttons.
@@ -351,6 +334,35 @@ def be_gamepad(scope):
     for number, text, color, (col, line) in FACE:
         _pad_button(root, text, fx + col * cell + 4, y0 + line * cell + 4, cell - 8, cell - 8, color,
                     lv.RADIUS_CIRCLE, number, st)
+
+    return st
+
+
+def be_gamepad(scope):
+    """The screen as a gamepad on the board's USB device port."""
+    root = scope.root
+    W, H = scope.size
+    try:
+        import usb_hid
+        from usb.device.hid import HIDInterface  # noqa: F401  # what usb_hid runs over
+    except ImportError as e:
+        print("gamepad:", e)
+        _missing(scope, "missing: usb-device-hid", 'The gamepad needs usb-device-hid:\nomip.install("usb-device-hid")')
+        return None
+    status, row = _status_row(scope)
+    _free_port()
+    usb_hid.enable((usb_hid.Device.GAMEPAD,))
+    scope.on_close(usb_hid.disable)  # the port is the board's serial port alone again
+
+    pad = Pad()
+    sender = Sender(pad, usb_hid.Device.GAMEPAD)
+    st = {"sender": sender, "shown": None}
+
+    def send():
+        sender.send()
+        show()
+
+    controls(scope, root, W, H, row, pad, send, st)
 
     def show():
         if sender.error is not None:

@@ -49,7 +49,7 @@ PLANTS = ("no-hold", "no-double", "switch-now", "no-return", "no-wrap", "outro-f
           "cc-no-release", "pc-as-pedal", "any-channel", "tempo-no-reset", "deaf-pedals", "no-repeat", "no-ramp",
           "ramp-jumps", "fill-moves-form", "migrate-forgets", "switch-bounces", "switch-inverted",
           "switch-swapped", "machine-default", "lost-machine", "unchecked-fetch", "keep-partial", "no-fetch",
-          "stale-url", "no-frozen")
+          "stale-url", "no-frozen", "osc-release-acts")
 
 # The kit lookup as the app has it: backline_bank.use() replaces it for
 # the checks that play the test bank.
@@ -207,6 +207,15 @@ def plant(name):
         from backline import kits
 
         kits.DEFAULT_URL = kits.DEFAULT_URL.replace("backline-drums-1", "backline-drums-0")
+    elif name == "osc-release-acts":
+        # A button's release (0) acts as its press does.
+        from backline import box
+
+        old = box.Box.osc
+
+        def osc(self, name, values):
+            return old(self, name, [1] if name not in midipedal.PEDALS else values)
+        box.Box.osc = osc
     elif name == "deaf-panel":
         from backline import box
 
@@ -1029,6 +1038,54 @@ def check_panel():
     b.close()
 
 
+def check_osc():
+    try:
+        from backline import box as boxmod
+        import audiocore  # noqa: F401
+    except ImportError as e:
+        skip("OSC buttons", "no hmilink or audio modules here (%s)" % e)
+        return
+    frames = [0]
+    ms = [0]
+    b = boxmod.Box(lambda: frames[0], song="rock", kit="rhythm808", now_ms=lambda: ms[0])
+
+    def run(n=40):
+        for _ in range(n):
+            b.service()
+            frames[0] += 256
+
+    def osc(name, *values):
+        # What hmilink.osc hands the box for "/cmd/<name> <values>".
+        return b.command(name, {"args": list(values)})
+
+    kit = b.kit_spec()
+    osc("kit", 1)
+    check("an OSC button at /cmd/kit steps the kit", b.kit_spec() != kit, "%r -> %r" % (kit, b.kit_spec()))
+    stepped = b.kit_spec()
+    osc("kit", 0)
+    check("and its release does nothing", b.kit_spec() == stepped)
+    osc("start", 1.0)
+    osc("start", 0.0)
+    run()
+    check("/cmd/start starts the song", b.engine.transport["playing"])
+    did = osc("fill", 1)
+    check("/cmd/fill is pedal A's tap while it plays", did.get("action") == "fill" and b.engine.transport["playing"], repr(did))
+    osc("stop", 1)
+    check("/cmd/stop stops it", not b.engine.transport["playing"])
+    osc("pedal_a", 1)
+    ms[0] += 90
+    osc("pedal_a", 0)
+    run()
+    check("/cmd/pedal_a presses and lets go, as the footswitch does", b.engine.transport["playing"])
+    b.engine.stop()
+    try:
+        osc("nonsense", 1)
+        check("an unknown OSC command is refused", False)
+    except ValueError:
+        check("an unknown OSC command is refused", True)
+    b.close()
+
+
 def check_live_edit():
     """Two panels on one box, the song playing: one adds a clap to the main
     groove and the other turns a hat down. The song plays on, the clap is
@@ -1410,6 +1467,7 @@ def main():
     check_first_start(tmp)
     check_frozen_bank(tmp)
     check_panel()
+    check_osc()
     check_live_edit()
     check_midi_learn()
     check_midi_pedal()

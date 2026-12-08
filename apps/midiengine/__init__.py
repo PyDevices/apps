@@ -40,18 +40,16 @@ the file's name as its title. With no folder or no files, the face says
 where to put them. ``player.py`` is the player, ``umidiparser.py`` the
 parser it reads files with.
 
-The sound is audioinstruments' ``soundfont`` and ``soundfont_drums``,
-reading one .sf2, mixed through audioeffects' Chorus and Reverb and out
-of the 3.5 mm jack. On a computer it's the sound device chosen for
-``audio.out`` (the connections picker), and choosing another while it plays
-moves the sound there. The bank is ``$SOUNDFONT``, else a .sf2 where
-`appkit.places` keeps ``soundfonts`` (Documents/OmniPython/soundfonts on a
-computer; ``/usb/soundfonts``, ``/sd/soundfonts``, ``/soundfonts`` or
-``/data/soundfonts`` on a board); with more than one there, the app opens on a list of them, the
-last one chosen lit, and the sound starts with the one tapped (``banks.py``
-finds them). With none, the face says where to put one. The bank is opened when the sound
-starts; a channel's instrument is made the first time it is played or given a program, and its
-samples are read on its notes, a bounded number of them kept. A tap on a piece only starts the
+The sound is the device's own synth (`appkit.synth`), "Board synth" under
+MIDI out: the SoundFont chosen in Settings, under Sound, or the first
+``.sf2`` where `appkit.places` keeps ``soundfonts`` (``$SOUNDFONT`` first on
+a computer), played through the output chosen for ``audio.out``. midiEngine
+is its face: the bank opens as the app does, and it keeps playing for other
+apps after midiEngine closes. While midiEngine is open it reads MIDI in
+itself, and the synth leaves the inputs to it. With the synth off in
+Settings, the face says to turn it on. A channel's instrument is made the
+first time it is played or given a program, and its samples are read on its
+notes, a bounded number of them kept. A tap on a piece only starts the
 player's clock: its first events go on the app's timer.
 The MIDI it answers is the sound module's (the apps repo's ``soundmodule.engine``).
 """
@@ -61,7 +59,7 @@ import sys
 
 from multimer import ticks_diff, ticks_ms
 
-from appkit import connections, places
+from appkit import connections, places, synth
 from touchkit import ui
 
 try:
@@ -74,21 +72,20 @@ from . import midiin
 
 from . import banks, player
 
-RATE = 48000
-CHANNELS = 2
-CODEC_VOLUME = 85
 MIDI_MS = 4  # how often the file player is serviced, and the port read while no file plays
 DESKTOPS = ("win32", "linux", "darwin")  # computers, with MIDI ports of their own
 FILE_MIDI_EVERY = 3  # while a file plays, the port is read every third service (12 ms): a read waits
                      # a millisecond or more for the device, time the file's notes need
 UI_MS = 40
-KEEP_UP_MS = 500  # how often the module fits its polyphony to the processor
 DECAY = 8  # a strip's meter falls this much (of 127) per UI tick: about 0.6 s from full
 SETUP_MS = 500  # how often to look for a keyboard until one is found
 #: The status line on a board whose USB port is the computer's, with no link chosen.
 NO_MIDI_HOSTLESS = "no MIDI in: choose one in Connections"
 SEP = "  \u2022  "  # between the facts of a line: a bullet, which every LVGL font has
 MIDI = "midi"  # the kind of file, for appkit.places
+#: Who steps the synth's own MIDI in reading aside while midiEngine reads it.
+OWNER = "midiengine"
+SYNTH_OFF = "Turn on Synth in Settings"
 
 state = None  # for the console
 
@@ -118,6 +115,18 @@ def clock_text(ms):
     return "%d:%02d" % (ms // 60000, (ms // 1000) % 60)
 
 
+def synth_off(scope):
+    """The face with the synth off: what to do, and a button to Settings."""
+    ui.status(scope).set_text("synth off")
+    msg = ui.label(scope.root, SYNTH_OFF + ", under Sound: midiEngine plays through the device's synth.", ui.font, ui.WHITE)
+    msg.set_width(scope.size[0] - 48)
+    msg.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    msg.align(lv.ALIGN.CENTER, 0, -24)
+    go, _ = ui.button(scope.root, "Open Settings", lambda: scope.switch("settings"), color=ui.PANEL)
+    go.align_to(msg, lv.ALIGN.OUT_BOTTOM_MID, 0, 24)
+    return msg
+
+
 def main(scope):
     global state
     scr = scope.root
@@ -126,17 +135,20 @@ def main(scope):
     if gm is None:
         ui.missing(scope, "missing: soundmodule", "midiEngine needs soundmodule, audioinstruments and audiodsp: %s" % (_missing,))
         return
+    svc = synth.get()
+    if svc is None:
+        synth_off(scope)
+        return
 
     st = state = {
-        "module": None, "out": None, "port": None, "host": None, "ch": 0, "level": [0] * 16,
-        "seen": [0] * 16, "midi": None, "error": None, "short": None, "shown": None, "bank": None, "bank_name": "",
+        "synth": svc, "port": None, "host": None, "ch": 0, "level": [0] * 16,
+        "seen": [0] * 16, "midi": None, "error": None, "short": None, "shown": None,
         "merged": False, "midi_told": False, "ticks": 0, "chosen": None, "chosen_names": None,
         "since": ticks_ms(), "player": None, "player_shown": None, "browse": None, "marked": None, "widgets": {},
-        "device": None, "hostless": False,
+        "hostless": False,
     }
     watch = midiin.Watch()  # names the hub's MIDI devices for the status line
     prefs = scope.store()
-    prefs.setdefault("volume", gm.DEFAULT_MASTER)
     prefs.setdefault("ch", 0)
     prefs.setdefault("loop", False)
     prefs.setdefault("scope", player.ALL)
@@ -144,92 +156,28 @@ def main(scope):
 
     # -- the sound ------------------------------------------------------------------
 
-    def find_banks():
-        """The banks to choose from, ``[(path, bytes)]``, or None with the reason in ``st["error"]``."""
-        try:
-            # Dotted: on MicroPython, audioinstruments' lazy __getattr__ answers a
-            # from-import of a submodule not yet loaded with AttributeError.
-            import audioinstruments.soundfont  # noqa: F401  (the sampler gm.Module plays through)
-        except (ImportError, AttributeError) as e:
-            st["error"] = "no sampler in this firmware: %s" % (e,)
-            return None
-        desktop = banks.DESKTOP
-        found = banks.candidates(banks.folders(), banks.getenv("SOUNDFONT"))
-        if not found:
-            st["error"] = ("No SoundFont. Put a .sf2 in %s, or set SOUNDFONT to one." if desktop else
-                           "No SoundFont, so no sound. Put a .sf2 in %s.") % (banks.where_text(),)
-            st["short"] = "no SoundFont"  # the status line is short; the Channel panel has the sentence
-            return None
-        return found
+    def master_level():
+        """The synth's master level: its module's, or the one it opens at."""
+        if svc.module is not None:
+            return svc.module.master_level
+        return gm.DEFAULT_MASTER if svc.master is None else svc.master
 
-    def start_audio(bank):
-        try:
-            import board_peripherals as bp
-            module = gm.Module(RATE, CHANNELS, bank=bank)
-            module.prepare()  # the bank's presets read now, not in the first tap on a piece
-            power = getattr(bp, "audio_power", None)
-            if power is not None:
-                power(True, volume=CODEC_VOLUME)
-            out = open_out(module)
-        except Exception as e:
-            st["error"] = "audio: %s" % (e,)
+    def load(t=None):
+        """Open the synth's bank, after a frame so the face is drawn first;
+        the reason it can't goes on the face and the status line."""
+        st["error"] = st["short"] = None
+        if svc.load() is not None:
             return
-        st["module"], st["out"], st["bank"] = module, out, bank
-        st["bank_name"] = banks.name_of(bank)
-
-    def open_out(module):
-        """The output *module* plays through, opened and playing."""
-        from audiodev import AudioFormat
-        import board_peripherals as bp
-        # A computer's default output buffers for playback, too long for keys.
-        live = {"latency": "low"} if sys.platform in DESKTOPS else {}
-        if st["device"] is not None:
-            live["device"] = st["device"]
-        out = bp.audio_out(AudioFormat(RATE, CHANNELS, 16), **live)
-        out.attach(scope)  # its service() on the app's timer: pumped here, stops with the app
-        module.on_master = out.set_volume
-        module.set_master(prefs["volume"])
-        out.play(module.output)
-        return out
-
-    def close_out(out):
-        try:
-            out.stop()
-        except Exception:
-            pass
-        out.detach()
-        out.close()
-
-    def moved(endpoints):
-        # Another output was chosen: the module plays on there, its notes,
-        # bank and player as they were.
-        st["device"] = connections.device(endpoints)
-        out, module = st["out"], st["module"]
-        if out is None:
-            return
-        st["out"] = None
-        close_out(out)
-        try:
-            st["out"] = open_out(module)
-        except Exception as e:
-            st["error"] = "audio: %s" % (e,)
-
-    st["device"] = connections.device(scope.follow("audio.out", moved))
-
-    def stop_audio():
-        out, module = st["out"], st["module"]
-        st["out"] = st["module"] = None
-        if out is not None:
-            close_out(out)
-        if module is not None:
-            module.close()  # after the output, so it never pulls a deinitialised node
-        try:
-            import board_peripherals as bp
-            power = getattr(bp, "audio_power", None)
-            if power is not None:
-                power(False)
-        except Exception:
-            pass
+        choice = svc.settings.get("soundfont") or ""
+        if choice.startswith(synth.HOST):
+            st["error"] = "Plays through %s. Choose a SoundFont in Settings, under Sound, to see the parts." % (
+                choice[len(synth.HOST):],)
+            st["short"] = "playing through " + choice[len(synth.HOST):]
+        else:
+            st["error"] = svc.error
+            st["short"] = "no SoundFont" if svc.error and svc.error.startswith("No SoundFont") else svc.error
+        if st["short"]:
+            status.set_text(st["short"])
 
     # -- MIDI in --------------------------------------------------------------------
 
@@ -322,9 +270,8 @@ def main(scope):
                 st["chosen"] = None
                 status.set_text("MIDI: %s" % (e,))
                 data = None
-            module = st["module"]
-            if data and module is not None:
-                module.feed(data)
+            if data:
+                svc.feed(data)
         port = st["port"]
         if port is None:
             return
@@ -336,17 +283,14 @@ def main(scope):
             st["port"] = None
             status.set_text("MIDI: %s" % (e,))
             return
-        module = st["module"]
-        if data and module is not None:
-            module.feed(data)
+        if data:
+            svc.feed(data)
 
     # -- the file player ------------------------------------------------------------
 
     def feed(data):
         """The player's sink: the same path as the port's bytes."""
-        module = st["module"]
-        if module is not None:
-            module.feed(data)
+        svc.feed(data)
 
     library, library_where = midi_folders(scope)
     files = player.Player(library, feed, where=library_where, loop=bool(prefs["loop"]), scope=prefs["scope"])
@@ -566,7 +510,7 @@ def main(scope):
     part_lbl.set_pos(PAD + 66, 58)
 
     def step_program(d):
-        module = st["module"]
+        module = svc.module
         if module is None:
             return
         part = module.parts[st["ch"]]
@@ -587,30 +531,29 @@ def main(scope):
     # CC10 paths on its part. show() moves them when the channel or the
     # part's level changes, so the fader and MIDI take turns; last wins.
     def volume_changed(v):
-        module = st["module"]
+        module = svc.module
         if module is not None:
             module.set_volume(module.parts[st["ch"]], v)
 
     def pan_changed(v):
-        module = st["module"]
+        module = svc.module
         if module is not None:
             module.set_pan(module.parts[st["ch"]], v)
 
     def master_changed(v):
-        prefs["volume"] = v
-        module = st["module"]
+        module = svc.module
         if module is not None:
             module.set_master(v)
-        elif st["out"] is not None:
-            st["out"].set_volume(v)
+        else:
+            svc.master = v  # the level it opens at
 
     def reverb_changed(v):
-        if st["module"] is not None:
-            st["module"].set_reverb(v)
+        if svc.module is not None:
+            svc.module.set_reverb(v)
 
     def chorus_changed(v):
-        if st["module"] is not None:
-            st["module"].set_chorus(v)
+        if svc.module is not None:
+            svc.module.set_chorus(v)
 
     FW = (CHAN_W - 2 * PAD - 24) // 2
     faders = {
@@ -624,16 +567,14 @@ def main(scope):
     eyebrow(mast, "MASTER", PAD, 10)
     PW = 72
     MW = MAST_W - 2 * PAD - PW - 20
-    faders["Master"] = fader(mast, PAD, 28, MW, "LEVEL", 100, prefs["volume"], master_changed, accent=True)
+    faders["Master"] = fader(mast, PAD, 28, MW, "LEVEL", 100, master_level(), master_changed, accent=True)
     faders["Reverb"] = fader(mast, PAD, 70, MW, "REVERB", 127, gm.DEFAULT_REVERB, reverb_changed)
     faders["Chorus"] = fader(mast, PAD, 112, MW, "CHORUS", 127, gm.DEFAULT_CHORUS, chorus_changed)
 
     def panic():
         """Every sound off: the player too, or its next event is a note."""
         files.stop()
-        module = st["module"]
-        if module is not None:
-            module.panic()
+        svc.panic()
         st["level"] = [0] * 16
 
     PH = LOW_H - 28 - PAD
@@ -761,68 +702,11 @@ def main(scope):
         else:
             lib.add_flag(lv.obj.FLAG.HIDDEN)
 
-    # -- the SoundFont picker -------------------------------------------------------
-    #
-    # Over the whole face, once, before the sound starts, when there is more
-    # than one bank: one row per bank, its name and size; tap one and the
-    # face comes back with the sound on that bank. No switching after.
-
-    PICK_H = H - 2 * M
-    pick = card(M, M, CW, PICK_H)
-    pick.add_flag(lv.obj.FLAG.HIDDEN)
-    eyebrow(pick, "SOUNDFONT", PAD, 10)
-    one_line(ui.label(pick, "Choose a SoundFont", ui.big, ui.WHITE), ui.big, CW - 2 * PAD).set_pos(PAD, 28)
-    pick_meta = one_line(ui.label(pick, "", ui.small, ui.MUTED), ui.small, CW - 2 * PAD)
-    pick_meta.set_pos(PAD, 60)
-    pick_list = rows(PAD, NOW_H, CW - 2 * PAD, PICK_H - NOW_H - PAD, parent=pick)
-    pick_rows = []  # (path, button)
-    face = (now, mix, chan, mast)
-
-    def show_picker(found):
-        where = []
-        for path, _ in found:
-            folder = path.rsplit("/", 1)[0]
-            if folder not in where:
-                where.append(folder)
-        pick_meta.set_text("%d banks in %s%stap one to start the sound" % (
-            len(found), " and ".join(places.shown(w) for w in where), SEP))
-        last = prefs.get("bank")
-        for path, size in found:
-            detail = banks.mb_text(size)
-            if len(where) > 1:  # the same name may be on the card and on flash
-                detail = path.rsplit("/", 1)[0] + SEP + detail
-            b = row(pick_list, banks.name_of(path), lambda path=path: picked(path), detail)
-            mark(b, path == last)
-            pick_rows.append((path, b))
-        for c in face:
-            c.add_flag(lv.obj.FLAG.HIDDEN)
-        pick.remove_flag(lv.obj.FLAG.HIDDEN)
-        for path, b in pick_rows:
-            if path == last:
-                b.scroll_to_view(False)
-
-    def picked(path):
-        if st["bank"] is not None:
-            return  # chosen already: one bank per session
-        st["bank"] = prefs["bank"] = path
-        pick_meta.set_text("Loading %s ..." % banks.name_of(path))
-        for p, b in pick_rows:
-            mark(b, p == path)
-
-        def load(t):  # after a frame, so the row and the message are drawn before a big bank opens
-            start_audio(path)
-            pick.add_flag(lv.obj.FLAG.HIDDEN)
-            for c in face:
-                c.remove_flag(lv.obj.FLAG.HIDDEN)
-            st["shown"] = None
-
-        scope.after(UI_MS * 2, load)
-
     st["widgets"] = {"title": title_lbl, "meta": meta_lbl, "progress": progress, "prev": prev_btn, "play": play_btn,
                      "play_label": play_lbl, "next": next_btn, "loop": loop_btn, "library": library_btn,
                      "scope": scope_btn, "panic": panic_btn, "faders": faders, "strips": strips,
                      "genres": genre_rows, "pieces": piece_rows, "now": now, "mix": mix, "chan": chan,
-                     "mast": mast, "lib": lib, "pick": pick, "pick_rows": pick_rows}
+                     "mast": mast, "lib": lib}
 
     def show_fader(name, value, text):
         s, val, _ = faders[name]
@@ -831,10 +715,10 @@ def main(scope):
         val.set_text(text)
 
     def show():
-        module = st["module"]
+        module = svc.module
         ch = st["ch"]
         if module is None:
-            shown = (ch, st["error"])
+            shown = (ch, st["error"], svc.master)
             if shown != st["shown"]:
                 st["shown"] = shown
                 ch_lbl.set_text("%02d" % (ch + 1))
@@ -844,7 +728,7 @@ def main(scope):
                 name_lbl.set_text(head if rest else "---")
                 part_lbl.set_height(2 * ui.small.get_line_height())
                 part_lbl.set_text(rest if rest else (st["error"] or ""))
-                show_fader("Master", prefs["volume"], "%d" % prefs["volume"])
+                show_fader("Master", master_level(), "%d" % master_level())
                 for c, strip in enumerate(strips):
                     strip[0].set_style_border_color(ui.ACCENT if c == ch else ui.BG, 0)
                     strip[3].set_style_text_color(ui.WHITE if c == ch else ui.MUTED, 0)
@@ -873,7 +757,7 @@ def main(scope):
         show_fader("Master", module.master_level, "%d" % module.master_level)
         show_fader("Reverb", module.reverb_level, "%d" % module.reverb_level)
         show_fader("Chorus", module.chorus_level, "%d" % module.chorus_level)
-        bank_lbl.set_text("%s%s%d of 16 parts loaded" % (st["bank_name"], SEP, loaded))
+        bank_lbl.set_text("%s%s%d of 16 parts loaded" % (banks.name_of(svc.bank), SEP, loaded))
         for c, strip in enumerate(strips):
             p = module.parts[c]
             strip[0].set_style_border_color(ui.ACCENT if c == ch else ui.BG, 0)
@@ -882,7 +766,7 @@ def main(scope):
             strip[3].set_style_text_color(ui.WHITE if c == ch else ui.MUTED, 0)
 
     def tick(t):
-        module = st["module"]
+        module = svc.module
         level, seen = st["level"], st["seen"]
         for ch, strip in enumerate(strips):
             if module is not None:
@@ -912,7 +796,7 @@ def main(scope):
                 st["midi_told"] = False
                 if watch.text:
                     # Without a bank the keys play nothing: say that, not just who is plugged in.
-                    status.set_text(watch.text if st["module"] is not None or not st["error"] else st["short"] or st["error"])
+                    status.set_text(watch.text if svc.module is not None or not st["error"] else st["short"] or st["error"])
         elif st["port"] is not None:
             status.set_text(st["midi"])
             setup_timer.deinit()
@@ -928,8 +812,8 @@ def main(scope):
             chosen.close()  # the picker's links stay open for the next program
         port = st["port"]
         st["port"] = None
-        files.stop()  # its notes off reach the parts before the output goes
-        stop_audio()
+        files.stop()  # its notes off reach the parts; the synth plays on for other apps
+        svc.step_back(OWNER)
         if port is not None:
             port.close()
         if st["host"]:
@@ -939,29 +823,19 @@ def main(scope):
             st["host"] = None
 
     scope.on_close(close)
-    found = find_banks()
-    if found is None and st["error"]:
-        status.set_text(st["short"] or st["error"])  # plain on the status line too: keys play nothing without a bank
-    if found is not None and len(found) == 1:
-        start_audio(found[0][0])
-    elif found:
-        show_picker(found)
+    svc.step_aside(OWNER)  # midiEngine reads MIDI in itself while it's open
+    scope.after(UI_MS * 2, load)
     setup_timer = scope.every(SETUP_MS, setup)
     def service(t):
         """The port and the player on one timer, the port first: a key
         played never waits behind a file's backlog."""
         st["ticks"] += 1
-        with gm.deferred(st["module"]):  # what this tick plays leaves together
+        with gm.deferred(svc.module):  # what this tick plays leaves together
             if not files.playing or st["ticks"] % FILE_MIDI_EVERY == 0:
                 midi(t)
             serve_player()
 
-    def keep_up(t):
-        if st["module"] is not None:
-            st["module"].keep_up()
-
     scope.every(MIDI_MS, service)
     scope.every(UI_MS, tick)
-    scope.every(KEEP_UP_MS, keep_up)
     show()
     show_player()

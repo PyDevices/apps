@@ -1,14 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Clock: an analog clock that fills the screen, on the time at your chosen place."""
+"""Clock: an analog clock that fills the screen, on the time at your chosen place.
+
+A bell and the next alarm's time show on the face while one is set (the
+Alarms app).
+"""
 
 import lvgl as lv
+from appkit import alarms
 from deskkit import forecast, localtime
 from deskkit.clockface import AnalogClock
 
 FACE = "Grand Classic"
 _TICK_MS = 200  # the second hand is at most this late
+_ALARM_EVERY = 10  # ticks between looks at the next alarm
+
+
+def alarm_text():
+    """A bell and the next alarm's time while one is set, else ""."""
+    found = alarms.next_alarm()
+    if found is None:
+        return ""
+    a = found[1]
+    return "%s %s" % (lv.SYMBOL.BELL, alarms.clock_text(a["hour"], a["minute"]))
 
 
 def main(scope):
@@ -23,7 +38,21 @@ def main(scope):
     waiting.set_style_text_font(lv.font_montserrat_16, 0)
     waiting.align(lv.ALIGN.CENTER, 0, 70)
 
+    # The next alarm, in the face's upper half, clear of the hands' hub.
+    bell = lv.label(root)
+    bell.set_style_text_color(lv.color_hex(clock.skin["second"]), 0)
+    # Between the 12 and the dial's name: a smaller line on a small face.
+    small = min(scope.size) < 320
+    font = (getattr(lv, "font_montserrat_12", None) or getattr(lv, "font_montserrat_14", None)) if small else None
+    bell.set_style_text_font(font or lv.font_montserrat_16, 0)
+    bell.align(lv.ALIGN.CENTER, 0, -min(scope.size) * (19 if small else 22) // 100)
+    looked = [0]
+
     def tick(_timer=None):
+        looked[0] -= 1
+        if looked[0] <= 0:
+            looked[0] = _ALARM_EVERY
+            bell.set_text(alarm_text())
         clock.update_time()
         if localtime.is_set():
             waiting.add_flag(lv.obj.FLAG.HIDDEN)

@@ -27,7 +27,7 @@ APP = TESTS.parent / "apps" / "medialink_baby_monitor" / "__init__.py"
 def _load():
     # The app's screen needs appkit and touchkit; choosing the voice doesn't.
     stubs = {
-        "appkit": types.SimpleNamespace(connections=None),
+        "appkit": types.SimpleNamespace(connections=None, linkapps=None, services=None),
         "touchkit": types.SimpleNamespace(ui=None),
     }
     with mock.patch.dict(sys.modules, stubs):

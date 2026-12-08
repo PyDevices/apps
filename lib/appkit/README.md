@@ -180,6 +180,34 @@ whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
 `usb-host-msc`. In a browser page the files live in the page's own
 filesystem: `/music`, then `/data/music`.
 
+Holders share one mount, which stays until the last lets go. Something that
+outlives an app, such as the device's synth with its SoundFont open, holds
+with itself as the owner and calls `places.release(owner)` when it's done.
+
+### What can be done with a file
+
+An app holding a file, such as a photo just taken or the song playing, can
+offer what the device can do with it: cast it to a TV, or send it to a phone.
+`appkit.fileactions` gives it a button that lists those actions:
+
+```python
+from appkit import fileactions
+
+share = fileactions.button(root, scope, lambda: st["last"])  # hidden until something can take a file
+fileactions.refresh(share)                                    # after st["last"] changes
+```
+
+Whatever does the work registers its action while it can, and a tap calls
+`run(scope, path)`:
+
+```python
+fileactions.register("Cast to", lambda path: path.endswith(".jpg"), cast_it)
+fileactions.unregister("Cast to")
+```
+
+`fileactions.actions(path)` gives the `(label, run)` pairs that take a file,
+for an app that lists them its own way.
+
 ## Work too heavy for a timer
 
 Some work can't run from a timer: waiting on each camera frame, or copying
@@ -281,7 +309,13 @@ leave its button lit.
 and its status line at the left. At the right, from the edge in, are a
 button that opens the picker, the clock, the network, then Bluetooth, the
 audio output, a cast icon while the screen is being mirrored, and the
-battery where the board reports one; an app's own items go left of those. It
+battery where the board reports one; an app's own items go left of those.
+While an alarm rings, a bell shows with its label on every screen, and a tap
+on it brings back the alarm's card. While a call rings on the Bluetooth speaker, a phone shows with the caller's
+name on every screen, and a tap on it opens the Receiver. While a file comes
+in over Bluetooth, and for a few seconds after it's saved, its name shows
+there too. A bell shows for half a minute after the doorbell rings, and a baby
+monitor's sound shows while it plays. The bar
 is 32 px tall on a screen under 480 px tall and 40 px from there up. Each app
 gets the screen below it, `scope.root`, and should size itself from
 `scope.size` rather than the display.
@@ -325,15 +359,22 @@ with `ttfio` on a board and freetype-py on a computer.
 
 `shell.open_picker()` opens one screen over the running app where you choose
 where its sound goes, which MIDI ports and gamepads it hears, the network and
-the rest. The app keeps running underneath. `shell.open_picker("audio.out")`
-opens straight at one kind.
+the rest. The app keeps running underneath. It opens on the groups of
+Connections, Sound, MIDI, Screens and Links, each listed only where the
+device has something in it; a group with one kind opens at it.
+`shell.open_picker("audio.out")` opens straight at one kind.
 
 ```python
 shell.open_picker("audio.out")
 ```
 
 The choices are endpointkit's, for the whole device, so every app and script
-sees them at once. A kind that takes one endpoint (the network) moves its
+sees them at once. The network, keyboards, mice and gamepads, storage, what
+the board is to a computer over USB, and the assistant are set from the
+Settings app's pages, which open the picker at them; back there closes it.
+On a device with nothing else to connect, Connections says so and has a
+button to Settings.
+A kind that takes one endpoint (the network) moves its
 choice to what you tap; one that takes many (audio out, MIDI) adds or drops
 it. Something that needs pairing pairs first: a Wi-Fi network asks for its
 password on the on-screen keyboard, a Bluetooth device for a yes or a PIN.
@@ -352,8 +393,8 @@ whose screen is drawn in memory can also be mirrored: choose "Browser on this
 network" under Cast to, and the picker shows the address to open. The browser
 asks for the board's WebREPL password before it shows the screen or takes
 taps and keys, and a board without one says to set it. The mirror is off
-again after a restart. The Cast app
-adds the Rokus on a board when it opens, so looking for them doesn't slow
+again after a restart. Settings' Second screen page
+adds the Rokus on a board while it's open, so looking for them doesn't slow
 every other screen. On a computer
 it's the operating system's network link (reported only), and the sound
 outputs and inputs, MIDI ports, keyboard, mouse, gamepads and Rokus that
@@ -380,6 +421,201 @@ def main(scope):
 On a board, `device` is None and the board's `audio_out` follows the
 choice itself, so opening it again in `moved` plays on the new output.
 Until a chosen speaker is connected, the board's own output plays.
+
+## The device's synth
+
+Every app can play General MIDI without a synth of its own: choose "Board
+synth" under MIDI out and write to `midiports.endpoints.fan_out()`, as MIDI
+Controller's pads do. It's one of the [services](#services), on until it's
+turned off in Settings, under Sound, where the SoundFont,
+how much memory its samples may take and "MIDI in plays the synth" are
+chosen too.
+
+```python
+import endpointkit
+from midiports import endpoints
+
+endpointkit.select("midi.out", "synth:board")
+endpoints.fan_out().write(b"\x90\x3c\x64")   # middle C: the SoundFont opens, then it sounds
+```
+
+It costs nothing until the first note. After 30 seconds of quiet it leaves
+the audio pump, and after 10 minutes it closes the SoundFont, so the next
+app has its memory back. With "MIDI in plays the synth" on, the inputs
+chosen under MIDI in play it with no app open; an app that reads MIDI in
+itself pins `midi.in` while it runs (`endpointkit.pin`), and the synth
+leaves the inputs to it. On a computer the SoundFont can be the computer's
+own General MIDI synth instead, and `$SOUNDFONT` is the first choice. The
+details are in [`synth.py`](synth.py).
+
+## Services
+
+A service is something the device keeps running whatever app is open, or
+with none: the Bluetooth speaker plays a phone through Home, Clock and every
+app in between, Receive files saves what a phone or computer sends over
+Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), the
+[synth](#the-devices-synth) plays MIDI from any app, the alarms ring over
+whatever is open ([`alarms.py`](alarms.py)), and Doorbell's chime and Baby
+monitor's listener ring or play the other room on any screen
+([`linklisten.py`](linklisten.py)).
+Each one is off until someone turns it on in Settings (the synth and the
+alarms are on until someone turns them off), and a restart brings it back. Its setting lives in the data root's
+`.services.json` (a browser page's `localStorage`).
+
+```python
+from appkit import services
+
+services.enable("btspeaker", True)    # what Settings' switch does
+speaker = services.get("btspeaker")   # the running service, or None while it's off
+```
+
+An app that shows a service takes it as a user and lets go when it closes,
+so the service never belongs to one app:
+
+```python
+def main(scope):
+    speaker = services.get("btspeaker")
+    if speaker is None:
+        return                        # offer to turn it on instead
+    speaker.use("myapp")
+    speaker.listen("myapp", lambda event, value: redraw(event))
+    scope.on_close(lambda: speaker.release("myapp"))   # its listeners go with it
+```
+
+To add one, subclass `services.Service` and register it before the Shell
+starts:
+
+```python
+from appkit import services
+
+class Lamp(services.Service):
+    name = "lamp"
+    title = "Desk lamp"
+    page = "Device"                   # the Settings page its card is on
+    about = "Light the lamp at dusk, whatever app is open."
+    defaults = {"on": False, "dim": True}
+    options = (("dim", "Dim it after midnight."),)
+
+    def start(self):
+        services.Service.start(self)
+        self.every(60000, self.check)   # on the launcher's App, not an app's scope
+
+    def check(self, timer=None):
+        ...
+
+services.register("lamp", "mylamp", "Lamp")
+```
+
+Settings shows a card for each service the device can run (`available()`),
+on the page its `page` names, with a switch for it and one for each of its `options`. The Shell starts the
+ones that are on (`services.boot`): the synth first, and the rest after Connections is registered. A service
+takes its timers from the App (`self.every`, `self.after`), so switching apps
+leaves it alone, and `stop` ends them. `changed(key, value)` hears an option
+change while it runs. `shed()` gives back what it can without stopping (the
+Bluetooth speaker closes its audio output while nothing plays), and the
+launcher asks for it before it restarts for a low heap. A service tells
+whoever listens what changed with `tell(event, value)`. If `start` raises,
+the service stays off and `stop` is called to give back what it took, so a
+`stop` has to cope with a `start` that got part of the way.
+
+## The Spotify speaker
+
+Where the firmware has earful, Spotify Connect's module, the board can be a
+Spotify speaker whatever app is open. Turn it on in Settings under Sound, and
+the board shows in Spotify's list of devices on your phone or computer. The
+Spotify app is its screen and remote. `services.get("spotify")` is the
+running service, and its `dev` is earful's `Device` once the speaker is up;
+the docstring in `spotify.py` has the rest.
+
+## Alarms
+
+The Alarms app sets them, and any app can too. An alarm is a time, the days
+it repeats (0 is Monday; none rings once), a label and on or off:
+
+```python
+from appkit import alarms
+
+a = alarms.save_alarm({"hour": 7, "minute": 0, "days": [0, 1, 2, 3, 4], "label": "Work"})
+alarms.turn(a["id"], False)          # skip it for now
+when, nxt = alarms.next_alarm()      # local wall-clock seconds since 1970, and the alarm
+alarms.remove(a["id"])
+```
+
+When one is due, the service shows a card over whatever app is open, with
+Snooze (9 minutes) and Stop, and chimes through the chosen audio output,
+starting quiet and rising over a minute. It keeps the time by the clock
+Clock shows (`deskkit.localtime` where it's installed), saves what's ringing
+and what's snoozed, and after a restart rings one that came due less than a
+minute ago; later than that, it's skipped. `shed()` never drops an armed
+alarm. [Set an alarm](../../docs/guides/set-an-alarm.md) is the guide.
+
+## Share a hotspot
+
+Where the board can run a Wi-Fi access point (every ESP32 can), Settings'
+Network page has Share a hotspot. Turn it on, and a phone or computer joins the
+board's own network with the name and password on the card and reaches the
+board at `192.168.4.1`: its WebREPL, or a page an app serves. It doesn't pass
+on the internet. The board stays on its own Wi-Fi network meanwhile, and the
+card says so. The name and password are kept by `wifi_manager` with the
+board's networks; the docstring in `hotspot.py` has the rest.
+
+## A second screen
+
+The second screen service keeps a TV or a second display showing while you
+go Home and open apps. Turn it on in Settings under Second screen, and choose
+the screen under Cast to: a TV needs an ESP32-P4 to stream to it, and on a
+computer a second window is offered too. In Mirror the TV shows the board's
+screen, scaled to fill it. In Cast only each app opens on the TV at
+1280 x 720, and the board's screen keeps a card with Stop and the TV's
+volume. In Split each app opens on the TV the same way, and the board's
+screen becomes a trackpad for it: slide to move a pointer on the TV, tap to
+click, and scroll with two fingers or down the right edge. When a text field
+on the TV takes the focus, the keyboard fills the board's screen until you
+press Enter. An app the board starts as it comes up, such as one it
+restarts into, waits for the TV: the board's screen says it's opening the
+app on the TV, and the app starts there once the TV is found, or on the
+board after 20 seconds.
+
+An app doesn't need to do anything for Cast only or Split: `scope.root` and
+`scope.size` are the TV's. An app that wants another surface than the
+trackpad names it under `split` in its `app.json`:
+
+```json
+{"name": "snake", "split": "gamepad"}
+```
+
+`gamepad` is the Gamepad app's pad, whose d-pad and buttons are the arrow
+keys, Enter and Escape on the TV. `midi` is MIDI Controller's pads, knobs
+and keys, played into the app's MIDI in as the input "This board's screen";
+an app with no `split` key that follows MIDI in gets it too. `own` calls a
+`split(scope, surface)` function in the app's module once its `main` has
+run, to draw on `surface.room`. In Split, `scope.control` is what the
+board's screen is (it's None otherwise), and `scope.control.show(name)`
+switches it while the app runs; `appkit.split` has the details. An app that
+belongs on the board, such as one that's all touch, says so in its
+`app.json`:
+
+```json
+{"second_screen": false}
+```
+
+The on-screen keyboard and the picker always open on the board.
+`services.get("secondscreen")` is the running service, and its `display`
+is the TV's LVGL display in Cast only and Split; the docstring in
+`secondscreen.py` has the rest.
+
+A board without the P4's encoder casts files instead. Turn on Cast media
+under Second screen, choose a Roku or a DLNA receiver (a smart TV, Kodi, or
+a software renderer) under Cast to, and choose Cast to on a video, song or
+photo: Share in the Camera or the MP3 player, or a file in Files. The
+receiver fetches it from the board and plays it, and it keeps playing when
+you go Home or close the browser page that shows the board. The card that
+opens (`castto.py`) pauses, stops and moves it. A Roku is played from with
+its own remote: while one is chosen, the board is a DLNA media server, and
+Roku Media Player lists its videos, music and photos under All, under the
+board's name. The card says where to find the file there.
+`services.get("castmedia")` is the running service; `castmedia.py` has the
+rest.
 
 ## Assistant servers
 
@@ -523,8 +759,10 @@ parked in a shared list), making timers or subscriptions on `scope.app`
 instead of `scope`, and helper modules outside the app's own package.
 
 If an app leaks anyway, the launcher notices. After each close it checks
-free heap and the largest free block. When either is below its threshold,
-or the app's `close()` failed, it restarts the program straight into the
+free heap and the largest free block. When either is below its threshold, it
+first asks the running [services](#services) to give back what they can, and
+checks again. When either is still low, or the app's `close()` failed, it
+restarts the program straight into the
 next app: a soft reset on a board, a fresh process on the desktop, a reload
 in the browser. On desktop MicroPython, `appkit.run()` does those restarts
 itself: it runs the program again as a child, with the same heap, and starts

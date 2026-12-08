@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT
 """Watch and listen to a camera in another room.
 
-Open it from the appkit launcher on two devices. The one with the camera
-keeps CAMERA = True: it sends what it sees and hears for as long as the
-other side watches. The other keeps CAMERA = False: it finds the camera by
-name, shows the pictures on its left-hand side and plays the sound. Sound
+Set each device up in Settings, on the Link page, then open it from the
+launcher on both. The one with the camera is "The camera": it sends what it
+sees and hears for as long as the other side watches. The other is
+"Watching it": it finds the camera by name, shows the pictures on its left-hand side and plays the sound. Sound
 goes out between a picture's packets, so a big picture doesn't hold it up.
 
 The status line and the panel say what each side is doing: how many
@@ -15,7 +15,7 @@ side, how often the speaker ran dry. The same lines go to the console.
 
 Needs: on the camera side, a camera that board_peripherals.camera() opens
 (an ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named
-by PICTURES, and a microphone boarddev.pcm_in() reaches. On the watching
+on the Link page, and a microphone boarddev.pcm_in() reaches. On the watching
 side, a display in board_config with jpegio (built into the firmware, or
 Pillow on CPython) and a speaker. Both on one network: a board
 already on Wi-Fi, or a computer.
@@ -25,28 +25,38 @@ the sound input and output chosen in the picker, and move when you choose
 another while the app runs.
 
 What is missing is named on screen, and the rest of the app keeps running.
-Change the settings at the top of this file and open the app again.
+Change the setup in Settings and open the app again.
 """
 
-from appkit import connections
+from appkit import connections, linkapps
 from touchkit import ui
 
-# Change these to match your setup.
-CAMERA = True  # True on the side with the camera, False on the side that watches
-CAMERA_NAME = "porch-camera"  # the camera side's name on the network
-CAMERA_ADDRESS = None  # or ("192.168.1.20", PORT) to skip the search
-PORT = 47800
-PICTURES = None  # a folder of JPEG files to send in place of a camera
-FPS = 10  # pictures a second, at most
-SIZE = "VGA"  # a camera's picture size: "QVGA" is 320x240, "VGA" 640x480
-QUALITY = 60  # 1 to 100; lower is smaller and quicker to send
+APP = "medialink_surveillance_camera"
+# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# `_setup` reads it as the app opens.
+CAMERA = CAMERA_NAME = CAMERA_ADDRESS = PORT = PICTURES = FPS = SIZE = QUALITY = None
 RATE = 16000  # sound samples a second
 STATS_MS = 5000  # how often the numbers are refreshed
 LOOK_MS = 3000  # how often the watching side looks for the camera
 PICTURE_SHARE = 2 / 3  # the part of the app's area the pictures take
 
 
+def _setup():
+    """Read this side's setup from Settings into the names above."""
+    global CAMERA, CAMERA_NAME, CAMERA_ADDRESS, PORT, PICTURES, FPS, SIZE, QUALITY
+    setup = linkapps.config(APP)
+    CAMERA = setup["side"] == "camera"
+    CAMERA_NAME = setup["camera"]
+    CAMERA_ADDRESS = setup["peer_address"]
+    PORT = setup["port"]
+    PICTURES = setup["pictures"]
+    FPS = setup["fps"]
+    SIZE = setup["size"]
+    QUALITY = setup["quality"]
+
+
 def main(scope):
+    _setup()
     if not ui.need_sockets(scope, "Surveillance camera"):
         return
     # The libraries come in here, not at import time, so a missing one is
@@ -89,7 +99,7 @@ def main(scope):
                 print("surveillance camera: camera:", e)
                 if camera is not None:
                     camera.deinit()
-                ui.missing(scope, "no camera", "No camera here. The camera side needs an ESP32-P4 board with a camera, a computer with ffmpeg and a camera, or a folder of JPEG files set as PICTURES.")
+                ui.missing(scope, "no camera", "No camera here. The camera side needs an ESP32-P4 board with a camera, a computer with ffmpeg and a camera, or a folder of JPEG files named in Settings, on the Link page.")
                 return
     else:
         try:
@@ -113,7 +123,7 @@ def main(scope):
     # Each thing that's missing is named in the notes; the rest still runs.
     notes_text = []
 
-    # Find and be found by name. Without a search, CAMERA_ADDRESS still works.
+    # Find and be found by name. Without a search, the camera's address from Settings still works.
     finder = None
     try:
         finder = medialink.Network()

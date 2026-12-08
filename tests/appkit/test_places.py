@@ -121,6 +121,135 @@ class CardTest(unittest.TestCase):
         self.assertEqual(card.freed, 1)
 
 
+class SharedAsDriveTest(unittest.TestCase):
+    """While the card is out over USB as a drive, the board stays off it."""
+
+    def _kit(self, mode, local_id="0", resources=("sd.0",)):
+        provider = types.SimpleNamespace(mode=mode)
+        ep = types.SimpleNamespace(provider=provider, local_id=local_id, resources=resources)
+        return types.SimpleNamespace(kinds=lambda: ["storage", "storage.out"],
+                                     selected=lambda kind: [ep] if kind == "storage.out" else [])
+
+    def _mount(self, kit):
+        places = _places()
+        made = []
+        board = types.SimpleNamespace(sdcard=lambda: made.append("card") or _SpiCard())
+        os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)),
+                                    mount=lambda dev, path, readonly=True: made.append("mount"))
+        modules = {"board_peripherals": board, "endpointkit": kit}
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(places, "os", os_):
+            got = places.mount_card(write=True)
+        return got, made
+
+    def test_a_card_shared_as_a_drive_isnt_touched(self):
+        got, made = self._mount(self._kit(mode="0"))
+        self.assertIs(got, False)
+        self.assertEqual(made, [])
+
+    def test_a_drive_chosen_but_refused_leaves_the_card_to_the_board(self):
+        got, made = self._mount(self._kit(mode=None))
+        self.assertIsNot(got, False)
+        self.assertEqual(made, ["card", "mount"])
+
+    def test_sharing_files_leaves_the_card_to_the_board(self):
+        got, made = self._mount(self._kit(mode="files", local_id="files", resources=()))
+        self.assertEqual(made, ["card", "mount"])
+
+    def test_no_usb_roles_leaves_the_card_to_the_board(self):
+        kit = types.SimpleNamespace(kinds=lambda: ["storage"], selected=lambda kind: 1 / 0)
+        got, made = self._mount(kit)
+        self.assertEqual(made, ["card", "mount"])
+
+
+class SharedHoldTest(unittest.TestCase):
+    """A service and an app hold the card at once: the last to let go unmounts it."""
+
+    def setUp(self):
+        self.places = _places()
+        self.cards = [_SpiCard()]
+        self.calls = []
+
+        def sdcard():
+            if not self.cards:
+                raise OSError(19)
+            return self.cards[0]
+
+        def mount(dev, path, readonly=True):
+            self.calls.append(("mount", path, "ro" if readonly else "rw"))
+
+        os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)), mount=mount,
+                                    umount=lambda path: self.calls.append(("umount", path)))
+        board = types.SimpleNamespace(sdcard=sdcard)
+        patches = [mock.patch.dict(sys.modules, {"board_peripherals": board}), mock.patch.object(self.places, "os", os_)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.places.mount_drive = lambda write=False: False
+
+    def test_an_app_closing_leaves_the_services_mount(self):
+        service = object()
+        self.places.hold(service)
+        app = _Scope()
+        self.places.hold(app)
+        self.assertEqual(self.places.holders(), 2)
+        app.close()
+        self.assertEqual(self.calls, [("mount", "/sd", "ro")])
+        self.places.release(service)
+        self.assertEqual(self.calls, [("mount", "/sd", "ro"), ("umount", "/sd")])
+        self.assertEqual(self.places.holders(), 0)
+
+    def test_a_writer_remounts_and_tells_the_others(self):
+        told = []
+        service = object()
+        self.places.hold(service, on_remount=lambda: told.append("service"))
+        app = _Scope()
+        self.places.hold(app, write=True, on_remount=lambda: told.append("app"))
+        self.assertEqual(self.calls, [("mount", "/sd", "ro"), ("umount", "/sd"), ("mount", "/sd", "rw")])
+        self.assertEqual(told, ["service"])
+        self.places.hold(_Scope(), write=True)  # already writable: no remount
+        self.assertEqual(len(self.calls), 3)
+
+    def test_the_last_writer_leaving_makes_it_read_only_again(self):
+        told = []
+        service = object()
+        self.places.hold(service, on_remount=lambda: told.append("service"))
+        app = _Scope()
+        self.places.hold(app, write=True)
+        del self.calls[:]
+        app.close()
+        self.assertEqual(self.calls, [("umount", "/sd"), ("mount", "/sd", "ro")])
+        self.assertEqual(told, ["service", "service"])
+        self.assertEqual(self.places.holders(), 1)
+
+    def test_a_writer_staying_keeps_it_writable(self):
+        service = object()
+        self.places.hold(service, write=True)
+        app = _Scope()
+        self.places.hold(app, write=True)
+        del self.calls[:]
+        app.close()
+        self.assertEqual(self.calls, [])
+
+    def test_a_card_put_in_later_is_mounted_for_the_next_holder(self):
+        self.cards = []
+        service = object()
+        self.assertEqual(self.places.hold(service), (False, False))
+        self.cards = [_SpiCard()]
+        held = self.places.hold(_Scope())
+        self.assertIs(held[0], self.cards[0])
+        self.assertEqual(self.calls, [("mount", "/sd", "ro")])
+
+    def test_releasing_twice_or_unknown_does_nothing(self):
+        service = object()
+        self.places.release(service)
+        self.places.hold(service)
+        self.places.hold(service)
+        self.assertEqual(self.places.holders(), 1)
+        self.places.release(service)
+        self.places.release(service)
+        self.assertEqual(self.calls, [("mount", "/sd", "ro"), ("umount", "/sd")])
+
+
 class WhereTest(unittest.TestCase):
     def setUp(self):
         import tempfile

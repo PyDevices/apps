@@ -9,7 +9,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -238,7 +240,7 @@ class SyncTest(unittest.TestCase):
 class IpZoneTest(unittest.TestCase):
     """The timezone from the board's IP address, while no place is chosen."""
 
-    def _localtime(self, place=None, reply=None, error=None):
+    def _localtime(self, place=None, reply=None, error=None, saved_place=False):
         forecast, _ = _forecast()
         lt = forecast.localtime
         # localtime imports forecast when it asks for the place: give it this one.
@@ -247,6 +249,7 @@ class IpZoneTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         sys.modules["deskkit"].forecast = forecast
+        lt.data = forecast.data = self._data_folder()
         lt.net = mock.MagicMock()
         lt.net.sets_clock.return_value = True  # as on a board
         self.http = lt.net.requests.return_value
@@ -254,8 +257,28 @@ class IpZoneTest(unittest.TestCase):
             self.http.get.side_effect = error
         else:
             self.http.get.return_value.json.return_value = reply
-        forecast.place = lambda: place
+        if not saved_place:  # else the place is read from the data folder, as on a board
+            forecast.place = lambda: place
         return lt
+
+    def _data_folder(self):
+        """The data folder deskkit keeps its files in: one per test, which a
+        board's restart (a second `_localtime` in the same test) keeps."""
+        if not hasattr(self, "folder"):
+            self.folder = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, self.folder)
+
+        def app_dir(name):
+            path = os.path.join(self.folder, name)
+            os.makedirs(path, exist_ok=True)
+            return path
+
+        return types.SimpleNamespace(join=os.path.join, app_dir=app_dir)
+
+    def _restarted(self):
+        """The board again after a restart: a fresh deskkit on the same data
+        folder, with the network not answering yet."""
+        return self._localtime(error=OSError(110), saved_place=True)
 
     CHICAGO = {
         "success": True,
@@ -393,6 +416,48 @@ class IpZoneTest(unittest.TestCase):
         self.assertEqual((here["name"], here["lat"], here["lon"], here["units"]), ("Malden", 36.557, -89.9665, "F"))
         self.assertEqual(lt.zone, "America/Chicago")
         self.assertIsNone(lt.offset_s, "GeoJS gives no offset: the forecast brings it")
+
+    def test_a_restarted_board_reads_local_time_before_the_network_answers(self):
+        lt = self._localtime(reply=self.CHICAGO)
+        self.assertTrue(lt.follow_ip_zone())
+        lt = self._restarted()
+        with mock.patch.object(lt.time, "time", return_value=1793673000):  # 02:30 UTC
+            self.assertEqual(lt.clock_time()[:2], (20, 30), "the zone found before the restart, not UTC")
+        self.assertEqual((lt.zone, lt.offset_s), ("America/Chicago", -21600))
+        self.http.get.assert_not_called()
+
+    def test_a_restarted_board_reads_back_the_chosen_place(self):
+        lt = self._localtime(reply=self.CHICAGO)
+        self.assertTrue(lt.follow_ip_zone())  # kept Chicago's zone
+        place = os.path.join(lt.data.app_dir("deskkit"), "place.json")
+        with open(place, "w") as f:
+            f.write('{"name": "Boston", "utc_offset": -18000}')
+        lt = self._restarted()
+        with mock.patch.object(lt.time, "time", return_value=1793673000):  # 02:30 UTC
+            self.assertEqual(lt.clock_time()[:2], (21, 30), "a chosen place wins over the IP's zone")
+
+    def test_a_board_that_never_found_its_zone_shows_utc(self):
+        lt = self._restarted()
+        lt.now()
+        self.assertEqual((lt.zone, lt.offset_s), (None, None), "the board's own clock, which is UTC")
+
+    def test_the_same_zone_found_again_is_not_written_again(self):
+        lt = self._localtime(reply=self.CHICAGO)
+        lt.follow_ip_zone()
+        with mock.patch("builtins.open") as opened:
+            lt.follow_ip_zone()
+        opened.assert_not_called()
+
+    def test_a_desktop_does_not_read_a_kept_zone(self):
+        lt = self._localtime(reply=self.CHICAGO)
+        self.assertTrue(lt.follow_ip_zone())
+        lt = self._restarted()
+        lt.net.sets_clock.return_value = False
+        patcher = mock.patch.object(lt, "sys", mock.Mock(platform="linux"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        lt.now()
+        self.assertEqual((lt.zone, lt.offset_s), (None, None), "the computer's own timezone stays")
 
     def test_a_board_does_not_ask_geojs(self):
         lt = self._localtime(reply={"success": False, "message": "Rate limit exceeded"})

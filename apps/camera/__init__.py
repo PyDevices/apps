@@ -20,7 +20,9 @@ or ``/sd/photos`` on the SD card, both mounted while the app is open.
 Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
 flash won't take it. The screen says which folder. The last shot shows on
 the right, and every shot in all those folders is on a small web page on
-the board: open the address on the screen from a phone or a PC.
+the board: open the address on the screen from a phone or a PC. Share, on
+the last shot, casts it to a TV or sends it to a phone, when the device can
+(`appkit.fileactions`).
 
 In a browser page the camera is the one the browser gives the page, chosen
 under Camera in Connections (from Home's bar). The shutter's photos stay
@@ -32,10 +34,12 @@ the photos go to Pictures/OmniPython.
 Without a camera the app says so, and Home goes back as usual.
 """
 
+import errno
 import os
 
 import lvgl as lv
 
+from appkit import fileactions
 from touchkit import cam, net, ui
 from touchkit.clock import sleep_ms
 
@@ -50,20 +54,30 @@ state = None  # the open app's state, for the console
 
 
 def _save(path, data):
+    """Write *data* to *path*: None when it's all there, else why it isn't."""
+    why = "the file came out short"
     for attempt in range(3):
         try:
             with open(path, "wb") as f:
                 f.write(data)
             if os.stat(path)[6] == len(data):
-                return True
+                return None
         except OSError as e:
             print("camera: write", path, e)
+            why = _why(e, path)
         sleep_ms(100)
     try:
         os.remove(path)  # don't leave an empty or short file behind
     except OSError:
         pass
-    return False
+    return why
+
+
+def _why(err, path):
+    """A failed write, as a person reads it."""
+    if err.args and err.args[0] == errno.ENOSPC:
+        return "%s is full" % cam.places.shown(path.rsplit("/", 1)[0])
+    return str(err)
 
 
 def main(scope):
@@ -130,6 +144,13 @@ def main(scope):
     if not wide:
         for o in (light_b, flip_b, mirror_b, bright_l, slider, thumb, info):
             o.add_flag(lv.obj.FLAG.HIDDEN)
+    # What the device can do with the last shot: on its thumbnail, or over
+    # the picture's corner where there's no room for one.
+    share = fileactions.button(root, scope, lambda: st["last"], font=ui.small)
+    if wide:
+        share.align_to(thumb, lv.ALIGN.BOTTOM_RIGHT, 0, 0)
+    else:
+        share.align_to(shutter, lv.ALIGN.OUT_TOP_RIGHT, 0, -6)
 
     mounted = cam.mount_sd(readonly=False)
     scope.on_close(lambda: cam.unmount_sd(mounted))
@@ -189,8 +210,9 @@ def main(scope):
         except OSError as e:
             status.set_text("nowhere to save: %s" % (e,))
             return
-        if not _save(path, img):
-            status.set_text("couldn't save the photo")
+        why = _save(path, img)
+        if why is not None:
+            status.set_text("couldn't save the photo: %s" % why)
             return
         st["shots"] += 1
         st["last"] = path
@@ -198,6 +220,7 @@ def main(scope):
             px, tw, th = ui.decode_jpeg(img, THUMB)
             ui.rgb565_image(thumb, px, tw, th, keep)
         status.set_text("saved %s (%d KB)" % (path.rsplit("/", 1)[1], len(img) // 1024))
+        fileactions.refresh(share)
 
     # -- the web page: every shot, newest first ----------------------------------
 

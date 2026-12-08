@@ -156,7 +156,82 @@ def _plant_grant_asks_first():
     P.Picker.choose = choose
 
 
+def _plant_settings_listed():
+    # The kinds Settings opens are listed among Connections' groups too.
+    real = endpointkit.group
+    P.endpointkit.group = lambda kind: endpointkit.OTHER_GROUP if real(kind) == endpointkit.SETTINGS else real(kind)
+
+
+def _plant_midi_in_first():
+    # The MIDI group keeps endpointkit's order, MIDI in first.
+    P.GROUP_FIRST = {}
+
+
+def _plant_empty_says_nothing():
+    # An empty Connections says it's empty and stops there.
+    P.IN_SETTINGS = P.NOTHING
+    P.Picker.open_settings = lambda self: None
+
+
+def _plant_back_to_groups():
+    # Back from a kind skips its group's page.
+    P.Picker.go_back = lambda self: self.show_group(None)
+
+
+def _plant_opens_nothing():
+    # Choosing a serial port only marks it chosen, as before.
+    real = P.Picker.__init__
+
+    def init(self, *args, **kwargs):
+        kwargs.pop("opens", None)
+        real(self, *args, **kwargs)
+
+    P.Picker.__init__ = init
+
+
+def _plant_opens_twice():
+    # An app that already uses the serial port gets a second one opened over it.
+    from appkit import scope as scopes
+
+    scopes.following = lambda kind: False
+
+
+def _plant_heading_under_buttons():
+    # The heading centred over the whole bar, where the buttons cover it.
+    real = P.Picker.__init__
+
+    def init(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        self.heading.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
+        self.heading.set_width(lv.SIZE_CONTENT)
+        self.heading.align(lv.ALIGN.CENTER, 0, 0)
+
+    P.Picker.__init__ = init
+
+
+def _plant_rows_clip():
+    # A row's names as wide as their text, cut off at the row's edge.
+    real = P.Picker._row
+
+    def _row(self, *args):
+        b = real(self, *args)
+        words = b.get_child(1)
+        for i in range(words.get_child_count()):
+            words.get_child(i).set_width(lv.SIZE_CONTENT)
+        return b
+
+    P.Picker._row = _row
+
+
 PLANTS = {
+    "heading_under_buttons": _plant_heading_under_buttons,
+    "rows_clip": _plant_rows_clip,
+    "opens_nothing": _plant_opens_nothing,
+    "opens_twice": _plant_opens_twice,
+    "settings_listed": _plant_settings_listed,
+    "back_to_groups": _plant_back_to_groups,
+    "midi_in_first": _plant_midi_in_first,
+    "empty_says_nothing": _plant_empty_says_nothing,
     "grant_asks_first": _plant_grant_asks_first,
     "no_address": _plant_no_address,
     "pairs_blind": _plant_pairs_blind,
@@ -265,6 +340,13 @@ endpointkit.add_kind("test.odd", endpointkit.MANY, icon="no_such_icon")
 check(P.icon("audio.out") == "volume_up" and P.icon("test.odd") == P.OTHER_ICON,
       "endpointkit's icon, or the other one when icons hasn't it")
 check(P.summary(reg, "audio.out") == "Nothing chosen", "nothing chosen yet")
+# The first page's groups, each with only its own kinds; the network is in Settings.
+check(P.groups(reg) == ["Sound", "MIDI", "Screens", "Links"], "the groups in order: %r" % (P.groups(reg),))
+check(P.kinds(reg, "Sound") == ["audio.out", "audio.in"] and P.kinds(reg, "Links") == ["espnow.peer", "thread.net"],
+      "a group's kinds: %r, %r" % (P.kinds(reg, "Sound"), P.kinds(reg, "Links")))
+check(P.group_icon("MIDI") == "piano" and P.group_icon("Nowhere") == P.OTHER_ICON, "each group's icon")
+check(P.kinds(reg, "MIDI") == ["midi.out", "midi.in"],
+      "MIDI out leads its group, though endpointkit lists MIDI in first: %r" % (P.kinds(reg, "MIDI"),))
 
 p = P.Picker(reg)
 check(not p.is_open(), "made hidden")
@@ -273,11 +355,20 @@ _headless.advance(20)
 check(p.is_open(), "open shows it")
 check(p.heading.get_text() == "Connections", "the first page's heading")
 names = texts(p)
-check(names == [P.title(k) for k in order], "a row per kind: %r" % (names,))
+check(names == ["Sound", "MIDI", "Screens", "Links"], "a row per group: %r" % (names,))
+check(row(p, "Sound")[2] == "Audio out, Audio in", "a group's row names its kinds: %r" % (row(p, "Sound")[2],))
+check(row(p, "MIDI")[2] == "MIDI out, MIDI in", "MIDI's row names out first: %r" % (row(p, "MIDI")[2],))
 check(all(fits(r[0]) or r[0].get_y() > 0 for r in rows(p)), "rows stay on the screen's width")
-shot("kinds")
+shot("groups")
+tap(row(p, "Screens")[0])
+check(p.kind == "camera", "a group with one kind opens that kind")
+tap(p.back)
+check(p.kind is None and p.section is None, "and back from it goes to the groups")
 
 # A kind's page: what's found at once, then the slow ones as they're found.
+tap(row(p, "Sound")[0])
+check(texts(p) == ["Audio out", "Audio in"], "Sound's kinds: %r" % (texts(p),))
+shot("sound")
 tap(row(p, "Audio out")[0])
 check(p.kind == "audio.out" and p.heading.get_text() == "Audio out", "tapping a kind opens its page")
 check(texts(p) == ["Headphone jack"], "the I2S jack is there at once: %r" % (texts(p),))
@@ -307,11 +398,15 @@ settle(500)
 check(row(p, "Earbuds") is None, "an endpoint that goes leaves the page")
 
 tap(p.back)
-check(p.kind is None and p.heading.get_text() == "Connections", "back goes to the list of kinds")
-check(row(p, "Audio out")[2] == "Bluetooth speaker", "the kind's row says what's chosen: %r" % (row(p, "Audio out")[2],))
+check(p.kind is None and p.heading.get_text() == "Sound", "back goes to the kind's group")
+out = row(p, "Audio out") or (None, "", "", False)
+check(out[2] == "Bluetooth speaker", "the kind's row says what's chosen: %r" % (out[2],))
+if p.section is not None:
+    tap(p.back)
+check(row(p, "Sound")[2] == "Bluetooth speaker", "and so does its group's: %r" % (row(p, "Sound")[2],))
 
-# The network takes one: tapping moves the choice.
-tap(row(p, "Network")[0])
+# The network takes one: tapping moves the choice. Settings opens it.
+p.show("net")
 settle(1000)
 tap(row(p, "Ethernet")[0])
 check(reg.chosen("net") == ["eth:0"], "a kind that takes one moves to the tap: %r" % (reg.chosen("net"),))
@@ -374,8 +469,14 @@ check(reg.chosen("net") == ["btpan:phone"], "Stop it makes the choice: %r" % (re
 check(reg.chosen("audio.out") == [], "and drops what shared the radio: %r" % (reg.chosen("audio.out"),))
 check(row(p, "Phone over Bluetooth")[3] and not row(p, "Ethernet")[3], "the tick moved")
 
-# A start that fails says why on its row.
+# Back from a kind in Settings closes the picker, back to the Settings page.
 tap(p.back)
+check(not p.is_open(), "back from the network closes the picker")
+p.open()
+check(p.kind is None and p.heading.get_text() == "Connections", "it opens again on the groups")
+
+# A start that fails says why on its row.
+tap(row(p, "MIDI")[0])
 tap(row(p, "MIDI in")[0])
 fakes["uart"].fail.append("1")
 tap(row(p, "MIDI DIN in")[0])
@@ -418,12 +519,31 @@ if p.asking is not None:
     p._answer("page:allow", False)
 reg.unregister(grant)
 
+
+# A tap that looks (network MIDI sessions) says what it does in place of
+# "Needs pairing", and a connected endpoint's detail (OSC's address) is shown.
+class _Says(endpointkit.Provider):
+    kind = "midi.in"
+    name = "says"
+
+    def scan(self):
+        return [self.endpoint("allow", "Find network MIDI sessions", endpointkit.NEEDS_PAIRING,
+                              caps={"grant": True, "why": "Tap to look on the network"}),
+                self.endpoint("osc", "OSC on port 8000", endpointkit.CONNECTED,
+                              caps={"detail": "Send to 10.0.0.5, port 8000"})]
+
+
+says = reg.register(_Says())
+said = [r[2] for r in P.rows(reg, "midi.in") if r[0].provider is says]
+check(said == ["Tap to look on the network", "Send to 10.0.0.5, port 8000"],
+      "a tap that looks says so, and a connected endpoint its detail: %r" % (said,))
+reg.unregister(says)
+
 # A pin is shown, and the device's choice under it is kept.
 reg.pin("net", ["eth:0"], "Synth Station")
-tap(p.back)
-summary = row(p, "Network")[2]
-check("pinned by Synth Station" in summary, "the kind's row names the pin: %r" % (summary,))
-tap(row(p, "Network")[0])
+summary = P.summary(reg, "net")
+check("pinned by Synth Station" in summary, "the kind's summary names the pin: %r" % (summary,))
+p.show("net")
 check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and "Synth Station" in p.note.get_text(),
       "the kind's page says the app is using its own choice")
 check(row(p, "Phone over Bluetooth")[3], "the device's own choice keeps its tick under the pin")
@@ -473,6 +593,28 @@ p.show("cast.target")
 detail = row(p, "Browser on this network")[2]
 check("http" not in detail, "let go, the address goes: %r" % (detail,))
 
+# Every kind outside Settings is a tap or two away, and only those.
+p.show_group(None)
+names = texts(p)
+reached = []
+for g in names:
+    tap(row(p, g)[0])
+    if p.kind is not None:
+        reached.append(p.kind)   # a group with one kind opens it
+    else:
+        check(p.heading.get_text() == g, "a group's page has its name: %r" % (p.heading.get_text(),))
+        for t in texts(p):
+            tap(row(p, t)[0])
+            reached.append(p.kind)
+            tap(p.back)
+    tap(p.back)
+    if p.section is not None:
+        tap(p.back)
+check(reached == [k for g in P.groups(reg) for k in P.kinds(reg, g)],
+      "every kind outside Settings is reached from its group: %r" % (reached,))
+check("net" not in reached, "the network isn't in Connections")
+check(p.kind is None and p.section is None, "back from a group goes to the groups")
+
 # Closing hides it and stops listening; the choices stay.
 p.close()
 check(not p.is_open(), "close hides it")
@@ -485,12 +627,40 @@ reg.poll()
 check(not p._dirty, "a closed picker isn't told of news")
 check(reg.chosen("audio.out") == ["i2s:0"], "the choice outlives the picker")
 
+
+
+# An empty Connections: with nothing outside Settings, it says where the rest
+# is set and opens Settings; without Settings to open, it only says it's empty.
+bare = endpointkit.Registry()
+asked = []
+p = P.Picker(bare, settings=lambda: asked.append("settings"))
+p.open()
+_headless.advance(20)
+check(p.said == P.IN_SETTINGS, "an empty Connections says what's set in Settings: %r" % (p.said,))
+check(texts(p) == ["Settings"], "with a button to Settings: %r" % (texts(p),))
+shot("empty")
+if row(p, "Settings") is not None:
+    tap(row(p, "Settings")[0])
+check(asked == ["settings"] and not p.is_open(), "the button closes the picker and opens Settings")
+p = P.Picker(bare)
+p.open()
+_headless.advance(20)
+check(p.said == P.NOTHING and texts(p) == [], "with no Settings to open, it only says it's empty")
+p.close()
+
 # The Shell opens one over the running app.
 from appkit.shell import Shell
 
 
 class _Launcher:
     home = None
+
+    def __init__(self, names=()):
+        self.asked = []
+        self.names = names
+
+    def request(self, name):
+        self.asked.append(name)
 
 
 s = Shell(_Launcher())
@@ -499,6 +669,123 @@ check(got is s.picker and got.kind == "net" and got.is_open(), "Shell.open_picke
 got.close()
 check(s.open_picker() is got, "and reuses it the next time")
 got.close()
+check(got._settings is None, "a device without Settings gets no button to it")
+la = _Launcher(("home", "settings"))
+s = Shell(la)
+got = s.open_picker()
+check(got._settings is not None, "the Shell gives the picker a way to Settings where there is one")
+got.open_settings()
+check(la.asked == ["settings"] and not got.is_open(), "which asks the launcher for Settings")
+
+# Choosing a serial port opens Terminal on it, and the picker closes so it's in
+# view, unless an open app uses the serial ports already. Letting one go, or
+# choosing what no app shows, opens nothing.
+from appkit import scope as scopes
+
+if "serial" not in endpointkit.kinds():
+    endpointkit.add_kind("serial", endpointkit.MANY, "Serial ports")
+
+
+class Ports(endpointkit.Provider):
+    kind = "serial"
+    name = "uart"
+
+    def scan(self):
+        return [self.endpoint("gps_uart", "GPS UART"), self.endpoint("rs485", "RS485")]
+
+
+sreg = endpointkit.Registry()
+sreg.register(Ports())
+la = _Launcher(("home", "terminal"))
+s = Shell(la)
+p = P.Picker(sreg, opens=s.open_for)
+p.open("serial")
+tap(row(p, "GPS UART")[0])
+check(sreg.chosen("serial") == ["uart:gps_uart"], "the tap chose the port: %r" % (sreg.chosen("serial"),))
+check(la.asked == ["terminal"], "choosing a serial port opens Terminal: %r" % (la.asked,))
+check(not p.is_open(), "and the picker closes, so Terminal is in view")
+p.open("serial")
+tap(row(p, "GPS UART")[0])
+check(sreg.chosen("serial") == [] and la.asked == ["terminal"] and p.is_open(), "letting it go opens nothing")
+
+
+class Following:
+    _follows = [("serial", None, None)]
+
+
+follower = Following()
+scopes._open.append(follower)
+check(scopes.following("serial") and not scopes.following("audio.out"), "scope.following says which kinds an open app follows")
+tap(row(p, "RS485")[0])
+check(la.asked == ["terminal"] and p.is_open(), "with Terminal already following the serial ports, a choice opens no second one")
+scopes._open.remove(follower)
+p.close()
+check(s.open_for("audio.out", reg.find("i2s:0")) is False and la.asked == ["terminal"], "a kind no app shows opens nothing")
+check(Shell(_Launcher(("home",))).open_for("serial", sreg.find("uart:rs485")) is False,
+      "a device without Terminal opens nothing")
+
+# On a screen 240 pixels wide, a kind's heading sits clear of the bar's
+# buttons and a long name wraps inside its row, so each is read whole.
+
+
+def area(obj):
+    obj.update_layout()
+    a = lv.area_t()
+    obj.get_coords(a)
+    return a
+
+
+def overlaps(a, b):
+    return a.x1 <= b.x2 and b.x1 <= a.x2 and a.y1 <= b.y2 and b.y1 <= a.y2
+
+
+def inside(a, b):
+    return a.x1 >= b.x1 and a.x2 <= b.x2 and a.y1 >= b.y1 and a.y2 <= b.y2
+
+
+class Cameras(endpointkit.Provider):
+    kind = "camera"
+    name = "medialink"
+
+    def scan(self):
+        return [self.endpoint("bm", "baby-monitor (camera over Wi-Fi)"),
+                self.endpoint("door", "front-door-camera (camera over Wi-Fi)")]
+
+
+class LongPorts(endpointkit.Provider):
+    kind = "serial"
+    name = "usbserial"
+
+    def scan(self):
+        return [self.endpoint("a", "USB serial adapter (CP2102N, 115200 baud)")]
+
+
+nreg = endpointkit.Registry()
+nreg.register(Cameras())
+nreg.register(LongPorts())
+nreg.poll()
+narrow = lv.obj(lv.screen_active())
+narrow.set_size(240, 240)
+narrow.set_style_pad_all(0, 0)
+narrow.set_style_border_width(0, 0)
+p = P.Picker(nreg, parent=narrow)
+for kind in ("camera", "serial"):
+    p.open(kind)
+    _headless.advance(20)
+    head = area(p.heading)
+    check(not any(overlaps(head, area(b)) for b in (p.back, p.scan, p.close_button)),
+          "%s's heading is clear of the bar's buttons at 240 wide" % P.title(kind))
+    found = rows(p)
+    check(len(found) > 0, "%s's page lists its long names" % P.title(kind))
+    for b, text, detail, _ in found:
+        box = area(b)
+        words = b.get_child(1)
+        for i in range(words.get_child_count()):
+            label = words.get_child(i)
+            check(inside(area(label), box), "%r stays inside its row at 240 wide" % label.get_text())
+    shot("narrow_" + kind.replace(".", "_"))
+p.close()
+narrow.delete()
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

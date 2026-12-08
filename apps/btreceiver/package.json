@@ -11,12 +11,12 @@
       "app.json"
     ],
     [
-      "chime.py",
-      "chime.py"
-    ],
-    [
       "demo.py",
       "demo.py"
+    ],
+    [
+      "phone.py",
+      "phone.py"
     ],
     [
       "screen.py",
@@ -26,6 +26,10 @@
   "deps": [
     [
       "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
       "latest"
     ],
     [

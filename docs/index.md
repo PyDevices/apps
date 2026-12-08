@@ -10,6 +10,7 @@ through the sound module.
 [run Ostinato](guides/run-ostinato.md),
 [give Backline its drums](guides/give-backline-its-drums.md),
 [put a clock and the weather on your desk](guides/put-a-clock-on-your-desk.md),
+[set an alarm](guides/set-an-alarm.md),
 [share the board's files with your computer](guides/share-files-over-usb.md), and
 [play through a Bluetooth speaker](guides/play-through-a-bluetooth-speaker.md).
 

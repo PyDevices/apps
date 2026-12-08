@@ -1,21 +1,24 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Spotify: the board is a Spotify Connect speaker (earful), and the screen
-is its remote (say-so, Spotify's Web API).
+"""Spotify: the screen and remote of the board's Spotify speaker, and of
+whatever device Spotify plays on (say-so, Spotify's Web API).
 
-Where the firmware has earful, the board is a speaker as well as the
-remote; without it, the app is the remote alone, for whatever device
-Spotify is playing on. That's decided when the app opens. On the Pyodide
-page it's the remote, reaching Spotify through the browser.
+Where the firmware has earful, the board can be a Spotify Connect speaker:
+the Spotify speaker service (`appkit.spotify`), turned on in Settings under
+Sound or with "Play here". The service keeps playing whatever app is open;
+this app is its screen while it's open, and closing it leaves the speaker
+playing. Without earful, the app is the remote alone, for whatever device
+Spotify is playing on. On the Pyodide page it's the remote, reaching Spotify
+through the browser.
 
 The screen looks like Bluetooth Receiver's: the cover on the left, beside
 it the device Spotify plays on and the track, a progress line, round
 transport buttons and a volume slider. While the board is the speaker, a
 spectrum of what it plays sits under the cover; while Spotify plays
 somewhere else, the cover takes that space. "Play here" moves playback to
-the board. Every Web API call runs on ``scope.worker``, so a slow answer
-never freezes the screen.
+the board, and turns the speaker on first when it's off. Every Web API call
+runs on ``scope.worker``, so a slow answer never freezes the screen.
 
 Its data folder (``/data/spotify`` on the board) holds:
 
@@ -25,136 +28,43 @@ Its data folder (``/data/spotify`` on the board) holds:
     typing its client ID and secret and signing in (see ``setup.py``); files
     made with say-so's own login on a computer work too. The tokens are read
     and refreshed here, whatever path ``sayso.local.json`` names.
-``earful.credentials``
-    The speaker's pairing, written here after a phone first plays to it.
-    Until a phone has picked the speaker once (Spotify's devices button),
-    Spotify refuses to start it from the Web API.
-``config.json`` (optional)
-    ``{"name": "Kitchen", "volume": 60}``: the speaker's name, and its
-    volume when it starts.
+``earful.credentials`` and ``config.json``
+    The speaker's pairing, and its name and volume: the speaker service's,
+    described in `appkit.spotify`.
 
-On a computer the speaker plays on the sound output chosen in the picker
-(``audio.out``), and moves to another when it's chosen while the app runs.
-A board's output follows that choice itself.
-
-On close it stops the speaker (its threads, the pairing server and mDNS),
-the audio pump stream and say-so's sockets; the worker drops what it had
-queued. Wi-Fi stays joined: it's shared, like the display.
+On close it lets go of the speaker, which plays on, and closes say-so's
+sockets; the worker drops what it had queued. Wi-Fi stays joined: it's
+shared, like the display.
 """
 
 import sys
 
-from appkit import connections
-from appkit import data as appdata
 from appkit import net as appnet
+from appkit import services
 from appkit.shell import is_round
 from multimer import ticks_diff, ticks_ms
 
 import spectrum
 from controlkit import glyphs
-from touchkit import net, settings, ui
+from touchkit import net, ui
 from touchkit.clock import sleep_ms
 
 from . import setup as signin
 from .screen import BANDS, Screen
 
-# A desktop's speaker has a name of its own, so it never takes the board's place in Spotify's devices.
-DEFAULTS = {"name": "PyDevices desktop" if appdata.desktop() else "PyDevices", "volume": 70}
-CRED_FILE = "earful.credentials"
 CONFIG = "sayso.local.json"
 TOKENS = "tokens.json"
-PUMP_MS = 10
+#: The speaker service, and what this app counts as when it uses it.
+SERVICE = USER = "spotify"
 POLL_MS = 5000
 # While the board plays, the screen follows earful itself and Spotify is asked
 # far less often: the worker's request and JSON parse share the interpreter
 # with the screen and the spectrum, and stalled them on every poll.
 POLL_HERE_MS = 20000
 BARS_MS = 66  # how often the spectrum moves
-RING_SECONDS = 4
-SILENCE = bytes(4 * 44100 * PUMP_MS // 1000)  # 10 ms of 44.1 kHz stereo 16-bit
 ART = 150  # the least a cover is decoded to: half Spotify's 300 px one
 
 state = None  # the open app's state, for the console
-
-
-class _PumpPCM:
-    """earful's view of an audiodev pump stream: earful calls write, space,
-    service and set_volume as real methods."""
-
-    def __init__(self, stream, transport):
-        self._stream = stream
-        self._transport = transport
-
-    def write(self, buf):
-        return self._stream.write(buf)
-
-    def space(self):
-        return self._stream.space()
-
-    def queued_size(self):
-        return self._stream.level()
-
-    def service(self):
-        pass
-
-    def clear(self):
-        # earful calls this when it clears its own ring (pause, skip, seek):
-        # without it the pump plays out what it holds, seconds of it.
-        ring = self._stream.ring
-        if ring is not None:
-            ring.clear()
-
-    def set_volume(self, volume):
-        self._transport.set_volume(volume)
-
-    def open(self):
-        pass
-
-    def close(self):
-        self._stream.deinit()
-
-
-def _pump_pcm(fmt, device=None):
-    """The speaker's PCM output. A computer names *device*, the sound output
-    chosen in the picker; a board's follows that choice itself and takes none."""
-    from audiodev import pump
-    from boarddev import pcm_out
-
-    out = transport = pcm_out(fmt, **({} if device is None else {"device": device}))
-    while transport is not None and getattr(transport, "wire", None) is None:
-        transport = getattr(transport, "_inner", None)
-    if transport is None:
-        # No I2S wire to pump: a desktop, whose audio out earful writes to itself.
-        out.open()
-        return out
-    driver = pump.BusioDriver(
-        transport.wire, fmt, power=getattr(transport, "audio_power", None), volume=transport.volume, transport=transport
-    )
-    frames = 256
-    stream = pump.attach_stream(fmt, driver=driver, frames=frames, capacity=max(2, fmt.rate * RING_SECONDS // frames))
-    return _PumpPCM(stream, transport)
-
-
-def _move_pcm(dev, old, fmt, device):
-    """A computer's speaker moves to *device*: earful plays on a new output
-    from here, and the one it left is closed. Raises, leaving *old* in
-    place, if the device can't be opened."""
-    new = _pump_pcm(fmt, device)
-    try:
-        dev.attach(new)
-    except Exception:
-        new.close()
-        raise
-    old.close()
-    return new
-
-
-def _read(path):
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except OSError:
-        return None
 
 
 def _client(folder, dev):
@@ -188,12 +98,8 @@ def _client(folder, dev):
     return SpotifyClient(auth=auth, local_device=dev)
 
 
-def _speaker_available():
-    try:
-        import earful
-    except ImportError:
-        return False
-    return bool(earful.available())
+def _service_available():
+    return services.available(SERVICE)
 
 
 def main(scope):
@@ -211,24 +117,23 @@ def main(scope):
         ui.missing(scope, "no network", "Spotify reaches Spotify's servers over HTTP, and this Python can't: %s. "
                    "Run it on a board with Wi-Fi, on a computer or on the Pyodide page." % (e,))
         return
-    from audiodev import AudioFormat
+    from appkit import spotify as speaker_service
 
-    FORMAT = AudioFormat(44100, 2, 16)
-    conf = settings.config(scope, DEFAULTS)
+    conf = speaker_service.config()
     NAME = conf["name"]
     folder = scope.data_dir
-    cred_path = folder + "/" + CRED_FILE
     root = scope.root
     status = ui.status(scope)
     W, H = scope.size
-    speaker = _speaker_available()
+    # Whether this device can be a speaker at all: "Play here" shows then,
+    # and turns the speaker on when it's off.
+    speaker = _service_available()
     st = state = {
-        "phase": "wifi", "dev": None, "pcm": None, "client": None, "pb": None, "my_id": None,
-        "saved": _read(cred_path) if speaker else None, "err": None, "vol": conf["volume"], "ticks": 0,
-        "events": None, "active": False,
+        "phase": "wifi", "svc": None, "dev": None, "client": None, "pb": None, "my_id": None, "err": None,
+        "vol": conf["volume"], "active": False, "want_here": False,
         # what Spotify last said: playing, and (progress_ms, ticks_ms) to count on from
         "playing": False, "base": None, "art_url": None, "speaker": speaker,
-        "host_audio": False, "device": None, "levels": None, "t0": ticks_ms(),
+        "levels": None, "t0": ticks_ms(),
     }  # fmt: skip
     w = scope.worker
     on = {"play": lambda: toggle(), "next": lambda: skip(True), "previous": lambda: skip(False),
@@ -240,74 +145,78 @@ def main(scope):
     # A cover is decoded at the size it shows, or to the next half of it.
     art_px = max(ART, scr.lay.cover[2] * 3 // 2)
 
-    # -- the speaker (earful) ----------------------------------------------------
+    # -- the speaker (the service) ----------------------------------------------------
 
-    def moved(endpoints):
-        # Another sound output was chosen. A computer's speaker plays on it
-        # from here; a board's pump follows the choice itself.
-        st["device"] = connections.device(endpoints)
-        if st["dev"] is None or not st["host_audio"]:
-            return
-        try:
-            st["pcm"] = _move_pcm(st["dev"], st["pcm"], FORMAT, st["device"])
-        except (OSError, ImportError, ValueError, TypeError) as e:
-            status.set_text("Can't play on that output: %s" % (e,))
+    def take(svc):
+        # Show the running speaker: this app is one of its users until it closes.
+        st["svc"] = svc
+        svc.use(USER)
+        svc.listen(USER, heard)
+        if svc.dev is not None:
+            ready(svc.dev)
+        elif svc.status:
+            status.set_text(svc.status)
 
-    st["device"] = connections.device(scope.follow("audio.out", moved))
-
-    def start_speaker():
-        import earful
-
-        pcm = _pump_pcm(FORMAT, st["device"])
-        st["pcm"] = pcm
-        st["host_audio"] = not isinstance(pcm, _PumpPCM)
-        if st["saved"]:
-            earful.set_credentials(st["saved"])
-        dev = earful.Device(name=NAME, bitrate=160)
-        dev.volume = st["vol"]
-        dev.start()
-        dev.attach(pcm)
+    def ready(dev):
         st["dev"] = dev
-        # earful's state events, where this firmware has them; without, the
-        # app polls Spotify as before.
-        st["events"] = getattr(dev, "events", None)
-
-    def pump(t):
-        dev = st["dev"]
-        if dev is None:
-            return
-        dev.service()
-        if st["host_audio"]:
-            # A host's queued sink stalls without a keepalive until playback starts.
-            pcm = st["pcm"]
-            if not dev.playing and pcm.queued_size() < 4 * len(SILENCE):
-                pcm.write(SILENCE)
-            pcm.service()
-        events = st["events"]
-        if events is not None:
-            batch = events()  # an empty tuple, without allocating, when nothing changed
-            if batch:
-                follow(batch)
-        st["ticks"] += 1
-        if st["ticks"] % 100 == 0:
-            save_creds()
-
-    def save_creds():
-        # earful pairs in RAM; the app keeps it in its data folder. Rewritten
-        # only when it changed (a new pairing), so the flash sees one write.
-        import earful
-
-        if not earful.has_credentials():
-            return
-        blob = earful.credentials()
-        if blob and blob != st["saved"]:
+        join_client()
+        st["active"] = bool(getattr(st["svc"], "active", False))
+        if st["levels"] is None and not st["svc"].out.host:
+            # The spectrum reads what the pump plays; a computer's own audio
+            # out has no tap, and so no spectrum.
             try:
-                with open(cred_path, "wb") as f:
-                    f.write(blob)
-                st["saved"] = blob
-                print("spotify: pairing saved")
-            except OSError as e:
-                print("spotify: pairing not saved:", e)
+                st["levels"] = spectrum.pump_tap(44100, 2)(BANDS)
+            except (ImportError, ValueError, AttributeError, OSError) as e:
+                print("spotify: no spectrum:", e)
+        if st["want_here"]:
+            st["want_here"] = False
+            play_here()
+        show()
+
+    def heard(event, value):
+        if event == "events":
+            follow(value)
+        elif event == "ready":
+            status.set_text("speaker %s up" % NAME)
+            ready(value)
+        elif event == "status":
+            status.set_text(value)
+        elif event == "stopped":
+            # Turned off in Settings: Spotify no longer lists this board.
+            st["svc"] = st["dev"] = None
+            st["here"] = st["active"] = st["want_here"] = False
+            join_client()
+            drop_levels()
+            status.set_text("speaker off")
+            show()
+
+    def drop_levels():
+        src = st["levels"]
+        st["levels"] = None
+        if src is not None:
+            src.close()
+
+    def turn_on():
+        # "Play here" with the speaker off: it stays on until it's turned off
+        # in Settings, playing whatever app is open.
+        if not services.ready():
+            launcher = getattr(scope, "launcher", None)
+            services.boot(getattr(launcher, "app", None) or scope)
+        svc = services.enable(SERVICE, True)
+        take(svc)
+
+    def join_client():
+        # say-so sends a command with no device straight to the board's
+        # speaker while there is one, instead of through Spotify.
+        c = st["client"]
+        if c is None:
+            return
+        if st["dev"] is None:
+            c.local = None
+        else:
+            from sayso.local import EarfulAdapter
+
+            c.local = EarfulAdapter(st["dev"])
 
     # -- the remote (say-so) ---------------------------------------------------------
 
@@ -530,7 +439,17 @@ def main(scope):
 
     def play_here():
         c = st["client"]
-        if c is None or st["dev"] is None:
+        if c is None or not speaker:
+            return
+        if st["svc"] is None:
+            try:
+                turn_on()
+            except Exception as e:  # noqa: BLE001 - say why; it stays off
+                status.set_text("speaker: %s" % (str(e)[:50],))
+                return
+            status.set_text("speaker on until you turn it off in Settings")
+        if st["dev"] is None:
+            st["want_here"] = True  # once it's up
             return
         status.set_text("moving playback here...")
 
@@ -581,6 +500,7 @@ def main(scope):
             st["phase"] = "ready"
             if error is None:
                 st["client"] = value
+                join_client()  # the speaker may have come or gone meanwhile
                 poll()
             else:
                 status.set_text("no remote: %s" % (str(error)[:40],))
@@ -597,61 +517,23 @@ def main(scope):
             elif net.up():
                 rssi = net.rssi()
                 status.set_text("Wi-Fi %s dBm" % rssi if rssi else "Wi-Fi up")
-                if speaker:
-                    # The speaker stamps what it tells Spotify with the clock.
-                    if appdata.desktop():
-                        st["phase"] = "speaker"  # the computer's clock is right already
-                    else:
-                        st["phase"] = "ntp"
-                        api(net.ntp, lambda v, e: st.__setitem__("phase", "speaker"), key="ntp")
-                else:
+                if not speaker:
                     status.set_text("remote only: this firmware has no speaker")
-                    connect_client()
+                connect_client()
             else:
                 status.set_text("joining Wi-Fi...")
             return
-        if phase == "speaker":
-            try:
-                start_speaker()
-            except Exception as e:
-                status.set_text("speaker failed: %s" % (e,))
-                sys.print_exception(e)
-                st["phase"] = "failed"
-                return
-            status.set_text("speaker %s up" % NAME)
-            scope.every(PUMP_MS, pump)
-            if not st["host_audio"]:
-                # The spectrum reads what the pump plays; a computer's own
-                # audio out has no tap, and so no spectrum.
-                try:
-                    st["levels"] = spectrum.pump_tap(44100, 2)(BANDS)
-                except (ImportError, ValueError, AttributeError, OSError) as e:
-                    print("spotify: no spectrum:", e)
-            connect_client()
-            return
-        if phase in ("ready", "failed"):
+        if phase == "ready":
             t.deinit()
-        # "ntp" and "client" wait for the worker
+        # "client" waits for the worker
 
     def close():
-        src = st["levels"]
-        st["levels"] = None
-        if src is not None:
-            src.close()
-        dev = st["dev"]
-        st["dev"] = None
-        if dev is not None:
-            try:
-                save_creds()
-            except Exception:
-                pass
-            dev.stop()  # its threads, the pairing server, mDNS
-        pcm = st["pcm"]
-        st["pcm"] = None
-        if pcm is not None:
-            pcm.close()  # the last pump client: the pump stops and the codec powers down
+        drop_levels()
+        svc = st["svc"]
+        st["svc"] = st["dev"] = None
+        if svc is not None:
+            svc.release(USER)  # it plays on, whatever app is open next
         st["client"] = None
-        dev = pcm = None
         w.cancel()
         try:
             from sayso import transport
@@ -665,6 +547,10 @@ def main(scope):
         glyphs.forget()
 
     scope.on_close(close)
+    if speaker:
+        svc = services.get(SERVICE)
+        if svc is not None:
+            take(svc)
     show()
     scope.every(300, setup)
     scope.every(POLL_MS, poll)

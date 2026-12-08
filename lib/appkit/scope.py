@@ -80,6 +80,16 @@ def open_scopes(app=None):
     return [s for s in _open if app is None or s.app is app]
 
 
+def following(kind):
+    """Whether an open app follows endpointkit *kind* (`AppScope.follow`):
+    one that uses what's chosen there already."""
+    for s in _open:
+        for k, _registry, _heard in s._follows:
+            if k == kind:
+                return True
+    return False
+
+
 #: What ``AppScope.store()`` hands out, by app name: kept for the whole run.
 _stores = {}
 
@@ -178,11 +188,14 @@ class AppScope:
         self.app = app
         self.name = name
         self.launcher = None
+        #: Where the app was asked to open (``scope.switch(name, at=...)``),
+        #: or None: Settings opens that page.
+        self.at = None
         self._modules = list(modules)
         self._timers = []
         self._subs = []  # (event_type, callback)
         self._dev_subs = []  # (device, callback)
-        self._follows = []  # (endpointkit registry, its subscriber)
+        self._follows = []  # (kind, endpointkit registry, its subscriber)
         self._devices = []
         self._adopted = []  # (obj, closer)
         self._screens = []
@@ -194,6 +207,9 @@ class AppScope:
         self.root = None
         #: The status bar (``appkit.bar.Bar``) when the shell has one, else None.
         self.bar = None
+        #: The board's screen as the app's controller (``appkit.split.Control``)
+        #: while the app is on a second screen in Split, else None.
+        self.control = None
         self.size = None
         self.rect = None
         self._status = None
@@ -424,6 +440,8 @@ class AppScope:
         if not callable(callback):
             raise ValueError("callback must be callable")
         self._check_open()
+        if kind == "midi.in" and self.control is not None:
+            self.control.follows_midi()  # in Split, a MIDI app gets the MIDI surface
         if registry is None:
             try:
                 import endpointkit
@@ -441,7 +459,7 @@ class AppScope:
                 callback(eps)
 
         registry.subscribe(kind, heard)
-        self._follows.append((registry, heard))
+        self._follows.append((kind, registry, heard))
         return now
 
     # -- devices --------------------------------------------------------
@@ -497,11 +515,15 @@ class AppScope:
             self._check_open()
         return foreground.set_function(self, fn, steps)
 
-    def switch(self, name):
-        """Ask the launcher to switch to app *name*, after this callback returns."""
+    def switch(self, name, at=None):
+        """Ask the launcher to switch to app *name*, after this callback
+        returns, opening it *at* a place it knows (Settings: a page's title)."""
         if self.launcher is None:
             raise RuntimeError("this scope has no launcher")
-        self.launcher.request(name)
+        if at is None:
+            self.launcher.request(name)
+        else:
+            self.launcher.request(name, at=at)
 
     # -- LVGL -----------------------------------------------------------
 
@@ -538,6 +560,15 @@ class AppScope:
             self._lv_base = (base, parents)
         except Exception:
             self._lv_base = None
+
+    def watch_display(self, disp):
+        """Count what the app adds to *disp*'s top and system layers as its
+        own too, as for the default display's: close() deletes it. The Shell
+        calls it for a second screen the app opens on."""
+        if self._lv_base is None:
+            return
+        for layer in (disp.get_layer_top(), disp.get_layer_sys()):
+            self._lv_base[1].append((layer, layer.get_child_count()))
 
     def _close_lvgl(self, problems):
         lv = _lvgl() if (self._screens or self._lv_base) else None
@@ -664,7 +695,7 @@ class AppScope:
             except Exception as exc:
                 problems.append(_error("unsubscribe %r" % (dev,), exc))
         self._dev_subs = []
-        for registry, heard in self._follows:
+        for _kind, registry, heard in self._follows:
             try:
                 registry.unsubscribe(heard)
             except Exception as exc:

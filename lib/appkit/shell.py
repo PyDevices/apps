@@ -33,10 +33,16 @@ from . import backlight, data, glass, hover
 ROUND_MARGIN = 4
 #: A screen whose longer side is shorter than this, in pixels, is small (`is_small`).
 SMALL = 320
+#: How long Stop on the second screen's card waits for Home, in milliseconds.
+STOP_MS = 300
+#: The longest an app started at boot waits for the second screen to be
+#: reached before it opens on the board (`Shell.wait_for`), in milliseconds.
+TV_WAIT_MS = 20000
 #: The screen's colour under every app (`apply_theme`).
 BACKGROUND = 0x0B0E14
 
 _themed = []  # [True] once the theme is on, so a second Shell keeps hover's layer over it
+_board = []  # the board's own display, once themed
 
 
 def _theme_font():
@@ -58,12 +64,42 @@ def apply_theme():
     disp = lv.display_get_default()
     if _themed or disp is None:
         return
+    theme(disp)
+    _board.append(disp)
+    _themed.append(True)
+
+
+def theme(disp):
+    """Put the board's look on *disp*, such as a second screen's display,
+    and `BACKGROUND` on its active screen. `apply_theme` does this once for
+    the board's own display."""
     try:
         disp.set_theme(lv.theme_default_init(disp, lv.palette_main(lv.PALETTE.TEAL), lv.palette_main(lv.PALETTE.AMBER), True, _theme_font()))
     except AttributeError:
         pass
-    lv.screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
-    _themed.append(True)
+    disp.get_screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+    # A pointer moves on a second screen too (Split's trackpad, a mouse).
+    hover.apply(disp)
+
+
+def same_display(a, b):
+    """Whether *a* and *b* are the same LVGL display. Two wrappers of one
+    display aren't equal on every port; its system layer is."""
+    if a is None or b is None:
+        return a is b
+    return a.get_layer_sys() == b.get_layer_sys()
+
+
+def board_display():
+    """The board's own LVGL display: the one `apply_theme` themed. While an
+    app builds on a second screen, that one is the default instead."""
+    return _board[0] if _board else lv.display_get_default()
+
+
+def layer_top():
+    """The board's own top layer, for what's always on the board's screen
+    (the keyboard, the picker), wherever the running app is."""
+    return board_display().get_layer_top()
 
 
 def is_round():
@@ -147,20 +183,41 @@ class Shell:
         #: Typing and pointing with Bluetooth keyboards and mice
         #: (`appkit.btinput.BtInput`), or None where there's no Bluetooth for them.
         self.bt_input = self.make_bt_input()
+        #: The services that were on when the shell started
+        #: (`appkit.services`): the names `start_services` started.
+        self.services = self.start_services()
 
     def make_bar(self):
         """The status bar, made once when the shell is, with Home on it when
         there's a home screen. Override it for items or a look of your own."""
-        from . import connections
+        from . import connections, services
         from .bar import Bar
 
+        # First, so a board lists its own synth ahead of its links under MIDI out.
+        app = getattr(self.launcher, "app", None)
+        if app is not None:
+            services.boot(app, names=("synth",))
         connections.register()
         connections.name_page(self.page_name)
         launcher = self.launcher
         on_home = None
         if launcher.home is not None:
             on_home = lambda: launcher.request(launcher.home)  # noqa: E731
-        return Bar(on_home=on_home, on_picker=self.open_picker)
+        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing)
+
+    def open_ringing(self):
+        """What the bar's ringing item does when tapped: bring back a ringing
+        alarm's card (`appkit.alarms`), or open Bluetooth Receiver, where a
+        ringing call is answered."""
+        from . import services
+
+        alarms = services.get("alarms")
+        if alarms is not None and alarms.ringing() is not None:
+            alarms.show_card()
+            return
+        launcher = self.launcher
+        if "btreceiver" in getattr(launcher, "names", ()):
+            launcher.request("btreceiver")
 
     def page_name(self):
         """What the page's other tabs call this one: the running app's title,
@@ -170,6 +227,20 @@ class Shell:
         if name is None or name == launcher.home:
             return "Home"
         return getattr(launcher, "info", {}).get(name, {}).get("title", name)
+
+    def start_services(self):
+        """Start what the device keeps running for every app, such as the
+        Bluetooth speaker, where its setting is on (`appkit.services`), on
+        the launcher's App, and offer Send over Bluetooth on every file
+        where the board can (`appkit.btsend`). Returns the names started."""
+        from . import btsend, services
+
+        app = getattr(self.launcher, "app", None)
+        if app is None:
+            return []
+        started = services.boot(app)
+        btsend.offer()
+        return started
 
     def make_host_keys(self):
         """A keyboard on the board's USB host port types into the focused
@@ -236,16 +307,33 @@ class Shell:
         return b
 
     def open_picker(self, kind=None):
-        """Open the picker over the running app: the list of kinds, or
+        """Open the picker over the running app: the list of groups, or
         *kind*'s page (``"audio.out"``). It's made the first time; returns it."""
         if self.picker is None:
             from . import connections
             from .picker import Picker
 
             connections.register()
-            self.picker = Picker()
+            has = "settings" in self.launcher.names
+            self.picker = Picker(settings=self._open_settings if has else None, opens=self.open_for)
         self.picker.open(kind)
         return self.picker
+
+    def open_for(self, kind, endpoint):
+        """Open the app that shows *endpoint*, just chosen under *kind* in
+        the picker (`connections.opens`), unless an open app already uses
+        what's chosen there. True when an app was asked to open."""
+        from . import connections
+        from . import scope as scopes
+
+        name = connections.opens(endpoint)
+        if name is None or name not in self.launcher.names or scopes.following(kind):
+            return False
+        self.launcher.request(name)
+        return True
+
+    def _open_settings(self):
+        self.launcher.request("settings")
 
     def prepare(self, scope):
         """Fill *scope* before the app's ``main`` runs: its ``root``, ``size``
@@ -262,11 +350,17 @@ class Shell:
             self._title(scope)
         self._area = None
         scope.root = self.make_root(scope)
-        self.measure(scope)
-        self._scope = scope
+        tv = self.second_screen(scope)
+        room = None
+        if tv is not None:
+            if tv.mode == "split":
+                room = self.split_room(scope, tv, scope.root)
+            else:
+                self.cast_card(scope, tv, scope.root)
+        # Home stays on the board: the button is made, the first time an
+        # app has no Home on the bar, before a second screen is the default.
         corner = self._corner_home(scope)
         if corner and self.home_button is None:
-            # With the bar, made the first time an app has no Home on it.
             from . import scope as scopes
 
             self.home_button = self.make_home_button()
@@ -277,6 +371,147 @@ class Shell:
                 self.home_button.remove_flag(lv.obj.FLAG.HIDDEN)
             else:
                 self.home_button.add_flag(lv.obj.FLAG.HIDDEN)
+        if tv is not None:
+            scope.root = self._tv_root(scope, tv)
+            if room is not None:
+                self.control(scope, tv, room)
+        self.measure(scope)
+        self._scope = scope
+
+    def built(self, scope):
+        """*scope*'s app has built (or failed to): the board's display is
+        the default again, if the app built on a second screen, and in Split
+        the board's screen shows the app's surface."""
+        board = board_display()
+        if board is not None and not same_display(lv.display_get_default(), board):
+            board.set_default()
+        control = getattr(scope, "control", None)
+        if control is not None and not scope.closed:
+            control.ready()
+
+    # -- the second screen ---------------------------------------------------
+
+    def second_screen(self, scope):
+        """The second screen service (`appkit.secondscreen`) when *scope*'s
+        app opens on it, else None: Cast only is sending, and the app isn't
+        Home or one that stays on the board (``"second_screen": false`` in
+        its ``app.json``, as Settings has)."""
+        if scope.name == self.launcher.home:
+            return None
+        info = getattr(self.launcher, "info", {}).get(scope.name) or {}
+        if info.get("second_screen", True) is False:
+            return None
+        from . import services
+
+        tv = services.get("secondscreen")
+        if tv is None or tv.display is None:
+            return None
+        return tv
+
+    def wait_for(self, name, go):
+        """At boot, hold app *name* back until the second screen it opens on
+        is sending, then call *go* to start it. A board that restarts into
+        an app comes back before its Wi-Fi does, and the app would otherwise
+        build on the board. *go* is called once: when the TV is reached,
+        when it can't be (`appkit.secondscreen`'s ``status`` says why), or
+        after `TV_WAIT_MS`. The board's screen says what it's waiting for.
+        Returns False, and calls nothing, when there's nothing to wait for."""
+        if name == self.launcher.home:
+            return False
+        info = getattr(self.launcher, "info", {}).get(name) or {}
+        if info.get("second_screen", True) is False:
+            return False
+        from . import services
+
+        tv = services.get("secondscreen")
+        if tv is None or not tv.coming:
+            return False
+        import multimer
+
+        user = "boot:" + name
+        note = lv.label(lv.screen_active())
+        note.set_text("Opening %s on the TV" % (info.get("title") or name,))
+        note.center()
+        waiting = [None]  # the timer, until it's over
+
+        def start(timer=None):
+            if waiting[0] is None:
+                return
+            if timer is None:
+                waiting[0].deinit()
+            waiting[0] = None
+            tv.release(user)
+            note.delete()
+            go()
+
+        def heard(event, value):
+            if not tv.coming:
+                start()
+
+        tv.listen(user, heard)
+        waiting[0] = multimer.after(TV_WAIT_MS, start)
+        return True
+
+    def cast_card(self, scope, tv, root):
+        """What the board's screen shows while *scope*'s app is on the
+        second screen *tv*, built on *root*: its card, with Stop and the
+        TV's volume. Override it for a card of your own."""
+        launcher = self.launcher
+        title = getattr(launcher, "info", {}).get(scope.name, {}).get("title", scope.name)
+
+        def stop():
+            if launcher.home is None:
+                tv.stop_casting()
+                return
+            # Home first, so the app has left the TV when the cast stops.
+            launcher.request(launcher.home)
+            tv.after(STOP_MS, lambda t: tv.stop_casting())
+
+        return tv.card(root, title, stop)
+
+    def split_room(self, scope, tv, root):
+        """In Split, the room on *root* that *scope*'s controller fills
+        (`appkit.split`): all of it. Override it to keep a part of the
+        board's screen for something of your own."""
+        room = lv.obj(root)
+        room.remove_style_all()
+        room.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        room.set_size(lv.pct(100), lv.pct(100))
+        room.update_layout()
+        return room
+
+    def control(self, scope, tv, room):
+        """Make *scope*'s controller in Split: ``scope.control``, on *room*,
+        for the app on *tv*'s display, showing the surface the app's
+        ``app.json`` names under ``split`` once the app is built. It closes
+        with the app."""
+        from . import split
+
+        where = tv.target.label if tv.target is not None else ""
+        info = getattr(self.launcher, "info", {}).get(scope.name) or {}
+        scope.control = split.Control(scope, room, tv.display, where=where, name=info.get("split"), later=True)
+        scope.on_close(scope.control.close)
+        return scope.control
+
+    def _tv_root(self, scope, tv):
+        # The second screen is the default display while the app builds,
+        # and `built` gives the board's back. The app's screen on it goes
+        # when the app closes, after the TV's own screen is back on.
+        tv.display.set_default()
+        scope.watch_display(tv.display)
+        screen = scope.screen()
+        scope.on_close(tv.show_home)
+        launcher = self.launcher
+
+        def heard(event, value):
+            # The cast stopped under the app: it can't stay on a screen
+            # that's gone, so it goes, and Home comes back on the board.
+            if event == "target" and value is None and launcher.home is not None:
+                launcher.request(launcher.home)
+
+        tv.listen(scope, heard)
+        scope.on_close(lambda: tv.release(scope))
+        return screen
 
     def _title(self, scope):
         """Put *scope*'s title on the bar, and give an app under it the

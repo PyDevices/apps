@@ -48,8 +48,11 @@ env:
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
-  # and appdev's Touch passing every finger a board's panel reports.
-  OMNIPYTHON_REF: 20ce155864ab5d9d409fb7f6e810f3f492cec1a1
+  # appdev's Touch passing every finger a board's panel reports, and
+  # endpointkit's groups, which the picker and appkit's tests read, and
+  # midiports taking backends (add_backend), which "This board's screen" and
+  # the board's synth list their ports by.
+  OMNIPYTHON_REF: f5c5c5ad8acdd33aed3ca817e0a68dae2706cdf5
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
@@ -78,6 +81,8 @@ jobs:
       midicontroller: ${{ steps.scope.outputs.midicontroller }}
       backline: ${{ steps.scope.outputs.backline }}
       chess: ${{ steps.scope.outputs.chess }}
+      photos: ${{ steps.scope.outputs.photos }}
+      card: ${{ steps.scope.outputs.card }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -108,19 +113,21 @@ jobs:
             echo "midicontroller=true" >> "$GITHUB_OUTPUT"
             echo "backline=true" >> "$GITHUB_OUTPUT"
             echo "chess=true" >> "$GITHUB_OUTPUT"
+            echo "photos=true" >> "$GITHUB_OUTPUT"
+            echo "card=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE...$GITHUB_SHA")
           echo "$files"
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "engines=$(has '^(lib/|tests/|apps/stompbox/|apps/backline/|apps/synthstation/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "engines=$(has '^(lib/|tests/|apps/stompbox/|apps/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/controlkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/(appkit|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bit_world=$(has '^(apps/bit_world/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/(camera|detect)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has '^(apps/gamepad/|lib/(touchkit|appkit)/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has '^(apps/touchcal/|lib/touchkit/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -130,6 +137,8 @@ jobs:
           echo "midicontroller=$(has '^(apps/midicontroller/|lib/(touchkit|appkit|controlkit)/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "backline=$(has '^(apps/backline/|lib/(songmodel|chatclient)/|lib/appkit/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "photos=$(has '^(apps/photos/|lib/(touchkit|appkit)/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "card=$(has '^(apps/card/|lib/(touchkit|appkit)/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -271,6 +280,32 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: python -m unittest discover -s tests -p 'test_*.py' -v
 
+  # Sound card on a display with no window, against a stand-in USB sound
+  # card: its buttons make the device's soundcard.out choice, a choice made
+  # in Settings lights its button, and closing the app keeps the choice.
+  card:
+    needs: scope
+    if: needs.scope.outputs.card == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install LVGL and pygraphics for CPython
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
+
+      - name: Sound card's tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          CARD_REQUIRE: "1"
+        run: python -m unittest tests.test_card -v
+
   # appkit's tests on CPython and unix MicroPython, against omnipython from its
   # main branch (appdev, events and multimer come from there). MicroPython keeps
   # a built-in lvgl out of sys.modules and has a heap that fragments, so a check
@@ -289,6 +324,7 @@ jobs:
         with:
           repository: PyDevices/omnipython
           path: omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
 
       - uses: actions/setup-python@v7
         with:
@@ -491,6 +527,41 @@ jobs:
           BTRECEIVER_REQUIRE: "1"
         run: python -m unittest tests.test_btreceiver -v
 
+  # Photos on a display with no window, against a stand-in phone over MTP:
+  # its pictures newest first, one taken on its side, a HEIF photo, a locked
+  # phone, and one pulled out. On CPython and omnipython's unix MicroPython.
+  photos:
+    needs: scope
+    if: needs.scope.outputs.photos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install LVGL and jpegio for CPython
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" pillow
+
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, jpegio
+          token: ${{ github.token }}
+
+      - name: Photos' tests
+        env:
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          SDL_VIDEODRIVER: dummy
+          PHOTOS_REQUIRE: "1"
+        run: python -m unittest tests.test_photos -v
+
   # Huey on CPython, on a display with no window: a whole turn of a
   # conversation against a stand-in server, microphone and speaker, and the
   # app's client against an HTTP server on the runner. The conversation runs
@@ -688,7 +759,9 @@ jobs:
 
   # Camera and Detect on a 240 x 240 display with no window, against a
   # stand-in camera: the picture reaches the screen on a panel with no
-  # framebuffer (an SPI panel) and on one with a framebuffer.
+  # framebuffer (an SPI panel) and on one with a framebuffer. Security cam's
+  # RTSP switch against a stand-in encoder and microphone. Then a
+  # medialink camera chosen in Connections, on CPython and unix MicroPython.
   camera_apps:
     needs: scope
     if: needs.scope.outputs.camera_apps == 'true'
@@ -706,11 +779,26 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
 
-      - name: Camera and Detect's previews
+      - name: Camera, Detect and Security cam's previews, and Security cam's RTSP switch
         env:
           SDL_VIDEODRIVER: dummy
           CAMERA_PREVIEW_REQUIRE: "1"
-        run: python -m unittest tests.test_camera_preview -v
+        run: python -m unittest tests.test_camera_preview tests.test_security_rtsp -v
+
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: lvgl, jpegio, ppa
+          token: ${{ github.token }}
+
+      - name: A webcam or medialink camera chosen in Connections
+        env:
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          SDL_VIDEODRIVER: dummy
+          CHOSEN_CAMERA_REQUIRE: "1"
+        run: python -m unittest tests.test_chosen_camera -v
 
   # The sound module's contract and Stompbox's meter check, on CPython and
   # unix MicroPython, each with its planted faults. The whole job takes under three minutes, half of it the
@@ -766,7 +854,7 @@ jobs:
           path: omnipython
 
       # appkit draws its icons with icons (and icons with ttfio, on CPython
-      # utils/ttfio.py over freetype-py), and the REPL app's test pages
+      # utils/ttfio.py over freetype-py), and Terminal's test pages
       # through vtterm's scrollback, all newer than the pin above.
       - uses: actions/checkout@v7
         with:
@@ -845,6 +933,6 @@ jobs:
           HMILINK_PATH: ${{ github.workspace }}/omnipython/lib
           HMILINK_REQUIRE: "1"
           VTTERM_PATH: ${{ github.workspace }}/omnipython-main/packages
-          REPL_REQUIRE: "1"
+          TERMINAL_REQUIRE: "1"
           PYTHONPATH: ${{ github.workspace }}/omnipython-main/packages/icons:${{ github.workspace }}/omnipython-main/utils
         run: python -m unittest discover -s tests -v

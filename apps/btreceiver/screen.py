@@ -47,6 +47,10 @@ SIGNAL_BARS = 4  # the phone's signal, 0 to 5, as this many bars
 # What the card says over the caller for each of HandsFree's call states.
 # The calls setting's label, beside its switch in the header.
 CALLS_LABEL = "Phone calls and battery"
+# On a board, where the speaker runs for every app, Settings has them: the
+# switch's place holds a button that opens it.
+LINK_LABEL = "Calls and texts"
+SETTINGS_TEXT = "Settings"
 STATUS_W = 120  # the shell's status line, moved to the label's left
 HEADER_ROOM = 480  # the least header width the switch, its label and the status line share with the title
 # The pairing steps as one paragraph, where there's no room for them numbered.
@@ -126,7 +130,7 @@ class Screen(nowplaying.NowPlaying):
     *on* maps ``"play"``, ``"next"``, ``"previous"``, ``"seek"``, ``"repeat"``,
     ``"shuffle"`` and ``"volume"`` to what the buttons and the slider do, and
     ``"answer"``, ``"hangup"``, ``"mute"`` and ``"route"`` to the call card's
-    buttons.
+    buttons, and ``"phone"`` to the button that opens the keypad and texts.
     """
 
     def __init__(self, root, size, on, switch=False, round_=False):
@@ -219,11 +223,38 @@ class Screen(nowplaying.NowPlaying):
             self.signal_bars.append(bar)
         self.signal_state = None
         _show(sig, False)
+        # The phone's keypad and texts, left of its signal: shown while the
+        # phone's calls or texts are linked. With no room for the source's
+        # line, it sits at the top left, above what's playing.
+        if self.lay.source is None:
+            pad = self.pad_btn = _box(self.root, *self._pad_corner(28))
+        elif cw < COLUMN:  # a short line: the button smaller, the name shorter
+            pad = self.pad_btn = _box(root, cx + cw - 86, sy - 5, 28, 28)
+            self.src_name.set_width(min(self.src_room - 24, cw - 108))
+        else:
+            pad = self.pad_btn = _box(root, cx + cw - 96, sy - 10, 36, 36)
+        pad.add_flag(lv.obj.FLAG.CLICKABLE)
+        pad.set_ext_click_area(6)
+        self.pad_icon = glyphs.tinted(pad, "dialpad", 20, lv.color_hex(MUTED))
+        self.pad_icon.center()
+        pad.add_event_cb(lambda e: self.on["phone"](), lv.EVENT.CLICKED, None)
+        _show(pad, False)
         self.warn = _label(root, F_SMALL, AMBER)
-        self.warn.set_size(cw - wx - 68, F_SMALL.get_line_height())
+        self.warn.set_size(cw - wx - 104, F_SMALL.get_line_height())
         self.warn.set_long_mode(lv.label.LONG_MODE.DOTS)
         self.warn.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
         self.warn.set_pos(cx + wx, sy + 1)
+
+    def _pad_corner(self, s):
+        """``(x, y, s, s)``: the keypad's button at the top left, just above
+        what's playing, inside the circle on a round screen."""
+        lay = self.lay
+        y = max(0, lay.text[1] - s - 1)
+        if not lay.round:
+            return lay.m, y, s, s
+        r = lay.w / 2
+        x = int(r - (r * r - (r - y) ** 2) ** 0.5) + 2
+        return x, y, s, s
 
     def _build_modes(self):
         # Repeat and shuffle, lit in the accent while on; "single" marks the
@@ -366,6 +397,10 @@ class Screen(nowplaying.NowPlaying):
             self._phone_notes = ["No service"] if service is False else []
             self._notes()
 
+    def show_pad(self, on):
+        """Show the button that opens the phone's keypad and texts."""
+        _show(self.pad_btn, on)
+
     def _notes(self):
         self.warn.set_text("  /  ".join(self._phone_notes + self._link_notes))
 
@@ -403,7 +438,7 @@ class Screen(nowplaying.NowPlaying):
         """The call card for HandsFree's call *state*, or none for ``None``
         and ``"idle"``.
 
-        *caller* is the other side's number, *phone* the phone's name, *here*
+        *caller* is the other side's name, or number, *phone* the phone's name, *here*
         whether the call's audio is on the board, *muted* whether the
         microphone is off, and *mic* whether the board has one to send.
         *takes* is False on a board that can't take a call's audio at all:
@@ -595,13 +630,47 @@ def calls_switch(scope, on, changed, lay=None):
     sw.set_ext_click_area(12)
     if on:
         sw.add_state(lv.STATE.CHECKED)
+    _place(scope, header, parent, sw, CALLS_LABEL, lay, small)
+
+    def flipped(e):
+        changed(sw.has_state(lv.STATE.CHECKED))
+
+    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+    return sw
+
+
+def settings_link(scope, go, lay=None):
+    """A button that opens Settings, where the speaker's calls and texts
+    are set, in the calls switch's place. *go* is called when it's tapped.
+    Returns ``(button, label)``: the label beside it."""
+    header = switch_header(scope)
+    parent = header or scope.root
+    small = lay is not None and lay.size == "small" and header is None
+    btn = lv.button(parent)
+    btn.set_size(72 if small else 88, 22 if small else 26)
+    btn.set_style_bg_color(lv.color_hex(LINE), 0)
+    btn.set_style_radius(13, 0)
+    btn.set_style_shadow_width(0, 0)
+    btn.set_ext_click_area(12)
+    text = _label(btn, F_TINY if small else F_SMALL, TEXT)
+    text.set_text(SETTINGS_TEXT)
+    text.center()
+    lbl = _place(scope, header, parent, btn, LINK_LABEL, lay, small)
+    btn.add_event_cb(lambda e: go(), lv.EVENT.CLICKED, None)
+    return btn, lbl
+
+
+def _place(scope, header, parent, sw, label, lay, small):
+    # The control at the right of the header, or in the room *lay* keeps,
+    # with *label* at its left and the status line left of that.
+    sw.update_layout()
     lbl = _label(parent, F_TINY if small else F_SMALL, SUB)
-    lbl.set_text(CALLS_LABEL)
+    lbl.set_text(label)
     where = lay.switch_at if lay is not None else None
     centred = header is None and where is not None and where[0] == "center"
     if small and not centred:
         # Two short lines beside the switch.
-        lbl.set_width(SWITCH_ROOM[1] - 40 - 10 - 16)
+        lbl.set_width(SWITCH_ROOM[1] - sw.get_width() - 10 - 16)
     if centred:
         # A row of its own in the band *where* gives, the label on two
         # lines when one is too wide for it, or a handset in its place.
@@ -628,9 +697,4 @@ def calls_switch(scope, on, changed, lay=None):
         status.set_width(STATUS_W)
         status.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
         status.align_to(lbl, lv.ALIGN.OUT_LEFT_MID, -24, 0)
-
-    def flipped(e):
-        changed(sw.has_state(lv.STATE.CHECKED))
-
-    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
-    return sw
+    return lbl

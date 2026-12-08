@@ -21,6 +21,10 @@
       "latest"
     ],
     [
+      "bledev",
+      "latest"
+    ],
+    [
       "endpointkit",
       "latest"
     ],
@@ -29,7 +33,7 @@
       "latest"
     ],
     [
-      "github:PyDevices/apps/apps/repl",
+      "github:PyDevices/apps/apps/terminal",
       "main"
     ]
   ],

@@ -156,6 +156,9 @@ def _name(cid):
 class Controller:
     """The app on one screen: the tabs, the view under them, the link out."""
 
+    #: The tabs it shows: key and label.
+    VIEWS = VIEWS
+
     def __init__(self, scope, link_opener=None):
         self.scope = scope
         self.root = scope.root
@@ -191,9 +194,9 @@ class Controller:
         row = ui.small.line_height + 8
         tab_h = max(34, min(48, H // 9))
         gap = 4
-        tab_w = (W - 2 * m - gap * (len(VIEWS) - 1)) // len(VIEWS)
+        tab_w = (W - 2 * m - gap * (len(self.VIEWS) - 1)) // len(self.VIEWS)
         self.tabs = {}
-        for i, (key, text) in enumerate(VIEWS):
+        for i, (key, text) in enumerate(self.VIEWS):
             b, _ = _button(self.root, text, lambda key=key: self.show(key), m + i * (tab_w + gap), row, tab_w, tab_h)
             b.set_style_bg_color(ui.ACCENT, lv.STATE.CHECKED)
             self.tabs[key] = b

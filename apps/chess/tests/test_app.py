@@ -186,6 +186,50 @@ class AppTests(unittest.TestCase):
         a._tick()
         self.assertEqual((a.mode, a.friend, a.my_colour), ("friend", "board", 0))
 
+    def test_bluetooth_comes_on_with_friend_only(self):
+        from chess import app as chess_app
+
+        asked = []
+        host = _FakeMatch()
+
+        def fake_host(name):
+            asked.append(name)
+            return host, None
+
+        def fake_ways(name):
+            return [_FakeMatch()], None
+
+        self._patch(chess_app, "_host", fake_host)
+        self._patch(chess_app, "_ways", fake_ways)
+        a = self.make()
+        # Opening listens on the network alone: the radio stays off.
+        self.assertTrue(a._open_match(quiet=True))
+        self.assertEqual(asked, [])
+        self.assertEqual(len(a.match.matches), 1)
+        # Friend turns Bluetooth on, once.
+        a.friend_button()
+        a._close_overlay()
+        a.friend_button()
+        self.assertEqual(len(asked), 1)
+        self.assertIs(a.match.matches[-1], host)
+        a.match = None
+
+    def test_bluetooth_stays_off_while_casting(self):
+        from chess import app as chess_app
+
+        self._patch(chess_app, "_casting", lambda: True)
+        self._patch(chess_app, "_ways", lambda name: ([_FakeMatch()], None))
+        a = self.make()
+        a.friend_button()
+        self.assertEqual(len(a.match.matches), 1)
+        self.assertEqual(a.status.get_text(), "Bluetooth stays off while this board casts")
+        a.match = None
+
+    def _patch(self, module, name, value):
+        was = getattr(module, name)
+        setattr(module, name, value)
+        self.addCleanup(setattr, module, name, was)
+
 
 class _FakeMatch:
     picked = 0
@@ -203,6 +247,7 @@ class _FakeMatch:
     def __init__(self):
         self.inbox = []
         self.sent = []
+        self.added = []
 
     def poll(self):
         got, self.inbox = self.inbox, []
@@ -210,6 +255,9 @@ class _FakeMatch:
 
     def send(self, kind, *args):
         self.sent.append((kind, args))
+
+    def add(self, match):
+        self.added.append(match)
 
     def forget_peer(self):
         pass

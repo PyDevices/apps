@@ -25,6 +25,7 @@ otherwise searches megabytes and takes seconds.
 """
 
 import gc
+import os
 import sys
 
 try:
@@ -158,6 +159,20 @@ def request_defers_to_a_safe_point():
         expect(la.current == "clock", "request() switched at once")
     multimer.sleep_ms(10)
     expect(la.current == "counter", "request() never switched")
+    la.stop()
+
+
+@check
+def a_request_opens_the_app_at_a_place():
+    la = _launcher()
+    la.boot("clock")
+    expect(la.scope.at is None, "an app opened plainly has at %r" % (la.scope.at,))
+    la.scope.switch("counter", at="Bluetooth")
+    multimer.sleep_ms(10)
+    expect(la.current == "counter" and la.scope.at == "Bluetooth", "at didn't reach the app: %r" % (la.scope.at,))
+    la.request("clock")
+    multimer.sleep_ms(10)
+    expect(la.current == "clock" and la.scope.at is None, "at outlived its request: %r" % (la.scope.at,))
     la.stop()
 
 
@@ -356,6 +371,93 @@ def no_free_block_restarts():
     expect(stub.calls == [("counter", 1)], "restart calls: %r" % (stub.calls,))
 
 
+class _Holder:
+    """A running service that holds part of the heap on purpose, as a second
+    screen's stream does; `held` is what it owns up to."""
+
+    name = "stream"
+
+    def __init__(self, size, piece=512):
+        self.pieces = [bytearray(piece) for _ in range(size // piece)]
+        self.size = len(self.pieces) * piece
+        self.held = 0
+
+    def shed(self):
+        return False
+
+
+def _stream_after_home(owned, leak=0):
+    # Home starts, then a stream takes three fifths of what was free: enough
+    # to leave four fifths of min_free once the app has closed. Returns the
+    # restarts the next switch asked for.
+    from appkit import services
+
+    la = _launcher()
+    la.boot("clock")
+    la.min_block = None
+    hog = _Holder(la.baseline[0] - la.min_free * 4 // 5)
+    hog.held = hog.size if owned else 0
+    services._running[hog.name] = hog
+    extra = _Holder(leak) if leak else None
+    try:
+        with _Stub() as stub:
+            try:
+                la.switch("counter")
+            except _Restarted:
+                pass
+        return stub.calls
+    finally:
+        services._running.pop(hog.name, None)
+        hog = extra = None
+        la.stop()
+
+
+@check
+def what_a_service_holds_on_purpose_does_not_restart():
+    # A stream started after Home takes more than half of what was free then.
+    # Owned up to, it isn't an app's leak; the same memory not owned up to is,
+    # and so is an app's leak beside it.
+    if not MICROPYTHON:
+        print("    (CPython has no heap to read: skipped)")
+        return
+    if gc.mem_free() + gc.mem_alloc() < 1 << 20:
+        print("    (a heap under 1 MB is too broken up to hold the stream beside an app: skipped)")
+        return
+    from appkit import services
+
+    calls = _stream_after_home(True)
+    expect(calls == [], "restarted for memory a service holds on purpose: %r" % (L._said[-1:],))
+    calls = _stream_after_home(False)
+    expect(calls == [("counter", 1)], "memory no service owns up to didn't restart: %r" % (calls,))
+    # Beside the stream the line is half of what it leaves: a fifth of the
+    # baseline here, and a leak of a quarter goes under it.
+    gc.collect()
+    calls = _stream_after_home(True, (gc.mem_free() + gc.mem_alloc()) // 4)
+    expect(calls == [("counter", 1)], "a leak beside the stream didn't restart: %r" % (calls,))
+
+    # Measured with the stream running, then the stream stops: what it gave
+    # back was never counted, so the heap reads as before.
+    hog = _Holder(gc.mem_free() * 3 // 5)
+    hog.held = hog.size
+    services._running[hog.name] = hog
+    la = _launcher()
+    try:
+        la.boot("clock")
+        la.min_block = None
+        expect(la.baseline_held == hog.size, "the baseline missed what was held: %r" % (la.baseline_held,))
+        services._running.pop(hog.name, None)
+        hog = None
+        with _Stub() as stub:
+            try:
+                la.switch("counter")
+            except _Restarted:
+                pass
+        expect(stub.calls == [], "restarted after a service gave memory back: %r" % (L._said[-1:],))
+    finally:
+        services._running.pop("stream", None)
+        la.stop()
+
+
 @check
 def a_start_block_no_restart_can_bring_back_settles_at_the_first_switch():
     # On an ESP32 with PSRAM the block measured at the start counts PSRAM the
@@ -507,6 +609,49 @@ def pending_app_round_trip():
     la = _launcher(home="clock")
     expect(la.boot() == "clock", "boot took an unknown pending app")
     la.stop()
+
+
+@check
+def an_old_name_finds_the_renamed_app():
+    # REPL became Terminal: a name saved before that still opens it.
+    expect(L.RENAMED.get("repl") == "terminal", "no rename from repl: %r" % (L.RENAMED,))
+    apps = dict(APPS, terminal="sample_apps.counter")
+    L.save_next("repl", 1)
+    la = L.Launcher(_app(), apps, home="clock")
+    expect(la.boot() == "terminal" and la.current == "terminal", "a pending repl started %r" % (la.current,))
+    la.switch("clock")
+    la.switch("repl")
+    expect(la.current == "terminal", "switch('repl') started %r" % (la.current,))
+    la.stop()
+    la = L.Launcher(_app(), apps, home="clock")
+    expect(la.boot("repl") == "terminal", "a main.py's default of repl didn't start Terminal")
+    la.stop()
+    # Where the old app is still installed and the new one isn't, it keeps its name.
+    la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
+    expect(la.boot("repl") == "repl", "an installed repl was sent to the missing terminal")
+    la.stop()
+    # Installing the new name leaves the old folder behind: Home lists only the new one.
+    la = L.Launcher(_app())
+    found = la.scan(_dir + _sep + "sample_renamed" + _sep + "apps")
+    expect(sorted(found) == ["terminal"], "both folders gave %r" % (sorted(found),))
+    expect(la._known("repl") == "terminal", "repl then opens %r" % (la._known("repl"),))
+    path = L._hidden_path()
+    try:
+        with open(path) as f:
+            kept = f.read()
+    except OSError:
+        kept = None
+    try:
+        with open(path, "w") as f:
+            f.write('{"repl": "no keyboard", "clock": ""}')
+        hidden = L.Launcher(_app(), apps, home="clock").hidden()
+        expect(hidden == {"terminal": "no keyboard", "clock": ""}, "hidden list naming repl read as %r" % (hidden,))
+    finally:
+        if kept is None:
+            os.remove(path)
+        else:
+            with open(path, "w") as f:
+                f.write(kept)
 
 
 @check

@@ -21,21 +21,22 @@ Needs: on the monitor, a microphone that boarddev.pcm_in() reaches; on the
 listener, a speaker that boarddev.pcm_out() reaches. An OmniPython board
 package or omnipython-desktop provides both. Both need a network: a board
 already on Wi-Fi, or a computer on the same one.
-Set PEER_ADDRESS on the listener to skip the search. A device that lacks
-any of these says so on screen and the app stays open.
+A device that lacks any of these says so on screen and the app stays open.
 
-Open it from the appkit launcher: pick "Baby monitor" on the home screen.
-Set ROLE on each device first, since the same app runs on both.
+Set each device up in Settings, on the Link page, since the same app runs on
+both: "The monitor" in the room to hear, "The listener" where you are, and
+the monitor's name, which the listener finds it by. An address there on the
+listener skips the search. Then pick "Baby monitor" on the home screen.
+
+The listener can play the room with any app open, too: turn on Baby monitor
+listener on the same card, and it listens while the app is closed
+(`appkit.linklisten`). While the app is open it listens in its place.
 """
 
-from appkit import connections
+from appkit import connections, linkapps, services
 from touchkit import ui
 
-# Change these to match your setup.
-ROLE = "monitor"  # "monitor" in the room to hear, "listener" where you are
-NAME = "baby-monitor"  # the monitor's name on the network
-PEER_ADDRESS = None  # on the listener, ("192.168.1.20", 47810) skips the search
-PORT = 47810  # this side's port
+APP = "medialink_baby_monitor"
 RATE = 16000  # samples a second
 HOLD_MS = 1500  # how long the monitor keeps sending after the last sound
 
@@ -68,14 +69,23 @@ def main(scope):
         )
         return
 
+    # This side's setup, from Settings' Link page.
+    setup = linkapps.config(APP)
+    side, name, peer_address, port = setup["side"], setup["name"], setup["peer_address"], setup["port"]
+    # Baby monitor listener, if it's on, gives the app its port while it's open.
+    listening = services.get("babymonitor")
+    if listening is not None:
+        listening.use(APP)
+        scope.on_close(lambda: listening.release(APP))
+
     status = ui.status(scope)
     status.set_text("starting")
 
     # The screen: what this device is doing, the link, and the sound.
-    if ROLE == "monitor":
-        role_text = "Monitor %r in the room" % NAME
+    if side == "monitor":
+        role_text = "Monitor %r in the room" % name
     else:
-        role_text = "Listening for %r" % NAME
+        role_text = "Listening for %r" % name
     # One column of text, in smaller fonts on a small or round screen.
     small = ui.compact(scope)
     col = ui.column(scope)
@@ -86,7 +96,7 @@ def main(scope):
 
     # The link and the search for the other side. Each may be missing here.
     try:
-        link = medialink.Link(medialink.UDPTransport(PORT), retries=2)
+        link = medialink.Link(medialink.UDPTransport(port), retries=2)
     except Exception as e:
         note.set_text("No network port here: %s" % (e,))
         return
@@ -94,27 +104,27 @@ def main(scope):
     finder = None
     try:
         finder = medialink.Network()
-        if ROLE == "monitor":
-            finder.advertise(NAME, PORT)
+        if side == "monitor":
+            finder.advertise(name, port)
     except Exception as e:
         finder = None
-        note.set_text("No name search here, so set PEER_ADDRESS: %s" % (e,))
+        note.set_text("No name search here, so give the monitor's address in Settings: %s" % (e,))
 
     # The sound: a microphone on the monitor, a speaker on the listener.
     # Without one, the screen says so and nothing else runs.
     audio = AudioFormat(RATE, 1, 16)
-    sound = connections.Sound(scope, audio, mic=ROLE == "monitor", speaker=ROLE != "monitor", on_error=status.set_text)
+    sound = connections.Sound(scope, audio, mic=side == "monitor", speaker=side != "monitor", on_error=status.set_text)
     intercom = None
     try:
-        if ROLE == "monitor":
+        if side == "monitor":
             voice = room_voice(medialink)
             intercom = medialink.Intercom(link, sound.open_mic(), None, voice=voice)
-            role.set_text("Monitor %r, deciding by %s" % (NAME, voice.detector))
+            role.set_text("Monitor %r, deciding by %s" % (name, voice.detector))
         else:
             intercom = medialink.Intercom(link, None, sound.open_speaker())
         sound.attach(intercom)
     except Exception as e:
-        what = "microphone" if ROLE == "monitor" else "speaker"
+        what = "microphone" if side == "monitor" else "speaker"
         sound_line.set_text("No " + what)
         note.set_text("No %s here: %s" % (what, e))
         sound_line.set_style_text_color(ui.BAD, 0)
@@ -129,7 +139,7 @@ def main(scope):
         scope.on_close(finder.deinit)
 
     if intercom is None:
-        status.set_text("no %s" % ("microphone" if ROLE == "monitor" else "speaker"))
+        status.set_text("no %s" % ("microphone" if side == "monitor" else "speaker"))
         return
 
     # The search runs on the worker, so the sound doesn't wait on it. The
@@ -152,11 +162,11 @@ def main(scope):
 
     def look_for_monitor():
         """Find the monitor and say hello to it."""
-        if PEER_ADDRESS:
-            connect([(NAME, PEER_ADDRESS)])
+        if peer_address:
+            connect([(name, peer_address)])
         elif finder is not None and not searching["on"]:
             searching["on"] = True
-            scope.worker.submit(lambda: finder.find(NAME, timeout=1), found, key=find_key)
+            scope.worker.submit(lambda: finder.find(name, timeout=1), found, key=find_key)
 
     # The link runs in the main loop, one pass at a time, so the screen
     # stays responsive while audio moves.
@@ -178,7 +188,7 @@ def main(scope):
             note.set_text("The microphone wouldn't open: %s" % (why,))
 
     def step():
-        if ROLE != "monitor" and not link.alive:
+        if side != "monitor" and not link.alive:
             if multimer.ticks_diff(multimer.ticks_ms(), st["looked"]) > 3000:
                 look_for_monitor()
                 st["looked"] = multimer.ticks_ms()
@@ -200,7 +210,7 @@ def main(scope):
 
         # On the monitor a turn is its own sending; on the listener, the
         # monitor's.
-        if ROLE == "monitor":
+        if side == "monitor":
             sound = intercom.talking
         else:
             sound = link.floor == medialink.LISTENING

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Find and save the files a person brings or keeps: songs, photos, SoundFonts, models."""
 
-from typing import Any
+from typing import Any, Callable
 
 from . import data as data
 from . import userfolders as userfolders
@@ -50,8 +50,11 @@ def mount_card(write: bool = False) -> Any:
     """Mount the SD card at `SD`.
 
     Returns the card to pass to `unmount_card`; True when something else already
-    has it mounted; False when there's no card.
+    has it mounted; False when there's no card, or while it's shared over USB
+    as a drive.
     """
+def card_shared() -> bool:
+    """True while the card is handed over USB as a drive; the board stays off it then."""
 def unmount_card(card: Any) -> None:
     """Undo `mount_card`; a mount that wasn't ours is left alone."""
 def hold_card(scope: AppScope, write: bool = False) -> Any:
@@ -68,5 +71,9 @@ def mount(write: bool = False) -> tuple[Any, Any]:
     """Mount the SD card and a USB flash drive, each when there is one: `(card, drive)`."""
 def unmount(mounted: tuple[Any, Any]) -> None:
     """Undo `mount`."""
-def hold(scope: AppScope, write: bool = False) -> tuple[Any, Any]:
-    """Mount the card and a USB drive while `scope`'s app is open."""
+def hold(owner: AppScope | object, write: bool = False, on_remount: Callable[[], None] | None = None) -> tuple[Any, Any]:
+    """Mount the card and a USB drive while `owner` holds them: an app's scope until it closes, or anything that calls `release`."""
+def release(owner: object) -> None:
+    """Let go of what `hold` mounted for `owner`; the last holder unmounts it, and a mount made writable for it alone goes back to read-only."""
+def holders() -> int:
+    """How many hold the shared mount now."""

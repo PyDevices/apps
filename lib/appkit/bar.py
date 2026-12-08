@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """The status bar: Home and the running app's title and status line at the
 top left; at the right, from the edge in, the connections button, the
-clock, the network, then Bluetooth, the audio output, casting and the
-battery. It is the app's title bar too: there's no second strip under it.
+clock, the network, then Bluetooth, the audio output, casting, the battery,
+a bell while an alarm rings or a phone while a call rings on the board's
+Bluetooth speaker, and a file coming in over Bluetooth. It is the app's title bar too: there's no second strip under it.
 
 The Shell makes it when asked (``Shell(launcher, bar=True)``) and gives each
 app the screen below it. An app says in its ``app.json`` whether it wants it::
@@ -32,7 +33,8 @@ and sits left of the built-in ones::
     scope.bar.add(bar.Item("cast", lambda: ("cast", "Living room")), scope)
 
 On a round screen or one under 320x240 the bar is a compact cap at the top
-middle: the clock, the network and the battery, and a tap opens the picker.
+middle: the clock, the network, the battery and a ringing alarm or call, and a tap
+opens the picker.
 
 One timer runs once a second. It polls endpointkit, so slow providers report,
 and redraws only the items whose icon or text changed: each redraw costs a
@@ -188,6 +190,69 @@ def cast_item(registry, on_click=None):
     return Item("cast", read, on_click=on_click)
 
 
+def ringing_item(on_click=None, caller=True):
+    """A bell, with the alarm's label or time when *caller*, while an alarm
+    rings (`appkit.alarms`); else a phone, with who's calling, while a call
+    rings on the board's Bluetooth speaker (`appkit.btspeaker`). Either way
+    whatever app is open, and nothing otherwise. *on_click* is called when
+    it's tapped: the Shell's brings back the alarm's card, or opens
+    Bluetooth Receiver, where the call is answered."""
+
+    def read():
+        # Only once a service is running: the bar never starts one.
+        services = sys.modules.get("appkit.services")
+        if services is None:
+            return None
+        alarms = services.get("alarms")
+        ring = alarms.ringing() if alarms is not None else None
+        if ring is not None:
+            return "alarm", ((ring["label"] or ring["time"]) if caller else None)
+        speaker = services.get("btspeaker")
+        who = speaker.ringing() if speaker is not None else None
+        if who is None:
+            return None
+        return "call", ((who or "Call") if caller else None)
+
+    return Item("ringing", read, on_click=on_click)
+
+
+def received_item(text=True):
+    """A file coming in over Bluetooth, then its name for a few seconds once
+    it's saved (`appkit.btfiles`, Receive files), whatever app is open, with
+    the name when *text*. Nothing otherwise."""
+
+    def read():
+        # Only once Receive files is running: the bar never starts it.
+        services = sys.modules.get("appkit.services")
+        files = services.get("btfiles") if services is not None else None
+        shown = files.notice() if files is not None else None
+        if shown is None:
+            return None
+        return shown[0], (shown[1] if text else None)
+
+    return Item("received", read)
+
+
+def link_item(text=True):
+    """Someone at the door, or the baby monitor's sound, from the Link apps'
+    listening services (`appkit.linklisten`), whatever app is open, with
+    what happened when *text*. Nothing otherwise."""
+
+    def read():
+        # Only once one is running: the bar never starts them.
+        services = sys.modules.get("appkit.services")
+        if services is None:
+            return None
+        for name in ("doorbell", "babymonitor"):
+            listener = services.get(name)
+            shown = listener.notice() if listener is not None else None
+            if shown is not None:
+                return shown[0], (shown[1] if text else None)
+        return None
+
+    return Item("link", read)
+
+
 def _battery_percent(source):
     """A percentage from a fuel gauge's ``percent`` or, failing that, a
     single LiPo cell's ``voltage`` (3.3 V empty, 4.2 V full). None with no
@@ -269,17 +334,20 @@ class Bar:
         on_home: called when Home is tapped; no Home button when None.
         on_picker: called with a kind or None when the connections button
             (or an item that opens the picker) is tapped.
+        on_ringing: called when the ringing alarm or call is tapped.
         compact (bool): the compact cap; None decides from the screen.
         items (list): the `Item` list to start with; None for the built-in
             ones this device has.
         tick_ms (int): the timer's period, or 0 to leave ticking to the caller.
     """
 
-    def __init__(self, registry=None, on_home=None, on_picker=None, compact=None, items=None, tick_ms=TICK_MS):
+    def __init__(self, registry=None, on_home=None, on_picker=None, compact=None, items=None, tick_ms=TICK_MS,
+                 on_ringing=None):
         if registry is None and endpointkit is not None:
             registry = endpointkit.registry
         self.registry = registry
         self.on_picker = on_picker
+        self.on_ringing = on_ringing
         disp = lv.display_get_default()
         w, h = disp.get_horizontal_resolution(), disp.get_vertical_resolution()
         if compact is None:
@@ -535,8 +603,9 @@ class Bar:
 
     def default_items(self):
         """The built-in items this device has: the clock, and with endpointkit
-        the network, Bluetooth, audio out and casting, and the battery when the
-        board has one."""
+        the network, Bluetooth, audio out and casting, the battery when the
+        board has one, a ringing alarm or call, a file coming in over
+        Bluetooth, and the door or the baby monitor."""
         out = [clock_item()]
         if self.registry is not None:
             out.append(net_item(self.registry))
@@ -547,6 +616,9 @@ class Bar:
         source = board_battery()
         if source is not None:
             out.append(battery_item(source))
+        out.append(ringing_item(self.on_ringing, caller=not self.compact))
+        out.append(received_item(text=not self.compact))
+        out.append(link_item(text=not self.compact))
         return out
 
     def _button(self, icon_name, on_click):

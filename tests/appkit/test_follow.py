@@ -18,21 +18,14 @@ PLANTS = (
     "every_event",
     "synth_deaf",
     "midi_deaf",
+    "synthstation_unpinned",
     "weather_deaf",
     "pick_ignored",
     "mp3_deaf",
-    "midiengine_deaf",
+    "board_synth_deaf",
     "midiengine_midi_deaf",
     "midiengine_board_deaf",
     "midiengine_takes_port",
-    "cast_deaf",
-    "cast_finds_nothing",
-    "cast_keeps_searching",
-    "cast_finds_once",
-    "cast_drops_desktop",
-    "cast_hides_found",
-    "cast_ignores_streams",
-    "cast_skips_renderers",
     "stompbox_deaf",
     "spotify_deaf",
     "spotify_leaks",
@@ -52,8 +45,8 @@ PLANTS = (
     "sound_cuts_turn",
 )
 #: The plants whose checks need no LVGL: every other one skips without it.
-PLAIN_PLANTS = ("forgets_to_unfollow", "every_event", "synth_deaf", "midi_deaf", "weather_deaf", "pick_ignored",
-                "stompbox_deaf")
+PLAIN_PLANTS = ("forgets_to_unfollow", "every_event", "synth_deaf", "midi_deaf", "synthstation_unpinned", "weather_deaf",
+                "pick_ignored", "stompbox_deaf", "spotify_deaf", "spotify_leaks")
 SCREEN_PLANTS = tuple(p for p in PLANTS if p not in PLAIN_PLANTS)
 
 

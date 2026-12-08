@@ -9,11 +9,19 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "rtsp.py",
+      "rtsp.py"
     ]
   ],
   "deps": [
     [
       "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
       "latest"
     ],
     [

@@ -62,6 +62,8 @@ elif PLANT == "board_without_cast_targets":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castif")
 elif PLANT == "no_host_camera":
     connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
+elif PLANT == "headless_silent":
+    connections._speakers_elsewhere = lambda: False
 elif PLANT == "board_skips_audio":
     connections.BOARD_PROVIDERS = ()
 elif PLANT == "starts_usb_host":
@@ -115,6 +117,14 @@ elif PLANT == "no_device_roles":
                                         if p[0] not in ("storage", "usb.device", "btdevice"))
 elif PLANT == "net_kept":
     connections.NOT_KEPT = ()
+elif PLANT == "keeps_ignored":
+    # Back to remember alone: a provider keeps all of its endpoints or none.
+    def _remember_only(registry, endpoint_id):
+        for p in registry.providers():
+            if endpoint_id.startswith(p.name + ":"):
+                return getattr(p, "remember", True)
+        return True
+    connections._kept = _remember_only
 elif PLANT == "unnamed_tabs":
     connections.name_page = lambda name_of: None
 elif PLANT == "host_without_renderers":
@@ -166,9 +176,34 @@ class Medialink:
     endpoints = MedialinkEndpoints
 
 
+class OscEndpoints:
+    """hmilink.endpoints: the OSC port, counting its registrations and the devices served."""
+
+    registered = []
+    served = []
+
+    @staticmethod
+    def register(registry=None, port=8000):
+        OscEndpoints.registered.append(registry)
+
+    @staticmethod
+    def serve(device):
+        OscEndpoints.served.append(device)
+
+        def stop():
+            OscEndpoints.served.remove(device)
+        return stop
+
+
+class _Hmilink:
+    endpoints = OscEndpoints
+
+
 sys.modules["loraradio"] = Lora
 sys.modules["medialink"] = Medialink
 sys.modules["medialink.endpoints"] = MedialinkEndpoints
+sys.modules["hmilink"] = _Hmilink
+sys.modules["hmilink.endpoints"] = OscEndpoints
 
 
 # A computer: the operating system's link, reported.
@@ -226,6 +261,24 @@ check("medialink" in names and MedialinkEndpoints.registered == [reg] and not Lo
       "and the medialink peers it can reach, but no LoRa radio: %r" % (names,))
 check(ids(reg) and ids(reg)[0] == "host-net:default", "the host's link is listed: %r" % ids(reg))
 check(connections.register(reg) is names and len(reg.providers("net")) == 1, "registering again does nothing")
+check("osc" in names and OscEndpoints.registered == [reg], "a computer lists OSC: %r" % (names,))
+
+
+class _Scope:
+    def __init__(self):
+        self.closing = []
+
+    def on_close(self, fn):
+        self.closing.append(fn)
+
+
+_scope = _Scope()
+_device = object()
+check(connections.control(_scope, _device) is True and OscEndpoints.served == [_device],
+      "an app's device is handed to OSC: %r" % OscEndpoints.served)
+for _fn in _scope.closing:
+    _fn()
+check(OscEndpoints.served == [], "and taken back when the app closes")
 
 
 class WLAN:
@@ -392,8 +445,8 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "assistants"],
-      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list and assistant server its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "osc", "assistants"],
+      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list, OSC and assistant server its firmware has: %r" % (names,))
 check(Lora.registered == [reg] and MedialinkEndpoints.registered[-1] is reg, "the LoRa radio and the medialink peers are registered")
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
@@ -479,13 +532,44 @@ del connections._usb[:]
 _audio_endpoints._routes[:] = []
 reg = endpointkit.Registry()
 names = connections.register(reg)
-check(names == ["wifinet", "medialink", "assistants"],
-      "a board without them registers wifinet, the medialink peers and its assistant servers alone: %r" % (names,))
+check(names == ["wifinet", "medialink", "osc", "assistants"],
+      "a board without them registers wifinet, the medialink peers, OSC and its assistant servers alone: %r" % (names,))
 check(not Lora.registered, "a board config with no LoRa radio lists none, and says nothing: %r" % Lora.registered)
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")
 check(not BoardMidi.registered, "no MIDI link, no midiports")
 check(not heard, "and nothing is printed: %r" % heard)
+
+# A headless board, with no audio of its own: with Bluetooth's A2DP source
+# its audio_out plays on the speaker chosen under Audio out, and nothing of
+# the board's is listed; without it, it gets no audio_out at all.
+if hasattr(_audio_endpoints, "NOWHERE"):  # an audiodev that routes such a board
+
+    class _Headless:
+        PERIPHERALS = frozenset()
+        FACTORY_ROLES = frozenset()
+
+    def _headless_register():
+        sys.modules["board_peripherals"] = board = type("Headless", (_Headless,), {})
+        del connections._done[:]
+        del connections._usb[:]
+        _audio_endpoints._routes[:] = []
+        bt_audio._registered[:] = []
+        reg = endpointkit.Registry()
+        return board, reg, connections.register(reg)
+
+    Btclassic.AudioSource = type("AudioSource", (), {})
+    board, reg, names = _headless_register()
+    check("audiodev" in names and isinstance(getattr(board, "audio_out", None), _audio_endpoints.RoutedAudioOut),
+          "a headless board with Bluetooth gets an audio_out that plays where Audio out is chosen: %r" % (names,))
+    check(not [ep.id for ep in reg.endpoints("audio.out") if ep.id.startswith("board-out")],
+          "and no output of its own is listed: %r" % [ep.id for ep in reg.endpoints("audio.out")])
+    del Btclassic.AudioSource
+    board, reg, names = _headless_register()
+    check("audiodev" not in names and getattr(board, "audio_out", None) is None,
+          "one with nowhere to play gets no audio_out: %r" % (names,))
+    check(not heard, "and nothing is printed: %r" % heard)
+    sys.modules["board_peripherals"] = BoardPeripherals
 
 # A board whose screen is drawn in memory gets the browser mirror, with the
 # Shell's keys; one without such a screen, or a castdisplay from before the
@@ -527,8 +611,8 @@ check("mirror" not in connections.register(endpointkit.Registry()), "an older ca
 del sys.modules["board_config"]
 
 # An ESP32-P4 with its own camera and castif: the camera is listed under
-# camera, and what castif sends to under cast.target, from the Cast app's
-# remembered receivers. A board without the camera role, or a cameraif that
+# camera, and what castif sends to under cast.target, with no remembered
+# receivers: each one listed is one that answered. A board without the camera role, or a cameraif that
 # isn't for this chip, lists no camera; a castdisplay from before castif's
 # targets lists none; each says nothing.
 
@@ -583,8 +667,7 @@ check(got == ["cameraif", "castif"], "a P4 with a camera and castif registers bo
 check([(ep.id, ep.label, ep.caps.get("type")) for ep in r.endpoints("camera")] == [("board-camera:csi", "Board camera", "csi")],
       "the board's camera is listed under camera: %r" % ([ep.id for ep in r.endpoints("camera")],))
 check([ep.id for ep in r.endpoints("cast.target")] == ["castif:rtsp"], "castif's targets under cast.target")
-check(len(receivers) == 1 and receivers[0].endswith("/cast/receivers.json"),
-      "from the Cast app's remembered receivers: %r" % (receivers,))
+check(receivers == [None], "with nothing kept from before: %r" % (receivers,))
 check(not heard, "and nothing is printed: %r" % heard)
 got, r = p4_names(camera=False)
 check(got == ["castif"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))
@@ -822,6 +905,45 @@ with open(kept_path, "w") as f:
 d3 = endpointkit.Registry()
 connections.remember_in_data(d3, kept_path)
 check(d3.chosen("net") == [], "a kept network choice is ignored: %r" % (d3.chosen("net"),))
+
+
+class _SomeKept(endpointkit.fake.FakeProvider):
+    # Keeps only its "drive", like the board's USB storage role (under a kind
+    # every endpointkit has).
+    remember = False
+
+    def keeps(self, local_id):
+        return local_id == "drive"
+
+
+class _NoneKept(endpointkit.fake.FakeProvider):
+    remember = False
+
+
+d4 = endpointkit.Registry()
+d4.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+d4.register(_NoneKept("gamepad", "usbkeys", [("kbd", "Keyboard")]))
+connections.remember_in_data(d4, kept_path)
+d4.select("camera", "usbdev:drive")
+d4.select("gamepad", "usbkeys:kbd")
+with open(kept_path) as f:
+    on_disk = json.load(f)
+check(on_disk.get("camera") == ["usbdev:drive"], "a provider keeps the endpoint it says it keeps: %r" % (on_disk,))
+check("gamepad" not in on_disk, "and one that keeps nothing isn't kept: %r" % (on_disk,))
+d5 = endpointkit.Registry()
+connections.remember_in_data(d5, kept_path)
+d5.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+check(d5.chosen("camera") == ["usbdev:drive"], "the drive is back after a restart: %r" % (d5.chosen("camera"),))
+d5.select("camera", "usbdev:files")
+with open(kept_path) as f:
+    on_disk = json.load(f)
+check("camera" not in on_disk, "an endpoint it doesn't keep isn't: %r" % (on_disk,))
+store2 = _Storage()
+p1 = endpointkit.Registry()
+p1.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
+connections.remember_in_page(p1, store2)
+p1.select("camera", "usbdev:drive")
+check(json.loads(store2.items.get(connections.PAGE_KEY, "{}")).get("camera") == ["usbdev:drive"], "a page keeps it the same way: %r" % (store2.items,))
 os.remove(kept_path)
 
 if FAILS:

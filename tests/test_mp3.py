@@ -220,6 +220,46 @@ class OutputChangeTest(unittest.TestCase):
         self.assertEqual(levels_for.call_count, 1, "each output made another tap")
         self.assertTrue(mp3.state["playing"])
 
+    def test_nowhere_to_play_stops_and_says_so(self):
+        # A board with no speaker of its own: letting go of the Bluetooth
+        # speaker leaves no output, and opening one raises.
+        mp3 = _mp3()
+        mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
+            f.write(b"ID3")
+        dec = mock.MagicMock(sample_rate=44100, channel_count=2)
+        outputs = [_Out]
+
+        def audio_out(fmt, **kwargs):
+            if not outputs:
+                raise OSError("no audio output chosen")
+            return outputs.pop()(fmt, **kwargs)
+
+        fakes = {
+            "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
+            "board_peripherals": mock.MagicMock(audio_out=audio_out),
+            "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels)),
+            "audiocore": None,
+            "spectrum.analyzer": mock.MagicMock(),
+            "board_config": mock.MagicMock(),
+        }
+        scope = _Scope()
+        ticks = []
+        scope.every = lambda ms, callback: ticks.append(callback)
+        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
+            mp3.main(scope)
+            scope.timers.pop(0)(0)  # the first Play
+            self.assertTrue(mp3.state["playing"])
+            scope.followers["audio.out"](None)  # the speaker let go
+            self.assertFalse(mp3.state["playing"])
+            self.assertIsNone(mp3.state["out"])
+            for tick in ticks:  # the status line's tick keeps saying why
+                tick(0)
+        status = mp3.ui.status.return_value
+        status.set_text.assert_called_with("can't play: no audio output chosen")
+
     def test_closing_the_app_lets_go_of_the_ring(self):
         mp3, pump_mod, _, scope = self._play()
         for close in scope.closers:
@@ -476,6 +516,27 @@ class SpectrumMemoryTest(unittest.TestCase):
         self.assertLess(peak, frame // 2, "the view took %d B, against a frame's %d" % (peak, frame))
         self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
+
+class OpenedAtTest(unittest.TestCase):
+    """Opened at a song, as Files' Open does: that song's folder, that song first."""
+
+    def test_the_songs_are_that_folder_s_and_it_comes_first(self):
+        mp3 = _mp3()
+        mp3.places.shown = lambda p: p
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("b.mp3", "A.MP3", "c.mp3", "notes.txt"):
+                open(os.path.join(d, name), "wb").close()
+            folder, songs, i = mp3.songs_at(d + "/c.mp3")
+            self.assertEqual(folder, d)
+            self.assertEqual(songs, [d + "/A.MP3", d + "/b.mp3", d + "/c.mp3"])
+            self.assertEqual(i, 2)
+
+    def test_a_song_that_isn_t_there_starts_at_the_first(self):
+        mp3 = _mp3()
+        mp3.places.shown = lambda p: p
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "a.mp3"), "wb").close()
+            self.assertEqual(mp3.songs_at(d + "/gone.mp3")[1:], ([d + "/a.mp3"], 0))
 
 
 class SpectrumChipTest(unittest.TestCase):

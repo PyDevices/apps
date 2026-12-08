@@ -43,6 +43,19 @@ CONNECT_MS = 15000
 
 BROWSER = sys.platform in ("webassembly", "emscripten")
 
+#: The radio and its user, as appkit's services count who has it on, so
+#: closing Chess leaves on a radio a service still uses.
+RADIO = "bluetooth"
+USER = "chess"
+
+
+def _services():
+    try:
+        from appkit import services
+    except ImportError:
+        return None
+    return services
+
 
 async def _yield():
     await asyncio.sleep_ms(0)
@@ -276,6 +289,9 @@ class Host(_Side):
 
             self._was_on = bluetooth.BLE().active()
         self.ble = auto.adapter()
+        services = _services()
+        if services is not None:
+            services.take_radio(RADIO, USER, self._was_on)
         return self.ble
 
     async def _serve(self):
@@ -333,7 +349,11 @@ class Host(_Side):
                 await _sleep(2)
 
     def _release(self):
-        if self.ble is not None and not self._was_on:
+        if self.ble is None:
+            return
+        services = _services()
+        off = services.give_radio(RADIO, USER, self._was_on) if services is not None else not self._was_on
+        if off:
             try:
                 self.ble.close()
             except Exception:

@@ -30,6 +30,11 @@ def host() -> Literal['board', 'desktop', 'cpython', 'browser', 'circuitpython']
 
 SCRIPT: str
 
+RENAMED: dict[str, str]
+
+def current_name(name: str) -> str:
+    """The name app `name` goes by now: its new one if it was renamed, else `name`."""
+
 def save_next(name: str, count: int = 1, path: str | None = None) -> None:
     """Keep `name` (and how many restarts in a row led here) for the next boot."""
 def take_next() -> tuple[str, int] | None:
@@ -58,6 +63,7 @@ class Launcher:
     switches: int
     problems: list[str]
     baseline: tuple[int | None, int | None] | None
+    baseline_held: int
     last: tuple[str, int | None, int | None] | None
     def __init__(
         self,
@@ -76,6 +82,8 @@ class Launcher:
         """Register `name` as a plain script that builds its own `App` when imported."""
     def is_script(self, name: str) -> bool:
         """True when `name` is a plain script rather than an app."""
+    def module(self, name: str) -> str | None:
+        """The module app `name` is imported as (``"apps.clock"``), or None for a name that isn't registered."""
     def scan(self, folder: str = 'apps') -> dict[str, dict[str, Any]]:
         """Register every app in `folder` and every frozen app; returns the apps' `app.json` contents, by name."""
     @property
@@ -93,7 +101,7 @@ class Launcher:
         """Start the app a restart asked for, else `default`, else `home`; returns its name."""
     def start(self, name: str) -> None:
         """Start app `name`; the same as `switch`."""
-    def request(self, name: str) -> None:
+    def request(self, name: str, at: str | None = None) -> None:
         """Switch to `name` at the next safe point, after the current callback."""
     def switch(self, name: str) -> Literal['start', 'switch', 'restart'] | None:
         """Close the running app and start app `name`."""

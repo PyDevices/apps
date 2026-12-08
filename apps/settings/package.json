@@ -9,11 +9,63 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "assistants.py",
+      "assistants.py"
+    ],
+    [
+      "bluetooth.py",
+      "bluetooth.py"
+    ],
+    [
+      "device.py",
+      "device.py"
+    ],
+    [
+      "hotspot.py",
+      "hotspot.py"
+    ],
+    [
+      "link.py",
+      "link.py"
+    ],
+    [
+      "network.py",
+      "network.py"
+    ],
+    [
+      "pages.py",
+      "pages.py"
+    ],
+    [
+      "screen.py",
+      "screen.py"
+    ],
+    [
+      "services.py",
+      "services.py"
+    ],
+    [
+      "sound.py",
+      "sound.py"
+    ],
+    [
+      "storage.py",
+      "storage.py"
+    ],
+    [
+      "usb.py",
+      "usb.py"
     ]
   ],
   "deps": [
     [
       "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
       "latest"
     ],
     [
@@ -23,6 +75,10 @@
     [
       "icons",
       "latest"
+    ],
+    [
+      "github:PyDevices/omnipython/packages/castdisplay",
+      "main"
     ]
   ],
   "applibs": [

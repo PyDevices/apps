@@ -1,0 +1,54 @@
+{
+  "description": "Photos, an app for Home",
+  "target": "apps/photos",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "album.py",
+      "album.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "latest"
+    ],
+    [
+      "bledev",
+      "latest"
+    ],
+    [
+      "endpointkit",
+      "latest"
+    ],
+    [
+      "icons",
+      "latest"
+    ]
+  ],
+  "applibs": [
+    "appkit",
+    "deskkit",
+    "touchkit"
+  ],
+  "upstream": [
+    [
+      "requests",
+      "latest"
+    ]
+  ],
+  "circuitpython": [
+    [
+      "adafruit_requests",
+      "latest"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

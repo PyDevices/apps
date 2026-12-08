@@ -15,10 +15,16 @@ the clock, and the city becomes Weather's place until you choose one, so the
 weather shows at once. ipwho.is is free and needs no key, and like any web
 service it sees the board's public IP address. The answer is asked for again
 with each daily resync, so a daylight saving change lands within a day. When
-the lookup fails, the clock keeps what it had (UTC at first), Weather asks for
+the lookup fails, the clock keeps the zone it had, Weather asks for
 a ZIP code, and the board asks again a minute later, then at longer gaps up
 to an hour: the first lookup after joining a network can fail while the link
 settles, and the clock would otherwise stay on UTC for a day.
+
+The zone the last lookup found is kept in deskkit's data folder, so a board
+that restarts reads local time from the start, before it has joined a
+network or while the lookup fails; only a board that has never found its
+zone shows UTC. A chosen place's offset is read back the same way
+(`restore`).
 
 A browser page looks up its place the same way, from the visitor's public IP
 address, so Weather opens on a forecast there too. The browser keeps the
@@ -30,10 +36,11 @@ one the page asks GeoJS (get.geojs.io, also free with no key), which names
 the zone but not its offset: the first forecast brings that.
 """
 
+import json
 import sys
 import time
 
-from appkit import net
+from appkit import data, net
 
 # CircuitPython has no time.gmtime. It keeps no timezone, so its localtime()
 # is UTC and does the same job.
@@ -65,6 +72,8 @@ _synced_at = None
 _looked = False  # a resync has run since boot, so the IP lookup is done or failed
 _ip_retry_at = None  # when a failed IP lookup is tried again
 _ip_wait_s = 0  # the wait before that try
+_restored = False  # `restore` has run
+_kept = None  # the (zone, offset) in the zone file
 
 
 def is_set():
@@ -288,7 +297,52 @@ def follow_ip_zone():
     zone = found
     if offset is not None:
         offset_s = offset
+        _keep(found, offset)
     return True
+
+
+def _zone_file():
+    return data.join(data.app_dir("deskkit"), "zone.json")
+
+
+def _keep(found, offset):
+    """Write the zone the IP lookup found, for `restore` after a restart."""
+    global _kept
+    if _kept == (found, offset):
+        return  # the daily lookup found the same: no write
+    try:
+        with open(_zone_file(), "w") as f:
+            json.dump({"zone": found, "offset": offset}, f)
+    except OSError as exc:
+        print("deskkit: the timezone wasn't kept for the next start: %r" % (exc,))
+        return
+    _kept = (found, offset)
+
+
+def restore():
+    """Read back the zone from before the board restarted: the chosen
+    place's offset, else the one the last IP lookup found. `now` calls it
+    once, so the clock reads local time from the start rather than UTC until
+    the network answers. A desktop keeps its own zone, so nothing changes
+    there."""
+    global _restored, _kept, offset_s, zone
+    _restored = True
+    if offset_s is not None or keeps_zone():
+        return
+    from . import forecast  # here: forecast imports this module
+
+    if forecast.place() is not None:
+        return  # reading the place set its offset
+    try:
+        with open(_zone_file()) as f:
+            saved = json.load(f)
+        found, offset = saved["zone"], int(saved["offset"])
+    except OSError:
+        return  # no lookup has worked here yet
+    except (ValueError, KeyError, TypeError) as exc:
+        print("deskkit: the kept timezone couldn't be read: %r" % (exc,))
+        return
+    zone, offset_s, _kept = found, offset, (found, offset)
 
 
 def resync_if_due():
@@ -318,6 +372,8 @@ def finding():
 
 def now():
     """Return the local time as a ``time.gmtime``-style tuple."""
+    if not _restored:
+        restore()
     if offset_s is None:
         return time.localtime()
     return gmtime(time.time() + offset_s)

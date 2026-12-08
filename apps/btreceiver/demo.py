@@ -9,7 +9,8 @@ the app opens, plays a short list of made-up tracks, moves their position
 along and follows play, pause, next, previous, volume, repeat and shuffle. Its covers are
 drawn by svgio and made into JPEGs by jpegio, so the app decodes them the
 way it decodes a phone's. `DemoHandsFree` answers like
-``btclassic.HandsFree``: the phone's battery and signal, and its calls.
+``btclassic.HandsFree``: the phone's battery and signal, and its calls,
+and `DemoBook` the phone's contacts, for a caller's name.
 
 ``BTRECEIVER_DEMO`` holds it in one state, for screenshots: ``pairing``,
 ``idle``, ``playing``, ``paused``, ``nocover`` (a podcast with no cover, from
@@ -19,7 +20,7 @@ track details), ``incoming`` (a call ringing), ``call`` (a call answered on
 the board) or ``text`` (playing, and a text arrives). Without
 it the demo runs through pairing, connecting and playing on its own, and a
 text arrives a few seconds in. `DemoMessages` answers like
-``btclassic.Messages``, for those texts.
+``btclassic.Messages``, for those texts: it lists, reads and takes replies.
 """
 
 import os
@@ -348,6 +349,11 @@ class DemoSink:
 # hands-free link, such as a computer, reports neither.
 _PHONE = {"idle": (3, 4), "playing": (4, 3), "paused": (5, 4), "long": (1, 1), "incoming": (4, 3), "call": (4, 3)}
 CALLER = "+1 206 555 0143"
+#: The demo phone's contacts: what `DemoBook` finds for a number.
+CONTACTS = {CALLER: "Jordan Lee"}
+#: The texts that arrive, in turn: who sends each, their number and what it says.
+TEXTS = (("Sam", "+1 206 555 0177", "Running ten minutes late. Save me a seat near the front?"),
+         ("Alex", "+1 206 555 0112", "Dinner at 7 still on?"))
 
 
 class DemoHandsFree:
@@ -373,6 +379,7 @@ class DemoHandsFree:
         self.operator = ""
         self.call = None
         self.caller = ""
+        self.dialed = ""  # the last number dialed, for a redial
         self.ringing = False
         # True is a phone that sends its own ringtone as the call's audio.
         self.in_band_ring = False
@@ -410,6 +417,17 @@ class DemoHandsFree:
             if self._resume:
                 self._resume = False
                 self.sink.play()
+
+    def dial(self, number=None):
+        if not self.connected:
+            raise OSError("not connected")
+        number = number or self.dialed
+        if not number:
+            return  # a phone with no last number refuses without a word, as a real one does
+        self.dialed = self.caller = number
+        self.call = "alerting"
+        self._bits |= CALL
+        self._audio(True)
 
     def connect_audio(self):
         if not self.call_audio:
@@ -483,6 +501,8 @@ class DemoMessages:
         self._bits = 0
         self._events = []
         self._due = None
+        self._texts = {}  # handle -> (sender, number, text, read)
+        self.sent = []  # (number, text, folder) for each reply
 
     @property
     def events(self):
@@ -500,12 +520,42 @@ class DemoMessages:
         wait = {"text": TEXT_MS, None: FREE_TEXT_MS}.get(self.state)
         self._due = _now() + wait / 1000 if on and wait is not None else None
 
-    def arrive(self, folder="telecom/msg/inbox", sender="Sam"):
-        """A text arrives, or, with *folder* "telecom/msg/sent", the phone
-        sent one."""
-        self._events.append({"type": "NewMessage", "handle": "%04d" % len(self._events), "folder": folder,
-                             "msg_type": "SMS_GSM", "sender_name": sender})
+    def arrive(self, folder="telecom/msg/inbox", sender=None):
+        """A text arrives, the next of `TEXTS`, or, with *folder*
+        "telecom/msg/sent", the phone sent one."""
+        n = len(self._texts)
+        name, number, text = TEXTS[n % len(TEXTS)]
+        handle = "%04d" % n
+        self._texts[handle] = [sender or name, number, text, False]
+        self._events.append({"type": "NewMessage", "handle": handle, "folder": folder, "msg_type": "SMS_GSM",
+                             "sender_name": sender or name})
         self._bits |= NOTIFY
+
+    def list(self, folder="inbox", *, offset=0, count=None, unread=None, sms_only=False, subject_length=0,
+             timeout=30000):
+        if not self.connected:
+            raise OSError("not connected")
+        cut = subject_length or 255
+        out = [{"handle": h, "sender_name": t[0], "sender_addressing": t[1], "subject": t[2][:cut],
+                "datetime": "20261207T120000", "read": "yes" if t[3] else "no", "type": "SMS_GSM"}
+               for h, t in sorted(self._texts.items(), reverse=True) if unread is None or unread != t[3]]
+        return out[offset:None if count is None else offset + count]
+
+    def get(self, handle, *, raw=False, attachments=False, timeout=30000):
+        if not self.connected:
+            raise OSError("not connected")
+        t = self._texts.get(handle)
+        if t is None:
+            raise OSError("no such message")
+        t[3] = True
+        return {"status": "READ", "type": "SMS_GSM", "folder": "telecom/msg/inbox",
+                "sender": {"name": t[0], "numbers": [(t[1], "cell")], "emails": []}, "recipients": [], "text": t[2]}
+
+    def send(self, number, text, *, folder="outbox", timeout=30000):
+        if not self.connected:
+            raise OSError("not connected")
+        self.sent.append((number, text, folder))
+        return "%04d" % (900 + len(self.sent))
 
     def event(self):
         return self._events.pop(0) if self._events else None
@@ -527,3 +577,24 @@ class DemoMessages:
 
     def deinit(self):
         self.disconnect()
+
+
+class DemoBook:
+    """A pretend ``btclassic.PhoneBook``: the demo phone's `CONTACTS`."""
+
+    def __init__(self):
+        self.connected = False
+
+    def connect(self, addr=None, *, timeout=30000):
+        self.connected = True
+
+    def lookup(self, number, *, timeout=10000):
+        if not self.connected:
+            raise OSError("not connected")
+        return CONTACTS.get(number)
+
+    def changes(self):
+        return 0
+
+    def deinit(self):
+        self.connected = False

@@ -14,7 +14,8 @@ bar, so their lists show what the device really has::
 On a board with Wi-Fi that's `wifinet`, the networks in range, joined from
 the picker. Every board also gets the sound outputs its firmware can drive:
 its own output (and its ``audio_out`` then plays wherever ``audio.out`` is
-chosen) and microphones (its ``pcm_in`` records from wherever ``audio.in``
+chosen; a board with none, such as a headless one, gets an ``audio_out``
+that plays on the Bluetooth speaker or USB sound card chosen there) and microphones (its ``pcm_in`` records from wherever ``audio.in``
 is chosen), the USB host port's devices, Bluetooth audio: speakers, the
 board as a speaker a phone plays to, a phone's calls and a headset
 (`audiodev.bt_audio`), and the board's own MIDI links, through midiports:
@@ -32,14 +33,15 @@ computer over USB under "Keyboard to", "Network to", "Share over USB" and the re
 A board whose screen is drawn in memory can be mirrored to a browser from
 "Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
-Rokus costs a board time on every screen, so the Cast app registers
-castdisplay's Rokus itself when it opens.
+TVs costs a board time on every screen, so a board looks only while
+Settings' Second screen page is open (`appkit.receivers`).
 
 A board with its own camera (cameraif, and a ``camera`` role in its
 ``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castif
-lists what it casts to under ``cast.target``: the Miracast receivers the
-Cast app found before, and the board's own HLS and RTSP streams; the Cast
-app adds the receivers it finds while it's open.
+lists what it casts to under ``cast.target``: the board's own HLS and
+RTSP streams, and the Miracast receivers it has found since it started.
+Settings' Second screen page adds each one it finds, and the second screen
+(`appkit.secondscreen`) asks again for the one chosen before.
 
 The USB host port's devices come from `usb_host`. On a board whose host
 port is its own, apart from the port the REPL uses (an ESP32-P4, an
@@ -63,12 +65,19 @@ A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
 
+A board with Wi-Fi and a computer list "OSC on port 8000" under ``osc``
+(`hmilink.endpoints`): choosing it listens for an OSC app such as TouchOSC,
+and the app that's open drives from it when it hands its hmilink device to
+`control`, as Backline does.
+
 Every device lists the assistant servers in its ``assistants.json``
 (`appkit.assistants`) under ``assistant``, whether or not an app that talks
 to one has run.
 
 On a board or a computer the device's choices are kept in the data root
-(`remember_in_data`), except the network's, which is whatever is up.
+(`remember_in_data`), except the network's, which is whatever is up, and
+the ones a provider says aren't kept: the board's USB roles come back off,
+apart from the SD card shared as a drive.
 
 A browser page starts again for every app opened from Home, so there the
 choices are kept in the page's storage (`remember_in_page`) and come back
@@ -91,6 +100,10 @@ HOSTS = ("linux", "win32", "darwin")
 
 #: The platforms that are a browser page: MicroPython's WebAssembly port and Pyodide.
 BROWSERS = ("webassembly", "emscripten")
+
+#: The app that opens what's chosen under a kind, by the kind: the picker
+#: opens it when a tap chooses one (`opens`).
+OPENS = {"serial": "terminal"}
 
 #: Chips whose USB host has a controller of its own, so starting it leaves
 #: the REPL's USB port alone, and whether that host is full speed only.
@@ -168,10 +181,25 @@ def _board_audio(registry):
     import board_peripherals
     from audiodev import endpoints
 
-    if "audio_out" not in getattr(board_peripherals, "FACTORY_ROLES", ()):
-        return False  # no audio out, or one that can't be routed
+    if getattr(board_peripherals, "audio_out", None) is None:
+        if not _speakers_elsewhere():
+            return False  # no audio out, and nowhere else to play
+    elif "audio_out" not in getattr(board_peripherals, "FACTORY_ROLES", ()):
+        return False  # an audio out that can't be routed
     endpoints.route(board_peripherals, registry)
     return True
+
+
+def _speakers_elsewhere():
+    # A board with no audio of its own still plays on a Bluetooth speaker or
+    # a USB sound card chosen under Audio out.
+    try:
+        import btclassic
+    except ImportError:
+        btclassic = None
+    if btclassic is not None and hasattr(btclassic, "AudioSource"):
+        return True
+    return usb_host_ours()
 
 
 def _usb_host(registry):
@@ -287,10 +315,8 @@ def _castif(registry):
     register = getattr(endpoints, "register_receivers", None)
     if register is None:
         return False  # a castdisplay from before castif's targets
-    from appkit import data
-
-    # The Cast app keeps the receivers it cast to in its data folder.
-    register(registry, keep=data.join(data.root(), "cast", "receivers.json"))
+    # Nothing is kept: each receiver listed is one that answered.
+    register(registry)
     return True
 
 
@@ -331,6 +357,28 @@ def _assistants(registry):
     assistants.register(registry)
 
 
+def _osc(registry):
+    from hmilink import endpoints
+
+    if sys.platform not in HOSTS and not _wifi():
+        return False  # a board with no Wi-Fi has no network for OSC
+    endpoints.register(registry)
+    return True
+
+
+def control(scope, device):
+    """Let what Connections offers for control drive *device*, the
+    `hmilink.Device` of the app *scope* belongs to, until it closes: OSC,
+    when it's chosen, from an OSC app such as TouchOSC. Returns True when
+    this hmilink can, and False where it's too old to."""
+    try:
+        from hmilink import endpoints
+    except ImportError:
+        return False
+    scope.on_close(endpoints.serve(device))
+    return True
+
+
 def _mirror(registry):
     from castdisplay import endpoints
 
@@ -348,7 +396,8 @@ def _mirror(registry):
 
 #: A board's providers beside wifinet: the name `register` reports, and what
 #: registers it, returning False when the firmware can't drive it. The apps
-#: that need more register it when they open (Cast registers castdisplay).
+#: that need more register it when they open (Settings' Second screen page
+#: registers castdisplay).
 BOARD_PROVIDERS = (
     ("audiodev", _board_audio),
     ("usb.host", _usb_host),
@@ -366,6 +415,7 @@ BOARD_PROVIDERS = (
     ("usb.device", _usb_device),
     ("btdevice", _bt_device),
     ("btnet", _bt_tether),
+    ("osc", _osc),
     ("assistants", _assistants),
 )
 
@@ -387,6 +437,7 @@ HOST_PROVIDERS = (
     ("castdisplay", _castdisplay),
     ("hostcamera", _hostcamera),
     ("medialink", _medialink),
+    ("osc", _osc),
     ("assistants", _assistants),
 )
 
@@ -490,10 +541,9 @@ def remember_in_page(registry, storage=None):
     def save(event, kind):
         if event != endpointkit.SELECTION:
             return
-        forget = [p.name + ":" for p in registry.providers() if not getattr(p, "remember", True)]
         out = {}
         for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if not any(i.startswith(f) for f in forget)]
+            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
             if ids:
                 out[k] = ids
         try:
@@ -502,6 +552,20 @@ def remember_in_page(registry, storage=None):
             print("appkit.connections: the page's choices can't be kept: %s" % exc)
 
     registry.subscribe(None, save)
+    return True
+
+
+def _kept(registry, endpoint_id):
+    """True when *endpoint_id* is kept across a restart: its provider's
+    ``keeps`` says, for a provider that keeps some endpoints and not others
+    (the SD card as a USB drive and not a USB keyboard), else its
+    ``remember``. An id whose provider isn't registered is kept."""
+    for p in registry.providers():
+        if endpoint_id.startswith(p.name + ":"):
+            keeps = getattr(p, "keeps", None)
+            if keeps is not None:
+                return keeps(endpoint_id[len(p.name) + 1:])
+            return getattr(p, "remember", True)
     return True
 
 
@@ -551,10 +615,9 @@ def remember_in_data(registry, path=None):
     def save(event, kind):
         if event != endpointkit.SELECTION or kind in NOT_KEPT:
             return
-        forget = [p.name + ":" for p in registry.providers() if not getattr(p, "remember", True)]
         out = {}
         for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if not any(i.startswith(f) for f in forget)]
+            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
             if ids and k not in NOT_KEPT:
                 out[k] = ids
         try:
@@ -692,6 +755,30 @@ def device(endpoints):
     for ep in endpoints:
         return ep.caps.get("device")
     return None
+
+
+def opens(endpoint):
+    """The name of the app that shows *endpoint* once it's chosen, or None
+    when choosing it is all there is to do: a serial port opens in Terminal,
+    and a phone or a camera under Storage in Photos."""
+    if endpoint.kind == "storage":
+        return "photos" if shares_photos(endpoint) else None
+    return OPENS.get(endpoint.kind)
+
+
+def shares_photos(endpoint):
+    """Whether *endpoint*, under ``storage``, is a phone or a camera on the
+    USB host port that shares its pictures over MTP or PTP, as opposed to a
+    flash drive or a card."""
+    if not endpoint.id.startswith("usb-storage:"):
+        return False
+    try:
+        from usb.host import endpoints
+        from usb.host.mtp import MTP
+    except ImportError:
+        return False
+    dev = endpoints.device(endpoint)
+    return dev is not None and MTP.match(dev)
 
 
 class Sound:

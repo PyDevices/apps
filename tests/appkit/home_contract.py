@@ -7,7 +7,7 @@ The repository's own apps run through a real Launcher under touchkit's
 TouchShell, on a 480x320 screen with the status bar, as on a board. Home has
 a tab per category, the tabs as tall as the bar, and the Home icon as its
 title with nothing else on the bar; the board's own apps (Info, Settings,
-Hidden apps, the REPL and the Shell) are on the System page and Gamepad on
+Hidden apps, Terminal and the Shell) are on the System page and Gamepad on
 Games. Each tile's title takes a second line, broken at a space or a hyphen,
 when it's too long for one, and the tiles have 48 px icons, where a smaller
 screen's keep 24 px. A tab with more apps than its grid holds has a page
@@ -116,6 +116,7 @@ import time  # noqa: E402
 
 from appkit import connections  # noqa: E402
 from appkit import launcher as L  # noqa: E402
+import multimer  # noqa: E402
 from appkit.shell import Shell  # noqa: E402
 from appdev import App  # noqa: E402
 from touchkit import shell as touch  # noqa: E402
@@ -147,13 +148,13 @@ def _plant_home_word():
 
 def _plant_name_not_saved():
     # Save says it saved, and doesn't.
-    settings.save_name = lambda text: "Saved"
+    settings.device.save_name = lambda text: "Saved"
 
 
 def _plant_why_unsaid():
     # The switch shows on or off, and never says whether that's the default.
-    real = settings.power_save_state
-    settings.power_save_state = lambda: (real()[0], "")
+    real = settings.network.power_save_state
+    settings.network.power_save_state = lambda: (real()[0], "")
 
 
 def _plant_no_category():
@@ -526,13 +527,14 @@ system = page_of("System")
 check(all(t in system for t in ("Info", "Settings", "Hidden apps")),
       "Info, Settings and Hidden apps are on the System page: %r" % (system,))
 # Chess is there too where svgio is, which it needs.
-check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad"], "Gamepad is on Games, with Chess at most: %r" % (page_of("Games"),))
+check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad", "Snake"],
+      "Gamepad and Snake are on Games, with Chess at most: %r" % (page_of("Games"),))
 desk = page_of("Desk")
-check("REPL" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
-# The REPL and the Shell need os.dupterm, which CPython lacks, so they aren't
+check("Terminal" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
+# Terminal and the Shell need os.dupterm, which CPython lacks, so they aren't
 # scanned here: their app.json says where they go.
-check(app_json("repl").get("category") == "System" and app_json("shell").get("category") == "System",
-      "the REPL and the Shell are System apps")
+check(app_json("terminal").get("category") == "System" and app_json("shell").get("category") == "System",
+      "Terminal and the Shell are System apps")
 check(not any(e.get("gear") for e in la.info.values()), "no app asks for a gear button")
 check(la.info.get("system", {}).get("tile") is False and "Info" not in desk,
       "the old System folder stands in for Info, off the pages: %r" % (la.info.get("system"),))
@@ -552,6 +554,20 @@ del scope, tv, tabs, c
 la.switch("settings")
 settle()
 check(la.current == "settings", "Settings opens: %r" % (la.current,))
+listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants", "Link")]
+check(listed == ["Device", "Network", "Sound", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
+shot("settings_pages")
+
+
+def settings_page(title):
+    """Open Settings' page *title* from its list."""
+    got = find(la.scope.root, title)
+    if got is not None:
+        tap(got.get_parent())
+        settle()
+
+
+settings_page("Device")
 fields = walk(la.scope.root, lv.textarea_class)
 field = fields[0] if fields else None
 check(field is not None and field.get_text() == before, "Device name shows the board's name: %r" % (field and field.get_text(),))
@@ -576,6 +592,13 @@ if field is not None and save is not None:
     check(field.get_text() == before, "and the field shows it: %r" % (field.get_text(),))
 
 # Wi-Fi power saving, on every screen size.
+back = [b for b in walk(la.scope.root, lv.button_class) if b.get_child_count() == 1 and b.get_child(0).check_type(lv.image_class)]
+if back:
+    tap(back[0])
+    settle()
+check(find(la.scope.root, "Network") is not None and not walk(la.scope.root, lv.textarea_class),
+      "back goes to the list: %r" % (texts(la.scope.root),))
+settings_page("Network")
 switches = walk(la.scope.root, lv.switch_class)
 sw = switches[0] if switches else None
 check(sw is not None and find(la.scope.root, "Wi-Fi power saving") is not None, "Settings has the Wi-Fi power saving switch")
@@ -607,6 +630,7 @@ if sw is not None:
     wm.bluetooth = True
     la.switch("settings")
     settle()
+    settings_page("Network")
     sw = walk(la.scope.root, lv.switch_class)[0]
     check(sw.has_state(lv.STATE.CHECKED) and said() == ["On by default: Bluetooth is running."],
           "while Bluetooth runs it's on, by default: %r" % (said(),))
@@ -614,10 +638,44 @@ if sw is not None:
     wm.battery = True
     la.switch("settings")
     settle()
+    settings_page("Network")
     sw = walk(la.scope.root, lv.switch_class)[0]
     check(sw.has_state(lv.STATE.CHECKED) and said() == ["On by default: a battery is fitted."],
           "with a battery it's on, by default: %r" % (said(),))
     del sw
+
+# The networks are joined from Settings now: its card opens the picker at them.
+check(find(la.scope.root, "Networks") is not None, "the Network page has the networks' card")
+kind_row = [t for t in walk(la.scope.root, lv.label_class) if t.get_text() == "Network" and t.get_parent().get_parent().check_type(lv.button_class)]
+check(len(kind_row) == 1, "with a row for the network kind")
+shot("settings_network")
+if kind_row:
+    tap(kind_row[0].get_parent())
+    settle()
+    picker = shell.picker
+    check(picker is not None and picker.is_open() and picker.kind == "net", "the row opens the picker at the networks")
+    if picker is not None:
+        shot("settings_networks_picker")
+        tap(picker.back)
+        settle()
+        check(not picker.is_open() and la.current == "settings", "and back closes it, back on Settings")
+    del picker
+del kind_row
+
+# The synth is a service, and its own card is on the page its service names.
+# Another app opens Settings at a page (the Receiver at Bluetooth); here, at Sound.
+la.switch("home")
+settle()
+la.scope.switch("settings", at="Sound")
+multimer.sleep_ms(20)  # the request is a launcher timer
+settle()
+settings_app = sys.modules.get("apps.settings")
+check(la.current == "settings" and settings_app is not None and settings_app.view is not None and settings_app.view.page == "Sound",
+      "an app opens Settings at a page: %r" % (settings_app.view and settings_app.view.page,))
+del settings_app
+check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "SoundFont") is not None,
+      "the Sound page has the synth's card: %r" % (texts(la.scope.root),))
+shot("settings_sound")
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
 
 # -- Hidden apps and Info open --------------------------------------------------------

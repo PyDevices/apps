@@ -4,14 +4,24 @@
 """The picker: one screen to choose every connection the device has.
 
 It opens over the running app, on ``lv.layer_top()``, so an app keeps
-playing while you move its audio. The first page lists each kind the device
-has providers for (audio out, MIDI in, the network, a camera, ...) with what
-is chosen now; tap one to see its endpoints and choose. A kind that takes one
-endpoint at a time moves the choice to what you tap; one that takes many
-adds or drops it. The Shell makes one::
+playing while you move its audio. The first page lists Connections' groups
+the device has providers in (Sound, MIDI, Screens, Links: endpointkit's
+`GROUPS <endpointkit.GROUPS>`); tap one for its kinds (Audio out, Audio in,
+Now playing), each with what is chosen now, and a kind to see its endpoints
+and choose. A group with one kind opens that kind, and a group with none
+isn't listed; inside MIDI, MIDI out comes first. A Connections with no group
+says the network, keyboards and storage are set in Settings, with a button
+there when the Shell has Settings to open. A kind that takes one endpoint at
+a time moves the choice to what you tap; one that takes many adds or drops
+it. The Shell makes one::
 
-    shell.open_picker()             # the list of kinds
+    shell.open_picker()             # the list of groups
     shell.open_picker("audio.out")  # straight to one kind
+
+The kinds endpointkit puts in `SETTINGS <endpointkit.SETTINGS>` (the
+network, keyboards and other paired devices, storage, the board's USB roles,
+the assistant) aren't in any group: the Settings app's pages open the picker
+straight at them, and back closes it there.
 
 Choices are endpointkit's, for the whole device, so a script or another app
 sees them at once. While the picker is open it polls endpointkit, so what you
@@ -27,7 +37,7 @@ app lets go.
 
 Everything is in an LVGL focus group too, and while the picker is open every
 keypad and encoder works it (`appkit.keys.focus`), so an encoder or a gamepad
-can. The functions above the class (`kinds`, `summary`,
+can. The functions above the class (`groups`, `kinds`, `summary`,
 `rows`, `toggle`) are the picker without the screen, for a script.
 """
 
@@ -36,10 +46,23 @@ import icons
 import lvgl as lv
 from icons import lvgl as lvicons
 
-from . import keys, scope
+from . import keys, scope, shell
 
 #: The icon a kind gets when icons hasn't the one endpointkit names.
 OTHER_ICON = "cable"
+
+#: Each of Connections' groups' icon, a Material Symbols name.
+GROUP_ICONS = {"Sound": "volume_up", "MIDI": "piano", "Screens": "cast", "Links": "hub"}
+
+#: Kinds listed first inside their group, in this order: what the device
+#: sends before what it takes in. Every other kind follows in endpointkit's order.
+GROUP_FIRST = {"MIDI": ("midi.out", "midi.in")}
+
+#: What an empty list says.
+NOTHING = "Nothing to connect to here."
+#: What an empty Connections says when it can open Settings, where the
+#: network, keyboards and storage are set.
+IN_SETTINGS = "Nothing to connect to here. The network, keyboards and storage are set in Settings."
 
 #: How often, in milliseconds, the open picker asks endpointkit for news.
 POLL_MS = 250
@@ -64,10 +87,39 @@ def icon(kind):
     return name if icons.has(name) else OTHER_ICON
 
 
-def kinds(registry):
-    """The kinds *registry* has providers for, in the order endpointkit knows them."""
+def kinds(registry, group=None):
+    """The kinds *registry* has providers for, in the order endpointkit knows
+    them: every one, or those in *group* ("Sound"), with the group's
+    `GROUP_FIRST` kinds leading."""
     have = [p.kind for p in registry.providers()]
-    return [k for k in endpointkit.kinds() if k in have]
+    found = [k for k in endpointkit.kinds() if k in have and (group is None or endpointkit.group(k) == group)]
+    if group is None:
+        return found
+    first = [k for k in GROUP_FIRST.get(group, ()) if k in found]
+    return first + [k for k in found if k not in first]
+
+
+def groups(registry):
+    """Connections' groups *registry* has providers in, in their order: the
+    first page's rows. A kind in Settings is in none of them."""
+    have = [endpointkit.group(k) for k in kinds(registry)]
+    return [g for g in endpointkit.GROUPS if g in have]
+
+
+def group_icon(group):
+    """The icon name of *group*'s row."""
+    name = GROUP_ICONS.get(group, OTHER_ICON)
+    return name if icons.has(name) else OTHER_ICON
+
+
+def group_summary(registry, group):
+    """One line on what *group* uses now: what's chosen in each of its kinds,
+    or the kinds' titles when nothing is."""
+    found = kinds(registry, group)
+    chosen = [summary(registry, k) for k in found if registry.selection(k)]
+    if chosen:
+        return ", ".join(chosen)
+    return ", ".join(title(k) for k in found)
 
 
 def summary(registry, kind):
@@ -93,8 +145,10 @@ def rows(registry, kind):
     *chosen* is True for the device's choice (not a pin's), and *detail* is
     the state worth saying ("Connected", "Needs pairing") with the provider's
     last error after it. An endpoint can say more through its ``caps``: an
-    unavailable one's ``why`` replaces "Unavailable", and a connected one's
-    ``url`` (a mirror's address) is shown as the place to open. A chosen
+    unavailable one's ``why`` replaces "Unavailable", as a ``grant`` one's
+    (tapped to ask or to look) replaces "Needs pairing", and a connected
+    one's ``url`` (a mirror's address) is shown as the place to open, or
+    its ``detail`` (OSC's "Send to <address>, port 8000") as it is. A chosen
     endpoint that isn't found yet is left out: `summary` says "Waiting for it".
     """
     chosen = registry.chosen(kind)
@@ -103,10 +157,12 @@ def rows(registry, kind):
         detail = _STATES.get(ep.state, ep.state)
         why = ep.caps.get("why")
         url = ep.caps.get("url")
-        if ep.state == endpointkit.UNAVAILABLE and why:
+        if why and (ep.state == endpointkit.UNAVAILABLE or ep.caps.get("grant")):
             detail = why
         elif ep.state == endpointkit.CONNECTED and url:
             detail = "Open %s%s" % (url, ", someone is viewing" if ep.caps.get("viewing") else "")
+        elif ep.state == endpointkit.CONNECTED and ep.caps.get("detail"):
+            detail = ep.caps["detail"]
         if ep.error:
             detail = ("%s: %s" % (detail, ep.error)) if detail else ep.error
         out.append((ep, ep.id in chosen, detail))
@@ -139,23 +195,35 @@ class Picker:
     Args:
         registry (endpointkit.Registry): whose choices it shows; the
             device's (endpointkit's own) when None.
-        parent: the LVGL object it covers; ``lv.layer_top()`` when None.
+        parent: the LVGL object it covers; the board's top layer
+            (`appkit.shell.layer_top`) when None, so it opens on the
+            board's screen while an app is on a second screen.
         poll_ms (int): how often the open picker polls the registry, or 0
             to leave polling to someone else.
+        settings: a function that opens the Settings app. An empty
+            Connections then says what is set there, with a button to it.
+        opens: ``opens(kind, endpoint)``, called when a tap chooses
+            *endpoint*, to open what shows it (a serial port's terminal, a
+            phone's photos). When it returns True the picker closes, so
+            what it opened is in view.
     """
 
-    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS):
+    def __init__(self, registry=None, parent=None, poll_ms=POLL_MS, settings=None, opens=None):
         self.registry = registry if registry is not None else endpointkit.registry
-        self.kind = None   # the kind on show, or None for the list of kinds
+        self._settings = settings
+        self._opens = opens
+        self.kind = None   # the kind on show, or None for a list
+        self.section = None   # the group whose kinds are listed, or None for the groups
         self.group = lv.group_create()
         self.asking = None   # the question (a conflict, pairing), while it's open
         self.typing = None   # the pairing question's password or PIN field
+        self.said = None   # what an empty list says, while it's on show
         self._dirty = False
         self._timer = None
         self._listening = None   # the callback subscribed, while open
         self._poll_ms = poll_ms
 
-        root = lv.obj(parent if parent is not None else lv.layer_top())
+        root = lv.obj(parent if parent is not None else shell.layer_top())
         root.set_size(lv.pct(100), lv.pct(100))
         root.set_style_radius(0, 0)
         root.set_style_pad_all(0, 0)
@@ -172,22 +240,26 @@ class Picker:
         bar.set_style_radius(0, 0)
         bar.set_style_border_width(0, 0)
         bar.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        # A row, so the heading has only the room between the buttons and
+        # wraps there on a narrow screen instead of running under them.
+        bar.set_flex_flow(lv.FLEX_FLOW.ROW)
+        bar.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+        bar.set_style_pad_column(4, 0)
         self.back = lv.button(bar)
         lvicons.image(self.back, "arrow_back", 24).center()
-        self.back.set_size(48, 40)
-        self.back.align(lv.ALIGN.LEFT_MID, 0, 0)
-        self.back.add_event_cb(lambda e: self.show(None), lv.EVENT.CLICKED, None)
+        self.back.set_size(44, 40)
+        self.back.add_event_cb(lambda e: self.go_back(), lv.EVENT.CLICKED, None)
         self.heading = lv.label(bar)
-        self.heading.align(lv.ALIGN.CENTER, 0, 0)
+        self.heading.set_flex_grow(1)
+        self.heading.set_long_mode(lv.label.LONG_MODE.WRAP)
+        self.heading.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         self.scan = lv.button(bar)
         lvicons.image(self.scan, "refresh", 24).center()
-        self.scan.set_size(48, 40)
-        self.scan.align(lv.ALIGN.RIGHT_MID, -56, 0)
+        self.scan.set_size(44, 40)
         self.scan.add_event_cb(lambda e: self._rescan(), lv.EVENT.CLICKED, None)
         self.close_button = lv.button(bar)
         lvicons.image(self.close_button, "close", 24).center()
-        self.close_button.set_size(48, 40)
-        self.close_button.align(lv.ALIGN.RIGHT_MID, 0, 0)
+        self.close_button.set_size(44, 40)
         self.close_button.add_event_cb(lambda e: self.close(), lv.EVENT.CLICKED, None)
 
         self.note = lv.label(root)
@@ -206,7 +278,7 @@ class Picker:
         return not self.root.has_flag(lv.obj.FLAG.HIDDEN)
 
     def open(self, kind=None):
-        """Show the picker over everything, at *kind*'s page or the list of kinds."""
+        """Show the picker over everything, at *kind*'s page or the list of groups."""
         if self._listening is None:
             # Kept: endpointkit unsubscribes by identity, and each
             # self._changed is a new bound method.
@@ -218,6 +290,7 @@ class Picker:
             keys.focus(self.group)
         self.root.remove_flag(lv.obj.FLAG.HIDDEN)
         self.root.move_foreground()
+        self.section = None
         self.show(kind)
 
     def close(self):
@@ -254,22 +327,62 @@ class Picker:
 
     # -- the pages --------------------------------------------------------------
 
+    def show_group(self, group):
+        """Draw *group*'s kinds ("Sound"), or the list of groups when None."""
+        self.section = group
+        self.show(None)
+
+    def go_back(self):
+        """What the back button does: from a kind to its group's list (or the
+        groups, when the group has only that kind), and from a group to the
+        groups. Back from a kind in Settings closes the picker, since a
+        Settings page opened it."""
+        if self.kind is None:
+            self.show_group(None)
+            return
+        group = endpointkit.group(self.kind)
+        if group not in endpointkit.GROUPS:
+            self.close()
+        elif len(kinds(self.registry, group)) > 1:
+            self.show_group(group)
+        else:
+            self.show_group(None)
+
     def show(self, kind):
-        """Draw the list of kinds (*kind* None) or one kind's endpoints."""
+        """Draw one kind's endpoints, or with *kind* None the list on show:
+        the groups, or the kinds of the group `show_group` chose."""
         self._dirty = False
         self.kind = kind
+        self.said = None
         self.list.clean()
         self.group.remove_all_objs()
         if kind is None:
-            self.heading.set_text("Connections")
-            self.back.add_flag(lv.obj.FLAG.HIDDEN)
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
             self.note.add_flag(lv.obj.FLAG.HIDDEN)
-            found = kinds(self.registry)
-            for k in found:
-                self._row(icon(k), title(k), summary(self.registry, k), lambda e, k=k: self.show(k))
-            if not found:
-                self.list.add_text("Nothing to connect to here.")
+            if self.section is None:
+                self.heading.set_text("Connections")
+                self.back.add_flag(lv.obj.FLAG.HIDDEN)
+                found = groups(self.registry)
+                for g in found:
+                    inside = kinds(self.registry, g)
+                    if len(inside) == 1:
+                        go = lambda e, k=inside[0]: self.show(k)
+                    else:
+                        go = lambda e, g=g: self.show_group(g)
+                    self._row(group_icon(g), g, group_summary(self.registry, g), go)
+                if not found and self._settings is not None:
+                    self._say(IN_SETTINGS)
+                    self._row("settings", "Settings", None, lambda e: self.open_settings())
+                elif not found:
+                    self._say(NOTHING)
+            else:
+                self.heading.set_text(self.section)
+                self.back.remove_flag(lv.obj.FLAG.HIDDEN)
+                found = kinds(self.registry, self.section)
+                for k in found:
+                    self._row(icon(k), title(k), summary(self.registry, k), lambda e, k=k: self.show(k))
+                if not found:
+                    self._say(NOTHING)
         else:
             self.heading.set_text(title(kind))
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
@@ -285,11 +398,21 @@ class Picker:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
-                self.list.add_text("Nothing found yet.")
+                self._say("Nothing found yet.")
         self.group.add_obj(self.close_button)
-        if kind is not None:
+        if kind is not None or self.section is not None:
             self.group.add_obj(self.back)
+        if kind is not None:
             self.group.add_obj(self.scan)
+
+    def _say(self, text):
+        self.said = text
+        self.list.add_text(text)
+
+    def open_settings(self):
+        """Close the picker and open Settings, from an empty Connections."""
+        self.close()
+        self._settings()
 
     def _row(self, icon_name, text, detail, on_click):
         b = self.list.add_button(None, None)
@@ -313,11 +436,18 @@ class Picker:
         words.set_style_border_width(0, 0)
         words.set_style_pad_all(0, 0)
         words.remove_flag(lv.obj.FLAG.CLICKABLE)
+        words.remove_flag(lv.obj.FLAG.SCROLLABLE)
         words.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
+        # Each line wraps at the row's width: a long name ("baby-monitor
+        # (camera over Wi-Fi)") is read whole on a narrow screen.
         name = lv.label(words)
+        name.set_width(lv.pct(100))
+        name.set_long_mode(lv.label.LONG_MODE.WRAP)
         name.set_text(text)
         if detail:
             small = lv.label(words)
+            small.set_width(lv.pct(100))
+            small.set_long_mode(lv.label.LONG_MODE.WRAP)
             small.set_text(detail)
             small.set_style_text_opa(lv.OPA._70, 0)
         b.add_event_cb(on_click, lv.EVENT.CLICKED, None)
@@ -337,11 +467,17 @@ class Picker:
             else:
                 self._ask_pair(ep)
             return
+        was = self.registry.chosen(kind)
         try:
-            toggle(self.registry, kind, endpoint_id, confirm=confirm)
+            now = toggle(self.registry, kind, endpoint_id, confirm=confirm)
         except endpointkit.Conflict as c:
             self._ask(c, endpoint_id)
             return
+        if self._opens is not None and endpoint_id in now and endpoint_id not in was:
+            ep = self.registry.find(endpoint_id)
+            if ep is not None and self._opens(kind, ep):
+                self.close()
+                return
         self.show(kind)
 
     def _ask(self, conflict, endpoint_id):

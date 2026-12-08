@@ -6,7 +6,9 @@
 The songs are wherever `appkit.places` keeps ``music``, all in one list: a
 computer's Music folder, or on a board ``/usb/music`` on a USB flash drive,
 ``/sd/music`` on the SD card, ``/music`` on flash and ``/data/music``. On a
-computer ``$MP3_DIR`` names another folder.
+computer ``$MP3_DIR`` names another folder. Opened at a song
+(``scope.switch("mp3", at=path)``, as Files' Open does), the list is the
+songs in that song's folder, and it plays that one first.
 
 the archived pydevices-examples' mp3_from_sd, with buttons: play and stop, previous and
 next, volume. A song that ends runs straight into the next one, with the
@@ -16,7 +18,9 @@ are unreliable on this board) and only while the app is open.
 
 It plays to the sound output chosen for the whole device (``audio.out`` in
 the connections picker), and choosing another while a song plays moves the
-song there: it starts again from the top on the new output.
+song there: it starts again from the top on the new output. Share, beside
+the song's name, casts it to a TV or sends it to a phone, when the device can
+(`appkit.fileactions`).
 """
 
 import gc
@@ -28,6 +32,7 @@ import lvgl as lv
 import spectrum
 from appkit import connections
 from appkit import data as appdata
+from appkit import fileactions
 from appkit import places
 from touchkit import ui
 
@@ -56,6 +61,23 @@ def _env(name):
 def music_folder():
     """``$MP3_DIR`` on a computer when it is set, else None."""
     return _env("MP3_DIR") if appdata.desktop() else None
+
+
+def songs_at(path):
+    """The songs in *path*'s folder, in name order, and where *path* is among them.
+
+    Returns:
+        ``(folder, songs, i)``: the folder as it's shown, every ``.mp3`` in
+        it, and *path*'s index (0 when it isn't one of them).
+    """
+    folder = path.rsplit("/", 1)[0] if "/" in path else "."
+    try:
+        names = sorted(os.listdir(folder or "/"))
+    except OSError:
+        names = []
+    songs = [folder + "/" + n for n in names if n.lower().endswith(".mp3")]
+    i = songs.index(path) if path in songs else 0
+    return places.shown(folder or "/"), songs, i
 
 
 def draws_spectrum(machine=None):
@@ -222,7 +244,12 @@ def main(scope):
     at = layout(W)
     hdr = getattr(scope, "header", None) or scr
     chosen = music_folder()
-    if chosen:
+    opened = getattr(scope, "at", None)
+    first = 0
+    if isinstance(opened, str) and opened.lower().endswith(".mp3"):
+        places.hold(scope)  # the song may be on the card or a drive
+        folder, songs, first = songs_at(opened)
+    elif chosen:
         folder = places.shown(chosen)
         try:
             names = sorted(os.listdir(chosen))
@@ -238,12 +265,26 @@ def main(scope):
     # of it by the ring's depth.
     st = state = {"i": 0, "fed": 0, "out": None, "file": None, "song": None, "meter": None, "metered": None,
                   "nometer": None, "fmt": None, "ring": None, "ring_for": None, "room": 0, "queue": None,
-                  "next": None, "vol": VOLUME, "playing": False, "device": None}
+                  "next": None, "vol": VOLUME, "playing": False, "device": None, "why": None}
 
     title = ui.label(scr, "", ui.font, ui.WHITE)
     title.set_pos(MARGIN, at["title"])
     title.set_width(W - 2 * MARGIN)
     title.set_long_mode(lv.label.LONG_MODE.DOTS)
+
+    # What the device can do with the song playing, at the end of its line.
+    share = fileactions.button(scr, scope, lambda: songs[st["i"]] if songs else None, font=ui.small)
+    share.set_style_pad_ver(2, 0)  # no taller than the line it sits on
+
+    def fit_title():
+        share.update_layout()
+        room = 0 if share.has_flag(lv.obj.FLAG.HIDDEN) else share.get_width() + GAP
+        title.set_width(W - 2 * MARGIN - room)
+        share.set_pos(W - MARGIN - share.get_width(), at["title"] - (share.get_height() - ui.font.line_height) // 2)
+
+    fileactions.listen(fit_title)
+    share.add_event_cb(lambda e: fileactions.unlisten(fit_title), lv.EVENT.DELETE, None)
+    fit_title()
 
     def halt():
         # Stop what plays and forget what was decoded ahead; the output, the
@@ -305,6 +346,7 @@ def main(scope):
     def moved(endpoints):
         # Another output was chosen: what plays starts again there.
         st["device"] = connections.device(endpoints)
+        st["why"] = None
         if st["out"] is None:
             return
         playing = st["playing"]
@@ -414,7 +456,14 @@ def main(scope):
         if st["out"] is not None and st["fmt"] != fmt:
             close_out()
         if st["out"] is None:
-            st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            try:
+                st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            except OSError as exc:  # nowhere to play: no output chosen and no speaker
+                stop()
+                st["why"] = "can't play: %s" % (exc,)
+                status.set_text(st["why"])
+                return
+            st["why"] = None
             # service() keeps the output fed from this thread, on the app's
             # timer, so it stops when the app closes.
             st["out"].attach(scope)
@@ -553,9 +602,9 @@ def main(scope):
                 play(nxt)
 
     def tick(t):
-        status.set_text("playing" if st["playing"] else "stopped")
+        status.set_text("playing" if st["playing"] else st["why"] or "stopped")
 
     title.set_text("%d song%s in %s" % (len(songs), "" if len(songs) == 1 else "s", folder))
-    scope.after(300, lambda t: play(0))
+    scope.after(300, lambda t: play(first))
     scope.every(FEED_MS, step)
     scope.every(1000, tick)

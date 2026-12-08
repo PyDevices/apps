@@ -1,0 +1,182 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Settings' pages, and the cards each one holds.
+
+Settings shows a list of pages (Device, Network, Bluetooth and the rest) and
+the page you pick. A page is only listed when one of its cards is there on
+this device. A card is a function of ``(scope, parent)`` that adds one card
+to *parent*, registered on its page::
+
+    from . import pages
+
+    @pages.card("Sound", has=lambda: synth is not None)
+    def synth_card(scope, parent):
+        card = pages.box(parent, "Synth")
+        ...
+
+A page's cards show in the order they were registered. *has* says whether
+the card is there on this device; a card without it always is.
+
+What you connect to that belongs to a page rather than to Connections (the
+network, paired keyboards, storage, the board's USB roles, the assistant) is
+a `connections` card: a row for each endpointkit kind, saying what's chosen,
+that opens the picker at it::
+
+    pages.connections("USB", "What this board is to a computer", ("keys.out", "net.out"))
+"""
+
+import lvgl as lv
+
+from touchkit import ui
+
+#: Every page, in the order the list shows them: its title and its icon, a
+#: Material Symbols name.
+PAGES = (
+    ("Device", "smartphone"),
+    ("Network", "wifi"),
+    ("Bluetooth", "bluetooth"),
+    ("Sound", "volume_up"),
+    ("Second screen", "cast"),
+    ("Storage", "sd_card"),
+    ("USB", "usb"),
+    ("Assistants", "smart_toy"),
+    ("Link", "cell_tower"),
+)
+
+GAP = 12
+CARD = 0x121826  # Home's card colour
+
+_cards = {}
+
+
+def card(page, has=None):
+    """Register the decorated function as a card on *page*, one of `PAGES`'
+    titles. *has* is a function that says whether this device has it."""
+    if page not in [p[0] for p in PAGES]:
+        raise ValueError("no Settings page %r: the pages are %s" % (page, ", ".join(p[0] for p in PAGES)))
+
+    def register(fn):
+        _cards.setdefault(page, []).append((fn, has))
+        return fn
+
+    return register
+
+
+def cards(page):
+    """The card functions of *page* this device has, in their order."""
+    return [fn for fn, has in _cards.get(page, ()) if has is None or has()]
+
+
+def pages():
+    """``(title, icon)`` of each page this device has a card on, in order."""
+    return [p for p in PAGES if cards(p[0])]
+
+
+def _registry():
+    import endpointkit
+    from appkit import connections as found
+
+    found.register()  # once per device; the Shell's bar has usually done it
+    return endpointkit.registry
+
+
+def connections(page, title, kinds):
+    """Register a card on *page*, called *title*, with a row for each of
+    *kinds* this device has providers for: the kind's name and what's chosen,
+    opening the picker at it. The card is there when any of them is."""
+    def has():
+        reg = _registry()
+        return any(reg.providers(k) for k in kinds)
+
+    @card(page, has)
+    def show(scope, parent):
+        from appkit import picker
+
+        reg = _registry()
+        box_ = box(parent, title)
+        said = {}
+        for kind in kinds:
+            if reg.providers(kind):
+                said[kind] = _kind_row(scope, box_, kind)
+
+        def changed(event, kind):
+            if kind in said:
+                said[kind].set_text(picker.summary(reg, kind))
+
+        for kind, label in said.items():
+            label.set_text(picker.summary(reg, kind))
+        reg.subscribe(None, changed)
+        box_.add_event_cb(lambda e: reg.unsubscribe(changed), lv.EVENT.DELETE, None)
+        return box_
+
+    return show
+
+
+def _kind_row(scope, parent, kind):
+    """A row that opens the picker at *kind*; returns its what's-chosen label."""
+    from appkit import picker
+    from icons import lvgl as lvicons
+
+    b = lv.button(parent)
+    b.set_size(lv.pct(100), lv.SIZE_CONTENT)
+    b.set_style_bg_color(ui.PANEL, 0)
+    b.set_style_radius(8, 0)
+    b.set_style_pad_all(8, 0)
+    b.set_style_pad_column(GAP, 0)
+    b.set_flex_flow(lv.FLEX_FLOW.ROW)
+    b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    lvicons.image(b, picker.icon(kind), 24, ui.WHITE)
+    words = ui.plain(lv.obj(b))
+    words.set_height(lv.SIZE_CONTENT)
+    words.set_flex_grow(1)
+    words.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+    words.remove_flag(lv.obj.FLAG.CLICKABLE)
+    words.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
+    ui.label(words, picker.title(kind), ui.font, ui.WHITE)
+    chosen = ui.label(words, "", ui.small, ui.MUTED)
+    chosen.set_width(lv.pct(100))
+    chosen.set_long_mode(lv.label.LONG_MODE.WRAP)
+    lvicons.image(b, "chevron_right", 24, ui.MUTED)
+    b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind), lv.EVENT.CLICKED, None)
+    return chosen
+
+
+def icon(page):
+    """The icon name of *page*."""
+    for title, name in PAGES:
+        if title == page:
+            return name
+    raise ValueError("no Settings page %r" % (page,))
+
+
+def box(parent, title):
+    """A card on a page, with *title* at its top. Returns the card."""
+    c = ui.plain(lv.obj(parent))
+    c.set_size(lv.pct(100), lv.SIZE_CONTENT)
+    c.set_style_bg_color(lv.color_hex(CARD), 0)
+    c.set_style_bg_opa(lv.OPA.COVER, 0)
+    c.set_style_radius(12, 0)
+    c.set_style_pad_all(GAP, 0)
+    c.set_style_pad_row(8, 0)
+    c.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+    ui.label(c, title, ui.font, ui.WHITE)
+    return c
+
+
+def row(parent):
+    """A row across a card, its items centred and spaced. Returns it."""
+    r = ui.plain(lv.obj(parent))
+    r.set_size(lv.pct(100), lv.SIZE_CONTENT)
+    r.set_flex_flow(lv.FLEX_FLOW.ROW)
+    r.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    r.set_style_pad_column(GAP, 0)
+    return r
+
+
+def note(parent, text):
+    """A small, wrapping line of muted text: what a setting does, or what happened."""
+    said = ui.label(parent, text, ui.small, ui.MUTED)
+    said.set_width(lv.pct(100))
+    said.set_long_mode(lv.label.LONG_MODE.WRAP)
+    return said

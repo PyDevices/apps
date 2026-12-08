@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Shell: what's around an app, and what it hands each app's scope."""
 
+from collections.abc import Callable
 from typing import Any
 
 from . import data as data
@@ -12,6 +13,8 @@ from .hostkeys import HostKeys
 from .launcher import Launcher
 from .picker import Picker
 from .scope import AppScope
+from .secondscreen import SecondScreen
+from .split import Control
 
 ROUND_MARGIN: int
 SMALL: int
@@ -27,8 +30,19 @@ def round_corner(size: int, d: int, margin: int = ...) -> tuple[int, int]:
 
 BACKGROUND: int
 
+STOP_MS: int
+TV_WAIT_MS: int
+
 def apply_theme() -> None:
     """Put the board's look on the default display, once: LVGL's dark theme with teal and amber accents."""
+def theme(disp: Any) -> None:
+    """Put the board's look on `disp`, another LVGL display such as a TV's."""
+def same_display(a: Any, b: Any) -> bool:
+    """Whether `a` and `b` are the same LVGL display."""
+def board_display() -> Any:
+    """The board's own LVGL display, which stays the default while a second screen runs."""
+def layer_top() -> Any:
+    """The board display's top layer: where the keyboard and the picker open."""
 
 class Shell:
     """The plainest shell: apps get the whole screen, with a Home button in the corner."""
@@ -39,11 +53,16 @@ class Shell:
     bar: Bar | None
     host_keys: HostKeys | None
     bt_input: BtInput | None
+    services: list[str]
     def __init__(self, launcher: Launcher, *, data_root: str | None = None, bar: bool = False) -> None: ...
     def make_bar(self) -> Bar:
         """The status bar, made once, with Home on it when there's a home screen."""
+    def open_ringing(self) -> None:
+        """Bring back a ringing alarm's card, or open Bluetooth Receiver for a ringing call."""
     def page_name(self) -> str:
         """What the page's other tabs call this one: the running app's title, or "Home"."""
+    def start_services(self) -> list[str]:
+        """Start what the device keeps running for every app, where its setting is on."""
     def make_host_keys(self) -> HostKeys | None:
         """What reads a keyboard on the board's USB host port, made once, or None without one."""
     def make_bt_input(self) -> BtInput | None:
@@ -55,7 +74,9 @@ class Shell:
     def make_home_button(self) -> Any:
         """The Home button, made once: an LVGL object, or None for no button."""
     def open_picker(self, kind: str | None = None) -> Picker:
-        """Open the picker over the running app, at `kind`'s page or the list of kinds."""
+        """Open the picker over the running app, at `kind`'s page or the list of groups."""
+    def open_for(self, kind: str, endpoint: Any) -> bool:
+        """Open the app that shows `endpoint`, just chosen under `kind`, unless an open app already uses it."""
     def prepare(self, scope: AppScope) -> None:
         """Fill `scope` before the app's `main` runs: its `root`, `size` and `rect`."""
     def make_root(self, scope: AppScope) -> Any:
@@ -64,3 +85,15 @@ class Shell:
         """A plain area of `screen` below the bar, which grows to the whole screen while the bar hides."""
     def measure(self, scope: AppScope) -> None:
         """Set `scope.size` and `scope.rect` from `scope.root`."""
+    def built(self, scope: AppScope) -> None:
+        """After the app's `main` has run: the board's display is the default again."""
+    def second_screen(self, scope: AppScope) -> SecondScreen | None:
+        """The second screen the app opens on in Cast only or Split, or None to stay on the board."""
+    def wait_for(self, name: str, go: Callable[[], object]) -> bool:
+        """At boot, hold app *name* back until the second screen it opens on is sending, then call *go*; False when there's nothing to wait for."""
+    def cast_card(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
+        """The board's card while the app is on the TV: Stop goes Home, then stops the cast."""
+    def split_room(self, scope: AppScope, tv: SecondScreen, root: Any) -> Any:
+        """In Split, the room on `root` the app's controller fills: all of it."""
+    def control(self, scope: AppScope, tv: SecondScreen, room: Any) -> Control:
+        """Make the app's controller in Split, `scope.control`, on `room`."""

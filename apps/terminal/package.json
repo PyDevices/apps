@@ -1,0 +1,33 @@
+{
+  "description": "Terminal, an app for Home",
+  "target": "apps/terminal",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ],
+    [
+      "prompt.py",
+      "prompt.py"
+    ]
+  ],
+  "deps": [
+    [
+      "endpointkit",
+      "latest"
+    ],
+    [
+      "palettes",
+      "latest"
+    ],
+    [
+      "github:PyDevices/omnipython/packages/vtterm",
+      "main"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

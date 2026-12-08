@@ -86,9 +86,12 @@ finds peers by SSDP.
 
 In a browser page, Friend opens the browser's Bluetooth list, which shows the
 boards and computers nearby with Chess open. Pick one: it asks whether to
-play, and the page plays White. While Chess is open, a board or computer
-waits for a page over Bluetooth LE as well as for friends on the network, and
-Windows shows in the list under the PC's Bluetooth name.
+play, and the page plays White. Once you tap Friend on a board or computer,
+it waits for a page over Bluetooth LE as well as for friends on the network,
+until you close Chess, and Windows shows in the list under the PC's Bluetooth
+name. A board sending its picture to a TV keeps Bluetooth off, since the
+stream and Bluetooth don't fit in its memory together: play it over the
+network instead.
 
 The page needs Chrome or Edge, on a computer or on Android, and an `https://`
 or `localhost` address; Firefox and Safari have no Web Bluetooth. Two browser

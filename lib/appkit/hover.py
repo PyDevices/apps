@@ -7,7 +7,8 @@ LVGL marks the widget under the pointer as hovered, but its default theme
 draws nothing for that. `apply` layers one outline on top of the display's
 theme, for buttons, list rows, tabs, sliders and switches, so every app gets
 the same look without styling its own. An outline works on any colour an app
-gives a control. `Shell` calls it once, after the board's own theme is set.
+gives a control. `Shell` calls it once, after the board's own theme is set,
+and again for a second screen's display, where a pointer moves too.
 
 Hover follows the mouse only. A finger never hovers: the display driver moves
 the pointer off the screen when a touch lifts.
@@ -20,7 +21,7 @@ WIDTH = 2
 OPACITY = 200
 
 _style = None
-_applied = []  # [True] once the theme is layered, so a second call is a no-op
+_applied = []  # the system layers of the displays whose theme is layered, so a second call for one is a no-op
 
 
 def _hover_style():
@@ -46,14 +47,20 @@ def _apply_cb(theme, obj):
 def apply(disp=None):
     """Add hover styles to *disp*'s theme (the default display's if omitted).
 
-    Call it after the board's own theme is set: it wraps whatever theme is
-    there. Widgets made afterwards get the styles.
+    Call it after the display's own theme is set: it wraps whatever theme is
+    there. Widgets made afterwards get the styles. A second call for the
+    same display does nothing; each display gets its own.
     """
     disp = disp or lv.display_get_default()
-    if _applied or disp is None or disp.get_theme() is None:
+    if disp is None or disp.get_theme() is None:
         return
+    # A display's wrapper isn't the same object twice; its top layer is.
+    layer = disp.get_layer_sys()
+    for done in _applied:
+        if done == layer:
+            return
     theme = lv.theme_create()
     theme.set_parent(disp.get_theme())
     theme.set_apply_cb(_apply_cb)
     disp.set_theme(theme)
-    _applied.append(True)
+    _applied.append(layer)

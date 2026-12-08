@@ -88,9 +88,11 @@ OPTIONAL = {
 
 #: This repository's library -> index packages it imports only where they're
 #: installed, which an app that uses the library doesn't install for it.
-#: appkit's connections lists a computer's MIDI ports where midiports is there.
+#: appkit's connections lists a computer's MIDI ports where midiports is there,
+#: its synth plays through soundmodule where that is, and its alarms read
+#: Clock's zone from deskkit where that is.
 WHERE_INSTALLED = {
-    "appkit": {"midiports"},
+    "appkit": {"deskkit", "midiports", "soundmodule"},
 }
 
 #: This repository's library -> index packages it imports only inside the
@@ -133,7 +135,7 @@ HTTP = {
 
 #: omnipython, which every board config installs, and the board config itself.
 BOARD = {
-    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "bthid", "display_driver",
+    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "boardserial", "bthid", "display_driver",
     "displaydev", "events", "hmilink", "keys", "medialink", "mp4mux", "multimer", "orientation", "sockets", "ssdp",
     "usb_hid", "webserial", "wifi", "wifi_manager",
 }
@@ -159,7 +161,7 @@ FIRMWARE = {
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
     "usb", "usb_midi",
-    # CPython's own, for the REPL app's prompt and the Shell's commands there.
+    # CPython's own, for Terminal's prompt and the Shell's commands there.
     "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
 

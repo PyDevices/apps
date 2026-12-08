@@ -345,6 +345,20 @@ def host():
     return "board"
 
 
+#: Apps that took a new name, by the old one. A `Launcher` given an old name
+#: with no app of that name opens the app under its new one, so what was
+#: saved before the rename still finds it: the app a restart left for the
+#: next boot, a browser page's ``?app=``, the hidden apps list, and a
+#: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
+#: under its old name when the new one is installed beside it.
+RENAMED = {"repl": "terminal"}
+
+
+def current_name(name):
+    """The name app *name* goes by now: its new one if it was renamed, else *name*."""
+    return RENAMED.get(name, name)
+
+
 def _state_path():
     path = data._getenv("OMNIPYTHON_NEXT_APP")
     if path:
@@ -668,7 +682,35 @@ def run_pending_script(data_root=None):
     return True
 
 
+def _shed_services():
+    """Have the services that hold memory between apps (`appkit.services`:
+    the board's synth, the Bluetooth speaker) give back what they can before
+    a restart for a low heap; True when one did."""
+    module = sys.modules.get("appkit.services")
+    if module is None:
+        return False
+    try:
+        return bool(module.shed())
+    except Exception as exc:  # noqa: BLE001 - a restart still frees it
+        _print_exc(exc)
+        return False
+
+
+def _services_held():
+    """Bytes the running services (`appkit.services`) hold on purpose: a
+    second screen's stream, say. 0 when none runs."""
+    module = sys.modules.get("appkit.services")
+    if module is None:
+        return 0
+    try:
+        return module.held()
+    except Exception as exc:  # noqa: BLE001 - judge the heap as it reads
+        _print_exc(exc)
+        return 0
+
+
 # -- the launcher ---------------------------------------------------------------
+
 
 
 class Launcher:
@@ -687,6 +729,11 @@ class Launcher:
     block (looked for up to ``PROBE_LIMIT``, 1 MB), measured when the
     launcher first starts an app. Where the first switch can't have that
     block, it halves it until it can, and takes a quarter of that instead.
+    What the running services hold on purpose (`appkit.services.held`)
+    beyond what they held then moves *min_free* in proportion, as if the
+    baseline had been measured beside it: a second screen's stream, started
+    after Home, takes megabytes the next app can't have back, and isn't the
+    app's leak.
     Hosts that can't read their heap (CPython) skip the check and rely on
     ``close()``'s own report. *max_restarts* bounds restarts in a row, so a
     threshold the program can never meet doesn't restart it forever.
@@ -729,6 +776,8 @@ class Launcher:
         self.problems = []
         #: Free heap and largest free block when the launcher started.
         self.baseline = None
+        #: What the services held then, in bytes (`appkit.services.held`).
+        self.baseline_held = 0
         # The block threshold measured at the start, until the first switch
         # has checked it can be met; see `_settle_block`.
         self._start_block = None
@@ -737,6 +786,8 @@ class Launcher:
         self.last = None
         #: The app a `request` is waiting to switch to, or None.
         self._pending = None
+        #: Where that request asks the app to open (its ``at``), or None.
+        self._at = None
         # The request timers and their callback are made here, so a request
         # allocates nothing. Made while an app runs, they would land among its
         # objects and, still alive when the heap is checked after its close,
@@ -782,6 +833,11 @@ class Launcher:
         """True when *name* is a plain script rather than an app."""
         return name in self._scripts
 
+    def module(self, name):
+        """The module app *name* is imported as (``"apps.clock"``), or None
+        for a name that isn't registered."""
+        return self._apps.get(name)
+
     def scan(self, folder="apps"):
         """Register every app in *folder*, and every app frozen into the firmware.
 
@@ -804,7 +860,7 @@ class Launcher:
         `add_script`), looked for in its own folder first. An app whose
         ``"needs"`` names something this interpreter lacks (see `lacks`) is
         left out, with a line saying why, so a home screen never offers an
-        app that can't start: the REPL, which needs ``os.dupterm``, isn't on
+        app that can't start: Terminal, which needs ``os.dupterm``, isn't on
         CircuitPython's home screen. So is one whose ``"screen"`` is bigger
         than the display (see `too_small`). Why each was left out is kept in
         `left_out`, and `switch` gives that reason for it. Returns the apps'
@@ -850,11 +906,16 @@ class Launcher:
             # the apps repository, say) would otherwise give an empty Home.
             raise OSError("no apps: no folder in %r has an app.json, and nothing is frozen in; pass the folder that holds the apps" % (folder,))
         found = {}
+        present = [info.get("name", entry) for _, entries in sources for entry, info, _ in entries]
         for package, entries in sources:
             for entry, info, path in entries:
                 name = info.get("name", entry)
                 if name in found:
                     continue  # the folder's copy comes first
+                if RENAMED.get(name) in present:
+                    # An install of the new name leaves the old folder behind.
+                    _say("%s is left out: it's %s now" % (name, RENAMED[name]))
+                    continue
                 missing = lacks(info.get("needs"))
                 if missing is not None:
                     missing = "%s, which %s doesn't have" % (missing, sys.implementation.name)
@@ -904,7 +965,7 @@ class Launcher:
     def hidden(self):
         """The hidden apps, as a dict of name to the reason given; a copy."""
         if self._hidden is None:
-            self._hidden = _load_hidden()
+            self._hidden = {self._known(name): why for name, why in _load_hidden().items()}
         return dict(self._hidden)
 
     # -- heap -----------------------------------------------------------
@@ -915,6 +976,7 @@ class Launcher:
         free = mem_free()
         block = largest_free_block(PROBE_LIMIT)
         self.baseline = (free, block)
+        self.baseline_held = _services_held()
         if free is not None:
             if self.min_free is None:
                 self.min_free = free // 2
@@ -950,8 +1012,18 @@ class Launcher:
     def _low(self, free):
         if free is None:
             return None
-        if self.min_free is not None and free < self.min_free and not _can_gather(self.min_free):
-            return "free heap %d B is below %d B" % (free, self.min_free)
+        need = self.min_free
+        # What the services took since the baseline, or gave back (less than
+        # 0), is theirs to hold and no app's leak: the line moves with what
+        # it leaves, so it stays as far below the heap as it was.
+        held = _services_held() - self.baseline_held
+        base = self.baseline[0] if self.baseline is not None else None
+        if need is not None and held and base:
+            need = need * max(0, base - held) // base
+        if need is not None and free < need and not _can_gather(need):
+            if held:
+                return "free heap %d B is below %d B (%d B, moved for what the services hold)" % (free, need, self.min_free)
+            return "free heap %d B is below %d B" % (free, need)
         if self.min_block and not _can_allocate(self.min_block):
             return "no free block of %d B" % (self.min_block,)
         return None
@@ -962,7 +1034,8 @@ class Launcher:
         """Start the app a restart asked for, else *default*, else ``home``.
 
         Call it once, where the program starts (``main.py`` on a board).
-        Returns the name of the app it started.
+        Returns the name of the app it started. An app that opens on a
+        second screen not reached yet starts once it is (`Shell.wait_for`).
         """
         pending = None
         try:
@@ -975,6 +1048,8 @@ class Launcher:
                 "first thing in main.py" % (pending[0][len(SCRIPT) :],)
             )
             pending = None
+        if pending is not None:
+            pending = (self._known(pending[0]), pending[1])
         if pending is not None and pending[0] in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
@@ -982,24 +1057,37 @@ class Launcher:
             # runs as Home runs it: `switch` restarts into the script.
             _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:
-            name = default or self.home
+            name = self._known(default) if default else self.home
             if name is None:
                 if not self._apps:
                     raise ValueError("no apps registered")
                 name = self.names[0]
+        wait = getattr(self.shell, "wait_for", None)
+        if wait is not None and name not in self._scripts and wait(name, lambda: self._waited(name)):
+            return name  # the shell starts it once the second screen is reached
         self.switch(name)
         return name
+
+    def _waited(self, name):
+        # `boot` held *name* back for the second screen (`Shell.wait_for`):
+        # start it now, unless something else has been started meanwhile.
+        if self.scope is None and self._pending is None:
+            self.request(name)
 
     def start(self, name):
         """Start app *name*; the same as `switch`."""
         self.switch(name)
 
-    def request(self, name):
+    def request(self, name, at=None):
         """Switch to *name* at the next safe point, after the current callback.
 
         This is what an app calls (``scope.switch(name)``) from its own timer
         or event callback, so it isn't closed while it is still running.
+        *at* says where in the app to open, for an app that reads its
+        scope's ``at`` (Settings opens that page). A restart into the app
+        for a low heap doesn't carry it, and the app opens as it usually does.
         """
+        name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         # Under a hold: a host that delivers between bytecodes could otherwise
@@ -1012,11 +1100,17 @@ class Launcher:
             with multimer.hold():
                 self._cancel_request()
                 self._pending = name
+                self._at = at
                 a, b = self._request_timers
                 t = b if self._firing is a else a
                 t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
         finally:
             self._requesting -= 1
+
+    def _known(self, name):
+        # An app's old name opens it under its new one, unless an app still
+        # goes by the old name here.
+        return name if name in self._apps else current_name(name)
 
     def _no_app(self, name):
         reason = self.left_out.get(name)
@@ -1084,6 +1178,7 @@ class Launcher:
         (the last only where a restart returns at all: a browser), or None
         once the program has quit: nothing starts after that.
         """
+        name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
         if self._restarting:
@@ -1117,6 +1212,9 @@ class Launcher:
         if how == "switch":
             self._settle_block()
         if reason is None:
+            reason = self._low(free)
+        if reason is not None and _shed_services():
+            free = mem_free()
             reason = self._low(free)
         if reason is not None:
             if self._restart(name, reason):
@@ -1216,6 +1314,7 @@ class Launcher:
                 return False
             scope = AppScope(self.app, name, modules=(modname,))
             scope.launcher = self
+            scope.at, self._at = self._at, None
             self.scope = scope
             self.current = name
             try:
@@ -1231,6 +1330,10 @@ class Launcher:
                 main = None
                 scope.close()
                 raise
+            finally:
+                built = getattr(self.shell, "built", None)
+                if built is not None:
+                    built(scope)
         return True
 
     def _quit(self):
@@ -1240,6 +1343,7 @@ class Launcher:
     def stop(self):
         """Close the running app and cancel a pending switch."""
         self._cancel_request()
+        self._at = None
         self._closed = None
         old = self.scope
         self.scope = None

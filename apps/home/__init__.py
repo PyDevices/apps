@@ -7,7 +7,7 @@ Each app says what it is in its ``app.json``: ``category`` (its tab), ``icon``
 (a Material Symbols name from the icons package, required), ``color`` (a "#RRGGBB" tile colour) and ``tile`` (false to
 keep it off the tabs). Tabs come in alphabetical order by category. An app
 with no category goes on a tab of its own, "More", last. Home knows no app by
-name: the board's own apps (Info, Settings, Hidden apps, the REPL) are on the
+name: the board's own apps (Info, Settings, Hidden apps, Terminal) are on the
 System tab because their ``app.json`` says so.
 
 A tab with more apps than its grid holds gets as many pages as it needs,
@@ -481,3 +481,14 @@ def main(scope):
         line_up(active)
 
     tv.add_event_cb(changed, lv.EVENT.VALUE_CHANGED, None)
+
+    # With the second screen casting, the TV shows the page chosen for Home
+    # while Home is open (its clock, the Camera app's photos, the camera, or
+    # About). It's only on while Settings has it on, and Home closes to open
+    # Settings, so it's enough to look as Home opens.
+    from appkit import services
+
+    if services.get("secondscreen") is not None:
+        from .tv import follow
+
+        follow(scope)
