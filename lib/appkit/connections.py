@@ -745,8 +745,25 @@ def device(endpoints):
 def opens(endpoint):
     """The name of the app that shows *endpoint* once it's chosen, or None
     when choosing it is all there is to do: a serial port opens in REPL, a
-    terminal to it."""
+    terminal to it, and a phone or a camera under Storage in Photos."""
+    if endpoint.kind == "storage":
+        return "photos" if shares_photos(endpoint) else None
     return OPENS.get(endpoint.kind)
+
+
+def shares_photos(endpoint):
+    """Whether *endpoint*, under ``storage``, is a phone or a camera on the
+    USB host port that shares its pictures over MTP or PTP, as opposed to a
+    flash drive or a card."""
+    if not endpoint.id.startswith("usb-storage:"):
+        return False
+    try:
+        from usb.host import endpoints
+        from usb.host.mtp import MTP
+    except ImportError:
+        return False
+    dev = endpoints.device(endpoint)
+    return dev is not None and MTP.match(dev)
 
 
 class Sound:
