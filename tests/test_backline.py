@@ -53,7 +53,7 @@ PLANTS = ("no-hold", "no-double", "switch-now", "no-return", "no-wrap", "outro-f
           "switch-swapped", "machine-default", "lost-machine", "unchecked-fetch", "keep-partial", "no-fetch",
           "stale-url", "no-frozen", "osc-release-acts")
 NEEDS_AUDIO = ("drop-pad", "deaf-panel", "edit-resets-form", "edit-not-heard", "deaf-pedals", "lost-machine",
-               "no-fetch")
+               "no-fetch", "osc-release-acts")
 FLOOR_PLANTS = ("no-beat", "full-redraw", "deaf-lamp", "overflow", "stale-part", "dark-lamp", "four-beats", "truncate",
                 "dead-switch", "no-pulse", "mute-bar", "bar-while-stopped", "no-fallback", "screen-font", "wide-tempo")
 DESK_PLANTS = ("overflow", "wide-grid", "deaf-cell", "stale-grid", "still-strip", "all-rows", "deaf-fader",
