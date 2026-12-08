@@ -244,13 +244,17 @@ class OutputChangeTest(unittest.TestCase):
             "board_config": mock.MagicMock(),
         }
         scope = _Scope()
+        ticks = []
+        scope.every = lambda ms, callback: ticks.append(callback)
         with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
             mp3.main(scope)
             scope.timers.pop(0)(0)  # the first Play
             self.assertTrue(mp3.state["playing"])
             scope.followers["audio.out"](None)  # the speaker let go
-        self.assertFalse(mp3.state["playing"])
-        self.assertIsNone(mp3.state["out"])
+            self.assertFalse(mp3.state["playing"])
+            self.assertIsNone(mp3.state["out"])
+            for tick in ticks:  # the status line's tick keeps saying why
+                tick(0)
         status = mp3.ui.status.return_value
         status.set_text.assert_called_with("can't play: no audio output chosen")
 
