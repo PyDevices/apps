@@ -11,6 +11,7 @@ BROWSERS: tuple[str, ...]
 BOARD_PROVIDERS: tuple[tuple[str, Callable[[Any], bool]], ...]
 HOST_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
 WEB_PROVIDERS: tuple[tuple[str, Callable[[Any], None]], ...]
+OPENS: dict[str, str]
 USB_HOST_APART: dict[str, bool]
 BT_AUDIO: tuple[str, ...]
 
@@ -49,6 +50,9 @@ def usb_host_ours() -> bool:
 
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""
+
+def opens(endpoint: Any) -> str | None:
+    """The name of the app that shows `endpoint` once it's chosen, or None."""
 
 class Sound:
     """A talking app's speaker and microphone, moving with the picker's choice."""

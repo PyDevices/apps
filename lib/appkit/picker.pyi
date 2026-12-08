@@ -44,7 +44,9 @@ class Picker:
     said: str | None
     root: Any
     list: Any
-    def __init__(self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None) -> None: ...
+    def __init__(
+        self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None, opens: Any = None
+    ) -> None: ...
     def is_open(self) -> bool: ...
     def open(self, kind: str | None = None) -> None:
         """Show the picker over everything, at `kind`'s page or the list of groups."""

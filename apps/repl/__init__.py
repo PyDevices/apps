@@ -23,11 +23,15 @@ its own (``prompt.py``) in the program's ``__main__``: what's entered runs on
 a thread of its own, so the screen keeps drawing and Ctrl-C stops it. Pyodide's
 page has the same prompt, without the thread.
 
-In a browser page the REPL is the page's own until a serial port is chosen
-under Serial ports in Connections (Chrome or Edge): then the app is a
-terminal to the board on that port, typed on the computer's keyboard.
-Choosing another port moves the terminal there, and letting it go brings
-the page's REPL back.
+When a serial port is chosen under Serial ports in Connections, the app is
+a terminal to whatever is on that port instead, typed on the same keyboards.
+Choosing one in Connections opens the app on it. On a board that's a USB
+serial adapter or another board on its USB host port (at 115200 baud), one
+of the UARTs its board config names (at the speed the config gives it), or
+the Bluetooth or Bluetooth LE serial port it serves, which a phone or a
+computer connects to. In a browser page it's a port the page was allowed
+(Chrome or Edge), at 115200 baud. Choosing another port moves the terminal
+there, and letting it go brings this Python's own REPL back.
 """
 
 import os
@@ -56,10 +60,14 @@ KEYDOWN = 0x300
 KEYBOARDS_MS = 100
 #: How often the app asks for the dupterm slot while WebREPL holds it, in ms.
 WAIT_MS = 1000
-#: The speed a board's serial REPL runs at, in a browser page.
+#: The speed a board's serial REPL runs at: a browser page's port and a USB
+#: serial adapter are opened at it.
 BAUDRATE = 115200
-#: What the status line says in a browser page before a port is chosen.
+#: What the status line says when there's no REPL of its own to show and no
+#: port is chosen.
 CHOOSE_TEXT = "Choose a board under Serial ports in Connections"
+#: The most a terminal reads from a port in one go, in bytes.
+READ_BYTES = 256
 
 
 class _Area:
@@ -110,11 +118,11 @@ def main(scope):
     def area():
         return _Area(display_drv, x, y, w, rows_h)
 
-    serial = _webserial()
-    chosen = []
     mode = [None]
-
     own = _own()
+    if own is None and not _has_serial():
+        say("This Python has no REPL to show")
+        return
 
     def switch(endpoints):
         want = _Serial if endpoints or own is None else own
@@ -128,11 +136,7 @@ def main(scope):
         mode[0] = want(scope, area, say)
         mode[0].start(endpoints)
 
-    if serial is not None:
-        chosen = scope.follow("serial", switch)
-    elif own is None:
-        say("This Python has no REPL to show")
-        return
+    chosen = scope.follow("serial", switch)
 
     def close():
         if mode[0] is not None:
@@ -151,6 +155,78 @@ def _own():
     if prompt is not None:
         return _Prompt
     return None
+
+
+def _has_serial():
+    """Whether a serial port can be chosen here: a browser page with
+    webserial, or a device that lists serial ports in Connections."""
+    if _webserial() is not None:
+        return True
+    try:
+        import endpointkit
+    except ImportError:
+        return False
+    return "serial" in endpointkit.kinds()
+
+
+def _open_port(endpoint):
+    """Open the chosen serial *endpoint* as the terminal reads it: webserial's
+    port in a browser page, else a `_Port` around a USB serial adapter or one
+    of the board's own ports.
+
+    Raises:
+        OSError: it's gone, or won't open.
+    """
+    web = _webserial()
+    if web is not None:
+        return web.open(endpoint, BAUDRATE)
+    if endpoint.id.startswith("usb-serial:"):
+        from usb.host import cdc, endpoints
+
+        dev = endpoints.device(endpoint)
+        if dev is None:
+            raise OSError("%s was unplugged" % endpoint.label)
+        try:
+            return _Port(cdc.Serial(dev, baudrate=BAUDRATE), endpoint.label)
+        except ValueError as e:
+            raise OSError("%s: %s" % (endpoint.label, e))
+    import boardserial
+
+    return _Port(boardserial.open(endpoint), endpoint.label)
+
+
+class _Port:
+    """A board's serial port as `_Serial` reads a browser's: what goes wrong
+    is kept in `error` for the status line, rather than raised."""
+
+    def __init__(self, port, name):
+        self.port = port
+        self.name = name
+        self.error = None
+
+    def is_open(self):
+        is_open = getattr(self.port, "is_open", None)
+        return is_open() if is_open is not None else True
+
+    def read(self):
+        try:
+            return self.port.read(READ_BYTES)
+        except OSError as e:  # unplugged, or the link dropped
+            self.error = e
+            return None
+
+    def write(self, data):
+        try:
+            return self.port.write(data)
+        except OSError as e:
+            self.error = e
+            return None
+
+    def close(self):
+        try:
+            self.port.close()
+        except OSError as e:
+            print("repl app: closing", self.name, e)
 
 
 def _webserial():
@@ -311,13 +387,13 @@ class _Prompt:
 
 
 class _Serial:
-    """A terminal to the board on the serial port chosen in Connections."""
+    """A terminal to what's on the serial port chosen in Connections."""
 
     def __init__(self, scope, area, say):
         self.scope = scope
         self.say = say
         self.term = Terminal(area(), palette=AnsiPalette(length=256, color_depth=16))
-        self.sources = start_all()[0]  # the page's own keyboard; a board's USB and BLE don't apply here
+        self.sources = start_all()[0]  # a page's own keyboard; a board's display, USB and BLE keyboards
         self.port = None
         self.ready = False
 
@@ -331,8 +407,8 @@ class _Serial:
             self.say(CHOOSE_TEXT)
             return
         try:
-            self.port = _webserial().open(endpoints[0], BAUDRATE)
-        except OSError as e:
+            self.port = _open_port(endpoints[0])
+        except (OSError, ImportError) as e:
             self.say(str(e))
             return
         self.say("Opening %s" % self.port.name)

@@ -178,7 +178,27 @@ def _plant_back_to_groups():
     P.Picker.go_back = lambda self: self.show_group(None)
 
 
+def _plant_opens_nothing():
+    # Choosing a serial port only marks it chosen, as before.
+    real = P.Picker.__init__
+
+    def init(self, *args, **kwargs):
+        kwargs.pop("opens", None)
+        real(self, *args, **kwargs)
+
+    P.Picker.__init__ = init
+
+
+def _plant_opens_twice():
+    # An app that already uses the serial port gets a second one opened over it.
+    from appkit import scope as scopes
+
+    scopes.following = lambda kind: False
+
+
 PLANTS = {
+    "opens_nothing": _plant_opens_nothing,
+    "opens_twice": _plant_opens_twice,
     "settings_listed": _plant_settings_listed,
     "back_to_groups": _plant_back_to_groups,
     "midi_in_first": _plant_midi_in_first,
@@ -607,6 +627,53 @@ got = s.open_picker()
 check(got._settings is not None, "the Shell gives the picker a way to Settings where there is one")
 got.open_settings()
 check(la.asked == ["settings"] and not got.is_open(), "which asks the launcher for Settings")
+
+# Choosing a serial port opens REPL on it, and the picker closes so it's in
+# view, unless an open app uses the serial ports already. Letting one go, or
+# choosing what no app shows, opens nothing.
+from appkit import scope as scopes
+
+if "serial" not in endpointkit.kinds():
+    endpointkit.add_kind("serial", endpointkit.MANY, "Serial ports")
+
+
+class Ports(endpointkit.Provider):
+    kind = "serial"
+    name = "uart"
+
+    def scan(self):
+        return [self.endpoint("gps_uart", "GPS UART"), self.endpoint("rs485", "RS485")]
+
+
+sreg = endpointkit.Registry()
+sreg.register(Ports())
+la = _Launcher(("home", "repl"))
+s = Shell(la)
+p = P.Picker(sreg, opens=s.open_for)
+p.open("serial")
+tap(row(p, "GPS UART")[0])
+check(sreg.chosen("serial") == ["uart:gps_uart"], "the tap chose the port: %r" % (sreg.chosen("serial"),))
+check(la.asked == ["repl"], "choosing a serial port opens REPL: %r" % (la.asked,))
+check(not p.is_open(), "and the picker closes, so REPL is in view")
+p.open("serial")
+tap(row(p, "GPS UART")[0])
+check(sreg.chosen("serial") == [] and la.asked == ["repl"] and p.is_open(), "letting it go opens nothing")
+
+
+class Following:
+    _follows = [("serial", None, None)]
+
+
+follower = Following()
+scopes._open.append(follower)
+check(scopes.following("serial") and not scopes.following("audio.out"), "scope.following says which kinds an open app follows")
+tap(row(p, "RS485")[0])
+check(la.asked == ["repl"] and p.is_open(), "with REPL already following the serial ports, a choice opens no second one")
+scopes._open.remove(follower)
+p.close()
+check(s.open_for("audio.out", reg.find("i2s:0")) is False and la.asked == ["repl"], "a kind no app shows opens nothing")
+check(Shell(_Launcher(("home",))).open_for("serial", sreg.find("uart:rs485")) is False,
+      "a device without REPL opens nothing")
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
