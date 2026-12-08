@@ -210,6 +210,7 @@ class SecondScreen(services.Service):
     - `status`: why nothing is showing ("Choose a receiver under Cast to"),
       or "";
     - `held`: the heap the stream it sends took as it opened, in bytes.
+    - `coming`: whether a receiver is chosen that nothing has found yet.
 
     What it hears, through `listen`: ``("target", endpoint)`` when it starts
     or stops sending, and ``("status", text)``.
@@ -247,6 +248,23 @@ class SecondScreen(services.Service):
     def mode(self):
         mode = self.settings.get("mode")
         return mode if mode in (CAST, SPLIT) else MIRROR
+
+    @property
+    def coming(self):
+        """Whether the TV is chosen but not reached yet: in Cast only or
+        Split, a receiver is chosen under Cast to and nothing has found it
+        so far, as at boot while Wi-Fi comes up. False once it's sending,
+        once what's chosen is found and couldn't be opened (`status` says
+        why) or isn't one it sends to, and where there's no encoder: a
+        wired display is listed as soon as the service starts."""
+        if self.mode == MIRROR or self.display is not None or not _can_stream():
+            return False
+        reg = endpointkit.registry
+        chosen = reg.selection(KIND)
+        if not chosen:
+            return False
+        found = [ep.id for ep in reg.endpoints(KIND)]
+        return not [i for i in chosen if i in found]
 
     @property
     def home_page(self):

@@ -35,6 +35,9 @@ ROUND_MARGIN = 4
 SMALL = 320
 #: How long Stop on the second screen's card waits for Home, in milliseconds.
 STOP_MS = 300
+#: The longest an app started at boot waits for the second screen to be
+#: reached before it opens on the board (`Shell.wait_for`), in milliseconds.
+TV_WAIT_MS = 20000
 #: The screen's colour under every app (`apply_theme`).
 BACKGROUND = 0x0B0E14
 
@@ -404,6 +407,50 @@ class Shell:
         if tv is None or tv.display is None:
             return None
         return tv
+
+    def wait_for(self, name, go):
+        """At boot, hold app *name* back until the second screen it opens on
+        is sending, then call *go* to start it. A board that restarts into
+        an app comes back before its Wi-Fi does, and the app would otherwise
+        build on the board. *go* is called once: when the TV is reached,
+        when it can't be (`appkit.secondscreen`'s ``status`` says why), or
+        after `TV_WAIT_MS`. The board's screen says what it's waiting for.
+        Returns False, and calls nothing, when there's nothing to wait for."""
+        if name == self.launcher.home:
+            return False
+        info = getattr(self.launcher, "info", {}).get(name) or {}
+        if info.get("second_screen", True) is False:
+            return False
+        from . import services
+
+        tv = services.get("secondscreen")
+        if tv is None or not tv.coming:
+            return False
+        import multimer
+
+        user = "boot:" + name
+        note = lv.label(lv.screen_active())
+        note.set_text("Opening %s on the TV" % (info.get("title") or name,))
+        note.center()
+        waiting = [None]  # the timer, until it's over
+
+        def start(timer=None):
+            if waiting[0] is None:
+                return
+            if timer is None:
+                waiting[0].deinit()
+            waiting[0] = None
+            tv.release(user)
+            note.delete()
+            go()
+
+        def heard(event, value):
+            if not tv.coming:
+                start()
+
+        tv.listen(user, heard)
+        waiting[0] = multimer.after(TV_WAIT_MS, start)
+        return True
 
     def cast_card(self, scope, tv, root):
         """What the board's screen shows while *scope*'s app is on the
