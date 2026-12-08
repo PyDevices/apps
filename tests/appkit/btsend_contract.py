@@ -27,6 +27,7 @@ _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
 sys.path.insert(0, _dir)
 sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 
+import errno
 import os
 
 from multimer import ticks_add, ticks_ms
@@ -111,7 +112,7 @@ class Push:
         self.sent = 0
         self._going = (name, bytes(data), addr, type)
         if timeout == 0:
-            raise OSError(110, "ETIMEDOUT")  # it goes on
+            raise OSError(errno.ETIMEDOUT, "ETIMEDOUT")  # it goes on
         self.step(99)
 
     def step(self, n=1):

@@ -24,6 +24,7 @@ larger than `MAX_BYTES`, or than a third of the free heap, isn't sent.
 
 import gc
 import os
+from errno import ETIMEDOUT
 
 from multimer import ticks_diff, ticks_ms
 
@@ -44,7 +45,6 @@ MAX_BYTES = 4 * 1024 * 1024
 TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "bmp": "image/bmp", "gif": "image/gif",
          "mp3": "audio/mpeg", "wav": "audio/wav", "txt": "text/plain", "vcf": "text/x-vcard",
          "pdf": "application/pdf", "mp4": "video/mp4"}
-_ETIMEDOUT = 110  # what send(timeout=0) raises while the file goes
 
 _bits = None  # stands in for btclassic, in tests
 
@@ -185,7 +185,7 @@ class Send:
             # The radio takes a copy; timeout 0 returns while it goes.
             self.push.send(self.name, data, addr=self.addr, type=_type(self.name), timeout=0)
         except OSError as e:
-            if e.errno != _ETIMEDOUT:
+            if e.errno != ETIMEDOUT:  # what timeout 0 raises while the file goes
                 self._finish(_why(e))
                 return
         data = None
