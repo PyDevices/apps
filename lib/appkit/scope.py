@@ -434,7 +434,10 @@ class AppScope:
         its inputs, a networked app fetches again.
 
         Where endpointkit isn't installed nothing is ever chosen: it
-        returns ``[]`` and the callback never runs. *registry* is another
+        returns ``[]`` and the callback never runs. A kind no library has
+        added yet (``storage`` on a computer, ``serial`` where nothing lists
+        serial ports) returns ``[]`` too, and the callback runs once a
+        library adds it and something is chosen. *registry* is another
         ``endpointkit.Registry`` than the device's, for a test.
         """
         if not callable(callback):
@@ -442,23 +445,34 @@ class AppScope:
         self._check_open()
         if kind == "midi.in" and self.control is not None:
             self.control.follows_midi()  # in Split, a MIDI app gets the MIDI surface
+        try:
+            import endpointkit
+        except ImportError:
+            endpointkit = None
         if registry is None:
-            try:
-                import endpointkit
-            except ImportError:
+            if endpointkit is None:
                 return []
             registry = endpointkit.registry
-        now = registry.selected(kind)
+        if endpointkit is None or kind in endpointkit.KINDS:
+            now = registry.selected(kind)
+            listen = kind
+        else:
+            # Nothing can be chosen for a kind nobody has added: hear every
+            # kind, so this one is heard once a library adds it.
+            now = []
+            listen = None
         last = [_in_use(now)]
 
         def heard(event, k):
+            if k != kind:
+                return
             eps = registry.selected(kind)
             key = _in_use(eps)
             if key != last[0]:
                 last[0] = key
                 callback(eps)
 
-        registry.subscribe(kind, heard)
+        registry.subscribe(listen, heard)
         self._follows.append((kind, registry, heard))
         return now
 
