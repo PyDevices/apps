@@ -71,6 +71,6 @@ def unmount(mounted: tuple[Any, Any]) -> None:
 def hold(owner: AppScope | object, write: bool = False, on_remount: Callable[[], None] | None = None) -> tuple[Any, Any]:
     """Mount the card and a USB drive while `owner` holds them: an app's scope until it closes, or anything that calls `release`."""
 def release(owner: object) -> None:
-    """Let go of what `hold` mounted for `owner`; the last holder unmounts it."""
+    """Let go of what `hold` mounted for `owner`; the last holder unmounts it, and a mount made writable for it alone goes back to read-only."""
 def holders() -> int:
     """How many hold the shared mount now."""

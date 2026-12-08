@@ -6,7 +6,9 @@
 The songs are wherever `appkit.places` keeps ``music``, all in one list: a
 computer's Music folder, or on a board ``/usb/music`` on a USB flash drive,
 ``/sd/music`` on the SD card, ``/music`` on flash and ``/data/music``. On a
-computer ``$MP3_DIR`` names another folder.
+computer ``$MP3_DIR`` names another folder. Opened at a song
+(``scope.switch("mp3", at=path)``, as Files' Open does), the list is the
+songs in that song's folder, and it plays that one first.
 
 the archived pydevices-examples' mp3_from_sd, with buttons: play and stop, previous and
 next, volume. A song that ends runs straight into the next one, with the
@@ -58,6 +60,23 @@ def _env(name):
 def music_folder():
     """``$MP3_DIR`` on a computer when it is set, else None."""
     return _env("MP3_DIR") if appdata.desktop() else None
+
+
+def songs_at(path):
+    """The songs in *path*'s folder, in name order, and where *path* is among them.
+
+    Returns:
+        ``(folder, songs, i)``: the folder as it's shown, every ``.mp3`` in
+        it, and *path*'s index (0 when it isn't one of them).
+    """
+    folder = path.rsplit("/", 1)[0] if "/" in path else "."
+    try:
+        names = sorted(os.listdir(folder or "/"))
+    except OSError:
+        names = []
+    songs = [folder + "/" + n for n in names if n.lower().endswith(".mp3")]
+    i = songs.index(path) if path in songs else 0
+    return places.shown(folder or "/"), songs, i
 
 
 def layout(width):
@@ -207,7 +226,12 @@ def main(scope):
     at = layout(W)
     hdr = getattr(scope, "header", None) or scr
     chosen = music_folder()
-    if chosen:
+    opened = getattr(scope, "at", None)
+    first = 0
+    if isinstance(opened, str) and opened.lower().endswith(".mp3"):
+        places.hold(scope)  # the song may be on the card or a drive
+        folder, songs, first = songs_at(opened)
+    elif chosen:
         folder = places.shown(chosen)
         try:
             names = sorted(os.listdir(chosen))
@@ -546,6 +570,6 @@ def main(scope):
         status.set_text("playing" if st["playing"] else st["why"] or "stopped")
 
     title.set_text("%d song%s in %s" % (len(songs), "" if len(songs) == 1 else "s", folder))
-    scope.after(300, lambda t: play(0))
+    scope.after(300, lambda t: play(first))
     scope.every(FEED_MS, step)
     scope.every(1000, tick)

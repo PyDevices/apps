@@ -166,9 +166,29 @@ class SharedHoldTest(unittest.TestCase):
         self.places.hold(app, write=True, on_remount=lambda: told.append("app"))
         self.assertEqual(self.calls, [("mount", "/sd", "ro"), ("umount", "/sd"), ("mount", "/sd", "rw")])
         self.assertEqual(told, ["service"])
-        app.close()
         self.places.hold(_Scope(), write=True)  # already writable: no remount
         self.assertEqual(len(self.calls), 3)
+
+    def test_the_last_writer_leaving_makes_it_read_only_again(self):
+        told = []
+        service = object()
+        self.places.hold(service, on_remount=lambda: told.append("service"))
+        app = _Scope()
+        self.places.hold(app, write=True)
+        del self.calls[:]
+        app.close()
+        self.assertEqual(self.calls, [("umount", "/sd"), ("mount", "/sd", "ro")])
+        self.assertEqual(told, ["service", "service"])
+        self.assertEqual(self.places.holders(), 1)
+
+    def test_a_writer_staying_keeps_it_writable(self):
+        service = object()
+        self.places.hold(service, write=True)
+        app = _Scope()
+        self.places.hold(app, write=True)
+        del self.calls[:]
+        app.close()
+        self.assertEqual(self.calls, [])
 
     def test_a_card_put_in_later_is_mounted_for_the_next_holder(self):
         self.cards = []

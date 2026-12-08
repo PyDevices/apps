@@ -53,6 +53,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/files",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/fmsynth",
       "main"
     ],

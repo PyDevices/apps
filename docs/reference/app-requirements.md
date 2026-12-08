@@ -44,6 +44,12 @@ These place the app on a home screen, and `icon` is required for an app with a t
 | `color` | The tile's colour as `"#RRGGBB"`. Default `"#44505E"`. | [`apps/home/__init__.py`](../../apps/home/__init__.py) line 111 |
 | `tile` | `false` keeps the app off the pages. Default `true`. | [`apps/home/__init__.py`](../../apps/home/__init__.py) line 121 |
 
+## Fields Files reads
+
+| Field | Meaning | Read by |
+|---|---|---|
+| `opens` | The file types the app opens, as endings with the dot, such as `[".mp3"]`. A file of one of these types gets Open in [Files](../../apps/files/__init__.py), which starts the app with `scope.at` set to the file's path. | [`apps/files/browse.py`](../../apps/files/browse.py) `openers()` |
+
 ## Fields the install reads
 
 | Field | Meaning | Read by |
