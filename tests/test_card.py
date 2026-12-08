@@ -9,8 +9,8 @@ buttons; a tap makes the device's choice, the same one Settings > USB makes;
 a choice made anywhere else lights its button and changes what the app says;
 what it says follows the computer (set up, sending sound, recording, sound
 dropped); and closing the app leaves the choice as it was. Needs LVGL for
-CPython; without it the tests skip, loudly, and ``CARD_REQUIRE=1``
-makes that a failure.
+CPython and omnipython's endpointkit; without them the tests skip, loudly,
+and ``CARD_REQUIRE=1`` makes that a failure.
 
     python -m unittest tests.test_card
 """
@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests")
 
 try:
+    import endpointkit
     import lvgl as lv
 except ImportError as e:
     lv = None
@@ -122,8 +123,6 @@ class CardTest(unittest.TestCase):
 
         if not lv.is_initialized() or lv.display_get_default() is None:
             _headless.display(W, H)
-        import endpointkit
-
         if KIND not in endpointkit.KINDS:  # an omnipython older than the role
             endpointkit.add_kind(KIND, endpointkit.ONE, "Sound card to", "headset_mic")
         cls.ek = endpointkit
