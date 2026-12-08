@@ -7,8 +7,9 @@
 
 The screen is built in the app areas appkit's status bar leaves on a
 320 x 240, 480 x 320 and 800 x 480 display and on round 240 x 240 and
-480 x 480 panels. In each, while pairing, playing a track, ringing and on a
-call, every widget that shows has to lie inside the area, inside the circle
+480 x 480 panels. In each, while pairing, playing a track, ringing, on a
+call, and with the phone's keypad, its texts, a text open and a new text's
+card, every widget that shows has to lie inside the area, inside the circle
 on a round panel, and clear of its Home button. Prints PASS or FAIL per size
 and state, then ALL PASSED.
 """
@@ -24,6 +25,7 @@ import _headless  # noqa: E402
 
 _headless.display(800, 800)
 
+from apps.btreceiver import phone as phonemod  # noqa: E402
 from apps.btreceiver import screen as screenmod  # noqa: E402
 
 # The app area on each display: (width, height, round, calls setting in the app's area).
@@ -60,17 +62,25 @@ def shown(obj):
     return not obj.has_flag(lv.obj.FLAG.HIDDEN)
 
 
-def boxes(obj, out):
-    """Every shown descendant of *obj*, with its screen coordinates."""
+def boxes(obj, out, clip=None):
+    """Every shown descendant of *obj*, with its screen coordinates: the
+    part showing, inside a parent the app set to scroll."""
     for i in range(obj.get_child_count()):
         child = obj.get_child(i)
         if not shown(child):
             continue
         a = lv.area_t()
         child.get_coords(a)
-        if a.x2 >= a.x1 and a.y2 >= a.y1:
-            out.append((child, a.x1, a.y1, a.x2, a.y2))
-        boxes(child, out)
+        x1, y1, x2, y2 = a.x1, a.y1, a.x2, a.y2
+        if clip:
+            x1, y1 = max(x1, clip[0]), max(y1, clip[1])
+            x2, y2 = min(x2, clip[2]), min(y2, clip[3])
+        if x2 >= x1 and y2 >= y1:
+            out.append((child, x1, y1, x2, y2))
+        inner = clip
+        if child.has_flag(lv.obj.FLAG.SCROLLABLE) and child.get_scroll_dir() != lv.DIR.ALL:
+            inner = (x1, y1, x2, y2)  # set to scroll one way: a list or a text
+        boxes(child, out, inner)
     return out
 
 
@@ -103,7 +113,12 @@ def noop(*args):
 
 
 ON = {k: noop for k in ("play", "next", "previous", "seek", "repeat", "shuffle", "volume", "answer", "hangup",
-                        "mute", "route")}
+                        "mute", "route", "phone")}
+TEXTS = [{"handle": "1", "sender": "Sam Okonkwo-Fairweather", "number": "+1 206 555 0177", "whole": True,
+          "text": "Running ten minutes late. Save me a seat near the front? " * 6, "time": ""},
+         {"handle": "2", "sender": "", "number": "+1 206 555 0112", "text": "Dinner at 7 still on?", "time": "",
+          "whole": False}]
+PHONE_ON = {"dial": noop, "texts": lambda: TEXTS, "read": lambda t: t, "reply": noop}
 LINK = {"codec": "SBC", "sample_rate": 44100, "channel_mode": "joint stereo", "battery": "normal",
         "rssi_delta": -12}
 
@@ -133,6 +148,7 @@ for w, h, round_, switch in AREAS:
     scr.show_modes("single", "all")
     scr.show_position(61000, 365000)
     scr.show_volume(80)
+    scr.show_pad(True)
     look("playing")
     check("%s: the title, transport and volume show" % size,
           shown(scr.title) and shown(scr.play.obj) and shown(scr.prev.obj) and shown(scr.next.obj)
@@ -145,6 +161,21 @@ for w, h, round_, switch in AREAS:
     scr.show_call_time(61000)
     look("on a call")
     scr.show_call(None, None, None, False, False, True)
+    card = phonemod.TextCard(root, (w, h), noop, lay)
+    card.show(TEXTS[0], 0)
+    look("a new text's card")
+    card.hide()
+    panel = phonemod.Phone(root, (w, h), PHONE_ON, lay)
+    panel.number = "+1 206 555 0143 2222"
+    panel.open("keypad")
+    look("the keypad")
+    panel.open("texts")
+    look("the texts")
+    panel.open(text=TEXTS[0])
+    look("a text open")
+    panel.tick(True)
+    look("a text open, typing")
+    panel.close()
     root.delete()
 
 print("FAILED: %d" % len(failures) if failures else "ALL PASSED")

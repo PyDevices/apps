@@ -130,7 +130,7 @@ class Screen(nowplaying.NowPlaying):
     *on* maps ``"play"``, ``"next"``, ``"previous"``, ``"seek"``, ``"repeat"``,
     ``"shuffle"`` and ``"volume"`` to what the buttons and the slider do, and
     ``"answer"``, ``"hangup"``, ``"mute"`` and ``"route"`` to the call card's
-    buttons.
+    buttons, and ``"phone"`` to the button that opens the keypad and texts.
     """
 
     def __init__(self, root, size, on, switch=False, round_=False):
@@ -223,11 +223,38 @@ class Screen(nowplaying.NowPlaying):
             self.signal_bars.append(bar)
         self.signal_state = None
         _show(sig, False)
+        # The phone's keypad and texts, left of its signal: shown while the
+        # phone's calls or texts are linked. With no room for the source's
+        # line, it sits at the top left, above what's playing.
+        if self.lay.source is None:
+            pad = self.pad_btn = _box(self.root, *self._pad_corner(28))
+        elif cw < COLUMN:  # a short line: the button smaller, the name shorter
+            pad = self.pad_btn = _box(root, cx + cw - 86, sy - 5, 28, 28)
+            self.src_name.set_width(min(self.src_room - 24, cw - 108))
+        else:
+            pad = self.pad_btn = _box(root, cx + cw - 96, sy - 10, 36, 36)
+        pad.add_flag(lv.obj.FLAG.CLICKABLE)
+        pad.set_ext_click_area(6)
+        self.pad_icon = glyphs.tinted(pad, "dialpad", 20, lv.color_hex(MUTED))
+        self.pad_icon.center()
+        pad.add_event_cb(lambda e: self.on["phone"](), lv.EVENT.CLICKED, None)
+        _show(pad, False)
         self.warn = _label(root, F_SMALL, AMBER)
-        self.warn.set_size(cw - wx - 68, F_SMALL.get_line_height())
+        self.warn.set_size(cw - wx - 104, F_SMALL.get_line_height())
         self.warn.set_long_mode(lv.label.LONG_MODE.DOTS)
         self.warn.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
         self.warn.set_pos(cx + wx, sy + 1)
+
+    def _pad_corner(self, s):
+        """``(x, y, s, s)``: the keypad's button at the top left, just above
+        what's playing, inside the circle on a round screen."""
+        lay = self.lay
+        y = max(0, lay.text[1] - s - 1)
+        if not lay.round:
+            return lay.m, y, s, s
+        r = lay.w / 2
+        x = int(r - (r * r - (r - y) ** 2) ** 0.5) + 2
+        return x, y, s, s
 
     def _build_modes(self):
         # Repeat and shuffle, lit in the accent while on; "single" marks the
@@ -370,6 +397,10 @@ class Screen(nowplaying.NowPlaying):
             self._phone_notes = ["No service"] if service is False else []
             self._notes()
 
+    def show_pad(self, on):
+        """Show the button that opens the phone's keypad and texts."""
+        _show(self.pad_btn, on)
+
     def _notes(self):
         self.warn.set_text("  /  ".join(self._phone_notes + self._link_notes))
 
@@ -407,7 +438,7 @@ class Screen(nowplaying.NowPlaying):
         """The call card for HandsFree's call *state*, or none for ``None``
         and ``"idle"``.
 
-        *caller* is the other side's number, *phone* the phone's name, *here*
+        *caller* is the other side's name, or number, *phone* the phone's name, *here*
         whether the call's audio is on the board, *muted* whether the
         microphone is off, and *mic* whether the board has one to send.
         *takes* is False on a board that can't take a call's audio at all:

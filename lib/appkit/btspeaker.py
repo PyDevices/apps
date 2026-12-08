@@ -11,10 +11,12 @@ running across a restart: the setting is kept by `appkit.services`.
 Two settings go with it, both in Settings:
 
 - ``calls`` (off until you turn it on): the board is the phone's hands-free
-  unit, as a car kit is. A ringing call chimes, and an answered call can play
-  through the board's speaker and take its microphones.
-- ``texts`` (on): a new text on the phone chimes once, over the music. The
-  phone asks its owner to allow this the first time.
+  unit, as a car kit is. A ringing call chimes and shows the caller's name
+  from the phone's contacts, an answered call can play through the board's
+  speaker and take its microphones, and `dial` has the phone call a number.
+- ``texts`` (on): a new text on the phone chimes once, over the music, and
+  is kept in `texts` to show and answer (`read_text`, `reply`). The phone
+  asks its owner to allow this the first time.
 
 Bluetooth Receiver is the speaker's screen: the cover, the track, the
 buttons, and a call's card. It shows the running speaker and opens nothing of
@@ -55,7 +57,22 @@ RING_MS = 4000  # how often a ringing call chimes
 MAP_WAIT_MS = 4000
 MAP_TRIES = 3
 MAP_PENDING_MS = 40000
-MAP_BYTES = 4096  # the replies kept: only the phone's answer to notify()
+#: The replies kept: the phone's answer to notify(), a short listing of the
+#: inbox, and one text. They're in PSRAM where the board has it.
+MAP_BYTES = 16384
+#: The texts kept to show, newest first.
+TEXTS_KEPT = 5
+#: How much of a text's start the phone sends with the listing, in
+#: characters: what the bar and the card show before it's opened.
+TEXT_START = 160
+#: The phone book's replies kept: one contact's name is all it asks for.
+BOOK_BYTES = 4096
+#: The longest a caller's name is waited for, in milliseconds, and how long
+#: the phone has to open its phone book: it asks its owner the first time.
+BOOK_MS = 3000
+BOOK_WAIT_MS = 30000
+#: How many times the phone book is asked for on one hands-free link.
+BOOK_TRIES = 2
 #: The audio output closes after this long with nothing streaming, chiming
 #: or on a call, and opens again when the phone plays.
 IDLE_MS = 30000
@@ -176,6 +193,23 @@ def _close_handsfree(hf):
     hf.deinit()
 
 
+def _open_book(bt, bits):
+    """The phone's contacts, for a caller's name: btclassic's ``PhoneBook``.
+    None on a firmware whose btclassic has none."""
+    make = getattr(bits, "PhoneBook", None)
+    if make is None:
+        return None
+    return make(bt, max_bytes=BOOK_BYTES)
+
+
+def _text(item):
+    """A text as the speaker keeps it, from a listing's entry (or a report
+    with the sender's name and the text's start in it)."""
+    return {"handle": item.get("handle", ""), "sender": item.get("sender_name") or "",
+            "number": item.get("sender_addressing") or "", "text": item.get("subject") or "",
+            "time": item.get("datetime") or "", "whole": False}
+
+
 def _open_messages(bt, sink, bits):
     """The phone's message service, for the new-text chime: btclassic's
     ``Messages``. None on a firmware whose btclassic has no message client."""
@@ -225,20 +259,25 @@ class Speaker(services.Service):
     - `sink`: the ``btclassic.AudioSink`` (track, cover, controls);
     - ``st["hf"]``: the phone's hands-free link while calls are on, else None;
     - ``st["out"]``: the audio output while it's open;
-    - `status`: why there's no sound ("no audio out"), or "".
+    - `status`: why there's no sound ("no audio out"), or "";
+    - `texts`: the texts that came while it ran, newest first, each a dict
+      with ``handle``, ``sender`` (the phone's name for them, or ""),
+      ``number``, ``text`` (its start, until `read_text` gets it all),
+      ``time`` and ``whole``.
 
     What it hears, through `listen`: ``("sink", bits)`` with the sink's
     changes, ``("phone", bits)`` with the hands-free link's, ``("calls",
     on)`` when that link opens or closes, ``("out", out)`` when the output
-    opens or closes, ``("status", text)``, and ``("stopped", None)`` when the
-    speaker is turned off.
+    opens or closes, ``("status", text)``, ``("caller", name)`` when a
+    ringing caller's name is found, ``("text", text)`` when a text comes,
+    and ``("stopped", None)`` when the speaker is turned off.
 
     Args:
         app: what its timers run on (``launcher.app``, or a screen's scope).
         settings (dict): ``on``, ``calls`` and ``texts``.
         parts: the module whose ``_open_sink``, ``_close_sink``,
-            ``_open_handsfree``, ``_open_messages``, ``_speaker`` and
-            ``_microphone`` it uses; this one when None.
+            ``_open_handsfree``, ``_open_messages``, ``_open_book``,
+            ``_speaker`` and ``_microphone`` it uses; this one when None.
     """
 
     name = "btspeaker"
@@ -246,8 +285,9 @@ class Speaker(services.Service):
     page = "Bluetooth"
     defaults = {"on": False, "calls": False, "texts": True}
     about = "A phone plays through the board, whatever app is open. Pair it with the board's name."
-    options = (("calls", "Phone calls: the board is the phone's hands-free unit, and a call rings here."),
-               ("texts", "Texts: a new text on the phone chimes once."))
+    options = (("calls", "Phone calls: the board is the phone's hands-free unit: a call rings here with the "
+                         "caller's name, and Bluetooth Receiver dials."),
+               ("texts", "Texts: a new text on the phone chimes and shows, and you can answer it."))
 
     @classmethod
     def available(cls):
@@ -272,7 +312,9 @@ class Speaker(services.Service):
         self.st = {"sink": None, "hf": None, "out": None, "rate": 0, "call_out": None, "mic": None,
                    "muted": False, "talking": False, "takes_audio": True, "chimes": Chimes(), "rang": None,
                    "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "hf_tries": 0,
-                   "hf_asked": ticks_ms(), "idle": None}
+                   "hf_asked": ticks_ms(), "idle": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
+        #: The texts that came while it ran, newest first: see the class.
+        self.texts = []
         self._pinned = False
         self._watch = None
 
@@ -319,6 +361,7 @@ class Speaker(services.Service):
         st["msgs"] = None
         if msgs is not None:
             msgs.deinit()
+        self._close_book()
         hf = st["hf"]
         st["hf"] = None
         if hf is not None:
@@ -428,6 +471,7 @@ class Speaker(services.Service):
             if changed:
                 self.tell("phone", changed)
             self.ring()
+            self.follow_book()
         if st["msgs"] is not None:
             self.follow_texts()
         changed = self.sink.changes()
@@ -560,6 +604,7 @@ class Speaker(services.Service):
         if hf is None:
             return
         self.drop_call()
+        self._close_book()
         st["hf"] = None
         _close_handsfree(hf)
         st["muted"] = False
@@ -651,12 +696,93 @@ class Speaker(services.Service):
             st["hf"].uplink(None if st["muted"] else st["mic"])
 
     def ringing(self):
-        """Who's calling while a call rings here: the caller as the phone
-        gives it, "" when it gives none, and None when nothing rings."""
+        """Who's calling while a call rings here: the caller's name from the
+        phone's contacts once it's found, else the number as the phone gives
+        it, "" when it gives none, and None when nothing rings."""
         hf = self.st["hf"]
         if hf is None or hf.call != "incoming":
             return None
-        return hf.caller or ""
+        return self.name_of(hf.caller)
+
+    def name_of(self, number):
+        """The contact's name for *number* where the phone's contacts gave
+        one while a call rang, else *number*."""
+        return self.st["names"].get(number) or number or ""
+
+    def dial(self, number=None):
+        """Have the phone call *number*, or call the last number again with
+        None. The call then shows as any other. A phone that won't make
+        the call, with no last number say, refuses without a word: no call
+        shows.
+
+        Raises:
+            OSError: there's no hands-free link to the phone (the calls
+                setting is off, or the phone isn't connected).
+        """
+        hf = self.st["hf"]
+        if hf is None or not hf.connected:
+            raise OSError("no phone to dial with: turn on Phone calls, and connect the phone")
+        number = "".join(c for c in (number or "") if c in "0123456789*#+")
+        hf.dial(number or None)
+
+    def follow_book(self):
+        """The phone book opens once the hands-free link is up, ahead of any
+        call, so a ringing call only asks it for a name. The phone asks its
+        owner the first time; one that doesn't open in `BOOK_WAIT_MS` is
+        asked again, up to `BOOK_TRIES` times on one link."""
+        st = self.st
+        hf = st["hf"]
+        book = st["book"]
+        if not hf.connected:
+            st["book_tries"] = 0
+            if book is not None:
+                self._close_book()
+            return
+        if book is None:
+            if st["book_tries"] >= BOOK_TRIES or hf.call not in (None, "idle"):
+                return  # never on a call's path
+            if st["book_asked"] is not None and ticks_diff(ticks_ms(), st["book_asked"]) < BOOK_WAIT_MS:
+                return
+            st["book_tries"] += 1
+            st["book_asked"] = ticks_ms()
+            try:
+                book = st["book"] = self.parts._open_book(self.bt, self.bits)
+                if book is None:
+                    st["book_tries"] = BOOK_TRIES  # this firmware has none
+                    return
+                book.connect(timeout=0)
+            except OSError as e:
+                print("btspeaker: no contacts for callers' names:", e)
+                self._close_book()
+            return
+        book.changes()
+        if not book.connected and ticks_diff(ticks_ms(), st["book_asked"]) >= BOOK_WAIT_MS:
+            print("btspeaker: the phone didn't open its contacts; allow access on the phone")
+            self._close_book()
+
+    def _look_up(self):
+        """The ringing caller's name from the phone's contacts, once per
+        number, on a tick after the ring has shown. It needs the phone book
+        `follow_book` opened; a lookup holds the screen for up to `BOOK_MS`."""
+        st = self.st
+        number = st["hf"].caller
+        book = st["book"]
+        if not number or number in st["names"] or book is None or not book.connected:
+            return
+        try:
+            name = book.lookup(number, timeout=BOOK_MS)
+        except OSError as e:
+            print("btspeaker: no name for the caller:", e)
+            name = None
+        st["names"][number] = name or ""
+        if name:
+            self.tell("caller", name)
+
+    def _close_book(self):
+        book = self.st["book"]
+        self.st["book"] = None
+        if book is not None:
+            book.deinit()
 
     def ring(self):
         """A ringing call chimes now and every RING_MS until it's answered or
@@ -669,6 +795,8 @@ class Speaker(services.Service):
         if st["rang"] is None or ticks_diff(ticks_ms(), st["rang"]) >= RING_MS:
             st["rang"] = ticks_ms()
             self.chime("call")
+            return  # the chime starts first; the name comes on a later tick
+        self._look_up()
 
     # -- texts -------------------------------------------------------------------
 
@@ -734,13 +862,74 @@ class Speaker(services.Service):
                     print("btspeaker: the phone won't report new texts:", e)
         if not (changed & bits.NOTIFY or msgs.events):
             return
-        new = False
+        new = []
         while True:
             ev = msgs.event()
             if ev is None:
                 break
             # A text the phone sent shows up too, in "sent" or "outbox".
             if ev.get("type") == "NewMessage" and ev.get("folder", "inbox").endswith("inbox"):
-                new = True
+                new.append(ev)
         if new:
             self.chime("text")
+            self._keep(new)
+
+    def _keep(self, events):
+        """Add the texts the phone reported to `texts`: who sent each and its
+        start, from a short listing of the inbox, which leaves them unread
+        on the phone. A phone that won't list gives what its reports say."""
+        listed = {}
+        try:
+            for item in self.st["msgs"].list("inbox", count=TEXTS_KEPT, subject_length=TEXT_START):
+                listed[item.get("handle")] = item
+        except OSError as e:
+            print("btspeaker: couldn't list the texts:", e)
+        for ev in events:
+            handle = ev.get("handle", "")
+            text = _text(listed.get(handle) or ev)
+            self.texts = [t for t in self.texts if t["handle"] != handle]
+            self.texts.insert(0, text)
+            del self.texts[TEXTS_KEPT:]
+            print("btspeaker: a text from %s" % (text["sender"] or text["number"] or "someone"))
+            self.tell("text", text)
+
+    def read_text(self, text):
+        """All of *text* (one of `texts`), from the phone: the phone marks
+        it read. Returns it, with ``whole`` True once it's all there.
+
+        Raises:
+            OSError: the phone's message service isn't open, or the phone
+                refused.
+        """
+        msgs = self._messages()
+        got = msgs.get(text["handle"])
+        text["text"] = got.get("text") or text["text"]
+        sender = got.get("sender") or {}
+        if not text["sender"]:
+            text["sender"] = sender.get("name") or ""
+        if not text["number"]:
+            numbers = sender.get("numbers") or ()
+            text["number"] = numbers[0][0] if numbers else ""
+        text["whole"] = True
+        return text
+
+    def reply(self, text, words, folder="outbox"):
+        """Answer *text* (one of `texts`) with *words*: the phone sends them
+        to its sender as a text of its own. With *folder* ``"draft"`` the
+        phone keeps it unsent, in its drafts. Returns the phone's handle for
+        it.
+
+        Raises:
+            OSError: the phone's message service isn't open, there's no
+                number to answer, or the phone refused.
+        """
+        msgs = self._messages()
+        if not text.get("number"):
+            raise OSError("no number to answer")
+        return msgs.send(text["number"], words, folder=folder)
+
+    def _messages(self):
+        msgs = self.st["msgs"]
+        if msgs is None or not msgs.connected:
+            raise OSError("the phone's texts aren't open: turn on Texts, and allow access on the phone")
+        return msgs

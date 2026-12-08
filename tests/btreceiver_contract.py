@@ -42,6 +42,7 @@ _shell = _NS(launcher=_NS(home="home", info={"btreceiver": {"title": "Bluetooth 
 import apps.btreceiver as app  # noqa: E402
 from apps.btreceiver import demo  # noqa: E402
 from apps.btreceiver import screen as screenmod  # noqa: E402
+from apps.btreceiver import phone as phone_mod  # noqa: E402
 
 failures = []
 
@@ -192,6 +193,19 @@ def shown(obj):
 
 def text(lbl):
     return lbl.get_text() if shown(lbl) else None
+
+
+def find(obj, words):
+    """The button under *obj* whose label says *words*."""
+    for i in range(obj.get_child_count()):
+        child = obj.get_child(i)
+        if child.get_child_count() == 1 and hasattr(child.get_child(0), "get_text") \
+                and child.get_child(0).get_text() == words and shown(child):
+            return child
+        found = find(child, words)
+        if found is not None:
+            return found
+    return None
 
 
 def tap(obj):
@@ -375,6 +389,10 @@ hf = app.state["hf"]
 check("an incoming call shows the card", shown(scr.card) and text(scr.call_word) == "INCOMING CALL", text(scr.call_word))
 check("the card shows the caller's number", text(scr.caller) == demo.CALLER, text(scr.caller))
 check("the card names the phone", text(scr.call_phone) == "on Galaxy S21", text(scr.call_phone))
+scope.run()
+scope.run()
+check("a call already ringing when the phone linked keeps its number: the contacts aren't opened on a call's path",
+      text(scr.caller) == demo.CALLER and app.state["book"] is None, "%s %r" % (text(scr.caller), app.state["book"]))
 check("ringing offers answer and decline, not hang up",
       shown(scr.answer.obj) and shown(scr.decline.obj) and not shown(scr.hang.obj) and not shown(scr.mute.obj))
 check("the battery shows over the card", shown(scr.battery) and scr.battery_state == 4, str(scr.battery_state))
@@ -424,6 +442,23 @@ check("a call answered on the board shows the card with its time", shown(scr.car
       and text(scr.call_time) is not None)
 scope.close()
 check("closing the app during a call lets the hands-free link go", not hf.connected and not hf.audio)
+
+# ---- A caller's name ----------------------------------------------------------
+
+scope, sink, scr = opened("idle")
+hf = app.state["hf"]
+scope.run()
+check("the phone's contacts open when its hands-free link comes up, before any call",
+      app.state["book"] is not None and app.state["book"].connected, repr(app.state["book"]))
+hf._ring()
+scope.run()
+check("a call rings with the caller's number first", shown(scr.card) and text(scr.caller) == demo.CALLER, text(scr.caller))
+scope.run()
+check("then the caller's name, from the phone's contacts", text(scr.caller) == "Jordan Lee", text(scr.caller))
+hf.hangup()
+scope.run()
+scope.close()
+check("closing the app closes the contacts", app.state["book"] is None, repr(app.state["book"]))
 
 # ---- A call on a board that can't take its audio ------------------------------
 
@@ -494,8 +529,6 @@ scope, sink, scr = opened("nocover", calls=False)
 check("a sender that reports no battery shows none", not shown(scr.battery))
 scope.close()
 
-# ---- Chimes -------------------------------------------------------------------
-
 from multimer import ticks_add, ticks_ms  # noqa: E402
 
 try:
@@ -515,6 +548,95 @@ def later(key, ms):
     """Move the app's *key* time back *ms*, as if that long had passed."""
     app.state[key] = ticks_add(ticks_ms(), -ms)
 
+
+# ---- The phone's keypad and texts --------------------------------------------
+
+scope, sink, scr = opened("playing")
+hf = app.state["hf"]
+phone = app.state["phone"]
+check("with the phone's calls linked, the keypad's button shows", shown(scr.pad_btn))
+check("the panel starts closed", not phone.is_open and not shown(phone.panel))
+tap(scr.pad_btn)
+scope.run()
+check("the button opens the keypad", phone.page == "keypad" and shown(phone.keypad))
+tap(find(phone.keypad, "Call"))
+check("call with no number asks for one", hf.call in (None, "idle") and "Enter a number" in phone.status.get_text(),
+      phone.status.get_text())
+for c in "5550123":
+    tap(find(phone.keypad, c))
+tap(find(phone.keypad, "Delete"))
+tap(find(phone.keypad, "3"))
+check("the keys make the number, delete takes one off", phone.number == "5550123", phone.number)
+tap(find(phone.keypad, "Call"))
+scope.run()
+check("call dials it from the phone", hf.call == "alerting" and hf.dialed == "5550123", "%s %s" % (hf.call, hf.dialed))
+check("the call's card takes the screen, the panel closes", shown(scr.card) and not phone.is_open)
+tap(scr.hang.obj)
+scope.run()
+tap(scr.pad_btn)
+scope.run()
+hf.dialed = ""
+tap(find(phone.keypad, "Redial"))
+scope.run()
+check("redial with no last number waits for the phone", phone.is_open and "again" in phone.status.get_text(),
+      phone.status.get_text())
+phone.dialed = (ticks_add(ticks_ms(), -phone_mod.DIAL_MS), None)
+scope.run()
+check("and says when the phone made no call", phone.is_open and "no last number" in phone.status.get_text(),
+      phone.status.get_text())
+hf.dialed = "5550199"
+tap(find(phone.keypad, "Redial"))
+scope.run()
+check("redial calls the phone's last number", hf.call == "alerting" and hf.caller == "5550199", hf.caller)
+tap(scr.hang.obj)
+scope.run()
+scope.close()
+
+scope, sink, scr = opened("playing", calls=False)
+check("with no calls and no texts linked, there's no keypad button", not shown(scr.pad_btn))
+scope.close()
+
+scope, sink, scr = opened("text", calls=False)
+msgs = app.state["msgs"]
+phone, card = app.state["phone"], app.state["card"]
+later("map_asked", app.MAP_WAIT_MS)
+scope.run()
+scope.run()
+msgs.arrive()
+scope.run()
+check("a new text shows its card, with the sender and its start",
+      shown(card.card) and card.name.get_text() == "Text from Sam" and card.start.get_text().startswith("Running"),
+      card.name.get_text())
+check("with texts linked, the keypad's button shows", shown(scr.pad_btn))
+tap(card.card)
+scope.run()
+check("a tap on the card opens the text", phone.page == "reader" and not shown(card.card)
+      and phone.body_text.get_text() == demo.TEXTS[0][2], phone.body_text.get_text())
+check("reading it fetches it whole and marks it read", phone.text["whole"] and msgs._texts["0000"][3])
+tap(find(phone.reader, "OK"))
+check("a short answer sends at a tap, to the sender's number",
+      msgs.sent == [(demo.TEXTS[0][1], "OK", "outbox")], str(msgs.sent))
+check("and says so", phone.status.get_text() == "Sent to Sam: OK", phone.status.get_text())
+phone.field.set_text("Five minutes away")
+tap(find(phone.reader, "Send"))
+check("a typed answer sends", msgs.sent[-1] == (demo.TEXTS[0][1], "Five minutes away", "outbox"), str(msgs.sent))
+msgs.arrive()
+scope.run()
+check("a text arriving while the panel is open shows no card", not shown(card.card))
+tap(find(phone.panel, "Texts"))
+scope.run()
+check("the texts page lists them, newest first", len(phone.rows) == 2
+      and phone.rows[0].get_child(0).get_text() == "Alex", str(len(phone.rows)))
+tap(find(phone.panel, "Close"))
+check("close closes the panel", not phone.is_open and not shown(phone.panel))
+msgs.arrive()
+scope.run()
+card.since = ticks_add(ticks_ms(), -app.CARD_MS)
+scope.run()
+check("the card goes by itself after a while", not shown(card.card))
+scope.close()
+
+# ---- Chimes -------------------------------------------------------------------
 
 if CAN_MIX:
     import time
