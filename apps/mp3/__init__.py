@@ -399,7 +399,12 @@ def main(scope):
         if st["out"] is not None and st["fmt"] != fmt:
             close_out()
         if st["out"] is None:
-            st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            try:
+                st["out"] = open_out(AudioFormat(fmt[0], fmt[1], 16))
+            except OSError as exc:  # nowhere to play: no output chosen and no speaker
+                stop()
+                status.set_text("can't play: %s" % (exc,))
+                return
             # service() keeps the output fed from this thread, on the app's
             # timer, so it stops when the app closes.
             st["out"].attach(scope)
