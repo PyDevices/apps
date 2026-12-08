@@ -546,6 +546,16 @@ and what's snoozed, and after a restart rings one that came due less than a
 minute ago; later than that, it's skipped. `shed()` never drops an armed
 alarm. [Set an alarm](../../docs/guides/set-an-alarm.md) is the guide.
 
+## Share a hotspot
+
+Where the board can run a Wi-Fi access point (every ESP32 can), Settings'
+Network page has Share a hotspot. Turn it on, and a phone or computer joins the
+board's own network with the name and password on the card and reaches the
+board at `192.168.4.1`: its WebREPL, or a page an app serves. It doesn't pass
+on the internet. The board stays on its own Wi-Fi network meanwhile, and the
+card says so. The name and password are kept by `wifi_manager` with the
+board's networks; the docstring in `hotspot.py` has the rest.
+
 ## A second screen
 
 The second screen service keeps a TV or a second display showing while you

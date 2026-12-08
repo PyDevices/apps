@@ -17,6 +17,9 @@ Network folder lists the board in computers' Network folder (Windows' File
 Explorer) under its name, where a double click opens its WebREPL page. It's on
 by default. The card is left out where the board can't be listed: firmware
 without OmniPython's ``ssdp`` module, and CircuitPython.
+
+Share a hotspot, the network the board runs of its own, has its card in
+`hotspot`.
 """
 
 import sys

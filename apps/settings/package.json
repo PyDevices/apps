@@ -23,6 +23,10 @@
       "device.py"
     ],
     [
+      "hotspot.py",
+      "hotspot.py"
+    ],
+    [
       "network.py",
       "network.py"
     ],

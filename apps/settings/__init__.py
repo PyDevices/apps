@@ -29,6 +29,7 @@ from touchkit import ui
 
 from . import pages
 from . import device, network, bluetooth, services, sound, screen, storage, usb, assistants  # noqa: F401  each registers its cards
+from . import hotspot  # noqa: F401  after services, so its card follows the Network page's own
 
 #: A screen at least this wide shows the list and the page side by side.
 WIDE = 600
