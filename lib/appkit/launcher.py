@@ -679,6 +679,19 @@ def _shed_services():
         return False
 
 
+def _services_held():
+    """Bytes the running services (`appkit.services`) hold on purpose: a
+    second screen's stream, say. 0 when none runs."""
+    module = sys.modules.get("appkit.services")
+    if module is None:
+        return 0
+    try:
+        return module.held()
+    except Exception as exc:  # noqa: BLE001 - judge the heap as it reads
+        _print_exc(exc)
+        return 0
+
+
 # -- the launcher ---------------------------------------------------------------
 
 
@@ -697,7 +710,11 @@ class Launcher:
     in 1 MB pieces, since a heap that grows on demand reads low. Left as
     None they are half the free heap and a quarter of the largest free
     block (looked for up to ``PROBE_LIMIT``, 1 MB), measured when the
-    launcher first starts an app.
+    launcher first starts an app. What the running services hold on purpose
+    (`appkit.services.held`) beyond what they held then moves *min_free* in
+    proportion, as if the baseline had been measured beside it: a second
+    screen's stream, started after Home, takes megabytes the next app
+    can't have back, and isn't the app's leak.
     Hosts that can't read their heap (CPython) skip the check and rely on
     ``close()``'s own report. *max_restarts* bounds restarts in a row, so a
     threshold the program can never meet doesn't restart it forever.
@@ -740,6 +757,8 @@ class Launcher:
         self.problems = []
         #: Free heap and largest free block when the launcher started.
         self.baseline = None
+        #: What the services held then, in bytes (`appkit.services.held`).
+        self.baseline_held = 0
         #: How the last switch went: ``(how, ms, free)`` with how one of
         #: ``"start"``, ``"switch"``, ``"restart"``.
         self.last = None
@@ -925,6 +944,7 @@ class Launcher:
         free = mem_free()
         block = largest_free_block(PROBE_LIMIT)
         self.baseline = (free, block)
+        self.baseline_held = _services_held()
         if free is not None:
             if self.min_free is None:
                 self.min_free = free // 2
@@ -941,8 +961,18 @@ class Launcher:
     def _low(self, free):
         if free is None:
             return None
-        if self.min_free is not None and free < self.min_free and not _can_gather(self.min_free):
-            return "free heap %d B is below %d B" % (free, self.min_free)
+        need = self.min_free
+        # What the services took since the baseline, or gave back (less than
+        # 0), is theirs to hold and no app's leak: the line moves with what
+        # it leaves, so it stays as far below the heap as it was.
+        held = _services_held() - self.baseline_held
+        base = self.baseline[0] if self.baseline is not None else None
+        if need is not None and held and base:
+            need = need * max(0, base - held) // base
+        if need is not None and free < need and not _can_gather(need):
+            if held:
+                return "free heap %d B is below %d B (%d B, moved for what the services hold)" % (free, need, self.min_free)
+            return "free heap %d B is below %d B" % (free, need)
         if self.min_block and not _can_allocate(self.min_block):
             return "no free block of %d B" % (self.min_block,)
         return None

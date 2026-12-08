@@ -275,6 +275,11 @@ tv.set("mode", SS.CAST)
 cast = Endpoints.opened[-1]
 check(sink.closed, "a new mode closes the old stream")
 check(cast is not sink and cast.how == "cast", "and Cast only opens a cast: %r" % (cast.how,))
+if sys.implementation.name == "micropython":
+    # The stream's frame is the service's to hold, not the next app's leak.
+    frame = SS.WIDTH * SS.HEIGHT * 2
+    check(tv.held >= frame, "the stream's %d B frame counts as held: %r" % (frame, tv.held))
+    check(services.held() == tv.held, "and services.held() says so: %r" % (services.held(),))
 disp = tv.display
 check(disp is not None and disp.get_horizontal_resolution() == SS.WIDTH and disp.get_vertical_resolution() == SS.HEIGHT,
       "Cast only lays out on a 1280 x 720 display")
@@ -384,6 +389,7 @@ for _ in range(30):
     wait(20)
 check(("stopped", "home") in heard, "Stop goes Home before the cast stops: %r" % ([h for h in heard if h[0] == "stopped"],))
 check(tv.target is None and tv.display is None, "and then nothing is sent")
+check(tv.held == 0 and services.held() == 0, "and nothing is held for it: %r" % (tv.held,))
 
 check(not restarts, "every app closed cleanly: %r" % (restarts,))
 services.enable("secondscreen", False)

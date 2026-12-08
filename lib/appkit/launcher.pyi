@@ -58,6 +58,7 @@ class Launcher:
     switches: int
     problems: list[str]
     baseline: tuple[int | None, int | None] | None
+    baseline_held: int
     last: tuple[str, int | None, int | None] | None
     def __init__(
         self,

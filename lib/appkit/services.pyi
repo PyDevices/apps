@@ -24,6 +24,7 @@ class Service:
     settings: dict[str, Any]
     users: list[str]
     running: bool
+    held: int
     def __init__(self, app: Any, settings: dict[str, Any]) -> None: ...
     @classmethod
     def available(cls) -> bool:
@@ -83,6 +84,8 @@ def give_radio(radio: str, user: str, was_on: bool = True) -> bool:
     """The service *user* is done with *radio*: True when the caller should turn it off."""
 def shed() -> bool:
     """Ask every running service to give back what it can."""
+def held() -> int:
+    """Bytes of heap the running services hold on purpose."""
 def subscribe(callback: Callable[[str], None]) -> Callable[[str], None]:
     """Call ``callback(name)`` when a service turns on or off, or a setting changes."""
 def unsubscribe(callback: Callable[[str], None]) -> None:

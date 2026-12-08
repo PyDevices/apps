@@ -48,6 +48,7 @@ import lvgl as lv
 from endpointkit import Provider
 
 from . import services
+from .scope import mem_free
 
 #: The TV's picture in Cast only, in pixels.
 WIDTH, HEIGHT = 1280, 720
@@ -207,7 +208,8 @@ class SecondScreen(services.Service):
     - `home`: the TV's own screen on that display, shown while no app is
       on it;
     - `status`: why nothing is showing ("Choose a receiver under Cast to"),
-      or "".
+      or "";
+    - `held`: the heap the stream it sends took as it opened, in bytes.
 
     What it hears, through `listen`: ``("target", endpoint)`` when it starts
     or stops sending, and ``("status", text)``.
@@ -319,12 +321,18 @@ class SecondScreen(services.Service):
         if ep is None:
             self._say("Choose a receiver under Cast to")
             return
+        # A stream takes its frames and its encoder as it opens, megabytes
+        # it keeps until it stops: say so, for the launcher's heap check. A
+        # wired display lasts as long as the program, so it isn't counted.
+        before = None if ep.caps.get("type") == WIRED else mem_free()
         try:
             self._open(ep)
         except Exception as exc:  # noqa: BLE001 - say why; it stays idle
             self._close()
             self._say("Couldn't cast to %s: %s" % (ep.label, exc))
             return
+        if before is not None:
+            self.held = max(0, before - mem_free())
         self.target = ep
         self._say("")
         self.tell("target", ep)
@@ -370,6 +378,7 @@ class SecondScreen(services.Service):
     def _close(self):
         was = self.target
         self.target = None
+        self.held = 0
         disp, self.display = self.display, None
         wired, self._wired = self._wired, None
         if wired is not None:

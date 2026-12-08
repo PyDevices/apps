@@ -24,6 +24,8 @@ To add one, subclass `Service` and `register` it. A service:
 - does nothing until it's needed, and gives back what it can after a quiet
   spell (`Service.shed`), which the launcher also asks for before it restarts
   for a low heap;
+- says what it holds on purpose while it runs (`Service.held`: a stream's
+  buffers), which the launcher's heap check doesn't count against an app;
 - counts its users (`Service.use`, `Service.release`) rather than having an
   owner: an app that shows a service takes it as a user and lets go when it
   closes.
@@ -101,6 +103,10 @@ class Service:
         self.users = []
         #: True between `start` and `stop`.
         self.running = False
+        #: Bytes of heap it holds on purpose now, and gives back when it
+        #: stops: the launcher's heap check moves its line by them, so a
+        #: stream that takes megabytes doesn't restart the device.
+        self.held = 0
         self._timers = []
         self._listeners = []
 
@@ -393,6 +399,14 @@ def shed():
         except Exception as exc:  # noqa: BLE001
             print("appkit.services: %s couldn't shed: %s" % (svc.name, exc))
     return freed
+
+
+def held():
+    """Bytes of heap the running services hold on purpose (`Service.held`)."""
+    total = 0
+    for svc in list(_running.values()):
+        total += svc.held or 0
+    return total
 
 
 def subscribe(callback):
