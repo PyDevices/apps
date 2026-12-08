@@ -11,9 +11,11 @@ going Home or opening another app leaves it running. It has three modes:
   up to fill it.
 - **Cast only**: each app opens on the TV, laid out at the TV's size, and the
   board's screen keeps a small card with what's casting, Stop and the TV's
-  volume. Home, Settings and Cast stay on the board, as does any app whose
-  ``app.json`` says ``"second_screen": false``; while the board is Home, the TV shows the
-  board's name and the time.
+  volume. Home and Settings stay on the board, as does any app whose
+  ``app.json`` says ``"second_screen": false``. While the board is Home,
+  the TV shows the page chosen under "At Home, the TV shows": the clock,
+  the photos the Camera app took, the camera live (on a board with one) or
+  what the board is. With another app on the board, it shows the clock.
 - **Split**: each app opens on the TV as in Cast only, and the board's screen
   becomes its controller (`appkit.split`): a trackpad for a pointer on the
   TV, and the keyboard when a text field there has the focus.
@@ -21,8 +23,10 @@ going Home or opening another app leaves it running. It has three modes:
 Sending to a TV needs an ESP32-P4: its encoder makes the stream
 (``castif``). The receivers are castdisplay's ``cast.target`` endpoints: a
 Roku, a Windows PC's Wireless Display app, a DLNA TV, or the board's own HLS
-and RTSP streams for VLC. Mirror to a browser is a ``cast.target`` of its
-own, and works on any board with a frame in memory.
+and RTSP streams for VLC. The board finds them itself (`appkit.receivers`):
+Settings looks while its Second screen page is open, and the service looks
+again for the one chosen when it starts. Mirror to a browser is a
+``cast.target`` of its own, and works on any board with a frame in memory.
 
 A display wired to the device is a ``cast.target`` too, listed while the
 service is on: on a computer, a second window ("A window on this
@@ -65,6 +69,8 @@ CLOCK_MS = 1000
 BACKGROUND = 0x0B0E14
 #: How long a display stopped under an app outlives the app, in milliseconds.
 LEFT_MS = 10
+#: What the TV can show while the board is Home, as kept in its settings.
+CLOCK, PHOTOS, CAMERA, ABOUT = "clock", "photos", "camera", "about"
 
 
 def _name():
@@ -93,6 +99,24 @@ def _font(*sizes):
         if f is not None:
             return f
     return lv.font_get_default()
+
+
+def _has_camera():
+    try:
+        import cameraif  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def home_pages():
+    """What the TV can show while the board is Home, here: ``(value,
+    label)`` pairs, the camera only where there's a camera interface."""
+    pages = [(CLOCK, "Clock"), (PHOTOS, "Photos")]
+    if _has_camera():
+        pages.append((CAMERA, "Camera"))
+    pages.append((ABOUT, "About"))
+    return tuple(pages)
 
 
 def _can_stream():
@@ -192,10 +216,10 @@ class SecondScreen(services.Service):
     name = "secondscreen"
     title = "Second screen"
     page = "Second screen"
-    defaults = {"on": False, "mode": MIRROR}
+    defaults = {"on": False, "mode": MIRROR, "home": CLOCK}
     about = "A TV, receiver or second display keeps showing as you go Home and open apps. Choose it under Cast to."
     options = ()
-    choices = (("mode", "What the TV shows", MODES),)
+    choices = (("mode", "What the TV shows", MODES), ("home", "At Home, the TV shows", home_pages()))
 
     @classmethod
     def available(cls):
@@ -215,11 +239,19 @@ class SecondScreen(services.Service):
         self._left = None  # a display stopped while an app was on it
         self._provider = None
         self._wired = None  # the wired display's entry while it's the target
+        self._search = None
 
     @property
     def mode(self):
         mode = self.settings.get("mode")
         return mode if mode in (CAST, SPLIT) else MIRROR
+
+    @property
+    def home_page(self):
+        """What the TV shows while the board is Home: ``"clock"``,
+        ``"photos"``, ``"camera"`` or ``"about"``."""
+        page = self.settings.get("home")
+        return page if page in [p[0] for p in home_pages()] else CLOCK
 
     # -- the service ------------------------------------------------------------
 
@@ -231,8 +263,12 @@ class SecondScreen(services.Service):
             self._provider = endpointkit.registry.register(Wired())
         self.every(CLOCK_MS, self._tick)
         self._follow()
+        self._look()
 
     def stop(self):
+        if self._search is not None:
+            self._search.close()
+            self._search = None
         if self._sub is not None:
             endpointkit.registry.unsubscribe(self._sub)
             self._sub = None
@@ -246,6 +282,23 @@ class SecondScreen(services.Service):
         if key == "mode":
             self._close()
             self._follow()
+        elif key == "home":
+            self.tell("home", self.home_page)
+
+    def _look(self):
+        # The receiver chosen before is listed only once it's found again:
+        # ask it at its address, and browse for the rest. No subnet sweep
+        # here: Settings runs that while someone is choosing.
+        if not _can_stream():
+            return
+        from . import receivers
+
+        hosts = receivers.chosen_hosts(endpointkit.registry, KIND)
+
+        def done():
+            self._search = None
+
+        self._search = receivers.Search(receivers.add, self.every, hosts=hosts, sweep=False, done=done)
 
     def _moved(self, event, kind):
         if event in (endpointkit.SELECTION, endpointkit.ENDPOINTS):

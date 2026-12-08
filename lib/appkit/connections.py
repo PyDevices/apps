@@ -32,14 +32,15 @@ computer over USB under "Keyboard to", "Network to", "Share over USB" and the re
 A board whose screen is drawn in memory can be mirrored to a browser from
 "Cast to": it's off until chosen
 there, and the browser asks for the board's WebREPL password. Looking for
-Rokus costs a board time on every screen, so the Cast app registers
-castdisplay's Rokus itself when it opens.
+TVs costs a board time on every screen, so a board looks only while
+Settings' Second screen page is open (`appkit.receivers`).
 
 A board with its own camera (cameraif, and a ``camera`` role in its
 ``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castif
-lists what it casts to under ``cast.target``: the Miracast receivers the
-Cast app found before, and the board's own HLS and RTSP streams; the Cast
-app adds the receivers it finds while it's open.
+lists what it casts to under ``cast.target``: the board's own HLS and
+RTSP streams, and the Miracast receivers it has found since it started.
+Settings' Second screen page adds each one it finds, and the second screen
+(`appkit.secondscreen`) asks again for the one chosen before.
 
 The USB host port's devices come from `usb_host`. On a board whose host
 port is its own, apart from the port the REPL uses (an ESP32-P4, an
@@ -291,10 +292,8 @@ def _castif(registry):
     register = getattr(endpoints, "register_receivers", None)
     if register is None:
         return False  # a castdisplay from before castif's targets
-    from appkit import data
-
-    # The Cast app keeps the receivers it cast to in its data folder.
-    register(registry, keep=data.join(data.root(), "cast", "receivers.json"))
+    # Nothing is kept: each receiver listed is one that answered.
+    register(registry)
     return True
 
 

@@ -527,8 +527,8 @@ check("mirror" not in connections.register(endpointkit.Registry()), "an older ca
 del sys.modules["board_config"]
 
 # An ESP32-P4 with its own camera and castif: the camera is listed under
-# camera, and what castif sends to under cast.target, from the Cast app's
-# remembered receivers. A board without the camera role, or a cameraif that
+# camera, and what castif sends to under cast.target, with no remembered
+# receivers: each one listed is one that answered. A board without the camera role, or a cameraif that
 # isn't for this chip, lists no camera; a castdisplay from before castif's
 # targets lists none; each says nothing.
 
@@ -583,8 +583,7 @@ check(got == ["cameraif", "castif"], "a P4 with a camera and castif registers bo
 check([(ep.id, ep.label, ep.caps.get("type")) for ep in r.endpoints("camera")] == [("board-camera:csi", "Board camera", "csi")],
       "the board's camera is listed under camera: %r" % ([ep.id for ep in r.endpoints("camera")],))
 check([ep.id for ep in r.endpoints("cast.target")] == ["castif:rtsp"], "castif's targets under cast.target")
-check(len(receivers) == 1 and receivers[0].endswith("/cast/receivers.json"),
-      "from the Cast app's remembered receivers: %r" % (receivers,))
+check(receivers == [None], "with nothing kept from before: %r" % (receivers,))
 check(not heard, "and nothing is printed: %r" % heard)
 got, r = p4_names(camera=False)
 check(got == ["castif"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))

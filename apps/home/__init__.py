@@ -481,3 +481,14 @@ def main(scope):
         line_up(active)
 
     tv.add_event_cb(changed, lv.EVENT.VALUE_CHANGED, None)
+
+    # With the second screen casting, the TV shows the page chosen for Home
+    # while Home is open (its clock, the Camera app's photos, the camera, or
+    # About). It's only on while Settings has it on, and Home closes to open
+    # Settings, so it's enough to look as Home opens.
+    from appkit import services
+
+    if services.get("secondscreen") is not None:
+        from .tv import follow
+
+        follow(scope)

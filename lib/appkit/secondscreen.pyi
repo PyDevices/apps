@@ -20,6 +20,13 @@ MODES: tuple[tuple[str, str], ...]
 CLOCK_MS: int
 BACKGROUND: int
 LEFT_MS: int
+CLOCK: str
+PHOTOS: str
+CAMERA: str
+ABOUT: str
+
+def home_pages() -> tuple[tuple[str, str], ...]:
+    """What the TV can show while the board is Home, here: ``(value, label)`` pairs."""
 
 class Wired:
     """The displays wired to the device, as ``cast.target`` endpoints: a second window, a board's ``second_display``."""
@@ -38,6 +45,9 @@ class SecondScreen(services.Service):
     @property
     def mode(self) -> str:
         """``"mirror"``, ``"cast"`` (Cast only) or ``"split"``."""
+    @property
+    def home_page(self) -> str:
+        """What the TV shows while the board is Home: ``"clock"``, ``"photos"``, ``"camera"`` or ``"about"``."""
     @staticmethod
     def sends_to(ep: Any) -> bool:
         """Whether the second screen shows on the ``cast.target`` *ep*: a wired display, or a receiver it streams to."""

@@ -9,6 +9,10 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "tv.py",
+      "tv.py"
     ]
   ],
   "deps": [

@@ -19,6 +19,7 @@ appkit.launcher
 appkit.net
 appkit.picker
 appkit.places
+appkit.receivers
 appkit.userfolders
 appkit.scope
 appkit.secondscreen
