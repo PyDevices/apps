@@ -21,6 +21,7 @@ song there: it starts again from the top on the new output.
 
 import gc
 import os
+import sys
 
 import lvgl as lv
 
@@ -55,6 +56,23 @@ def _env(name):
 def music_folder():
     """``$MP3_DIR`` on a computer when it is set, else None."""
     return _env("MP3_DIR") if appdata.desktop() else None
+
+
+def draws_spectrum(machine=None):
+    """Whether this chip can draw the spectrum while it plays.
+
+    A classic ESP32 can't: drawing the meter takes about a third of the
+    interpreter's time there, even paced to rest as long as each frame took,
+    and the decoder falls behind into dropouts. The app says so where the
+    spectrum would be. An ESP32-S3, a P4 and every other chip draw it.
+
+    Args:
+        machine: The firmware's ``sys.implementation._machine``, which ends
+            with the chip's name ("... with ESP32"). None reads it.
+    """
+    if machine is None:
+        machine = getattr(sys.implementation, "_machine", "")
+    return machine.rsplit(" with ", 1)[-1].strip().upper() != "ESP32"
 
 
 def layout(width):
@@ -413,6 +431,9 @@ def main(scope):
             return
         if not getattr(out, "pumped", False):
             status.set_text("no spectrum: not on the audio pump")
+            return
+        if not draws_spectrum():
+            no_spectrum("this chip can't draw it and decode at once")
             return
         try:
             from spectrum.analyzer import levels_for

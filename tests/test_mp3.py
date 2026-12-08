@@ -401,5 +401,21 @@ class SpectrumMemoryTest(unittest.TestCase):
         self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
 
+
+class SpectrumChipTest(unittest.TestCase):
+
+    def test_a_classic_esp32_draws_no_spectrum(self):
+        mp3 = _mp3()
+        self.assertFalse(mp3.draws_spectrum("Adafruit QT Py ESP32 Pico with ESP32"))
+        self.assertFalse(mp3.draws_spectrum("Generic ESP32 module with SPIRAM with ESP32"))
+
+    def test_other_chips_draw_it(self):
+        mp3 = _mp3()
+        for machine in ("Generic ESP32S3 module with ESP32S3",
+                        "Generic ESP32P4 module with ESP32P4",
+                        "Raspberry Pi Pico 2 W with RP2350", ""):
+            self.assertTrue(mp3.draws_spectrum(machine), machine)
+
+
 if __name__ == "__main__":
     unittest.main()
