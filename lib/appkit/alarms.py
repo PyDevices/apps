@@ -278,10 +278,11 @@ def _speaker(rate):
 def _card(service):
     """The ringing card over the running app (`appkit.alarmcard`), or None
     with no display."""
-    if "lvgl" not in sys.modules:
+    # Not ``"lvgl" in sys.modules``: MicroPython leaves built-in modules out of it.
+    try:
+        import lvgl as lv
+    except ImportError:
         return None
-    import lvgl as lv
-
     if not lv.is_initialized() or lv.display_get_default() is None:
         return None
     from .alarmcard import Card
