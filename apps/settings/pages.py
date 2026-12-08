@@ -41,6 +41,7 @@ PAGES = (
     ("Storage", "sd_card"),
     ("USB", "usb"),
     ("Assistants", "smart_toy"),
+    ("Link", "cell_tower"),
 )
 
 GAP = 12

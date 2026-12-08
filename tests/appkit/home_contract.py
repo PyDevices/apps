@@ -554,8 +554,8 @@ del scope, tv, tabs, c
 la.switch("settings")
 settle()
 check(la.current == "settings", "Settings opens: %r" % (la.current,))
-listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants")]
-check(listed == ["Device", "Network", "Sound"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
+listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants", "Link")]
+check(listed == ["Device", "Network", "Sound", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
 shot("settings_pages")
 
 

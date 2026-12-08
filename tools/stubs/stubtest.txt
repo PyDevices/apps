@@ -22,6 +22,8 @@ appkit.chimes
 appkit.connections
 appkit.keys
 appkit.launcher
+appkit.linkapps
+appkit.linklisten
 appkit.net
 appkit.picker
 appkit.places

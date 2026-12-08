@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: MIT
 """Video doorbell: see who is at the door, and talk to them.
 
-Open it on two devices. On the one at the door, with a camera, leave
-DOOR = True: it advertises itself on the network and sends a picture of
-what its camera sees a few times a second. On the one inside, with a
-screen, set DOOR = False: it finds the door by name and shows its pictures.
+Set each device up in Settings, on the Link page, then open it on both.
+The one at the door, with a camera, is "The door": it advertises itself on
+the network and sends a picture of what its camera sees a few times a
+second. The one inside, with a screen, is "Inside": it finds the door by
+name and shows its pictures.
 Each side has a button to hold while talking, as on a walkie-talkie: the
 visitor presses the doorbell to speak, and you press yours to answer.
 
@@ -14,8 +15,8 @@ The inside side says when the visitor starts talking, and every few
 seconds how many pictures it has shown and how late they were.
 
 Needs: at the door, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named by
-PICTURES. Inside, a display and a JPEG decoder (jpegio, built into the
+ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
+the Link page. Inside, a display and a JPEG decoder (jpegio, built into the
 firmware, or Pillow on CPython). On both, a microphone and a speaker
 boarddev reaches, and a network both are on. On a computer, hold the space
 bar or a mouse button in the window that opens. Whatever is missing shows
@@ -30,21 +31,30 @@ screen.
 
 import events
 import lvgl as lv
-from appkit import connections
+from appkit import connections, linkapps
 from touchkit import ui
 from multimer import sleep_ms, ticks_diff, ticks_ms
 
-# Change these to match your setup.
-DOOR = True  # True at the door, False inside
-DOOR_NAME = "front-door"  # the door's name on the network
-DOOR_ADDRESS = None  # or ("192.168.1.20", PORT) to skip the search
-PORT = 47800
-BUTTON_PIN = None  # a board's button GPIO, pressed when low; None for the window
-PICTURES = None  # a folder of JPEG files to send in place of a camera
-FPS = 10  # pictures a second, at most
-SIZE = "VGA"  # a camera's picture size: "QVGA" is 320x240, "VGA" 640x480
-QUALITY = 60  # 1 to 100; lower is smaller and quicker to send
+APP = "medialink_video_doorbell"
+# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# `_setup` reads it as the app opens.
+DOOR = DOOR_NAME = DOOR_ADDRESS = PORT = BUTTON_PIN = PICTURES = FPS = SIZE = QUALITY = None
 RATE = 16000  # sound samples a second
+
+
+def _setup():
+    """Read this side's setup from Settings into the names above."""
+    global DOOR, DOOR_NAME, DOOR_ADDRESS, PORT, BUTTON_PIN, PICTURES, FPS, SIZE, QUALITY
+    setup = linkapps.config(APP)
+    DOOR = setup["side"] == "door"
+    DOOR_NAME = setup["door"]
+    DOOR_ADDRESS = setup["peer_address"]
+    PORT = setup["port"]
+    BUTTON_PIN = setup["button_pin"]
+    PICTURES = setup["pictures"]
+    FPS = setup["fps"]
+    SIZE = setup["size"]
+    QUALITY = setup["quality"]
 
 FIND_MS = 3000  # how often, inside, to look for the door while it's not linked
 REPORT_MS = 5000  # how often, inside, to say how the pictures are coming
@@ -52,6 +62,7 @@ TICK_MS = 10  # how often the loop checks the button and the link
 
 
 def main(scope):
+    _setup()
     if not ui.need_sockets(scope, "The video doorbell"):
         return
     # Pictures and sound need medialink; without it there is nothing to run.
@@ -202,7 +213,11 @@ def main(scope):
     def held():
         return on_screen[0] or by_pin_or_window()
 
-    talk, _ = ui.hold_button(scope.root, "Ring" if DOOR else "Hold to answer", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    # MicroPython's list has no __setitem__ to call, so a def sets it.
+    def on_press(on):
+        on_screen[0] = on
+
+    talk, _ = ui.hold_button(scope.root, "Ring" if DOOR else "Hold to answer", on_press, color=ui.PANEL)
     talk_top = ui.at_bottom(scope, talk)
     # The numbers along the bottom, or above the button on a small screen.
     if small:

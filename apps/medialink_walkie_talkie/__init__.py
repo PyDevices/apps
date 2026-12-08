@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Walkie-talkie: talk to another device while you hold a button.
 
-Open Walkie-talkie from the appkit launcher on two boards, or on a board and
-a computer, each with its own NAME and the other's as PEER. They find each
+Open Walkie-talkie from the launcher on two boards, or on a board and a
+computer. Give each its own name and the other's first, in Settings on the
+Link page. They find each
 other on the network by name. Hold the button and speak; let go, and the
 other one hears you. One talks at a time: while the other is talking, the
 button does nothing.
@@ -15,7 +16,7 @@ other speaker, and how often the speaker ran dry waiting for the network. If
 the network drops, the two find each other again when it comes back.
 
 They find each other on the network they are on. Where the Wi-Fi is weak, set
-HOTSPOT_PASSWORD on both: one board starts an access point, the other joins
+the same hotspot password on both, on the Link page: one board starts an access point, the other joins
 it, and both go back to their own network when the app closes.
 
 On a computer it uses the sound input and output chosen in the picker, and moves
@@ -32,18 +33,27 @@ stays open.
 import events
 import medialink
 import multimer
-from appkit import connections
+from appkit import connections, linkapps
 from audiodev import AudioFormat
 from touchkit import ui
 
-# Change these to match your setup.
-NAME = "walkie-1"  # this side's name on the network
-PEER = "walkie-2"  # the other side's
-PEER_ADDRESS = None  # or ("192.168.1.20", PORT) to skip the search
-PORT = 47800
-BUTTON_PIN = None  # a board's button GPIO, pressed when low; None for the window
+APP = "medialink_walkie_talkie"
+# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# `_setup` reads it as the app opens.
+NAME = PEER = PEER_ADDRESS = PORT = BUTTON_PIN = HOTSPOT_PASSWORD = None
 RATE = 16000  # samples a second
-HOTSPOT_PASSWORD = None  # a password to talk over a hotspot one board starts
+
+
+def _setup():
+    """Read this side's setup from Settings into the names above."""
+    global NAME, PEER, PEER_ADDRESS, PORT, BUTTON_PIN, HOTSPOT_PASSWORD
+    setup = linkapps.config(APP)
+    NAME = setup["name"]
+    PEER = setup["peer"]
+    PEER_ADDRESS = setup["peer_address"]
+    PORT = setup["port"]
+    BUTTON_PIN = setup["button_pin"]
+    HOTSPOT_PASSWORD = setup["hotspot_password"]
 
 
 def _close(thing):
@@ -61,6 +71,7 @@ def _close(thing):
 
 
 def main(scope):
+    _setup()
     if not ui.need_sockets(scope, "Walkie-talkie"):
         return
     # Open the microphone and the speaker at one format: mono, 16-bit.
@@ -119,7 +130,11 @@ def main(scope):
     def held():
         return on_screen[0] or by_pin_or_window()
 
-    talk, _ = ui.hold_button(scope.root, "Hold to talk", lambda on: on_screen.__setitem__(0, on), color=ui.PANEL)
+    # MicroPython's list has no __setitem__ to call, so a def sets it.
+    def on_press(on):
+        on_screen[0] = on
+
+    talk, _ = ui.hold_button(scope.root, "Hold to talk", on_press, color=ui.PANEL)
 
     try:
         finder = medialink.Hotspot(HOTSPOT_PASSWORD) if HOTSPOT_PASSWORD else medialink.Network()
@@ -144,7 +159,7 @@ def main(scope):
     col = ui.column(scope, y=top, h=ui.at_bottom(scope, talk) - top - 4)
     ui.line(col, "Walkie-talkie: %s" % NAME, ui.font if small else ui.big, ui.WHITE)
     if finder is None and PEER_ADDRESS is None:
-        hint = "No peer search here: set PEER_ADDRESS to reach %r." % (PEER,)
+        hint = "No peer search here: give %r's address in Settings, on the Link page." % (PEER,)
     else:
         hint = "Hold the button to talk to %r." % (PEER,)
     ui.line(col, hint, ui.small if small else ui.font, ui.MUTED)

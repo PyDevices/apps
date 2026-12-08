@@ -51,6 +51,8 @@ def ringing_item(on_click: Callable[[], object] | None = None, caller: bool = Tr
     """A bell while an alarm rings, else a phone, with who's calling, while a call rings on the board's Bluetooth speaker."""
 def received_item(text: bool = True) -> Item:
     """A file coming in over Bluetooth, then its name for a few seconds once it's saved."""
+def link_item(text: bool = True) -> Item:
+    """Someone at the door, or the baby monitor's sound, from the Link apps' listening services."""
 def battery_item(source: Any) -> Item:
     """The battery from the board's `battery()`."""
 def battery_percent(source: Any) -> int | None:
