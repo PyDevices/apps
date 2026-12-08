@@ -170,6 +170,8 @@ elif PLANT == "everything_on_tv":
     Shell.second_screen = lambda self, scope: services.get("secondscreen") if scope.name != self.launcher.home and services.get("secondscreen") and services.get("secondscreen").display else None
 elif PLANT == "delete_under_app":
     SS.SecondScreen._app_on = lambda self, disp: False
+elif PLANT == "parked_at_home":
+    SS.SecondScreen._app_on = lambda self, disp: True
 elif PLANT == "keyboard_on_default":
     SH_.layer_top = lambda: lv.layer_top()
 elif PLANT == "still_not_resent":
@@ -390,8 +392,17 @@ for _ in range(30):
 check(("stopped", "home") in heard, "Stop goes Home before the cast stops: %r" % ([h for h in heard if h[0] == "stopped"],))
 check(tv.target is None and tv.display is None, "and then nothing is sent")
 check(tv.held == 0 and services.held() == 0, "and nothing is held for it: %r" % (tv.held,))
+# With Home on the TV no app is waiting for its display: a parked one would
+# keep the stream's frame, megabytes, for good.
+check(tv._left is None, "and the TV's display goes with it, not left for an app: %r" % (tv._left,))
 
 check(not restarts, "every app closed cleanly: %r" % (restarts,))
+# Turned off while casting from Home.
+reg.select("cast.target", "tvs:den")
+last = Endpoints.opened[-1]
+check(tv.display is not None and not last.closed, "casting again from Home")
 services.enable("secondscreen", False)
 check(services.get("secondscreen") is None, "turning it off stops it")
+check(last.closed and tv.display is None and tv._left is None,
+      "and closes the stream and its display: %r" % (tv._left,))
 finish()
