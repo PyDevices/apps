@@ -7,6 +7,7 @@ its spectrum stays under an overlay, and what it holds fits a small heap."""
 import os
 import sys
 import tempfile
+import time
 import tracemalloc
 import unittest
 from unittest import mock
@@ -19,7 +20,8 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 def _mp3():
     """apps.mp3 with its screen-side imports stood in for: what's tested
     here needs no display."""
-    fakes = {name: mock.MagicMock() for name in ("lvgl", "multimer", "spectrum", "appkit", "touchkit")}
+    fakes = {name: mock.MagicMock() for name in ("lvgl", "spectrum", "appkit", "touchkit")}
+    fakes["multimer"] = mock.MagicMock(ticks_ms=lambda: int(time.monotonic() * 1000), ticks_diff=lambda a, b: a - b)
     with mock.patch.dict(sys.modules, fakes):
         sys.modules.pop("apps.mp3", None)
         from apps import mp3
@@ -310,6 +312,75 @@ class PrimedRingTest(unittest.TestCase):
         self.assertEqual(mp3.state["fed"], mp3.state["i"])
         # Opened again: the ring had taken the decoder past the start.
         self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
+
+
+class _DeepSink(_PumpModule):
+    """A ring whose output takes all it's given into a source buffer of
+    *capacity* frames, as a Bluetooth speaker's does when a song starts.
+    ``full`` makes the ring refuse everything instead."""
+
+    def __init__(self, capacity=36000, full=False):
+        _PumpModule.__init__(self)
+        self.capacity = capacity
+        self.full = full
+        self.taken = 0  # bytes, four to a stereo frame
+        self.playing = False
+
+    def Ring(self, **kwargs):
+        ring = _PumpModule.Ring(self, **kwargs)
+
+        def write(buf):
+            if self.full:
+                return 0
+            if self.playing:
+                self.taken += len(buf)
+            return len(buf)
+
+        ring.write.side_effect = write
+        return ring
+
+    def out(self):
+        sink = self
+
+        class Transport:
+            c_sink_lead_ms = 150
+
+            def stats(self):
+                return {"capacity": sink.capacity, "buffered": sink.taken // 4}
+
+        class Out(_Out):
+            transport = Transport()
+
+            def play(self, sample):
+                sink.playing = True
+
+        return Out
+
+
+class StartAheadTest(unittest.TestCase):
+    """A song's start decodes on until a Bluetooth speaker's source is
+    mostly full. It started with the ring's third of a second, and the
+    app's first draws outlasted it: silence went into the stream."""
+
+    _play = OutputChangeTest._play
+
+    def test_the_source_is_mostly_full_before_play_returns(self):
+        sink = _DeepSink()
+        self._play(sink.out(), move=False, pump_mod=sink)
+        self.assertGreaterEqual(sink.taken // 4, 36000 * 3 // 4)
+        self.assertLess(sink.taken // 4, 36000)
+
+    def test_a_source_that_never_fills_gives_up_in_time(self):
+        sink = _DeepSink(full=True)
+        began = time.monotonic()
+        mp3, _, _, _ = self._play(sink.out(), move=False, pump_mod=sink)
+        took = time.monotonic() - began
+        self.assertGreaterEqual(took, mp3.AHEAD_MS / 1000)
+        self.assertLess(took, mp3.AHEAD_MS / 1000 + 1)
+
+    def test_an_output_without_its_own_buffer_is_fed_once(self):
+        _, pump_mod, _, _ = self._play(move=False)
+        pump_mod.rings[0].write.assert_called_once()
 
 
 class _CarvedHeap(_PumpModule):

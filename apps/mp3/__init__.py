@@ -26,8 +26,10 @@ the song's name, casts it to a TV or sends it to a phone, when the device can
 import gc
 import os
 import sys
+import time
 
 import lvgl as lv
+import multimer
 
 import spectrum
 from appkit import connections
@@ -42,6 +44,11 @@ MIN_H = 48  # the shortest spectrum worth drawing
 MARGIN = 16
 GAP = 8
 FEED_MS = 20  # how often the next stretch of song is decoded
+#: The longest a song's start decodes in one go to give a speaker with its
+#: own buffer (Bluetooth) some of the song in hand, and how full of its
+#: buffer that is, out of 4.
+AHEAD_MS = 1000
+AHEAD_QUARTERS = 3
 
 #: The control sizes tried, widest first: button, Play, the volume's
 #: percentage and the row's height. The first that fits the width in one
@@ -469,7 +476,30 @@ def main(scope):
             st["fed"] = st["i"]
             load(st["i"])
             return None
+        ahead(q, out)
         return q
+
+    def ahead(q, out):
+        # A Bluetooth speaker's stream starts with what its source holds,
+        # which at first is the ring's third of a second, and the pump
+        # moves the ring there at only about twice the song's speed. A
+        # draw or a collection in the next second outlasts that, and the
+        # pump sends silence into the stream. So the start decodes on until
+        # the source is mostly full, before the rest of the app gets the
+        # interpreter back. An output with no buffer of its own (I2S)
+        # returns at once.
+        sink = getattr(out, "transport", None)
+        if not getattr(sink, "c_sink_lead_ms", None) or not hasattr(sink, "stats"):
+            return
+        want = sink.stats()["capacity"] * AHEAD_QUARTERS // 4
+        began = multimer.ticks_ms()
+        while not q.stopped and sink.stats()["buffered"] < want:
+            if multimer.ticks_diff(multimer.ticks_ms(), began) >= AHEAD_MS:
+                return
+            fed = q.fed
+            q.feed(st["room"])
+            if q.fed == fed:
+                time.sleep(0.005)  # the ring is full: the pump's turn
 
     def show(i):
         rate, channels = st["fmt"]
