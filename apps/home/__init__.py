@@ -7,7 +7,7 @@ Each app says what it is in its ``app.json``: ``category`` (its tab), ``icon``
 (a Material Symbols name from the icons package, required), ``color`` (a "#RRGGBB" tile colour) and ``tile`` (false to
 keep it off the tabs). Tabs come in alphabetical order by category. An app
 with no category goes on a tab of its own, "More", last. Home knows no app by
-name: the board's own apps (Info, Settings, Hidden apps, the REPL) are on the
+name: the board's own apps (Info, Settings, Hidden apps, Terminal) are on the
 System tab because their ``app.json`` says so.
 
 A tab with more apps than its grid holds gets as many pages as it needs,

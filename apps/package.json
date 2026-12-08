@@ -137,10 +137,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/repl",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/roku",
       "main"
     ],
@@ -182,6 +178,10 @@
     ],
     [
       "github:PyDevices/apps/apps/system",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/terminal",
       "main"
     ],
     [

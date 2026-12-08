@@ -161,7 +161,7 @@ FIRMWARE = {
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
     "usb", "usb_midi",
-    # CPython's own, for the REPL app's prompt and the Shell's commands there.
+    # CPython's own, for Terminal's prompt and the Shell's commands there.
     "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
 

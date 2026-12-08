@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""REPL: the board's own Python prompt on its screen, typed on a keyboard.
+"""Terminal: the board's own Python prompt on its screen, typed on a keyboard,
+or whatever is on a serial port chosen in Connections.
 
 A USB keyboard on the board's host port and a BLE keyboard both work; the
 app finds each on its own, and finds it again after it's unplugged. The
@@ -226,7 +227,7 @@ class _Port:
         try:
             self.port.close()
         except OSError as e:
-            print("repl app: closing", self.name, e)
+            print("Terminal: closing", self.name, e)
 
 
 def _webserial():
@@ -272,7 +273,7 @@ def _close_all(sources):
         try:
             src.close()
         except Exception as e:  # noqa: BLE001 - closing the rest matters more
-            print("repl app: closing", src, e)
+            print("Terminal: closing", src, e)
 
 
 class _Own:

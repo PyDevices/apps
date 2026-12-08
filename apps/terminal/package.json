@@ -1,6 +1,6 @@
 {
-  "description": "REPL, an app for Home",
-  "target": "apps/repl",
+  "description": "Terminal, an app for Home",
+  "target": "apps/terminal",
   "urls": [
     [
       "__init__.py",
