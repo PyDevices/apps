@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1.dev4
+
+- Home draws its first screen before it loads every connection provider, about 5 s sooner on a QT Py and 9 s sooner on an ESP32-S31.
+- The status bar asks a tenth of its connections ten times a second rather than all of them once a second, so a board no longer stalls for up to a quarter of a second each second, and notes from a MIDI controller land on time more often. A rescan with no USB drive plugged in looks at the SD card only. This needs omnipython 0.9.1.dev6 or later.
+- A MIDI controller whose link stops is reported once and opened again 2 s later, rather than filling the console with the same error.
+- The clock keeps its time zone from boot, and a service whose app isn't installed is left out without a message.
+
 ## 0.2.1.dev3
 
 - The board synth starts opening its SoundFont within a tenth of a second of a chosen MIDI controller connecting, in any app, and opens the sound output then too. A note played once the bank has loaded, about 2 s on an ESP32-S31 with it on an SD card, no longer waits for either.
