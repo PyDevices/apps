@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Cast media: a Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos."""
+"""Cast media: a TV or speaker that plays DLNA plays this device's videos, music and photos, and a Roku TV lists them."""
 
 from typing import Any
 
@@ -13,6 +13,8 @@ WATCH_MS: int
 LOOK_MS: int
 KINDS: tuple[tuple[str, tuple[str, ...]], ...]
 DONE: tuple[str, ...]
+ON_TV: str
+SHELVES: tuple[tuple[str, str], ...]
 
 def media() -> list[tuple[str, list[str]]]:
     """Every file it can cast, kind by kind: ``[(kind, [path, ...]), ...]``."""
@@ -37,6 +39,8 @@ class CastMedia(services.Service):
         """Whether it plays files on the ``cast.target`` *ep*: a DLNA renderer or a Roku."""
     def play(self, path: str, title: str | None = None) -> None:
         """Play *path* on the chosen receiver: a file on this device, or an ``http://`` URL."""
+    def steps(self, title: str | None = None) -> str:
+        """Where to find *title* on the chosen Roku, or "" when no Roku is chosen."""
     def pause(self) -> None:
         """Pause what's playing."""
     def resume(self) -> None:

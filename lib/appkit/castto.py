@@ -10,6 +10,9 @@ plays the file on the receiver chosen under Cast to, and opens a card over
 the app with what's playing, pause and stop, and the Cast to picker to move
 it. With no receiver chosen yet, the picker opens first and the file plays
 on the one you choose. Closing the card, or the app, leaves it playing.
+
+A Roku is played from with its own remote: the card says where Roku Media
+Player lists the file.
 """
 
 import lvgl as lv
@@ -19,7 +22,7 @@ from . import castmedia, services
 LABEL = "Cast to"
 KIND = castmedia.KIND
 #: What a receiver's transport states read as.
-STATES = {"PLAYING": "Playing", "PAUSED_PLAYBACK": "Paused", "TRANSITIONING": "Starting", "STOPPED": "Stopped", "NO_MEDIA_PRESENT": "Stopped"}
+STATES = {castmedia.ON_TV: "On the TV", "PLAYING": "Playing", "PAUSED_PLAYBACK": "Paused", "TRANSITIONING": "Starting", "STOPPED": "Stopped", "NO_MEDIA_PRESENT": "Stopped"}
 
 
 def castable(path):
@@ -119,7 +122,13 @@ def run(scope, path):
             elif st["pending"] is not None:
                 playing.set_text("%s plays when you choose a receiver." % castmedia.title_of(st["pending"]))
             else:
-                playing.set_text(media.status or "Nothing playing.")
+                playing.set_text(media.status or media.steps() or "Nothing playing.")
+            pause_b.add_state(lv.STATE.DISABLED)
+            stop_b.add_state(lv.STATE.DISABLED)
+            return
+        if n["state"] == castmedia.ON_TV:
+            # The TV's remote plays, pauses and stops it.
+            playing.set_text(media.steps(n["title"]))
             pause_b.add_state(lv.STATE.DISABLED)
             stop_b.add_state(lv.STATE.DISABLED)
             return

@@ -9,7 +9,7 @@ A plain script so it runs on CPython and MicroPython alike::
     python tests/appkit/castmedia_contract.py --plant=page-owns   # must FAIL
 
 Stand-ins for castdisplay's DLNA renderers, its renderer and Roku finders,
-its file server and a Roku's ECP port play the network, and a worker that
+its file server and its media server play the network, and a worker that
 answers at once plays the thread. It prints one PASS/FAIL line per check and exits non-zero on any
 failure. ``--plant=NAME`` breaks the service in one known way first (see
 ``PLANTS``), and the check that guards against it must fail.
@@ -145,34 +145,6 @@ class Endpoints:
         return Endpoints.rokus[0]
 
 
-ecp = []  # (host, method, path) for every ECP request
-
-
-class Ecp:
-    """Stands in for a Roku's ECP port: `player` is what its media player
-    says, and `missing` makes it answer 404 to a URL, as a Roku without
-    Play on Roku does."""
-
-    player = "close"
-    missing = False
-
-    @staticmethod
-    def request(host, method, path, timeout=8):
-        ecp.append((host, method, path))
-        if path.startswith("/input/15985"):
-            if Ecp.missing:
-                return 404, ""
-            Ecp.player = "play"
-            return 200, ""
-        if path == "/query/media-player":
-            return 200, '<player error="false" state="%s"><position>83000 ms</position><duration>214000 ms</duration></player>' % Ecp.player
-        if path == "/keypress/Play":
-            Ecp.player = "pause" if Ecp.player == "play" else "play"
-        elif path == "/keypress/Home":
-            Ecp.player = "close"
-        return 200, ""
-
-
 class FileServer:
     """Stands in for ``castdisplay.fileserve.FileServer``."""
 
@@ -212,6 +184,42 @@ class FileServer:
         self.closed = True
 
 
+class Entry:
+    def __init__(self):
+        self.withdrawn = False
+
+    def withdraw(self):
+        self.withdrawn = True
+
+
+class MediaServer(FileServer):
+    """Stands in for ``castdisplay.mediaserver.MediaServer``."""
+
+    libraries = []
+
+    def __init__(self, name=None, port=8091):
+        FileServer.__init__(self, port)
+        self.name = name or "omnipython-a1b2c3"
+        self.folders = []
+        self.files = []
+        self.entry = None
+        MediaServer.libraries.append(self)
+
+    def share_folder(self, path, title=None):
+        self.folders.append((path, title))
+
+    def share_file(self, path, title=None):
+        self.files.append((path, title))
+
+    def advertise(self):
+        self.entry = Entry()
+        return self.entry
+
+
+class Mediaserver:
+    MediaServer = MediaServer
+
+
 class Fileserve:
     FileServer = FileServer
 
@@ -224,17 +232,17 @@ class Castdisplay:
     dlna = Dlna
     endpoints = Endpoints
     fileserve = Fileserve
+    mediaserver = Mediaserver
 
 
 sys.modules["castdisplay"] = Castdisplay
+sys.modules["castdisplay.mediaserver"] = Mediaserver
 sys.modules["castdisplay.dlna"] = Dlna
 sys.modules["castdisplay.endpoints"] = Endpoints
 sys.modules["castdisplay.fileserve"] = Fileserve
 sys.modules.pop("castif", None)
 
-from appkit import data, places, rokuplay, services, worker  # noqa: E402
-
-rokuplay.request = Ecp.request
+from appkit import data, places, services, worker  # noqa: E402
 
 
 class Now:
@@ -256,6 +264,8 @@ worker.shared = lambda: Now()
 held = []
 places.hold = lambda owner, write=False, on_remount=None: held.append(owner)
 places.release = lambda owner: held.remove(owner) if owner in held else None
+# Where it looks for each kind of file: two places hold music.
+places.labelled = lambda kind: [("flash", ROOT + "/" + kind)] + ([("card", ROOT + "/sd/" + kind)] if kind == "music" else [])
 
 
 class Timer:
@@ -302,9 +312,7 @@ def fresh():
     del Endpoints.finder[:]
     del Endpoints.rokus[:]
     del FileServer.made[:]
-    del ecp[:]
-    Ecp.player = "close"
-    Ecp.missing = False
+    del MediaServer.libraries[:]
     reg = endpointkit.Registry()
     endpointkit.registry = reg
     Endpoints.register(reg)  # the Shell's connections list Rokus already
@@ -475,43 +483,72 @@ def off_stops_everything():
     expect(not [t for t in app.timers if t.running], "and its timers end")
 
 
-@check
-def plays_on_a_roku_over_ecp():
+def _file(path):
+    folder = path.rsplit("/", 1)[0]
+    data.makedirs(folder)
+    with open(path, "w") as f:
+        f.write("not really a song")
+    return path
+
+
+def roku_chosen():
     reg, app = fresh()
+    for kind in ("videos", "music", "sd/music"):
+        data.makedirs(ROOT + "/" + kind)  # photos has no folder
     media, heard = on()
     reg.refresh(KIND)
     reg.select(KIND, "roku:tv")
-    media.play("/music/Blue Monday.mp3")
-    opened = [e for e in ecp if e[2].startswith("/input/15985?")]
-    expect(opened and opened[-1][0] == "192.0.2.9" and opened[-1][1] == "POST", "the Roku's media player is opened: %r" % (ecp,))
-    path = opened[-1][2]
-    expect("t=a&u=http%3A%2F%2F192.0.2.5%3A8091%2F1%2FBlue%20Monday.mp3&" in path, "as a song, at this device's address: %r" % (path,))
-    expect("songName=Blue%20Monday" in path and "songFormat=mp3" in path, "titled and typed by the file: %r" % (path,))
-    app.run(2000)
+    return reg, app, media, heard
+
+
+@check
+def a_roku_lists_the_files():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1] if MediaServer.libraries else None
+    expect(lib is not None and lib.entry is not None, "choosing a Roku offers the files as a media server, announced")
+    titles = [t for _, t in lib.folders]
+    expect(titles == ["Videos", "Music (flash)", "Music (card)"], "its videos, music and photos, each place named when there are two: %r" % (titles,))
+    expect(media._shelved and held and held[-1] is media._shelved, "and the card stays mounted while it's listed")
+    song = _file(ROOT + "/music/Blue Monday.mp3")
+    media.play(song)
     n = media.now()
-    expect(n["state"] == "PLAYING" and n["position"] == 83 and n["duration"] == 214, "it reads the player back: %r" % (n,))
+    expect(n["state"] == "ON_TV" and n["title"] == "Blue Monday", "a file cast to it waits on the TV: %r" % (n,))
+    expect(not lib.files, "a file in a listed folder isn't listed twice: %r" % (lib.files,))
+    steps = media.steps(n["title"])
+    expect(steps == "On Roku: TV: open Roku Media Player, choose All, then omnipython-a1b2c3, and pick Blue Monday.", "it says where to find it: %r" % (steps,))
+    expect(not calls, "and nothing is sent to the TV: %r" % (calls,))
+    before = lib.polls
+    app.run(20, 3)
+    expect(lib.polls > before, "the media server is served")
     media.pause()
-    expect(ecp[-1][2] == "/keypress/Play" and Ecp.player == "pause", "pause presses Play while it plays: %r" % (ecp[-2:],))
-    media.pause()
-    expect(ecp[-1][2] == "/query/media-player", "and not again while it's paused: %r" % (ecp[-2:],))
-    media.resume()
-    expect(ecp[-1][2] == "/keypress/Play" and Ecp.player == "play", "resume presses it again")
-    media.stop_playing()
-    expect(ecp[-1][2] == "/keypress/Home" and media.path is None, "stop closes the player")
-    expect(not [e for e in ecp if e[0] != "192.0.2.9"], "and nothing else was asked")
+    expect(not calls, "pause is the TV remote's")
+    other = _file(ROOT + "/elsewhere/clip.mp4")
+    media.play(other, "Clip")
+    expect(lib.files == [(other, "Clip")], "a file from elsewhere is listed by itself: %r" % (lib.files,))
 
 
 @check
-def a_roku_without_play_on_roku_is_said():
-    reg, app = fresh()
-    media, heard = on()
-    reg.refresh(KIND)
+def moves_off_a_roku():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1]
+    media.play(_file(ROOT + "/videos/clip.mp4"))
+    reg.select(KIND, "dlna:den")
+    expect(lib.closed and lib.entry.withdrawn, "choosing another receiver takes the media server off the network")
+    expect(media._shelved not in held, "and lets the card go")
+    plays = [c for c in calls if c[1] == "play"]
+    expect(plays and plays[-1][0] == "http://192.0.2.7:49152/d.xml" and plays[-1][2][0].endswith("/1/clip.mp4"), "and the file plays on the new one: %r" % (plays,))
+    services.enable("castmedia", False)
     reg.select(KIND, "roku:tv")
-    Ecp.missing = True
-    media.play("/videos/clip.mp4")
-    expect(media.path is None, "nothing plays")
-    expect("Play on Roku" in media.status, "and it says what the Roku needs: %r" % (media.status,))
-    expect(FileServer.made[-1].closed, "and nothing is served")
+    expect(len(MediaServer.libraries) == 1, "off, choosing a Roku offers nothing")
+
+
+@check
+def off_takes_the_roku_list_away():
+    reg, app, media, heard = roku_chosen()
+    lib = MediaServer.libraries[-1]
+    services.enable("castmedia", False)
+    expect(lib.closed and lib.entry.withdrawn, "turning it off takes the media server off the network")
+    expect(not held, "and lets the card go")
 
 
 @check
@@ -589,18 +626,13 @@ def _plant_dlna_only():
     castmedia.CastMedia.plays_on = staticmethod(lambda ep: ep.caps.get("type") == "dlna")
 
 
-def _plant_no_channel_note():
-    from appkit import rokuplay
-
-    def play(self, url, title="", mime=None):
-        raise OSError("the Roku answered 404")
-
-    rokuplay.Player.play = play
+def _plant_never_withdrawn():
+    Entry.withdraw = lambda self: None
 
 
 PLANTS = {
-    "dlna-only": (_plant_dlna_only, "plays_on_a_roku_over_ecp"),
-    "no-channel-note": (_plant_no_channel_note, "a_roku_without_play_on_roku_is_said"),
+    "dlna-only": (_plant_dlna_only, "a_roku_lists_the_files"),
+    "never-withdrawn": (_plant_never_withdrawn, "moves_off_a_roku"),
     "never-offers": (_plant_never_offers, "offers_cast_to_while_on"),
     "offer-left": (_plant_offer_left, "offers_cast_to_while_on"),
     "page-owns": (_plant_page_owns, "keeps_playing_when_the_page_goes"),

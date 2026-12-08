@@ -602,10 +602,12 @@ A board without the P4's encoder casts files instead. Turn on Cast media
 under Second screen, choose a Roku or a DLNA receiver (a smart TV, Kodi, or
 a software renderer) under Cast to, and choose Cast to on a video, song or
 photo: Share in the Camera or the MP3 player, or a file in Files. The
-receiver fetches it from the board and plays it (a Roku in its media player,
-which needs the Play on Roku channel; `rokuplay.py` drives it), and it keeps playing when
+receiver fetches it from the board and plays it, and it keeps playing when
 you go Home or close the browser page that shows the board. The card that
-opens (`castto.py`) pauses, stops and moves it.
+opens (`castto.py`) pauses, stops and moves it. A Roku is played from with
+its own remote: while one is chosen, the board is a DLNA media server, and
+Roku Media Player lists its videos, music and photos under All, under the
+board's name. The card says where to find the file there.
 `services.get("castmedia")` is the running service; `castmedia.py` has the
 rest.
 

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Cast media: a Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos.
+"""Cast media: a TV or speaker that plays DLNA plays this device's videos, music and photos, and a Roku TV lists them.
 
 Turn it on in Settings, on its Second screen page, choose the receiver under
 Cast to, and choose Cast to on a file: Share in the Camera or the MP3
@@ -16,8 +16,14 @@ as an ESP32-S3 or ESP32-S31: it doesn't draw a screen for the TV, it hands
 the TV what's already a file. The receivers are castdisplay's DLNA
 renderers (``castdisplay.endpoints.Renderers``), such as a smart TV, Kodi,
 VLC's or gmrender's renderer or a network speaker for music, and the Rokus
-it finds (``castdisplay.endpoints.Rokus``), whose media player it opens over
-ECP (`appkit.rokuplay`). A Roku needs its Play on Roku channel for that.
+it finds (``castdisplay.endpoints.Rokus``).
+
+A Roku isn't handed a file: while one is chosen under Cast to, the device is
+a DLNA media server (``castdisplay.mediaserver``) with its videos, music and
+photos, and Roku Media Player lists it under All. What plays is picked, and
+controlled, with the TV's remote. Cast to on a file says where to find it
+there (`steps`). The server announces itself the usual way, so every TV and
+player on the network can list it while a Roku is chosen.
 
     from appkit import services
 
@@ -26,6 +32,8 @@ ECP (`appkit.rokuplay`). A Roku needs its Play on Roku channel for that.
     media.now()                             # {"state": "PLAYING", "position": 12, ...}
     media.stop_playing()
 """
+
+import os
 
 import endpointkit
 
@@ -47,6 +55,21 @@ KINDS = (
 )
 #: The receiver's states that mean it has stopped by itself.
 DONE = ("STOPPED", "NO_MEDIA_PRESENT")
+#: The ``state`` of a file offered to a Roku: it waits to be picked on the TV.
+ON_TV = "ON_TV"
+#: What the media server lists at its top, kind by kind.
+SHELVES = (("videos", "Videos"), ("music", "Music"), ("photos", "Photos"))
+
+
+def _isdir(path):
+    try:
+        return os.stat(path)[0] & 0x4000 != 0
+    except OSError:
+        return False
+
+
+def _roku(ep):
+    return ep is not None and ep.caps.get("type") == "roku"
 
 
 def media():
@@ -81,6 +104,7 @@ class CastMedia(services.Service):
 
     - `target`: the ``cast.target`` endpoint it plays on, a DLNA renderer
       or a Roku, or None;
+    - `steps`: where to find a file on a Roku, while one is chosen;
     - `status`: why nothing can play ("Choose a receiver under Cast to"),
       or what went wrong, or "";
     - `showing`: the title the receiver shows, while something plays;
@@ -95,7 +119,7 @@ class CastMedia(services.Service):
     title = "Cast media"
     page = "Second screen"
     defaults = {"on": False}
-    about = "A Roku TV, or a TV or speaker that plays DLNA, plays this device's videos, music and photos, and keeps playing as you go Home or close the page. Choose it under Cast to."
+    about = "A TV or speaker that plays DLNA plays this device's videos, music and photos, and keeps playing as you go Home or close the page; a Roku TV lists them in Roku Media Player. Choose it under Cast to."
     options = ()
     choices = ()
 
@@ -135,7 +159,10 @@ class CastMedia(services.Service):
         self._key = None
         self._serving = None
         self._watching = None
-        self._renderers = {}  # location or host -> dlna.Renderer (read once) or rokuplay.Player
+        self._renderers = {}  # location -> dlna.Renderer, read once
+        self._library = None  # the MediaServer, while a Roku is chosen
+        self._entry = None  # its SSDP announcement
+        self._shelved = []  # the folders it lists
         self._played = False  # the receiver has said PLAYING this session
         self._session = 0  # ends a done() from a session that's over
         self._held = False
@@ -153,10 +180,11 @@ class CastMedia(services.Service):
         self._follow()
 
     def stop(self):
-        if self.path is not None and self.target is not None:
+        if self.path is not None and self.target is not None and not _roku(self.target):
             # Off means off: the receiver stops too. Nobody waits for it.
             self._renderer_call(self.target, lambda r: r.stop(), None)
         self._end()
+        self._close_library()
         worker.shared().cancel(self)
         self._closing = True
         reg = endpointkit.registry
@@ -217,9 +245,12 @@ class CastMedia(services.Service):
         chosen = [ep for ep in reg.selected(KIND) if self.plays_on(ep)]
         ep = chosen[0] if chosen else None
         was, self.target = self.target, ep
+        if was is not None and self.path is not None and not _roku(was):
+            self._renderer_call(was, lambda r: r.stop(), None)
+        if not _roku(ep):
+            self._close_library()
         if ep is None:
-            if self.path is not None and was is not None:
-                self._renderer_call(was, lambda r: r.stop(), None)
+            if self.path is not None:
                 self._end()
             if not reg.selection(KIND):
                 self._say("Choose a receiver under Cast to")
@@ -231,9 +262,14 @@ class CastMedia(services.Service):
             self._say("")
             if self.path is not None:
                 # What's playing moves to the new receiver, from the start.
-                if was is not None:
-                    self._renderer_call(was, lambda r: r.stop(), None)
-                self._send()
+                path, title = self.path, self.showing
+                self._end()
+                try:
+                    self.play(path, title)
+                except (ValueError, OSError) as exc:
+                    self._say("%s can't have it: %s" % (ep.label, exc))
+            elif _roku(ep):
+                self._open_library()
         if ep is not was:
             self.tell("target", ep)
 
@@ -263,6 +299,9 @@ class CastMedia(services.Service):
         if self.target is None:
             raise ValueError(self.status or "Choose a receiver under Cast to")
         self._say("")
+        if _roku(self.target):
+            self._offer_on_tv(path, title)
+            return
         if path.startswith("http://") or path.startswith("https://"):
             url = path
             self._unshare()
@@ -272,6 +311,79 @@ class CastMedia(services.Service):
         self.url = url
         self.showing = title or title_of(path)
         self._send()
+
+    def _offer_on_tv(self, path, title):
+        # A Roku is picked from: the file waits in the media server's list.
+        if "://" in path:
+            raise ValueError("A Roku plays files on this device, not links")
+        os.stat(path)  # OSError: there's no such file
+        self._end()
+        self._open_library()
+        if self._library is None:
+            raise OSError(self.status)
+        if not [f for f in self._shelved if path.startswith(f + "/")]:
+            self._library.share_file(path, title or title_of(path))
+        self.path = path
+        self.showing = title or title_of(path)
+        self.state = ON_TV
+        self.tell("now", self.now())
+
+    def steps(self, title=None):
+        """Where to find *title* on the chosen Roku, or the device's files with
+        no *title*: ``'On Bedroom TV: open Roku Media Player, choose All, then
+        omnipython-a1b2c3, and pick holiday.'``; "" when no Roku is chosen."""
+        if not _roku(self.target):
+            return ""
+        name = self._library.name if self._library is not None else "this device"
+        pick = ", and pick %s" % title if title else ""
+        return "On %s: open Roku Media Player, choose All, then %s%s." % (self.target.label, name, pick)
+
+    def _open_library(self):
+        if self._library is not None:
+            return
+        places.hold(self._shelved)  # the card stays mounted while it's listed
+        try:
+            from castdisplay import mediaserver
+
+            lib = mediaserver.MediaServer()
+        except (OSError, ImportError) as exc:
+            places.release(self._shelved)
+            self._say("Couldn't offer the files to %s: %s" % (self.target.label if self.target else "the TV", exc))
+            return
+        for kind, title in SHELVES:
+            found = [(label, folder) for label, folder in places.labelled(kind) if _isdir(folder)]
+            for label, folder in found:
+                # More than one place holds this kind: each is named by its place.
+                lib.share_folder(folder, title if len(found) == 1 else "%s (%s)" % (title, label))
+                self._shelved.append(folder)
+        try:
+            self._entry = lib.advertise()
+        except OSError as exc:
+            lib.close()
+            places.release(self._shelved)
+            del self._shelved[:]
+            self._say("Couldn't offer the files to %s: %s" % (self.target.label if self.target else "the TV", exc))
+            return
+        self._library = lib
+        if self._serving is None:
+            self._serving = self.every(SERVE_MS, self._serve)
+
+    def _close_library(self):
+        if self._library is None:
+            return
+        if self._entry is not None:
+            try:
+                self._entry.withdraw()
+            except OSError:
+                pass
+            self._entry = None
+        self._library.close()
+        self._library = None
+        del self._shelved[:]
+        places.release(self._shelved)
+        if self._files is None and self._serving is not None:
+            self._serving.deinit()
+            self._serving = None
 
     def _share(self, path):
         from castdisplay import fileserve
@@ -310,19 +422,20 @@ class CastMedia(services.Service):
         self._renderer_call(self.target, lambda r: r.play(url, title, mime), sent)
 
     def pause(self):
-        """Pause what's playing."""
-        if self.path is not None and self.target is not None:
+        """Pause what's playing. A Roku is paused with its remote."""
+        if self.path is not None and self.target is not None and not _roku(self.target):
             self._renderer_call(self.target, lambda r: r.pause(), None)
 
     def resume(self):
         """Play on after `pause`."""
-        if self.path is not None and self.target is not None:
+        if self.path is not None and self.target is not None and not _roku(self.target):
             self._renderer_call(self.target, lambda r: r.resume(), None)
 
     def stop_playing(self):
         """Stop what's playing, as Stop on the Cast to card does. The receiver stays
-        chosen for the next file."""
-        if self.path is not None and self.target is not None:
+        chosen for the next file. On a Roku the files stay listed, and what the
+        TV plays is stopped with its remote."""
+        if self.path is not None and self.target is not None and not _roku(self.target):
             self._renderer_call(self.target, lambda r: r.stop(), None)
         self._end()
 
@@ -342,11 +455,13 @@ class CastMedia(services.Service):
 
     def stats(self):
         """The file server's counters: ``{"requests", "sent", "clients"}``,
-        or {} while it isn't serving."""
-        return self._files.stats() if self._files is not None else {}
+        or {} while it isn't serving. While a Roku is chosen, the media
+        server's."""
+        server = self._files or self._library
+        return server.stats() if server is not None else {}
 
     def _watch(self, _t=None):
-        if self.path is None or self.target is None:
+        if self.path is None or self.target is None or _roku(self.target):
             return
         session = self._session
 
@@ -373,6 +488,9 @@ class CastMedia(services.Service):
         if self._files is not None:
             self._files.poll()
             self.served = self._files.sent
+        if self._library is not None:
+            self._library.poll()
+            self.served = self._library.sent
 
     def _end(self):
         # Nothing is playing any more: stop serving the file.
@@ -400,7 +518,7 @@ class CastMedia(services.Service):
 
     def _close_server(self):
         self._unshare()
-        if self._serving is not None:
+        if self._serving is not None and self._library is None:
             self._serving.deinit()
             self._serving = None
         if self._files is not None:
@@ -412,22 +530,16 @@ class CastMedia(services.Service):
     def _renderer_call(self, ep, call, done, key=None):
         # The receiver's answers block, for up to its timeout: they run on the
         # worker, and *done* hears back on the main thread.
-        caps = dict(ep.caps)
-        key_ = caps.get("location") or caps.get("host")
+        location = ep.caps.get("location")
         made = self._renderers
 
         def work():
-            r = made.get(key_)
+            r = made.get(location)
             if r is None:
-                if caps.get("type") == "roku":
-                    from . import rokuplay
+                from castdisplay import dlna
 
-                    r = rokuplay.Player(caps["host"])
-                else:
-                    from castdisplay import dlna
-
-                    r = dlna.Renderer(caps["location"])
-                made[key_] = r
+                r = dlna.Renderer(location)
+                made[location] = r
             return call(r)
 
         worker.shared().submit(work, done, key=key, owner=self if done is not None else None)
