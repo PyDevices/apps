@@ -36,9 +36,11 @@ On a round screen or one under 320x240 the bar is a compact cap at the top
 middle: the clock, the network, the battery and a ringing alarm or call, and a tap
 opens the picker.
 
-One timer runs once a second. It polls endpointkit, so slow providers report,
-and redraws only the items whose icon or text changed: each redraw costs a
-board's display time that audio may need.
+One timer polls endpointkit, so slow providers report, and once a second
+redraws only the items whose icon or text changed: each redraw costs a
+board's display time that audio may need. It asks a tenth of the providers
+every tenth of a second rather than all of them at once, so no tick holds a
+board for the whole poll.
 """
 
 import sys
@@ -68,6 +70,8 @@ TITLE_MIN = 72
 STATUS_ROW_UNDER = 480
 #: How often the bar reads its items, in milliseconds.
 TICK_MS = 1000
+#: The bar's timer runs this many times a tick and polls this share of the providers each time.
+SPREAD = 10
 #: The bar's colours: its background, and its icons and text.
 BACKGROUND = 0x202020
 FOREGROUND = 0xFFFFFF
@@ -418,8 +422,9 @@ class Bar:
         for item in (items if items is not None else self.default_items()):
             self.add(item)
         self._timer = None
+        self._steps = 0
         if tick_ms:
-            self._timer = lv.timer_create(lambda t: self.tick(), tick_ms, None)
+            self._timer = lv.timer_create(lambda t: self._step(), max(1, tick_ms // SPREAD), None)
         if registry is not None:
             # Kept: endpointkit unsubscribes by identity.
             self._listening = registry.subscribe(None, self._changed)
@@ -665,10 +670,23 @@ class Bar:
         return out
 
     def tick(self):
-        """Poll endpointkit and redraw each item that is due and changed;
-        the bar's timer calls it once a second."""
+        """Poll endpointkit and redraw each item that is due and changed.
+        For a bar made with ``tick_ms=0``, whose caller ticks it."""
         if self.registry is not None:
             self.registry.poll()
+        self._redraw()
+
+    def _step(self):
+        # The bar's own timer: a share of the providers each time, and the
+        # items once a tick.
+        if self.registry is not None:
+            self.registry.poll(spread=SPREAD)
+        self._steps += 1
+        if self._steps >= SPREAD:
+            self._steps = 0
+            self._redraw()
+
+    def _redraw(self):
         for item in self.items:
             if self._ticks % item.every == 0:
                 self._draw(item)
