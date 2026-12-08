@@ -66,6 +66,9 @@ _running = {}  # name -> Service
 _subscribers = []
 _storage = None  # stands in for localStorage, in tests
 _radios = {}  # radio -> [whether it was on before the first service took it, [names]]
+#: The services `boot` left out, by name, with why: one whose module isn't
+#: installed, or that needs a module this device doesn't have.
+left_out = {}
 
 
 class Service:
@@ -216,6 +219,12 @@ def boot(app, storage=None, names=None):
             next call. The Shell starts the synth before Connections lists
             the board's links, so it's first under MIDI out.
 
+    A service that's on but whose module isn't installed is left out
+    without a word, as the launcher leaves out an app that isn't there. One
+    that's installed but needs a module this device lacks is left out with
+    a line saying what it needs. Both are kept in `left_out`, and later
+    calls don't try them again.
+
     Returns:
         list: the names started.
     """
@@ -229,16 +238,40 @@ def boot(app, storage=None, names=None):
     for name in KNOWN:
         if names is not None and name not in names:
             continue
+        if name in _running or name in left_out:
+            continue
         # Only a saved "on", or one of ON_BY_DEFAULT with nothing saved,
         # starts one, and a service that's off isn't even imported.
-        if _settings.get(name, {}).get("on", name in ON_BY_DEFAULT) and name not in _running:
+        if _settings.get(name, {}).get("on", name in ON_BY_DEFAULT):
             try:
                 start(name)
+            except ImportError as exc:
+                _leave_out(name, exc)
+                continue
             except Exception as exc:  # noqa: BLE001 - one service can't keep the others off
-                print("appkit.services: %s didn't start: %s" % (name, exc))
+                _say("%s didn't start: %s" % (name, exc))
                 continue
             started.append(name)
     return started
+
+
+def _leave_out(name, exc):
+    # A board with a small filesystem leaves services out, as it leaves
+    # apps out: one that isn't installed isn't worth a line at each boot.
+    # One that is installed but needs what isn't says what it needs, once.
+    missing = getattr(exc, "name", None)
+    if not missing:
+        parts = str(exc).split("'")  # MicroPython: no module named 'x'
+        missing = parts[1] if len(parts) > 2 else None
+    if missing == KNOWN[name][0]:
+        left_out[name] = "it isn't installed"
+        return
+    left_out[name] = "it needs %s" % (missing or exc)
+    _say("%s is left out: %s" % (name, left_out[name]))
+
+
+def _say(msg):
+    print("appkit.services: " + msg)
 
 
 def ready():
@@ -494,3 +527,4 @@ def _reset():
     _storage = None
     _subscribers[:] = []
     _radios.clear()
+    left_out.clear()
