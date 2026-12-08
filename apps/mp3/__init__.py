@@ -152,11 +152,12 @@ class Queue:
     returns its index, or None when it can't follow on in this ring.
     """
 
-    def __init__(self, audiocore, dec, ring, following):
+    def __init__(self, audiocore, dec, ring, following, block):
         self._get = audiocore.get_buffer
         self.dec = dec
         self.ring = ring
         self.following = following
+        self.block = block
         #: Bytes written into the ring.
         self.fed = 0
         #: ``(fed, index)`` where each song that followed on starts.
@@ -189,6 +190,7 @@ class Queue:
                     nxt = self.following() if self._song_bytes else None
                     if nxt is None:
                         self.stopped = True
+                        self._pad()
                         return
                     self.starts.append((self.fed, nxt))
                     self._ended = False
@@ -212,6 +214,14 @@ class Queue:
                 self._held = None
             if not took:
                 return  # the ring is full
+
+    def _pad(self):
+        # The output takes whole blocks: the part of one a song ends on
+        # would stay in the ring for ever, and the ring would never play
+        # out. A ring holding part of a block always has room for the rest.
+        short = self.ring.level() % self.block
+        if short:
+            self.ring.write(bytes(self.block - short))
 
 
 def main(scope):
@@ -265,7 +275,7 @@ def main(scope):
     # of it by the ring's depth.
     st = state = {"i": 0, "fed": 0, "out": None, "file": None, "song": None, "meter": None, "metered": None,
                   "nometer": None, "fmt": None, "ring": None, "ring_for": None, "room": 0, "queue": None,
-                  "next": None, "vol": VOLUME, "playing": False, "device": None, "why": None}
+                  "next": None, "vol": VOLUME, "playing": False, "device": None, "short": False, "why": None}
 
     title = ui.label(scr, "", ui.font, ui.WHITE)
     title.set_pos(MARGIN, at["title"])
@@ -401,7 +411,14 @@ def main(scope):
 
     def ring_for(out, fmt):
         """The ring for *out* playing songs of *fmt*: the one there is when
-        it has that format and is deep enough, else a new one."""
+        it was made for that format and at least this depth, else a new one.
+
+        The ring is one block of memory (56 KB for a stereo song on I2S),
+        and a heap in pieces can lack a hole that big with hundreds of KB
+        free. Then a shallower ring is made, down to half the depth, which
+        still holds the whole output ring the pump can run ahead, and
+        ``st["short"]`` says so. Raises MemoryError when not even that fits:
+        the allocator has collected and tried again before it raises."""
         n, block = ring_blocks(out, fmt)
         have = st["ring_for"]
         if st["ring"] is not None and have is not None and have[0] == fmt and have[1] >= n:
@@ -409,11 +426,25 @@ def main(scope):
         if st["ring"] is not None:
             st["ring"].deinit()
             st["ring"] = None
+            st["ring_for"] = None
             gc.collect()  # the old ring's bytes, before the new one asks
-        st["ring"] = pump.module().Ring(sample_rate=fmt[0], channel_count=fmt[1], frames=256, capacity=n)
+        floor = (n + 1) // 2
+        depth = n
+        while True:
+            try:
+                ring = pump.module().Ring(sample_rate=fmt[0], channel_count=fmt[1], frames=256, capacity=depth)
+                break
+            except MemoryError:
+                if depth <= floor:
+                    raise MemoryError("no free block of %d KB for the sound buffer" % ((depth * block + 1023) // 1024,))
+                depth = max(floor, depth * 3 // 4)
+        st["ring"] = ring
+        # Kept for any later want up to n: asking again for the full depth
+        # on each play would carve the heap up further.
         st["ring_for"] = (fmt, n)
-        st["room"] = n * block
-        return st["ring"]
+        st["room"] = depth * block
+        st["short"] = depth < n
+        return ring
 
     def queued(out):
         """Play the decoder through a ring that songs follow on into, or
@@ -426,7 +457,7 @@ def main(scope):
         if not rings:
             return None
         ring = ring_for(out, st["fmt"])
-        q = Queue(audiocore, st["song"], ring, following)
+        q = Queue(audiocore, st["song"], ring, following, ring_blocks(out, st["fmt"])[1])
         q.feed(st["room"])
         out.play(ring)
         if not getattr(out, "pumped", False):
@@ -443,14 +474,41 @@ def main(scope):
     def show(i):
         rate, channels = st["fmt"]
         name = songs[i].rsplit("/", 1)[-1]
+        title.set_long_mode(lv.label.LONG_MODE.DOTS)
         title.set_text("%d/%d  %s  (%d Hz, %s)" % (i + 1, len(songs), name[:-4], rate, "stereo" if channels == 2 else "mono"))
 
     def play(i=None):
+        # What stops a song starting is said on screen: raised in a timer's
+        # callback, it went to a console nobody was reading, and the player
+        # sat there silent.
+        try:
+            start(i)
+        except Exception as e:
+            show_exc = getattr(sys, "print_exception", None)  # MicroPython's traceback
+            if show_exc is not None:
+                show_exc(e)
+            why = str(e) or type(e).__name__
+            if isinstance(e, MemoryError):
+                # Going Home closes the app and gives back all it holds,
+                # and opened again it usually finds the room.
+                why += ". Open the player again from Home"
+            failed(why)
+
+    def failed(why):
+        halt()
+        st["why"] = "can't play"
+        status.set_text(st["why"])
+        play_lbl.set_text(lv.SYMBOL.PLAY + "  Play")
+        title.set_long_mode(lv.label.LONG_MODE.WRAP)
+        title.set_text("Can't play: %s." % (why,))
+
+    def start(i):
         if not songs:
             return
         if i is not None:
             st["i"] = i % len(songs)
         halt()
+        st["why"] = None
         fmt = load(st["i"])
         st["fed"] = st["i"]
         if st["out"] is not None and st["fmt"] != fmt:
@@ -602,7 +660,11 @@ def main(scope):
                 play(nxt)
 
     def tick(t):
-        status.set_text("playing" if st["playing"] else st["why"] or "stopped")
+        if st["playing"]:
+            # A short ring is the first place to look when a song skips.
+            status.set_text("playing, low memory" if st["short"] else "playing")
+        else:
+            status.set_text(st["why"] or "stopped")
 
     title.set_text("%d song%s in %s" % (len(songs), "" if len(songs) == 1 else "s", folder))
     scope.after(300, lambda t: play(first))
