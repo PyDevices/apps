@@ -9,6 +9,7 @@ FILE: str
 PAGE_KEY: str
 KNOWN: dict[str, tuple[str, str]]
 ON_BY_DEFAULT: list[str]
+left_out: dict[str, str]
 
 class Service:
     """A thing the device runs beside the apps."""
