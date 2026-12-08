@@ -411,18 +411,15 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: The floor is 0.8.2, the final of a series that from 0.8.2.dev14 tells
-#: pip it needs Python 3.10, from 0.8.2.dev13 opens the Windows window on
-#: Python 3.12 and brings SDL2.dll, from 0.8.2.dev12 shows the OmniPython
-#: mark under python.exe, and from 0.8.2.dev11 opens at 800 x 480 and leaves
-#: out, on Pyodide, the packages a browser can't install.
-DESKTOP = "omnipython-desktop>=0.8.2"
+#: The floor is 0.9.1.dev6, the first whose endpointkit takes
+#: ``Registry.poll(spread=n)``, which the status bar calls.
+DESKTOP = "omnipython-desktop>=0.9.1.dev6"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.8.2.dev1 is the first with ssdp and
-#: medialink.Network in it.
-OMNIPYTHON = "omnipython>=0.8.2.dev1"
+#: every app imports from; 0.9.1.dev6 is the first whose endpointkit takes
+#: ``Registry.poll(spread=n)``, which the status bar calls.
+OMNIPYTHON = "omnipython>=0.9.1.dev6"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
