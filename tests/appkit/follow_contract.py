@@ -616,6 +616,7 @@ class SpotifyDevice:
         self.playing = False
         self.track = None
         self.volume = 0
+        self.written = 0
 
     def start(self):
         pass
@@ -624,7 +625,16 @@ class SpotifyDevice:
         self.attached.append(pcm)
 
     def service(self):
-        pass
+        # earful's pump: write is the one method an output must have.
+        for pcm in self.attached[-1:]:
+            space = getattr(pcm, "space", None)
+            room = 7056 if space is None else space()
+            if self.playing and room >= 4:
+                self.written += pcm.write(bytes(4)) or 0
+            for name in ("service", "queued_size"):
+                call = getattr(pcm, name, None)
+                if call is not None:
+                    call()
 
     def events(self):
         return ()
@@ -666,7 +676,7 @@ class Sink:
         self.closed = True
 
     def write(self, data):
-        pass
+        return len(data)
 
     def service(self):
         pass
@@ -713,6 +723,10 @@ speaker = services.start("spotify")
 speaker._tick()
 check(speaker.dev is not None and speaker.out._host is Sink.opened[-1], "Spotify's speaker starts")
 check(speaker.out.device == "Speakers", "Spotify's speaker opens the device chosen before it started: %r" % (speaker.out.device,))
+speaker.dev.playing = True
+speaker._tick()
+check(speaker.dev.written, "Spotify plays through a computer's output, which says nothing about room")
+speaker.dev.playing = False
 first = speaker.out._host
 R.select("audio.out", "host-out:usb")
 now_out = speaker.out._host

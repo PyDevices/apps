@@ -18,6 +18,7 @@ IDLE_TICK_MS: int
 IDLE_MS: int
 RING_SECONDS: int
 SAVE_MS: int
+HOST_SECONDS: int
 USER: str
 SILENCE: bytes
 

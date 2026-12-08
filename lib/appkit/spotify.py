@@ -56,6 +56,10 @@ IDLE_MS = 30000
 RING_SECONDS = 4
 #: How often a new pairing is looked for and kept.
 SAVE_MS = 1000
+#: Seconds of sound a computer's output is kept ahead by, when it doesn't
+#: say how much room it has: rides out an app opening, and a full queue
+#: would make each write wait.
+HOST_SECONDS = 2
 #: What the speaker counts its own work as, with the worker.
 USER = "spotify"
 SILENCE = bytes(4 * RATE * PUMP_MS // 1000)  # 10 ms of 44.1 kHz stereo 16-bit
@@ -248,26 +252,38 @@ class Output:
 
     def space(self):
         if self._host is not None:
-            return self._host.space()
+            # A computer's output queues what it's given and says nothing
+            # about room: keep it HOST_SECONDS ahead.
+            space = getattr(self._host, "space", None)
+            if space is not None:
+                return space()
+            return max(0, self.fmt.rate * 4 * HOST_SECONDS - self.queued_size())
         if self._stream is None:
             return self.fmt.rate * 4  # a second's room: the first write opens it
         return self._stream.space()
 
     def queued_size(self):
         if self._host is not None:
-            return self._host.queued_size()
+            queued_size = getattr(self._host, "queued_size", None)
+            return 0 if queued_size is None else queued_size()
         if self._stream is None:
             return 0
         return self._stream.level()
 
     def service(self):
         if self._host is not None:
-            self._host.service()
+            service = getattr(self._host, "service", None)
+            if service is not None:
+                service()
 
     def clear(self):
         # earful calls this when it clears its own ring (pause, skip, seek):
         # without it the pump plays out what it holds, seconds of it.
-        if self._stream is not None and self._stream.ring is not None:
+        if self._host is not None:
+            clear = getattr(self._host, "clear", None)
+            if clear is not None:
+                clear()
+        elif self._stream is not None and self._stream.ring is not None:
             self._stream.ring.clear()
 
     def set_volume(self, volume):
