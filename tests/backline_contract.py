@@ -49,7 +49,7 @@ PLANTS = ("no-hold", "no-double", "switch-now", "no-return", "no-wrap", "outro-f
           "cc-no-release", "pc-as-pedal", "any-channel", "tempo-no-reset", "deaf-pedals", "no-repeat", "no-ramp",
           "ramp-jumps", "fill-moves-form", "migrate-forgets", "switch-bounces", "switch-inverted",
           "switch-swapped", "machine-default", "lost-machine", "unchecked-fetch", "keep-partial", "no-fetch",
-          "stale-url", "no-frozen", "osc-release-acts")
+          "no-own-folder", "no-frozen", "osc-release-acts")
 
 # The kit lookup as the app has it: backline_bank.use() replaces it for
 # the checks that play the test bank.
@@ -203,10 +203,10 @@ def plant(name):
         from backline import kits
 
         kits.frozen_bank = lambda: None
-    elif name == "stale-url":
+    elif name == "no-own-folder":
         from backline import kits
 
-        kits.DEFAULT_URL = kits.DEFAULT_URL.replace("backline-drums-1", "backline-drums-0")
+        kits._here = lambda: None
     elif name == "osc-release-acts":
         # A button's release (0) acts as its press does.
         from backline import box
@@ -857,8 +857,9 @@ def check_default_bank(tmp):
             sys.modules["js"] = real_js
     os.remove(path)
     check("a browser fetches the bank from beside the page", asked == [page], repr(asked))
+    folders = kits.default_folders()
     check("a bank in the app's own soundfonts folder is looked for first",
-          kits.default_folders()[0].endswith("backline/soundfonts"), repr(kits.default_folders()[:1]))
+          bool(folders) and folders[0].endswith("backline/soundfonts"), repr(folders[:1]))
 
 
 def check_frozen_bank(tmp):
