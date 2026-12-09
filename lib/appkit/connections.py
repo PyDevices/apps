@@ -46,7 +46,7 @@ Settings' Second screen page adds each one it finds, and the second screen
 The USB host port's devices come from `usb_host`. On a board whose host
 port is its own, apart from the port the REPL uses (an ESP32-P4, an
 ESP32-S31, the GIGA), it starts the port, so a keyboard there types into
-text fields through `appkit.hostkeys` and a USB sound card is listed from
+text fields (``appdev.hid`` reads it) and a USB sound card is listed from
 boot. On an ESP32-S2 or S3 the host would take the REPL's port, so its
 devices are listed only once a program has started it.
 
@@ -737,10 +737,18 @@ def usb_host(registry=None):
                 import usb.core
 
                 usb.core.start(**start)
-            endpoints.register(reg, start=False)
+            # An appdev App on the board may have registered it first, to
+            # follow the mice and keyboards there.
+            if not _usb_registered(reg, endpoints):
+                endpoints.register(reg, start=False)
             ok = True
     _usb.append(ok)
     return ok
+
+
+def _usb_registered(registry, endpoints):
+    provider = getattr(endpoints, "UsbProvider", None)
+    return provider is not None and any(isinstance(p, provider) for p in registry.providers())
 
 
 #: Where the Bluetooth keyboards, mice and gamepads paired here are kept:
@@ -780,6 +788,47 @@ def bluetooth_hid(registry=None):
         bthid.register(registry if registry is not None else endpointkit.registry, store=store)
         ok = True
     _bt.append(ok)
+    return ok
+
+
+#: The kinds whose kept choices a script brings back (`inputs`).
+INPUT_KINDS = ("keys", "pointer")
+
+
+def inputs(registry=None, path=None):
+    """Bring the keyboards and mice chosen on the device into a script that
+    runs on its own (`appkit.launcher.run_pending_script`): register the
+    Bluetooth ones (`bluetooth_hid`) and choose again the ones kept for
+    ``keys`` and ``pointer``. The script's ``appdev.App`` then reads them,
+    as it reads the ones on the USB host port. Returns True when Bluetooth
+    keyboards and mice are registered.
+
+    Nothing is saved back: the device's choices stay as they were.
+    """
+    if endpointkit is None:
+        return False
+    ok = bluetooth_hid(registry)
+    if not ok:
+        return False
+    import json
+
+    from appkit import data
+
+    reg = registry if registry is not None else endpointkit.registry
+    if path is None:
+        path = data.join(data.root(), DATA_FILE)
+    try:
+        with open(path) as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        return ok  # nothing kept, or a file Home will report itself
+    for kind in INPUT_KINDS:
+        ids = kept.get(kind)
+        if ids and not reg.chosen(kind):
+            try:
+                reg.select(kind, ids)
+            except Exception as exc:  # noqa: BLE001 - a choice that no longer fits is left behind
+                print("appkit.connections: kept %s choice dropped: %s" % (kind, exc))
     return ok
 
 

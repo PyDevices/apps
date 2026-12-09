@@ -630,6 +630,18 @@ def _app_done(app):
     return app is None or app.quit_requested
 
 
+def _bring_inputs():
+    # A Bluetooth keyboard or mouse chosen in Home types and points in the
+    # script too: its App reads them once they're registered here. A USB one
+    # it finds itself.
+    try:
+        from . import connections
+
+        connections.inputs()
+    except Exception as exc:  # noqa: BLE001 - the script runs without them
+        _say("no Bluetooth keyboards or mice for the script: %s" % (exc,))
+
+
 def run_pending_script(data_root=None):
     """Run the script a launcher restarted into, if there is one.
 
@@ -660,6 +672,7 @@ def run_pending_script(data_root=None):
     if path and path not in sys.path:
         sys.path.insert(0, path)
     _say("running the script %r" % (module,))
+    _bring_inputs()
     app = None
     try:
         _import(module)

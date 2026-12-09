@@ -114,8 +114,7 @@ def _boot(app, storage=None, names=None):
 
 
 services.boot = _boot
-Shell.make_host_keys = lambda self: log.append("host keys")
-Shell.make_bt_input = lambda self: log.append("bt input")
+Shell.make_inputs = lambda self: log.append("inputs") or True
 S.DEFER = True
 
 # -- plants: each must make a check fail -------------------------------------
@@ -200,7 +199,7 @@ fresh()
 la = L.Launcher(app, APPS, home="home")
 la.shell = sh = Shell(la, bar=True)
 check(log == ["services:synth", "net"], "the shell starts the synth, then registers the network alone: %r" % (log,))
-check(connections.pending() and sh.services == [] and sh.host_keys is None, "the rest waits")
+check(connections.pending() and sh.services == [] and not sh.inputs, "the rest waits")
 waited = []
 sh.when_connected(lambda: waited.append(list(log)))
 check(waited == [], "what waits for it isn't called yet")
@@ -215,7 +214,7 @@ settle()
 check(log == ["services:synth", "net"], "the first frame is drawn before anything more: %r" % (log,))
 foreground._run_turns()  # the loop's next turn
 foreground._serving = False
-REST = ["register", "kept", "host keys", "bt input", "services", "rebase"]
+REST = ["register", "kept", "inputs", "services", "rebase"]
 check(log == ["services:synth", "net"] + REST,
       "then the rest of the connections and their kept choices, the host keys, Bluetooth input and the services, in that order: %r" % (log,))
 check(sh.services == ["stand-in"] and not connections.pending(), "the services the shell started are kept: %r" % (sh.services,))

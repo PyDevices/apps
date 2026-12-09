@@ -87,14 +87,21 @@ def indev():
         i.set_type(lv.INDEV_TYPE.KEYPAD)
         i.set_read_cb(_read)
         home = lv.group_get_default()
-        if _groups:
-            # Made while an overlay has the keys: it goes home when they do.
-            _own.append((i, home))
-            i.set_group(_groups[-1])
-        elif home is not None:
+        if home is not None:
             i.set_group(home)
+        adopt(i)
         _state["indev"] = i
     return _state["indev"]
+
+
+def adopt(i):
+    """Give *i*, a keypad or encoder made while an overlay has the keys (a
+    keyboard plugged in then), to that overlay, and back to the group it has
+    now when the overlay closes. Does nothing while no overlay is open."""
+    if not _groups or any(o is i for o, _ in _own):
+        return
+    _own.append((i, i.get_group()))
+    i.set_group(_groups[-1])
 
 
 def push(key):

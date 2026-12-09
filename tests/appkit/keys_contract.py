@@ -109,6 +109,11 @@ def _plant_late_keypad_stranded():
     keys.indev = indev
 
 
+def _plant_plugged_keyboard_ignored():
+    # A keypad made while an overlay is open is left on the app's group.
+    keys.adopt = lambda i: None
+
+
 def _plant_keyboard_eats_keys():
     # A keypad's letters go to the open on-screen keyboard, which ignores them.
     keys._typed_on_board = lambda e: None
@@ -116,6 +121,7 @@ def _plant_keyboard_eats_keys():
 
 PLANTS = {
     "keyboard_eats_keys": _plant_keyboard_eats_keys,
+    "plugged_keyboard_ignored": _plant_plugged_keyboard_ignored,
     "late_keypad_stranded": _plant_late_keypad_stranded,
     "keyboard_holds_dead_field": _plant_keyboard_holds_dead_field,
     "no_shift": _plant_no_shift,
@@ -321,6 +327,46 @@ keys.release(picker)
 keys.push("q")
 settle()
 check(home_field.get_text() == "q", "a keypad made under an overlay goes home when it closes: %r" % (home_field.get_text(),))
+
+# A keyboard plugged in while an overlay is open gets a keypad of its own then
+# (display_driver makes one for it): adopted, it types into the overlay, and
+# goes home with the others when the overlay closes.
+plugged = []
+
+
+def _plugged_read(indev, data):
+    if plugged:
+        data.key, pressed = plugged.pop(0)
+        data.state = lv.INDEV_STATE.PRESSED if pressed else lv.INDEV_STATE.RELEASED
+        data.continue_reading = bool(plugged)
+    else:
+        data.state = lv.INDEV_STATE.RELEASED
+
+
+def type_plugged(ch):
+    plugged.extend(((ord(ch), True), (ord(ch), False)))
+    settle()
+
+
+overlay_field = lv.textarea(scr)
+picker = lv.group_create()
+picker.add_obj(overlay_field)
+keys.focus(picker)
+own_keypad = lv.indev_create()
+own_keypad.set_type(lv.INDEV_TYPE.KEYPAD)
+own_keypad.set_read_cb(_plugged_read)
+own_keypad.set_group(home)
+keys.adopt(own_keypad)
+type_plugged("a")
+check(overlay_field.get_text() == "a", "a keyboard plugged in under an overlay types into it: %r" % (overlay_field.get_text(),))
+keys.release(picker)
+type_plugged("b")
+check(home_field.get_text().endswith("b") and overlay_field.get_text() == "a",
+      "and into the app's field once it closes: %r" % (home_field.get_text(),))
+keys.adopt(own_keypad)
+type_plugged("c")
+check(home_field.get_text().endswith("bc") and overlay_field.get_text() == "a",
+      "adopting with no overlay open leaves it where it is: %r" % (home_field.get_text(),))
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

@@ -8,8 +8,6 @@ from typing import Any
 
 from . import data as data
 from .bar import Bar
-from .btinput import BtInput
-from .hostkeys import HostKeys
 from .launcher import Launcher
 from .picker import Picker
 from .scope import AppScope
@@ -52,8 +50,7 @@ class Shell:
     home_button: Any
     picker: Picker | None
     bar: Bar | None
-    host_keys: HostKeys | None
-    bt_input: BtInput | None
+    inputs: bool
     services: list[str]
     def __init__(self, launcher: Launcher, *, data_root: str | None = None, bar: bool = False) -> None: ...
     def make_bar(self) -> Bar:
@@ -65,13 +62,11 @@ class Shell:
     def start_services(self) -> list[str]:
         """Start what the device keeps running for every app, where its setting is on."""
     def connect(self) -> None:
-        """Finish what the bar's first frame didn't wait for: connections, host keys, Bluetooth input and services."""
+        """Finish what the bar's first frame didn't wait for: connections, keyboards and mice, and services."""
     def when_connected(self, fn: Callable[[], object]) -> None:
         """Call *fn* once `connect` has finished: now, if it has."""
-    def make_host_keys(self) -> HostKeys | None:
-        """What reads a keyboard and a mouse on the board's USB host port, made once, or None without one."""
-    def make_bt_input(self) -> BtInput | None:
-        """A Bluetooth keyboard chosen in the picker types into the focused field, and a mouse moves a pointer."""
+    def make_inputs(self) -> bool:
+        """Let keyboards and mice on the USB host port and over Bluetooth type and point; True when either is there."""
     def bar_mode(self, scope: AppScope) -> str:
         """What the app's `app.json` asks for: "shell", "own" or "none"."""
     def home_title(self) -> str | None:
