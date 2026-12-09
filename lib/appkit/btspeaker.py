@@ -76,6 +76,9 @@ BOOK_TRIES = 2
 #: The audio output closes after this long with nothing streaming, chiming
 #: or on a call, and opens again when the phone plays.
 IDLE_MS = 30000
+#: An output that wouldn't open, as a USB speaker can't while the chip's DMA
+#: memory is short, is tried again this often while the phone plays.
+OUT_RETRY_MS = 2000
 #: Sound kept queued in an output that would keep less. The phone's music
 #: isn't live, so a little more costs nothing, and while the chip decodes
 #: Bluetooth audio a USB speaker kept 10 ms ahead ran dry once a second.
@@ -312,7 +315,7 @@ class Speaker(services.Service):
         self.st = {"sink": None, "hf": None, "out": None, "rate": 0, "call_out": None, "mic": None,
                    "muted": False, "talking": False, "takes_audio": True, "chimes": Chimes(), "rang": None,
                    "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "hf_tries": 0,
-                   "hf_asked": ticks_ms(), "idle": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
+                   "hf_asked": ticks_ms(), "idle": None, "out_tried": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
         #: The texts that came while it ran, newest first: see the class.
         self.texts = []
         self._pinned = False
@@ -478,7 +481,19 @@ class Speaker(services.Service):
         if changed:
             self.route()
             self.tell("sink", changed)
+        else:
+            self._retry_out()
         self._idle()
+
+    def _retry_out(self):
+        """Open the output again while the phone plays into none, a while
+        after the last try failed."""
+        st = self.st
+        if st["out"] is not None or st["rate"] or not _streaming(self.sink):
+            return
+        tried = st["out_tried"]
+        if tried is None or ticks_diff(ticks_ms(), tried) >= OUT_RETRY_MS:
+            self.route()
 
     def _idle(self):
         st = self.st
@@ -529,7 +544,7 @@ class Speaker(services.Service):
             if out is None:
                 if not self.demo:
                     self.say("no audio out")
-                return False
+                return self._out_failed()
             transport = getattr(out, "transport", None)
             if getattr(transport, "c_sink_ahead_ms", AHEAD_MS) < AHEAD_MS:
                 transport.c_sink_ahead_ms = AHEAD_MS  # this output's own; the class keeps its own
@@ -539,11 +554,18 @@ class Speaker(services.Service):
             print("btspeaker: no audio out:", e)
             if not self.demo:
                 self.say("no audio out")
-            return False
+            return self._out_failed()
         if self.status:
             self.say("")
         self.tell("out", out)
         return True
+
+    def _out_failed(self):
+        # No rate: the tick tries again, where a rate kept would wait for the
+        # stream's to change.
+        self.st["rate"] = 0
+        self.st["out_tried"] = ticks_ms()
+        return False
 
     def chime(self, kind):
         """Chime for a "call" or a "text". On a call with its audio on the

@@ -542,6 +542,34 @@ def a_quiet_output_closes_and_opens_again():
 
 
 @check
+def a_refused_output_is_tried_again_while_the_phone_plays():
+    bc, reg, provider, app = board()
+    svc = playing_speaker()
+    refusals = [OSError(16)]
+
+    def speaker(rate):
+        if refusals:
+            raise refusals.pop()
+        return Out(rate)
+
+    svc_module()._speaker = speaker
+    sink = svc.sink
+    sink.connected = sink.streaming = True
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | STREAM | FORMAT
+    svc._tick()
+    expect(OUTS == [] and svc.status == "no audio out", "outputs %r, status %r" % (OUTS, svc.status))
+    svc._tick()
+    expect(OUTS == [], "tried again at once")
+    import multimer
+
+    svc.st["out_tried"] = multimer.ticks_add(multimer.ticks_ms(), -svc_module().OUT_RETRY_MS)
+    svc._tick()
+    expect(len(OUTS) == 1 and OUTS[0].rate == 44100, "not tried again: outputs %r" % OUTS)
+    expect(svc.status == "", "status still %r" % svc.status)
+
+
+@check
 def users_are_counted_and_take_their_listeners():
     bc, reg, provider, app = board()
     svc = services.enable("btspeaker", True)
@@ -587,6 +615,11 @@ def _plant_radio_alone():
     services.give_radio = lambda radio, user, was_on=True: not was_on
 
 
+def _plant_no_retry():
+    B = svc_module()
+    B.Speaker._retry_out = lambda self: None
+
+
 def _plant_eager_boot():
     import appkit.btspeaker  # noqa: F401
 
@@ -596,6 +629,7 @@ PLANTS = {
     "no-pin": (_plant_no_pin, "choosing_a_bluetooth_speaker_asks_then_turns_it_off"),
     "eager-boot": (_plant_eager_boot, "boot_starts_nothing_and_imports_nothing"),
     "radio-alone": (_plant_radio_alone, "off_leaves_the_radio_to_another_service_on_it"),
+    "no-retry": (_plant_no_retry, "a_refused_output_is_tried_again_while_the_phone_plays"),
 }
 
 
