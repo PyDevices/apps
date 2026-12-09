@@ -182,7 +182,10 @@ def box(parent, title):
     c.set_style_pad_all(GAP, 0)
     c.set_style_pad_row(8, 0)
     c.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-    ui.label(c, title, ui.font, ui.WHITE)
+    # A long title wraps on a narrow screen rather than running off the card.
+    said = ui.label(c, title, ui.font, ui.WHITE)
+    said.set_width(lv.pct(100))
+    said.set_long_mode(lv.label.LONG_MODE.WRAP)
     return c
 
 
