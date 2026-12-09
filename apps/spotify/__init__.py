@@ -61,6 +61,8 @@ POLL_MS = 5000
 # far less often: the worker's request and JSON parse share the interpreter
 # with the screen and the spectrum, and stalled them on every poll.
 POLL_HERE_MS = 20000
+# Once a track should have ended, how often to ask until Spotify names the next.
+END_POLL_MS = 1000
 BARS_MS = 66  # how often the spectrum moves
 ART = 150  # the least a cover is decoded to: half Spotify's 300 px one
 
@@ -306,10 +308,14 @@ def main(scope):
 
     def art_url():
         dev = st["dev"]
-        if playing_here() and dev.art:
-            # earful has the 640 px cover; the 300 px one is the same image
-            return dev.art.replace("ab67616d0000b273", "ab67616d00001e02")
-        album = getattr(getattr(st["pb"], "item", None), "album", None)
+        item = getattr(st["pb"], "item", None)
+        if playing_here():
+            if dev.art:
+                # earful has the 640 px cover; the 300 px one is the same image
+                return dev.art.replace("ab67616d0000b273", "ab67616d00001e02")
+            if dev.title and getattr(item, "name", None) != dev.title:
+                return None  # Spotify's last answer is the track before
+        album = getattr(item, "album", None)
         best = None
         for im in getattr(album, "images", None) or ():
             if best is None or abs((im.width or 0) - 300) < abs((best.width or 0) - 300):
@@ -318,12 +324,14 @@ def main(scope):
 
     def want_art():
         # Fetched afresh for every track, on the worker; nothing is cached.
+        # The old cover goes at once, so it never sits beside the next track
+        # while that one's cover downloads.
         url = art_url()
         if url == st["art_url"]:
             return
         st["art_url"] = url
+        scr.show_cover(None, 0, 0)
         if not url:
-            scr.show_cover(None, 0, 0)
             return
 
         def work():
@@ -564,6 +572,17 @@ def main(scope):
             show()
         elif st["playing"] or playing_here():
             show()
+            end_poll()
+
+    def end_poll():
+        # Spotify moves on to the next track by itself: ask once the track
+        # should have ended, rather than up to a poll later, so the next
+        # title and cover follow at once.
+        if playing_here():
+            return
+        dur = getattr(getattr(st["pb"], "item", None), "duration_ms", 0) or 0
+        if dur and st["playing"] and shown_ms(dur) >= dur and ticks_diff(ticks_ms(), st.get("polled", 0)) >= END_POLL_MS:
+            poll()
 
     scope.every(500, clock)
 
