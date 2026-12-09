@@ -21,9 +21,12 @@ the card is there on this device; a card without it always is.
 What you connect to that belongs to a page rather than to Connections (the
 network, paired keyboards, storage, the board's USB roles, the assistant) is
 a `connections` card: a row for each endpointkit kind, saying what's chosen,
-that opens the picker at it::
+that opens the picker at it. A card for one way of connecting names its
+*transports*, as endpointkit's device-side providers are named, and lists
+only what they offer: the USB page has the board as a keyboard over USB,
+and the Bluetooth page the same keyboard over Bluetooth::
 
-    pages.connections("USB", "What this board is to a computer", ("keys.out", "net.out"))
+    pages.connections("USB", "What this board is to a computer", ("keys.out", "net.out"), ("usb",))
 """
 
 import lvgl as lv
@@ -81,13 +84,31 @@ def _registry():
     return endpointkit.registry
 
 
-def connections(page, title, kinds):
+def connections(page, title, kinds, transports=None):
     """Register a card on *page*, called *title*, with a row for each of
     *kinds* this device has providers for: the kind's name and what's chosen,
-    opening the picker at it. The card is there when any of them is."""
+    opening the picker at it. The card is there when any of them is.
+
+    Args:
+        transports (tuple): the board's own ways of being a device
+            (``"usb"``, ``"bt"``, ``"ble"``, as `endpointkit.device.provider_name`
+            takes them), to list only their providers of *kinds*; every
+            provider's when None.
+    """
+    def only(kind):
+        if transports is None:
+            return None
+        from endpointkit import device
+
+        return tuple(device.provider_name(t, kind) for t in transports)
+
+    def found(reg, kind):
+        names = only(kind)
+        return [p for p in reg.providers(kind) if names is None or p.name in names]
+
     def has():
         reg = _registry()
-        return any(reg.providers(k) for k in kinds)
+        return any(found(reg, k) for k in kinds)
 
     @card(page, has)
     def show(scope, parent):
@@ -97,15 +118,15 @@ def connections(page, title, kinds):
         box_ = box(parent, title)
         said = {}
         for kind in kinds:
-            if reg.providers(kind):
-                said[kind] = _kind_row(scope, box_, kind)
+            if found(reg, kind):
+                said[kind] = _kind_row(scope, box_, kind, only(kind))
 
         def changed(event, kind):
             if kind in said:
-                said[kind].set_text(picker.summary(reg, kind))
+                said[kind].set_text(picker.summary(reg, kind, only(kind)))
 
         for kind, label in said.items():
-            label.set_text(picker.summary(reg, kind))
+            label.set_text(picker.summary(reg, kind, only(kind)))
         reg.subscribe(None, changed)
         box_.add_event_cb(lambda e: reg.unsubscribe(changed), lv.EVENT.DELETE, None)
         return box_
@@ -113,8 +134,9 @@ def connections(page, title, kinds):
     return show
 
 
-def _kind_row(scope, parent, kind):
-    """A row that opens the picker at *kind*; returns its what's-chosen label."""
+def _kind_row(scope, parent, kind, only=None):
+    """A row that opens the picker at *kind*, listing *only* those providers
+    when it isn't None; returns its what's-chosen label."""
     from appkit import picker
     from icons import lvgl as lvicons
 
@@ -138,7 +160,7 @@ def _kind_row(scope, parent, kind):
     chosen.set_width(lv.pct(100))
     chosen.set_long_mode(lv.label.LONG_MODE.WRAP)
     lvicons.image(b, "chevron_right", 24, ui.MUTED)
-    b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind), lv.EVENT.CLICKED, None)
+    b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind, only), lv.EVENT.CLICKED, None)
     return chosen
 
 

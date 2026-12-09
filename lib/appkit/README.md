@@ -365,7 +365,8 @@ where its sound goes, which MIDI ports and gamepads it hears, the network and
 the rest. The app keeps running underneath. It opens on the groups of
 Connections, Sound, MIDI, Screens and Links, each listed only where the
 device has something in it; a group with one kind opens at it.
-`shell.open_picker("audio.out")` opens straight at one kind.
+`shell.open_picker("audio.out")` opens straight at one kind, and `only`
+limits it to some of that kind's providers, by name.
 
 ```python
 shell.open_picker("audio.out")
@@ -373,8 +374,9 @@ shell.open_picker("audio.out")
 
 The choices are endpointkit's, for the whole device, so every app and script
 sees them at once. The network, keyboards, mice and gamepads, storage, what
-the board is to a computer over USB, and the assistant are set from the
-Settings app's pages, which open the picker at them; back there closes it.
+the board is to a computer over USB or to a phone over Bluetooth, and the
+assistant are set from the Settings app's pages, which open the picker at
+them; back there closes it.
 On a device with nothing else to connect, Connections says so and has a
 button to Settings.
 A kind that takes one endpoint (the network) moves its

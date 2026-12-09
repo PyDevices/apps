@@ -5,11 +5,13 @@
 
 A keyboard, a mouse, a gamepad, a network adapter, a webcam or a sound card
 (a speaker, a microphone or a headset), each chosen in the picker's list for
-it. A computer has no such page.
+it. Only what the board offers over USB is here: the keyboard, mouse and
+gamepad it is over Bluetooth are on the Bluetooth page. A computer has no
+such page.
 """
 
 from . import pages
 
 pages.connections("USB", "What this board is to a computer",
                   ("keys.out", "pointer.out", "gamepad.out", "net.out", "camera.out",
-                   "soundcard.out"))
+                   "soundcard.out"), ("usb",))

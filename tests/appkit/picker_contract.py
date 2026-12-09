@@ -223,7 +223,14 @@ def _plant_rows_clip():
     P.Picker._row = _row
 
 
+def _plant_only_ignored():
+    # A page opened at some providers lists every provider's endpoints.
+    real = P.rows
+    P.rows = lambda registry, kind, only=None: real(registry, kind)
+
+
 PLANTS = {
+    "only_ignored": _plant_only_ignored,
     "heading_under_buttons": _plant_heading_under_buttons,
     "rows_clip": _plant_rows_clip,
     "opens_nothing": _plant_opens_nothing,
@@ -614,6 +621,39 @@ check(reached == [k for g in P.groups(reg) for k in P.kinds(reg, g)],
       "every kind outside Settings is reached from its group: %r" % (reached,))
 check("net" not in reached, "the network isn't in Connections")
 check(p.kind is None and p.section is None, "back from a group goes to the groups")
+
+# Opened at some of a kind's providers (Settings' USB page), it lists only
+# theirs, and the summary counts only what they found.
+class _BoardAs(endpointkit.Provider):
+    kind = "keys.out"
+
+    def scan(self):
+        return [self.endpoint("0", self.label)]
+
+
+from endpointkit import device  # noqa: E402
+
+device.add("keys.out")
+for name, label in (("usb-device-keys-out", "Computer over USB"), ("ble-device-keys-out", "Phone over Bluetooth LE")):
+    made = _BoardAs(name=name)
+    made.label = label
+    reg.register(made)
+reg.refresh("keys.out")
+reg.select("keys.out", ["ble-device-keys-out:0"])
+usb_only = ("usb-device-keys-out",)
+p.open("keys.out", only=usb_only)
+check(texts(p) == ["Computer over USB"], "a page opened at USB lists only USB: %r" % (texts(p),))
+check(P.summary(reg, "keys.out", usb_only) == "Nothing chosen",
+      "and its summary leaves out the Bluetooth choice: %r" % (P.summary(reg, "keys.out", usb_only),))
+tap(row(p, "Computer over USB")[0])
+check(sorted(reg.chosen("keys.out")) == ["ble-device-keys-out:0", "usb-device-keys-out:0"],
+      "choosing there keeps the other's choice: %r" % (reg.chosen("keys.out"),))
+p.open("keys.out")
+check(len(texts(p)) == 2, "opened without it, every provider's: %r" % (texts(p),))
+reg.select("keys.out", None)
+for made in reg.providers("keys.out"):
+    reg.unregister(made)
+p.open()
 
 # Closing hides it and stops listening; the choices stay.
 p.close()

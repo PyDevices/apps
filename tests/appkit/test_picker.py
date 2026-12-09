@@ -19,7 +19,7 @@ from _harness import TESTS, need_micropython, run
 CONTRACT = TESTS / "picker_contract.py"
 PLANTS = ("many_moves", "never_asks", "deaf", "keeps_listening", "no_pin_note", "no_address", "grant_asks_first",
           "settings_listed", "back_to_groups", "midi_in_first", "empty_says_nothing", "opens_nothing",
-          "opens_twice", "heading_under_buttons", "rows_clip")
+          "opens_twice", "heading_under_buttons", "rows_clip", "only_ignored")
 
 
 def _run(case, interpreter, plant=None):
