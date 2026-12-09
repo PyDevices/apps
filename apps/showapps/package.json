@@ -1,6 +1,6 @@
 {
-  "description": "Shell, an app for Home",
-  "target": "apps/shell",
+  "description": "Show apps, an app for Home",
+  "target": "apps/showapps",
   "urls": [
     [
       "__init__.py",
@@ -9,10 +9,6 @@
     [
       "app.json",
       "app.json"
-    ],
-    [
-      "hostsh.py",
-      "hostsh.py"
     ]
   ],
   "deps": [
@@ -31,10 +27,6 @@
     [
       "icons",
       "latest"
-    ],
-    [
-      "github:PyDevices/apps/apps/terminal",
-      "main"
     ]
   ],
   "applibs": [
@@ -45,10 +37,6 @@
   "upstream": [
     [
       "requests",
-      "latest"
-    ],
-    [
-      "upysh",
       "latest"
     ]
   ],

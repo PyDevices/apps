@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""An app that can't run anywhere, for `hidden_contract.py`: it shows
+"""An app that can't run anywhere, for `showapps_contract.py`: it shows
 touchkit's can't-run message, as an app missing its hardware does."""
 
 from touchkit import ui

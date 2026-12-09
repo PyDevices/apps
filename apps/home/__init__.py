@@ -7,7 +7,7 @@ Each app says what it is in its ``app.json``: ``category`` (its tab), ``icon``
 (a Material Symbols name from the icons package, required), ``color`` (a "#RRGGBB" tile colour) and ``tile`` (false to
 keep it off the tabs). Tabs come in alphabetical order by category. An app
 with no category goes on a tab of its own, "More", last. Home knows no app by
-name: the board's own apps (Info, Settings, Hidden apps, Terminal) are on the
+name: the board's own apps (Info, Settings, Show apps, Terminal) are on the
 System tab because their ``app.json`` says so.
 
 A tab with more apps than its grid holds gets as many pages as it needs,
@@ -18,9 +18,9 @@ tab's last page. A tap on a dot turns to that page, and a tap on a tab
 switches to its first page at once. Home comes back to the tab and page it
 was last on. The tabs are as tall as the status bar.
 
-An app hidden from an app's can't-run screen (``Launcher.hide``) stays off
-the pages. The Hidden apps app lists them, with the reason each gave, and
-puts them back.
+An app hidden (``Launcher.hide``) stays off the pages. The Show apps app
+lists every app under these tabs, with a switch to hide or show each; an app
+that can't run here can hide itself from its can't-run screen too.
 
 A title too long for its tile takes a second line where the tile has room
 for one, broken at a space or a hyphen; a single word too long for the tile
