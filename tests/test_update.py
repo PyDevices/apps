@@ -109,6 +109,11 @@ import sys, types
 root = %(root)r
 sys.path[:0] = [root + "/lib", root]
 import lvgl as lv
+try:
+    import omip
+except ImportError:
+    # The layout never calls omip, which comes with the firmware.
+    sys.modules["omip"] = types.ModuleType("omip")
 sys.path.insert(0, root + "/tests")
 import _headless
 sys.path.remove(root + "/tests")  # its appkit folder would hide the real one
