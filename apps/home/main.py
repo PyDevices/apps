@@ -9,7 +9,30 @@ Put it on the board with
 A round screen, or one under 320 pixels wide or 240 tall (a 240 by 320 portrait
 one too), opens on Watch instead, where Watch is installed: a watch face, then a wheel of the same
 apps. To choose for yourself, set ``HOME`` to ``"home"`` or ``"watch"``.
+
+A reset in the middle of an update can leave a set of packages half swapped.
+omip finishes the swap when it's imported, so where its note is left, omip is
+imported before anything it installed.
 """
+
+import os
+import sys
+
+
+def _swap_left():
+    """Whether omip left a note of a swap a reset stopped, in a library folder on the path."""
+    for folder in sys.path:
+        if isinstance(folder, str) and folder != ".frozen":
+            try:
+                os.stat(folder.rstrip("/") + "/.omip-swap")
+                return True
+            except OSError:
+                pass
+    return False
+
+
+if _swap_left():
+    import omip  # noqa: F401  Importing it finishes the swap.
 
 import appkit
 
