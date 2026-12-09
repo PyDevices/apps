@@ -424,9 +424,9 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: The floor is 0.9.1.dev6, the first whose endpointkit takes
-#: ``Registry.poll(spread=n)``, which the status bar calls.
-DESKTOP = "omnipython-desktop>=0.9.1.dev6"
+#: The floor is 0.9.1rc1, the first whose omip finishes a set of packages
+#: that a reset stopped halfway, which Home's main.py relies on.
+DESKTOP = "omnipython-desktop>=0.9.1rc1"
 IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
