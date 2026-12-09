@@ -17,11 +17,15 @@ it. The Shell makes one::
 
     shell.open_picker()             # the list of groups
     shell.open_picker("audio.out")  # straight to one kind
+    shell.open_picker("keys.out", only=("usb-device-keys-out",))   # its USB endpoints
 
 The kinds endpointkit puts in `SETTINGS <endpointkit.SETTINGS>` (the
 network, keyboards and other paired devices, storage, the board's USB roles,
 the assistant) aren't in any group: the Settings app's pages open the picker
-straight at them, and back closes it there.
+straight at them, and back closes it there. A page can open a kind with
+*only* some of its providers, by their names: Settings' USB page lists the
+board as a keyboard over USB, and its Bluetooth page the same keyboard over
+Bluetooth.
 
 Choices are endpointkit's, for the whole device, so a script or another app
 sees them at once. While the picker is open it polls endpointkit, so what you
@@ -122,10 +126,17 @@ def group_summary(registry, group):
     return ", ".join(title(k) for k in found)
 
 
-def summary(registry, kind):
+def _from(only, endpoint_id):
+    """True when *endpoint_id* is from one of the providers named in *only*,
+    or *only* is None."""
+    return only is None or endpoint_id.split(":", 1)[0] in only
+
+
+def summary(registry, kind, only=None):
     """One line on what *kind* uses now: a label, "2 chosen", "Nothing chosen",
-    and whose pin it is when an app has pinned it."""
-    ids = registry.selection(kind)
+    and whose pin it is when an app has pinned it. With *only*, a collection
+    of provider names, it counts only what those providers found."""
+    ids = [i for i in registry.selection(kind) if _from(only, i)]
     if not ids:
         text = "Nothing chosen"
     elif len(ids) == 1:
@@ -139,8 +150,9 @@ def summary(registry, kind):
     return text
 
 
-def rows(registry, kind):
-    """The endpoints of *kind*, as ``(endpoint, chosen, detail)``.
+def rows(registry, kind, only=None):
+    """The endpoints of *kind*, as ``(endpoint, chosen, detail)``: every
+    provider's, or with *only* those of the providers it names.
 
     *chosen* is True for the device's choice (not a pin's), and *detail* is
     the state worth saying ("Connected", "Needs pairing") with the provider's
@@ -154,6 +166,8 @@ def rows(registry, kind):
     chosen = registry.chosen(kind)
     out = []
     for ep in registry.endpoints(kind):
+        if not _from(only, ep.id):
+            continue
         detail = _STATES.get(ep.state, ep.state)
         why = ep.caps.get("why")
         url = ep.caps.get("url")
@@ -213,6 +227,7 @@ class Picker:
         self._settings = settings
         self._opens = opens
         self.kind = None   # the kind on show, or None for a list
+        self.only = None   # the provider names the kind on show is limited to, or None
         self.section = None   # the group whose kinds are listed, or None for the groups
         self.group = lv.group_create()
         self.asking = None   # the question (a conflict, pairing), while it's open
@@ -277,8 +292,10 @@ class Picker:
     def is_open(self):
         return not self.root.has_flag(lv.obj.FLAG.HIDDEN)
 
-    def open(self, kind=None):
-        """Show the picker over everything, at *kind*'s page or the list of groups."""
+    def open(self, kind=None, only=None):
+        """Show the picker over everything, at *kind*'s page or the list of
+        groups. *only* names the providers whose endpoints *kind*'s page
+        lists; every provider's when None."""
         if self._listening is None:
             # Kept: endpointkit unsubscribes by identity, and each
             # self._changed is a new bound method.
@@ -291,6 +308,7 @@ class Picker:
         self.root.remove_flag(lv.obj.FLAG.HIDDEN)
         self.root.move_foreground()
         self.section = None
+        self.only = only if kind is not None else None
         self.show(kind)
 
     def close(self):
@@ -314,6 +332,8 @@ class Picker:
         """
         if self.kind is not None:
             for provider in self.registry.providers(self.kind):
+                if self.only is not None and provider.name not in self.only:
+                    continue
                 look = getattr(provider, "look", None)
                 if look is not None:
                     look()
@@ -330,6 +350,7 @@ class Picker:
     def show_group(self, group):
         """Draw *group*'s kinds ("Sound"), or the list of groups when None."""
         self.section = group
+        self.only = None
         self.show(None)
 
     def go_back(self):
@@ -393,7 +414,7 @@ class Picker:
                 self.note.remove_flag(lv.obj.FLAG.HIDDEN)
             else:
                 self.note.add_flag(lv.obj.FLAG.HIDDEN)
-            found = rows(self.registry, kind)
+            found = rows(self.registry, kind, self.only)
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))

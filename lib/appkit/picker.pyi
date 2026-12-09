@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 """The picker: one screen to choose every connection the device has."""
 
+from collections.abc import Collection
 from typing import Any
 
 
@@ -25,10 +26,10 @@ def group_icon(group: str) -> str:
     """The icon name of `group`'s row."""
 def group_summary(registry: Any, group: str) -> str:
     """One line on what `group` uses now, or its kinds' titles when nothing is."""
-def summary(registry: Any, kind: str) -> str:
-    """One line on what `kind` uses now, and whose pin it is."""
-def rows(registry: Any, kind: str) -> list[tuple[Any, bool, str]]:
-    """The endpoints of `kind`, as `(endpoint, chosen, detail)`."""
+def summary(registry: Any, kind: str, only: Collection[str] | None = None) -> str:
+    """One line on what `kind` uses now, and whose pin it is; `only` names the providers counted."""
+def rows(registry: Any, kind: str, only: Collection[str] | None = None) -> list[tuple[Any, bool, str]]:
+    """The endpoints of `kind`, as `(endpoint, chosen, detail)`; `only` names the providers listed."""
 def toggle(registry: Any, kind: str, endpoint_id: str, confirm: bool = False) -> list[str]:
     """What tapping `endpoint_id` does: the new choice for `kind`, made; returns the ids now chosen."""
 
@@ -37,6 +38,7 @@ class Picker:
 
     registry: Any
     kind: str | None
+    only: Collection[str] | None
     section: str | None
     group: Any
     asking: Any
@@ -48,8 +50,8 @@ class Picker:
         self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None, opens: Any = None
     ) -> None: ...
     def is_open(self) -> bool: ...
-    def open(self, kind: str | None = None) -> None:
-        """Show the picker over everything, at `kind`'s page or the list of groups."""
+    def open(self, kind: str | None = None, only: Collection[str] | None = None) -> None:
+        """Show the picker over everything, at `kind`'s page or the list of groups; `only` names the providers listed."""
     def close(self) -> None:
         """Hide it; the choices made stay made."""
     def tick(self) -> None:

@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' paired devices card, on real LVGL with no window.
+"""Settings' paired devices card, on real LVGL with no window, and what the
+board is to a phone or computer on the Bluetooth and USB pages.
 
 A stand-in ``btclassic`` holds the board's Bluetooth Classic pairings and a
 stand-in ``bledev.security`` its Bluetooth LE ones. The card lists them, and
@@ -168,6 +169,9 @@ def board(classic=(), le=None, speaker=None):
 
 
 import apps.settings.bluetooth as page  # noqa: E402
+import apps.settings.usb  # noqa: E402, F401  registers the USB page's card
+import endpointkit  # noqa: E402
+from endpointkit import device  # noqa: E402
 from apps.settings import pages  # noqa: E402
 from appkit import services  # noqa: E402
 
@@ -324,6 +328,61 @@ def the_card_stops_looking_when_it_goes():
     expect(question(scope) is None, "its question stayed open")
 
 
+class BoardAs(endpointkit.Provider):
+    """The board as a keyboard, mouse or gamepad over one transport."""
+
+    def scan(self):
+        return [self.endpoint("0", self.name)]
+
+
+def offers(*transports):
+    """Settings' registry, with the board as a keyboard, mouse and gamepad
+    over each of *transports*."""
+    reg = endpointkit.Registry()
+    for kind in ("keys.out", "pointer.out", "gamepad.out"):
+        device.add(kind)
+        for t in transports:
+            reg.register(BoardAs(kind, device.provider_name(t, kind)))
+    reg.refresh()
+    pages._registry = lambda: reg
+    return reg
+
+
+def opened(page_title, card_title):
+    """What each row of *card_title* on *page_title* opens the picker at:
+    ``(kind, only)``, or None when the page hasn't the card."""
+    scope = Scope()
+    asked = []
+    scope.launcher = _Module()
+    scope.launcher.shell = _Module()
+    scope.launcher.shell.open_picker = lambda kind=None, only=None: asked.append((kind, only))
+    col = lv.obj(scope.root)
+    for card in pages.cards(page_title):
+        made = card(scope, col)
+        if card_title in texts(made):
+            for b in walk(made, lv.button_class):
+                click(b)
+            return asked
+    return None
+
+
+@check
+def each_page_lists_its_own_way_to_be_a_device():
+    board(classic=[], le=0)
+    offers("usb", "bt", "ble")
+    usb = opened("USB", "What this board is to a computer")
+    expect(usb == [(k, (device.provider_name("usb", k),)) for k in ("keys.out", "pointer.out", "gamepad.out")],
+           "the USB page opens %r" % (usb,))
+    bt = opened("Bluetooth", "What this board is to a phone or computer")
+    expect(bt == [(k, (device.provider_name("bt", k), device.provider_name("ble", k)))
+                  for k in ("keys.out", "pointer.out", "gamepad.out")], "the Bluetooth page opens %r" % (bt,))
+    offers("ble")
+    expect(opened("USB", "What this board is to a computer") is None, "a board with only Bluetooth HID has a USB card")
+    offers("usb")
+    expect(opened("Bluetooth", "What this board is to a phone or computer") is None,
+           "a board with only USB HID has the Bluetooth card")
+
+
 # -- plants ----------------------------------------------------------------------
 
 
@@ -348,7 +407,14 @@ def _plant_by_address():
     page._names = lambda: {}
 
 
+def _plant_every_transport():
+    # Each row opens the picker at every provider of its kind.
+    real = pages._kind_row
+    pages._kind_row = lambda scope, parent, kind, only=None: real(scope, parent, kind)
+
+
 PLANTS = {
+    "every-transport": (_plant_every_transport, "each_page_lists_its_own_way_to_be_a_device"),
     "forget-all": (_plant_forget_all, "forget_forgets_that_one_only"),
     "no-ask": (_plant_no_ask, "forget_asks_first_and_cancel_keeps_it"),
     "stale": (_plant_stale, "a_device_paired_elsewhere_shows_while_you_look"),
