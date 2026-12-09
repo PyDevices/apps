@@ -627,6 +627,9 @@ class BleLinkTest(unittest.TestCase):
             await asyncio.sleep(0)
 
         links._yield = _yield
+        real_bledev = sys.modules.get("bledev")
+        # bledev.step is what runs a pass on a board; here the pretend loop does.
+        sys.modules["bledev"] = types.SimpleNamespace(step=lambda: loop.run(_yield()))
         try:
             link = links.BleLink(types.SimpleNamespace(serve=serve), object(), loop)
             self.assertIn("advertising", link.status())
@@ -649,6 +652,10 @@ class BleLinkTest(unittest.TestCase):
             self.assertTrue(link._task.done())
         finally:
             links._yield = links_yield
+            if real_bledev is None:
+                del sys.modules["bledev"]
+            else:
+                sys.modules["bledev"] = real_bledev
             loop.loop.close()
 
     def test_it_runs_on_cpythons_asyncio_with_no_loop_running(self):

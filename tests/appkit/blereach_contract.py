@@ -35,6 +35,9 @@ import os
 
 from appkit import data, services
 
+import asyncio as _aio
+
+_REAL_RUN = _aio.run
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/blereach-data"
 
@@ -171,6 +174,26 @@ def board():
         pass
     repl = Repl()
     bledev = Module()
+    bledev.steps = 0
+
+    def step():
+        # What bledev.step does on a board: one pass of the ready tasks, unless
+        # a loop is running. On CPython the checks' own loop runs them.
+        bledev.steps += 1
+        import asyncio
+
+        if not hasattr(asyncio, "sleep_ms"):
+            return
+
+        async def _pass():
+            await asyncio.sleep_ms(0)
+
+        try:
+            asyncio.current_task()
+        except RuntimeError:
+            _REAL_RUN(_pass())
+
+    bledev.step = step
     for name, mod in (("repl", repl), ("filetransfer", repl)):
         setattr(bledev, name, mod)
     improv = Module()
@@ -353,6 +376,47 @@ def offline_offers_improv_and_joining_remembers_and_stops():
 
 
 @check
+def improv_steps_through_bledev_and_never_starts_a_loop_of_its_own():
+    import asyncio
+
+    aio = _asyncio_steps()
+    real = _as_micropython()
+    real_run = asyncio.run
+    try:
+        b = board()
+        tk = b["improv"]
+
+        def timer_ticks():
+            before = sys.modules["bledev"].steps
+            asyncio.run = no_run
+            try:
+                _step(b, 3)
+            finally:
+                asyncio.run = real_run
+            expect(sys.modules["bledev"].steps - before == 3, "the timer didn't step through bledev.step")
+
+        def no_run(*args, **kw):
+            raise AssertionError("improv ran a second asyncio loop from its timer")
+
+        if aio is not None:
+
+            async def go():
+                expect(tk.start(), "an offline board didn't offer Improv")
+                timer_ticks()
+                tk.stop()
+                await aio.sleep(0)
+
+            aio.run(go())
+        else:
+            expect(tk.start(), "an offline board didn't offer Improv")
+            timer_ticks()
+            tk.stop()
+    finally:
+        asyncio.run = real_run
+        _restore(real)
+
+
+@check
 def improv_waits_while_the_repl_or_a_keyboard_holds_bluetooth():
     real = _as_micropython()
     try:
@@ -408,7 +472,21 @@ def _plant_improv_lingers():
     improv.stop = lambda: None
 
 
+def _plant_improv_nests_a_loop():
+    import asyncio
+    from touchkit import improv
+
+    async def _yield():
+        await asyncio.sleep(0)
+
+    def _step(_timer=None):
+        asyncio.run(_yield())
+
+    improv._step = _step
+
+
 PLANTS = {
+    "improv-nests-a-loop": (_plant_improv_nests_a_loop, "improv_steps_through_bledev_and_never_starts_a_loop_of_its_own"),
     "repl-beside-hid": (_plant_repl_beside_hid, "not_beside_a_bluetooth_keyboard"),
     "improv-lingers": (_plant_improv_lingers, "turning_the_repl_on_stops_improv"),
 }
