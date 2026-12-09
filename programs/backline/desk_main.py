@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Backline's desk on its own: a screen that joins a box somewhere else.
 
-On a computer, with this repository's ``apps/`` and ``lib/`` and hmilink on
+On a computer, with this repository's ``programs/`` and ``lib/`` and hmilink on
 the path, and omnipython-desktop for the window::
 
     OMNIPYTHON_WIDTH=1280 OMNIPYTHON_HEIGHT=720 python -m backline.desk_main HOST[:9300]

@@ -9,9 +9,9 @@
   Backline's own bank, `DEFAULT_BANK`: a small General MIDI drum kit made from
   the FreePats synthesizer percussion (CC0). A firmware can carry the bank
   frozen in as `FROZEN_MODULE`, and Backline then plays it from flash.
-  Otherwise, installing Backline on a board with omip puts the bank in the
-  app's ``soundfonts`` folder; with pip, or in a frozen firmware, Backline
-  fetches it on its first start (`fetch_default`).
+  Otherwise a copy in the app's ``soundfonts`` folder plays (an older omip
+  install of Backline put it there), and with none Backline fetches it on
+  its first start (`fetch_default`).
   Every other ``.sf2`` where `appkit.places` keeps ``soundfonts`` is a kit
   of its own: Documents/OmniPython/soundfonts on a computer, or the USB
   drive's, the card's, flash's or the data root's on a board.
@@ -108,7 +108,7 @@ def bank_folders():
 
 def default_folders():
     """Where `DEFAULT_BANK` is looked for, in order: the app's own
-    ``soundfonts`` folder (omip's install), then `data_folder` on a computer,
+    ``soundfonts`` folder (an older omip install's), then `data_folder` on a computer,
     or the board's ``soundfonts`` folders (`fetch_default`'s)."""
     here = _here()
     found = [here + "/soundfonts"] if here else []

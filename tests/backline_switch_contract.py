@@ -33,7 +33,7 @@ import sys
 _here = __file__
 _sep = "\\" if "\\" in _here else "/"
 _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
-sys.path[:0] = [_sep.join((_dir, "..", "apps")), _sep.join((_dir, "..", "lib")), _dir]
+sys.path[:0] = [_sep.join((_dir, "..", "programs")), _sep.join((_dir, "..", "lib")), _dir]
 
 import hmilink  # noqa: E402
 import lvgl as lv  # noqa: E402

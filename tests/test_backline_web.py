@@ -86,12 +86,12 @@ def _setup():
         if not hmilink:
             return str(e)
         omni = None                       # hmilink alone: enough for the checks with no browser
-        for path in (REPO / "apps", REPO / "lib", Path(hmilink), TESTS):
+        for path in (REPO / "programs", REPO / "lib", Path(hmilink), TESTS):
             if str(path) not in sys.path:
                 sys.path.insert(0, str(path))
         _setup.omni = None
         return None
-    for path in (REPO / "apps", REPO / "lib", omni / "lib", TESTS):
+    for path in (REPO / "programs", REPO / "lib", omni / "lib", TESTS):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
     for path in (omni / "packages" / "icons", omni / "lib", omni / "utils"):

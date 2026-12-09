@@ -20,14 +20,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _load(name, *path):
     # The module on its own: the app's package needs LVGL.
-    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "apps", *path))
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, *path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-midipedal = _load("backline_midipedal", "backline", "midipedal.py")
-footswitch = _load("stompbox_footswitch", "stompbox", "footswitch.py")
+midipedal = _load("backline_midipedal", "programs", "backline", "midipedal.py")
+footswitch = _load("stompbox_footswitch", "apps", "stompbox", "footswitch.py")
 
 
 class Links:

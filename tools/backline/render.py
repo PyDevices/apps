@@ -14,7 +14,7 @@ clock made of the frames pulled, so the render is the same every time.
 
 ``--log`` writes when each part started, in seconds, and each gesture.
 The path needs audioinstruments, audiodsp, hmilink and this repo's lib/
-and apps/ folders, as the tests' wrapper sets it.
+and programs/ folders, as the tests' wrapper sets it.
 """
 
 import json
@@ -22,7 +22,7 @@ import sys
 
 here = __file__.replace("\\", "/")
 ROOT = here[: here.rfind("/tools/")] if "/tools/" in here else "."
-sys.path[:0] = [ROOT + "/apps", ROOT + "/lib"]
+sys.path[:0] = [ROOT + "/programs", ROOT + "/lib"]
 
 import audiocore  # noqa: E402
 

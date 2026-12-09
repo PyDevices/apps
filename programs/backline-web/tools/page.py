@@ -75,7 +75,7 @@ def _python(root: Path, folder: str, url: str, dest: str, suffixes=(".py",)) -> 
 def files() -> list[list[str]]:
     """``[url, path]`` for every file the page puts in MicroPython's file
     system: Backline, the libraries it uses, and the page's own modules."""
-    out = _python(REPO, "apps/backline", "repo", "/lib/backline", (".py", ".json"))
+    out = _python(REPO, "programs/backline", "repo", "/lib/backline", (".py", ".json"))
     out += _python(REPO, "lib/songmodel", "repo", "/lib/songmodel")
     out += _python(REPO, "lib/appkit", "repo", "/lib/appkit")
     out += _python(PAGE, "backline_web", "", "/lib/backline_web")

@@ -46,8 +46,6 @@ packages = [
     "apps",
     "apps.about",
     "apps.alarms",
-    "apps.backline",
-    "apps.backline.desk",
     "apps.battery",
     "apps.bit_world",
     "apps.btreceiver",
@@ -101,7 +99,6 @@ packages = [
 "apps" = ["omnipython-apps.ico"]
 "apps.about" = ["app.json"]
 "apps.alarms" = ["app.json"]
-"apps.backline" = ["app.json", "songs/ballad_68.json", "songs/bossa.json", "songs/country_train.json", "songs/funk.json", "songs/metal.json", "songs/pop.json", "songs/rock.json", "songs/shuffle.json"]
 "apps.battery" = ["app.json"]
 "apps.bit_world" = ["app.json"]
 "apps.btreceiver" = ["app.json"]

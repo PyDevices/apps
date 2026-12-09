@@ -45,10 +45,24 @@ class DownloadHashes(unittest.TestCase):
             got = app_packages.download_hashes(self.folder, [("kit.sf2", "https://example.com/kit-2.sf2")])
         self.assertEqual(got, [["kit.sf2", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]])
 
-    def test_backlines_package_gives_its_kits_sha256(self):
-        with open(os.path.join(ROOT, "apps", "backline", "package.json"), encoding="utf-8") as f:
-            body = json.load(f)
-        self.assertEqual([path for path, _ in body["url_hashes"]], ["soundfonts/backline-drums.sf2"])
+
+class Programs(unittest.TestCase):
+    """A program in programs/ is copied from the repository, never published."""
+
+    def test_no_program_is_published(self):
+        programs = sorted(name for name in os.listdir(os.path.join(ROOT, "programs"))
+                          if os.path.isdir(os.path.join(ROOT, "programs", name)))
+        self.assertIn("backline", programs)
+        for name in programs:
+            self.assertFalse(os.path.exists(os.path.join(ROOT, "programs", name, "package.json")), name)
+        with open(os.path.join(ROOT, "apps", "package.json"), encoding="utf-8") as f:
+            bundle = [dep for dep, _ in json.load(f)["deps"]]
+        with open(os.path.join(ROOT, "apps", "pyproject.toml"), encoding="utf-8") as f:
+            pyproject = f.read()
+        for name in programs:
+            self.assertNotIn(OWN + "apps/" + name, bundle)
+            self.assertNotIn('"apps.%s"' % name.replace("-", "_"), pyproject)
+            self.assertFalse(os.path.exists(os.path.join(ROOT, "apps", name)), name)
 
 
 class Minimums(unittest.TestCase):

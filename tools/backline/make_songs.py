@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Write Backline's starter songs, apps/backline/songs/*.json, from the grooves below.
+"""Write Backline's starter songs, programs/backline/songs/*.json, from the grooves below.
 
     python tools/backline/make_songs.py           # write every song
     python tools/backline/make_songs.py --check   # fail if one is out of date
@@ -18,7 +18,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SONGS = os.path.join(ROOT, "apps", "backline", "songs")
+SONGS = os.path.join(ROOT, "programs", "backline", "songs")
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 from songmodel import model  # noqa: E402

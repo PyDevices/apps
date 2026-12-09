@@ -13,7 +13,7 @@
   and ``page_data``, the same page as a module (`page`); tools/songmodel_page.py
   writes the one from the other.
 
-Ostinato (``programs/ostinato``) edits it, and Backline (``apps/backline``)
+Ostinato (``programs/ostinato``) edits it, and Backline (``programs/backline``)
 plays it.
 """
 

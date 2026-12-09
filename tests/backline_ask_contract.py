@@ -26,7 +26,7 @@ except NameError:  # pragma: no cover
     _here = sys.argv[0]
 _sep = "\\" if "\\" in _here else "/"
 _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
-sys.path[:0] = [_sep.join((_dir, "..", "apps")), _sep.join((_dir, "..", "lib"))]
+sys.path[:0] = [_sep.join((_dir, "..", "programs")), _sep.join((_dir, "..", "lib"))]
 
 import chatclient  # noqa: E402
 from backline import ask  # noqa: E402
@@ -71,7 +71,7 @@ def args():
 
 
 def songs_dir():
-    return _sep.join((_dir, "..", "apps", "backline", "songs"))
+    return _sep.join((_dir, "..", "programs", "backline", "songs"))
 
 
 def starters():

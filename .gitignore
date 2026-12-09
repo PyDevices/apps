@@ -5,4 +5,6 @@ sayso.local.json
 tokens.json
 lib/sayso/examples/write_examples.json
 generated_object_specs.py
-apps/backline/soundfonts/
+programs/backline/soundfonts/
+# appkit.run(folder="programs") makes this when Backline runs from a checkout
+programs/__init__.py

@@ -51,7 +51,7 @@ PLANTS = ("no-hold", "no-double", "switch-now", "no-return", "no-wrap", "outro-f
           "cc-no-release", "pc-as-pedal", "any-channel", "tempo-no-reset", "deaf-pedals", "no-repeat", "no-ramp",
           "ramp-jumps", "fill-moves-form", "migrate-forgets", "switch-bounces", "switch-inverted",
           "switch-swapped", "machine-default", "lost-machine", "unchecked-fetch", "keep-partial", "no-fetch",
-          "stale-url", "no-frozen", "osc-release-acts")
+          "no-own-folder", "no-frozen", "osc-release-acts")
 NEEDS_AUDIO = ("drop-pad", "deaf-panel", "edit-resets-form", "edit-not-heard", "deaf-pedals", "lost-machine",
                "no-fetch", "osc-release-acts")
 FLOOR_PLANTS = ("no-beat", "full-redraw", "deaf-lamp", "overflow", "stale-part", "dark-lamp", "four-beats", "truncate",
