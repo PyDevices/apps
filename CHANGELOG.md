@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1rc1
+
+- Update lists the newer releases of installed libraries and apps and installs them. A library the firmware can't run yet waits for a firmware update, and Home finishes an update a reset stopped partway.
+- Show apps hides or shows any app from one list; the Shell app is gone.
+- A USB mouse on the host port moves a pointer, and keyboards and mice come through appdev.
+- A Bluetooth speaker whose output wouldn't open is tried again while the phone plays.
+- Wi-Fi setup over Bluetooth, Chess and MIDI Controller no longer nest an asyncio loop. Roku remote is left out of Home on a screen smaller than 800 x 480.
+- This needs omnipython-desktop 0.9.1rc1 or later.
+
 ## 0.2.1.dev4
 
 - Home draws its first screen before it loads every connection provider, about 5 s sooner on a QT Py and 9 s sooner on an ESP32-S31.
