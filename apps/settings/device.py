@@ -14,12 +14,16 @@ kept when a desk app's screen goes dark at night and comes back. The card is
 only there on a board whose backlight can dim: one on a PWM output, or a panel
 that takes a brightness command. A backlight on a plain pin, and a computer's
 window, only go on and off.
+
+Updates says what the Update app offers: final releases only, or, with
+pre-releases on, the newest release of any kind, release candidates and
+development releases too.
 """
 
 import lvgl as lv
 
 from appkit import backlight, keys
-from touchkit import ui
+from touchkit import ui, updates
 
 from . import pages
 
@@ -92,4 +96,23 @@ def brightness(scope, parent):
 
     slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
     slider.add_event_cb(released, lv.EVENT.RELEASED, None)
+    return card
+
+
+PRE_HINT = "Offer pre-releases in Update: release candidates and development releases as well as finals."
+
+
+@pages.card("Device")
+def update_channel(scope, parent):
+    """The Updates card: a switch for pre-releases, and what it does."""
+    card = pages.box(parent, "Updates")
+    row = pages.row(card)
+    sw = lv.switch(row)
+    sw.set_ext_click_area(8)
+    if updates.pre():
+        sw.add_state(lv.STATE.CHECKED)
+    why = ui.label(row, PRE_HINT, ui.small, ui.MUTED)
+    why.set_flex_grow(1)
+    why.set_long_mode(lv.label.LONG_MODE.WRAP)
+    sw.add_event_cb(lambda e: updates.set_pre(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
     return card

@@ -91,6 +91,7 @@ packages = [
     "apps.system",
     "apps.terminal",
     "apps.touchcal",
+    "apps.update",
     "apps.wake",
     "apps.watch",
     "apps.weather",
@@ -144,6 +145,7 @@ packages = [
 "apps.system" = ["app.json"]
 "apps.terminal" = ["app.json"]
 "apps.touchcal" = ["app.json"]
+"apps.update" = ["app.json"]
 "apps.wake" = ["app.json"]
 "apps.watch" = ["app.json"]
 "apps.weather" = ["app.json"]
