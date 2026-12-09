@@ -57,10 +57,6 @@ def _services():
     return services
 
 
-async def _yield():
-    await asyncio.sleep_ms(0)
-
-
 class _Steps:
     """asyncio on MicroPython, or in a browser page: on a board each `step`
     runs the ready tasks once; in a page the page's event loop runs them."""
@@ -79,7 +75,7 @@ class _Steps:
 
     def step(self):
         if not BROWSER:
-            self.asyncio.run(_yield())
+            bledev.step()  # does nothing inside a running loop
 
     def finish(self, coro):
         # Nothing steps a board's tasks once the app has gone, so its last

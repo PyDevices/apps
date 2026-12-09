@@ -14,7 +14,7 @@ import sys
 from _harness import ContractCase, need_micropython, run
 
 CONTRACT = "blereach_contract.py"
-PLANTS = ("repl-beside-hid", "improv-lingers")
+PLANTS = ("repl-beside-hid", "improv-lingers", "improv-nests-a-loop")
 
 
 class BleReachContract(ContractCase):

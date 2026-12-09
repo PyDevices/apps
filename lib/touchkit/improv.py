@@ -105,17 +105,14 @@ def _step(_timer=None):
         return
     _stepping = True
     try:
-        asyncio.run(_yield())
-    except RuntimeError:
-        pass  # inside a running loop: that loop runs the tasks
+        # Does nothing while a program's loop runs, which runs the tasks itself.
+        import bledev
+
+        bledev.step()
     finally:
         _stepping = False
     if _task is not None and _task.done():
         stop()
-
-
-async def _yield():
-    await (asyncio.sleep_ms(0) if hasattr(asyncio, "sleep_ms") else asyncio.sleep(0))
 
 
 def stop():
@@ -129,7 +126,6 @@ def stop():
     if task is not None and not task.done():
         task.cancel()  # stops advertising
         if not _stepping:
-            try:
-                asyncio.run(_yield())  # lets the cancel run
-            except RuntimeError:
-                pass
+            import bledev
+
+            bledev.step()  # lets the cancel run
