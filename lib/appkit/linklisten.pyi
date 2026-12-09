@@ -22,6 +22,8 @@ class _Listener(Service):
     finder: Any
     setup: dict[str, Any] | None
     paused: str | None
+    def listening(self) -> bool:
+        """Whether it's listening now: running, and not stepped aside for its app."""
     @property
     def stats(self) -> dict[str, Any]:
         """The intercom's counts; empty while paused."""

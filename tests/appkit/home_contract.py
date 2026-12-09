@@ -151,6 +151,19 @@ def _plant_name_not_saved():
     settings.device.save_name = lambda text: "Saved"
 
 
+def _plant_clock_unsaved():
+    # The switch moves, and the clock stays 12-hour.
+    settings.device.net = type("net", (), {"hour24": staticmethod(lambda: False),
+                                           "set_hour24": staticmethod(lambda on: None)})
+
+
+def _plant_no_audio_out():
+    # Sound has no Audio out card: Settings doesn't see the outputs. (Settings
+    # is imported afresh each time it opens, so the plant is on the registry.)
+    real = endpointkit.registry.providers
+    endpointkit.registry.providers = lambda kind=None: [] if kind == "audio.out" else real(kind)
+
+
 def _plant_why_unsaid():
     # The switch shows on or off, and never says whether that's the default.
     real = settings.network.power_save_state
@@ -249,6 +262,8 @@ PLANTS = {
     "name_not_saved": _plant_name_not_saved,
     "no_category": _plant_no_category,
     "why_unsaid": _plant_why_unsaid,
+    "clock_unsaved": _plant_clock_unsaved,
+    "no_audio_out": _plant_no_audio_out,
 }
 plant = os.getenv("HOME_PLANT")
 if plant:
@@ -590,6 +605,25 @@ if field is not None and save is not None:
     check(boarddev.name() == before, "an empty name goes back to the default: %r" % (boarddev.name(),))
     check(field.get_text() == before, "and the field shows it: %r" % (field.get_text(),))
 
+# The Clock card switches the bar between 12-hour, the default, and 24-hour.
+from appkit import net  # noqa: E402
+
+clock_card = find(la.scope.root, "Clock")
+clock_switch = None
+if clock_card is not None:
+    found = walk(clock_card.get_parent(), lv.switch_class)
+    clock_switch = found[0] if found else None
+check(clock_switch is not None and not net.hour24(), "Device has a Clock card, 12-hour by default: %r" % (texts(la.scope.root),))
+if clock_switch is not None:
+    tap(clock_switch)
+    settle()
+    on = net.hour24()
+    net._hour24 = None  # read it back from settings.json, as the next start does
+    check(on and net.hour24(), "its switch makes the clock 24-hour, kept for the next start")
+    tap(clock_switch)
+    settle()
+    check(not net.hour24(), "and back to 12-hour")
+
 # Wi-Fi power saving, on every screen size.
 back = [b for b in walk(la.scope.root, lv.button_class) if b.get_child_count() == 1 and b.get_child(0).check_type(lv.image_class)]
 if back:
@@ -674,6 +708,9 @@ check(la.current == "settings" and settings_app is not None and settings_app.vie
 del settings_app
 check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "SoundFont") is not None,
       "the Sound page has the synth's card: %r" % (texts(la.scope.root),))
+said = texts(la.scope.root)
+check("Audio out" in said and "Synth" in said and said.index("Audio out") < said.index("Synth"),
+      "and Audio out, at the top: %r" % (said,))
 shot("settings_sound")
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
 

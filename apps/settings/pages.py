@@ -15,7 +15,8 @@ to *parent*, registered on its page::
         card = pages.box(parent, "Synth")
         ...
 
-A page's cards show in the order they were registered. *has* says whether
+A page's cards show in the order they were registered, but for one
+registered with ``first=True``, which goes to the top. *has* says whether
 the card is there on this device; a card without it always is.
 
 What you connect to that belongs to a page rather than to Connections (the
@@ -53,14 +54,16 @@ CARD = 0x121826  # Home's card colour
 _cards = {}
 
 
-def card(page, has=None):
+def card(page, has=None, first=False):
     """Register the decorated function as a card on *page*, one of `PAGES`'
-    titles. *has* is a function that says whether this device has it."""
+    titles. *has* is a function that says whether this device has it. With
+    *first*, it goes above the cards registered before it."""
     if page not in [p[0] for p in PAGES]:
         raise ValueError("no Settings page %r: the pages are %s" % (page, ", ".join(p[0] for p in PAGES)))
 
     def register(fn):
-        _cards.setdefault(page, []).append((fn, has))
+        listed = _cards.setdefault(page, [])
+        listed.insert(0 if first else len(listed), (fn, has))
         return fn
 
     return register
@@ -84,10 +87,11 @@ def _registry():
     return endpointkit.registry
 
 
-def connections(page, title, kinds, transports=None):
+def connections(page, title, kinds, transports=None, first=False):
     """Register a card on *page*, called *title*, with a row for each of
     *kinds* this device has providers for: the kind's name and what's chosen,
-    opening the picker at it. The card is there when any of them is.
+    opening the picker at it. The card is there when any of them is; with
+    *first*, it goes above the page's other cards.
 
     Args:
         transports (tuple): the board's own ways of being a device
@@ -110,7 +114,7 @@ def connections(page, title, kinds, transports=None):
         reg = _registry()
         return any(found(reg, k) for k in kinds)
 
-    @card(page, has)
+    @card(page, has, first)
     def show(scope, parent):
         from appkit import picker
 

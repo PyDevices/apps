@@ -191,6 +191,7 @@ class StatusBarClockTest(unittest.TestCase):
             # The real appkit.net and appkit.bar, by their files: the package
             # brings the Launcher and the Shell, which this needs neither of.
             appkit.net = _load("appkit.net", ROOT / "lib" / "appkit" / "net.py")
+            appkit.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
             appkit.__path__ = [str(ROOT / "lib" / "appkit")]
             bar = _load("appkit.bar", ROOT / "lib" / "appkit" / "bar.py")
             from deskkit import localtime
@@ -200,7 +201,7 @@ class StatusBarClockTest(unittest.TestCase):
                 hour, minute, _ = localtime.clock_time()
                 _, text = bar.clock_item().read()
         self.assertEqual((hour, minute), (20, 30))
-        self.assertEqual(text, "20:30")
+        self.assertEqual(text, "8:30 PM")
 
 
 class SyncTest(unittest.TestCase):

@@ -106,6 +106,9 @@ _headless.display(SW, SH)
 _headless.pointer()
 
 from appkit import bar as B  # noqa: E402
+
+# No settings.json here: the clock reads as it does by default.
+B.net._read_settings = lambda: {}
 from appkit import keys  # noqa: E402
 from appkit import launcher as L  # noqa: E402
 from appkit.shell import Shell  # noqa: E402
@@ -283,7 +286,59 @@ def _plant_home_icon_corner():
     glass._icon = cornered
 
 
+def _plant_clock_24h():
+    # The clock as it was: 24-hour whatever Settings says.
+    B.net.clock_text = lambda hour, minute, ampm=True: "%02d:%02d" % (hour, minute)
+
+
+def _plant_calls_are_headphones():
+    # The audio icon as it was: headphones for any label with "phone" in it.
+    def audio_item(registry, on_click=None):
+        def read():
+            out = registry.selected("audio.out")
+            if not out:
+                return ("volume_off", None) if registry.providers("audio.out") else None
+            return ("headphones" if "phone" in out[0].label.lower() else "volume_up"), None
+
+        return B.Item("audio", read, on_click=on_click)
+
+    B.audio_item = audio_item
+
+
+def _plant_audio_unchosen_hidden():
+    # The audio icon as it was: only once an output is chosen.
+    def audio_item(registry, on_click=None):
+        def read():
+            out = registry.selected("audio.out")
+            return ("volume_up", None) if out else None
+
+        return B.Item("audio", read, on_click=on_click)
+
+    B.audio_item = audio_item
+
+
+def _plant_alarm_hidden():
+    B.alarm_item = lambda: B.Item("alarm", lambda: None)
+
+
+def _plant_listening_hidden():
+    real = B.link_item
+
+    def link_item(text=True):
+        item = real(text)
+        read = item.read
+        item.read = lambda: (lambda v: None if v is not None and v[0] == "hearing" else v)(read())
+        return item
+
+    B.link_item = link_item
+
+
 PLANTS = {
+    "clock_24h": _plant_clock_24h,
+    "audio_unchosen_hidden": _plant_audio_unchosen_hidden,
+    "alarm_hidden": _plant_alarm_hidden,
+    "calls_are_headphones": _plant_calls_are_headphones,
+    "listening_hidden": _plant_listening_hidden,
     "redraws_all": _plant_redraws_all,
     "polls_whole": _plant_polls_whole,
     "root_under_bar": _plant_root_under_bar,
@@ -400,14 +455,24 @@ check(bar is not None and shell.home_button is None, "bar=True makes the bar, wi
 check(bar.height == B.height_for(SW, SH) == B.SHORT, "a 320-tall screen gets the short bar: %r" % (bar.height,))
 check(coords(bar.root) == (0, 0, SW, bar.height), "the bar is the top strip: %r" % (coords(bar.root),))
 check(B.height_for(800, 480) == B.TALL and B.height_for(320, 240) == B.SHORT, "480 tall and up gets the tall bar")
-check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing", "received", "link"],
+check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cast", "battery", "ringing", "alarm", "received", "link"],
       "the built-in items this device has: %r" % ([i.name for i in bar.items],))
 clock = text_of(bar, "clock")
-check(clock is not None and len(clock) == 5 and clock[2] == ":", "the clock: %r" % (clock,))
+check(clock is not None and clock[-3:] in (" AM", " PM") and clock[-6] == ":", "the clock is 12-hour: %r" % (clock,))
+B.net._hour24 = True  # what Settings' 24-hour switch leaves
+bar.tick()
+clock = text_of(bar, "clock")
+check(clock is not None and len(clock) == 5 and clock[2] == ":", "and 24-hour once it's on: %r" % (clock,))
+B.net._hour24 = False
+bar.tick()
+check(B.net.clock_text(0, 5) == "12:05 AM" and B.net.clock_text(12, 0) == "12:00 PM"
+      and B.net.clock_text(23, 59, ampm=False) == "11:59", "midnight, noon and the cap's short form")
 check(icon_of(bar, "net") == "wifi", "connected over Wi-Fi: %r" % (icon_of(bar, "net"),))
 check(icon_of(bar, "battery") == "battery_3_bar" and text_of(bar, "battery") == "50%",
       "half a battery from its voltage: %r %r" % (icon_of(bar, "battery"), text_of(bar, "battery")))
-check(icon_of(bar, "audio") is None and icon_of(bar, "bluetooth") is None, "no audio out or Bluetooth chosen: nothing")
+check(icon_of(bar, "audio") == "volume_off" and icon_of(bar, "bluetooth") is None,
+      "outputs but none chosen: sound off, to tap and pick one: %r" % (icon_of(bar, "audio"),))
+check(B.audio_item(endpointkit.Registry()).read() is None, "a device with no audio out shows no audio icon")
 
 la.switch("framed")
 scope = seen["framed"]
@@ -459,6 +524,29 @@ check(len(asked) >= B.SPREAD - 1 and set(a[0] for a in asked) == {B.SPREAD},
       "the bar's timer polls a 1/%d share each step: %r" % (B.SPREAD, asked))
 endpointkit.select("audio.out", "i2s:0")
 check(icon_of(bar, "audio") == "headphones", "choosing the jack shows at once: %r" % (icon_of(bar, "audio"),))
+
+
+class _Out:
+    def __init__(self, label):
+        self.label = label
+
+
+class _Chosen:
+    # A registry with these outputs chosen, by their labels.
+    def __init__(self, *labels):
+        self.labels = labels
+
+    def selected(self, kind):
+        return [_Out(label) for label in self.labels]
+
+    def providers(self, kind):
+        return []
+
+
+icon = B.audio_item(_Chosen("S31-Box", "Phone calls over Bluetooth")).read()
+check(icon == ("volume_up", None), "a speaker beside the calls output is a speaker: %r" % (icon,))
+icon = B.audio_item(_Chosen("S31-Box, as a headset")).read()
+check(icon == ("headphones", None), "a headset is headphones: %r" % (icon,))
 endpointkit.select("audio.out", ["a2dp:spk"])
 bar.tick()
 check(icon_of(bar, "bluetooth") == "bluetooth", "a chosen Bluetooth speaker shows Bluetooth")
@@ -466,6 +554,7 @@ fakes["a2dp"].set_state("spk", endpointkit.CONNECTED)
 bar.tick()
 check(icon_of(bar, "bluetooth") == "bluetooth_connected", "and connected when it connects")
 endpointkit.select("audio.out", None)
+check(icon_of(bar, "audio") == "volume_off", "letting it go shows sound off again: %r" % (icon_of(bar, "audio"),))
 
 # A mirror left on shows on every screen, with "viewing" while someone watches.
 mirror = endpointkit.registry.register(_mirror_standin.Mirror())
@@ -523,15 +612,53 @@ bar.tick()
 check(icon_of(bar, "ringing") is None, "answered or gone, it leaves the bar")
 del services._running["btspeaker"]
 
+# An alarm set to ring shows an alarm clock whatever app is open; while it
+# rings, the bell has the bar instead.
+
+
+class _Alarms:
+    ring = None
+    next = None
+
+    def ringing(self):
+        return self.ring
+
+    def armed(self):
+        return self.next
+
+    def stop(self):
+        pass
+
+
+alarm_svc = _Alarms()
+services._running["alarms"] = alarm_svc
+bar.tick()
+check(icon_of(bar, "alarm") is None, "no alarm on shows nothing: %r" % (icon_of(bar, "alarm"),))
+alarm_svc.next = {"id": 1, "hour": 7, "minute": 0, "label": ""}
+bar.tick()
+check(icon_of(bar, "alarm") == "alarm_on", "an armed alarm shows: %r" % (icon_of(bar, "alarm"),))
+alarm_svc.ring = {"id": 1, "since": 0, "label": "", "time": "07:00"}
+bar.tick()
+check(icon_of(bar, "alarm") is None and icon_of(bar, "ringing") == "alarm",
+      "while it rings, the bell instead: %r %r" % (icon_of(bar, "alarm"), icon_of(bar, "ringing")))
+alarm_svc.ring = alarm_svc.next = None
+bar.tick()
+check(icon_of(bar, "alarm") is None, "with none left on it leaves the bar")
+del services._running["alarms"]
+
 # A file coming in over Bluetooth shows whatever app is open: while it
 # comes, then its name for a while once it's saved.
 
 
 class _Files:
     shown = None
+    on = False
 
     def notice(self):
         return self.shown
+
+    def listening(self):
+        return self.on
 
     def stop(self):
         pass
@@ -568,6 +695,17 @@ check(icon_of(bar, "link") == "doorbell", "a ring shows over the monitor's sound
 door.shown = monitor.shown = None
 bar.tick()
 check(icon_of(bar, "link") is None, "once they're quiet it leaves the bar")
+monitor.on = True
+bar.tick()
+check(icon_of(bar, "link") == "hearing" and text_of(bar, "link") is None,
+      "a listener listening shows an ear: %r %r" % (icon_of(bar, "link"), text_of(bar, "link")))
+monitor.shown = ("child_care", "Sound")
+bar.tick()
+check(icon_of(bar, "link") == "child_care", "and its sound shows over it: %r" % (icon_of(bar, "link"),))
+monitor.shown = None
+monitor.on = False
+bar.tick()
+check(icon_of(bar, "link") is None, "stepped aside, it leaves the bar")
 del services._running["doorbell"]
 del services._running["babymonitor"]
 cell.volts = None
@@ -647,7 +785,7 @@ la.info["framed"] = {}
 # The compact cap: the clock, the network and the battery, and a tap opens the picker.
 opened = []
 cap = B.Bar(compact=True, on_picker=opened.append, tick_ms=0)
-check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing", "received", "link"], "the cap's items: %r" % ([i.name for i in cap.items],))
+check([i.name for i in cap.items] == ["clock", "net", "battery", "ringing", "alarm", "received", "link"], "the cap's items: %r" % ([i.name for i in cap.items],))
 x, y, w, h = coords(cap.root)
 check(w < SW // 2 and y >= 0, "the cap is small, at the top: %r" % ((x, y, w, h),))
 tap(cap.root)
@@ -717,6 +855,10 @@ scope.bar.show()
 
 # A long title and a long status line: the title ends in dots first, down to
 # TITLE_MIN, and the two never overlap; both stay inside the header.
+# The 24-hour clock is as wide at any hour, so the header's room doesn't
+# hang on the time the test runs.
+B.net._hour24 = True
+tb._redraw()
 la.info["framed"] = {"title": "A title far too long for any bar on any screen at all"}
 la.switch("whole")
 settle()
@@ -735,6 +877,7 @@ check(hx <= tx and sx + sw <= hx + hw, "both inside the header: %r %r %r" % ((hx
 scope.status.set_text("ok")
 settle()
 check(coords(tb.title)[2] > tw, "a short status line gives the title its room back: %r" % (coords(tb.title)[2],))
+B.net._hour24 = False
 la.switch("whole")
 settle()
 check(tb.header.get_child_count() == 2 and tb.status_line is None,

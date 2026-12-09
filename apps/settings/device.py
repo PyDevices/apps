@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' Device page: the board's name and how bright its screen is.
+"""Settings' Device page: the board's name, how bright its screen is, how
+the clock reads, and which releases Update offers.
 
 Device name is the name the board shows everywhere: its hostname on the
 network, its Bluetooth and BLE names, and the USB sound card's name on a
@@ -15,6 +16,10 @@ only there on a board whose backlight can dim: one on a PWM output, or a panel
 that takes a brightness command. A backlight on a plain pin, and a computer's
 window, only go on and off.
 
+Clock switches the time in the status bar between 12-hour (``2:05 PM``),
+the default, and 24-hour (``14:05``). It's kept in ``settings.json`` and
+the bar follows at its next tick.
+
 Updates says what the Update app offers: final releases only, or, with
 pre-releases on, the newest release of any kind, release candidates and
 development releases too.
@@ -22,7 +27,7 @@ development releases too.
 
 import lvgl as lv
 
-from appkit import backlight, keys
+from appkit import backlight, keys, net
 from touchkit import ui, updates
 
 from . import pages
@@ -96,6 +101,25 @@ def brightness(scope, parent):
 
     slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
     slider.add_event_cb(released, lv.EVENT.RELEASED, None)
+    return card
+
+
+HOUR24_HINT = "Show the time as 14:05 rather than 2:05 PM."
+
+
+@pages.card("Device")
+def clock_format(scope, parent):
+    """The Clock card: a switch for the 24-hour clock, and what it does."""
+    card = pages.box(parent, "Clock")
+    row = pages.row(card)
+    sw = lv.switch(row)
+    sw.set_ext_click_area(8)
+    if net.hour24():
+        sw.add_state(lv.STATE.CHECKED)
+    why = ui.label(row, HOUR24_HINT, ui.small, ui.MUTED)
+    why.set_flex_grow(1)
+    why.set_long_mode(lv.label.LONG_MODE.WRAP)
+    sw.add_event_cb(lambda e: net.set_hour24(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
     return card
 
 
