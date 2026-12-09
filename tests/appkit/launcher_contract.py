@@ -670,10 +670,12 @@ def an_old_name_finds_the_renamed_app():
     la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
     expect(la.boot("repl") == "repl", "an installed repl was sent to the missing terminal")
     la.stop()
-    # Installing the new name leaves the old folder behind: Home lists only the new one.
+    # Installing the new name leaves the old folder behind: Home lists only
+    # the new one. A retired app's folder, left the same way, isn't listed.
     la = L.Launcher(_app())
     found = la.scan(_dir + _sep + "sample_renamed" + _sep + "apps")
-    expect(sorted(found) == ["terminal"], "both folders gave %r" % (sorted(found),))
+    expect(sorted(found) == ["terminal"], "the old folders gave %r" % (sorted(found),))
+    expect("shell" not in la.info and "shell" not in la.left_out, "a retired app is listed: %r" % (la.left_out,))
     expect(la._known("repl") == "terminal", "repl then opens %r" % (la._known("repl"),))
     path = L._hidden_path()
     try:

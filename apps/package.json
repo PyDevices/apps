@@ -65,10 +65,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/hidden",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/home",
       "main"
     ],
@@ -153,7 +149,7 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/shell",
+      "github:PyDevices/apps/apps/showapps",
       "main"
     ],
     [

@@ -19,6 +19,10 @@ It needs vtterm (``mip.install("github:PyDevices/omnipython/packages/vtterm")``)
 and firmware whose palettes has its ANSI palette. Shift+Page Up and Page Down
 page back through what scrolled off the screen.
 
+For file commands at the prompt, install micropython-lib's upysh once with
+``mip.install("upysh")``. Then ``from upysh import *`` gives ``ls``, ``cd``,
+``pwd``, ``cat``, ``mkdir``, ``rm`` and the rest.
+
 On CPython, which has no ``os.dupterm``, the app runs a Python prompt of
 its own (``prompt.py``) in the program's ``__main__``: what's entered runs on
 a thread of its own, so the screen keeps drawing and Ctrl-C stops it. Pyodide's

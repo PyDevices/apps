@@ -112,7 +112,6 @@ ELSEWHERE = {
 #: has it frozen in, and on CircuitPython.
 UPSTREAM = {
     "requests": "requests",
-    "upysh": "upysh",
 }
 
 #: A module of omnipython -> the micropython-lib package it runs over, which
@@ -448,8 +447,6 @@ FIRMWARE_PIP = {
 NOT_FOR_PIP = {
     # usb_hid's upstream, from micropython-lib; a computer has no USB device stack.
     "usb-device-hid": "makes the board a USB keyboard or gamepad, through MicroPython's machine.USBDevice",
-    # The Shell's commands, from micropython-lib; they run at MicroPython's own prompt.
-    "upysh": "the Shell runs it at MicroPython's own prompt; on CPython the Shell has its own hostsh.py",
 }
 
 
