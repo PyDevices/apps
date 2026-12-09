@@ -682,7 +682,10 @@ buttons and then comes back.
 On a board whose USB host port is apart from the REPL's port (an ESP32-P4,
 an ESP32-S31, the Arduino GIGA), plug a keyboard into it and type: the Shell
 starts the port and reads the keyboards in use for `keys`, which are the ones
-chosen in the picker, or every one plugged in while none is chosen. On an
+chosen in the picker, or every one plugged in while none is chosen. A mouse
+there moves a pointer over the screen, and its left button taps; the mice in
+use are the same under `pointer`. A receiver with both a keyboard and a mouse
+gives you both. On an
 ESP32-S2 or S3 the host would take the REPL's port, so it's read only once
 something else has started it. `appkit.hostkeys` has the details.
 

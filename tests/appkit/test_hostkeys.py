@@ -24,7 +24,8 @@ from _harness import OMNIPYTHON_LIB, TESTS, need_micropython, run
 
 CONTRACT = TESTS / "hostkeys_contract.py"
 PLANTS = ("drops_keys", "keyboard_stays", "always_reading", "ignores_choice", "unplug_raises", "stall_swallowed",
-          "replug_missed", "s3_takes_the_port", "never_looks")
+          "replug_missed", "s3_takes_the_port", "never_looks", "mouse_ignored", "click_lost", "pointer_stays",
+          "held_after_pull")
 
 
 def _omnipython():

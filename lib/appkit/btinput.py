@@ -28,11 +28,10 @@ import keys as hidkeys
 import lvgl as lv
 
 from . import keys
+from .pointer import Pointer
 
 #: How often the chosen keyboards and mice are read, in ms.
 READ_MS = 20
-#: The pointer's size, in pixels.
-POINTER_PX = 12
 
 _CAPS_LOCK = 0x39
 _LETTERS = (0x04, 0x1D)   # HID usages a to z
@@ -67,12 +66,8 @@ class BtInput:
         #: Caps Lock is on: letters type capitals, and a held Shift gives lowercase.
         self.caps = False
         self.typed = 0
-        self.pointer = None       # the LVGL pointer input, made for the first mouse
-        self.cursor = None
-        self.x = 0
-        self.y = 0
-        self.down = False
-        self._pending = []        # button changes LVGL hasn't read yet
+        #: The `appkit.pointer.Pointer` the mice move, made when the first one moves.
+        self.pointer = None
         self._timer = None
         self._look = None
         # Kept: endpointkit unsubscribes by identity.
@@ -98,12 +93,8 @@ class BtInput:
         elif not busy and self._timer is not None:
             self._timer.delete()
             self._timer = None
-        if self.cursor is not None:
-            pointing = any(link.chosen.get("pointer") for link in bthid.links())
-            if pointing:
-                self.cursor.remove_flag(lv.obj.FLAG.HIDDEN)
-            else:
-                self.cursor.add_flag(lv.obj.FLAG.HIDDEN)
+        if self.pointer is not None:
+            self.pointer.show(any(link.chosen.get("pointer") for link in bthid.links()))
 
     def _changed(self, event, kind):
         self.update()
@@ -126,52 +117,15 @@ class BtInput:
         if moves:
             self._point(moves)
 
-    # -- the pointer ------------------------------------------------------------------
-
-    def _make_pointer(self):
-        disp = lv.display_get_default()
-        self.width = disp.get_horizontal_resolution()
-        self.height = disp.get_vertical_resolution()
-        self.x, self.y = self.width // 2, self.height // 2
-        cursor = lv.obj(lv.layer_sys())
-        cursor.set_size(POINTER_PX, POINTER_PX)
-        cursor.set_style_radius(lv.RADIUS_CIRCLE, 0)
-        cursor.set_style_bg_color(lv.color_white(), 0)
-        cursor.set_style_border_color(lv.color_black(), 0)
-        cursor.set_style_border_width(2, 0)
-        cursor.remove_flag(lv.obj.FLAG.CLICKABLE)
-        cursor.remove_flag(lv.obj.FLAG.SCROLLABLE)
-        # It outlives the app running when the mouse first moved.
-        from . import scope
-
-        scope.keep(cursor)
-        indev = lv.indev_create()
-        indev.set_type(lv.INDEV_TYPE.POINTER)
-        indev.set_read_cb(self._read_pointer)
-        indev.set_cursor(cursor)
-        self.cursor = cursor
-        self.pointer = indev
-
     def _point(self, moves):
         if self.pointer is None:
-            self._make_pointer()
+            self.pointer = Pointer()
         for e in moves:
             t = e.type
             if t == events.MOUSEMOTION:
-                self.x = max(0, min(self.width - 1, self.x + e.rel[0]))
-                self.y = max(0, min(self.height - 1, self.y + e.rel[1]))
+                self.pointer.move(e.rel[0], e.rel[1])
             elif (t == events.MOUSEBUTTONDOWN or t == events.MOUSEBUTTONUP) and e.button == 1:
-                self._pending.append(t == events.MOUSEBUTTONDOWN)
-
-    def _read_pointer(self, indev, data):
-        # One button change a read: a quick click's press and release can
-        # come in one report, and LVGL has to see the press to click.
-        if self._pending:
-            self.down = self._pending.pop(0)
-            data.continue_reading = bool(self._pending)
-        data.point.x = self.x
-        data.point.y = self.y
-        data.state = lv.INDEV_STATE.PRESSED if self.down else lv.INDEV_STATE.RELEASED
+                self.pointer.button(t == events.MOUSEBUTTONDOWN)
 
     def close(self):
         """Stop reading and stop following ``keys`` and ``pointer``."""
@@ -181,8 +135,5 @@ class BtInput:
                 t.delete()
         self._timer = self._look = None
         if self.pointer is not None:
-            self.pointer.delete()
+            self.pointer.close()
             self.pointer = None
-        if self.cursor is not None:
-            self.cursor.delete()
-            self.cursor = None

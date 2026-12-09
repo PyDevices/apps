@@ -202,7 +202,7 @@ class Shell:
             self.bar._on_change = self._bar_moved
         elif launcher.home is not None:
             self.home_button = self.make_home_button()
-        #: Typing from a keyboard on the board's USB host port
+        #: Typing and pointing with a keyboard and mouse on the board's USB host port
         #: (`appkit.hostkeys.HostKeys`), or None where there's no such port.
         self.host_keys = None
         #: Typing and pointing with Bluetooth keyboards and mice
@@ -334,7 +334,8 @@ class Shell:
 
     def make_host_keys(self):
         """A keyboard on the board's USB host port types into the focused
-        field: the `appkit.hostkeys.HostKeys` that reads it, made once when
+        field, and a mouse there moves a pointer: the
+        `appkit.hostkeys.HostKeys` that reads them, made once when
         the shell is, or None on a device whose host port isn't registered
         (`appkit.connections.usb_host`)."""
         from . import connections
