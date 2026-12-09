@@ -5,8 +5,9 @@
 
 from typing import Any
 
+from .pointer import Pointer
+
 READ_MS: int
-POINTER_PX: int
 
 def hid_modifiers(mod: int) -> int:
     """A HID report's modifier byte for an `events.Key`'s `KMOD_*` mask."""
@@ -18,11 +19,7 @@ class BtInput:
     read_ms: int
     caps: bool
     typed: int
-    pointer: Any
-    cursor: Any
-    x: int
-    y: int
-    down: bool
+    pointer: Pointer | None
     def __init__(self, registry: Any, read_ms: int = ..., look_ms: int | None = None) -> None: ...
     def in_use(self) -> bool:
         """Whether a Bluetooth keyboard or mouse is chosen."""

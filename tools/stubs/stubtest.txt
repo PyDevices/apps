@@ -30,6 +30,7 @@ appkit.places
 appkit.receivers
 appkit.userfolders
 appkit.scope
+appkit.pointer
 appkit.castmedia
 appkit.castto
 appkit.screenmidi

@@ -2,14 +2,16 @@
 #
 # SPDX-License-Identifier: MIT
 """appkit's hostkeys on real LVGL with no window: a USB keyboard on the
-board's host port types into the focused field.
+board's host port types into the focused field, and a USB mouse moves a
+pointer and taps.
 
     python -m unittest discover -s tests/appkit -p test_hostkeys.py
 
 The stand-in is the firmware's ``_usbhost`` C module, so omnipython's real
 ``usb.core``, ``usb.host.endpoints`` and ``usb.host.hid`` run on top of it:
-keyboards are plugged in and pulled out by changing its list and counters,
-and type by queueing boot-protocol reports on their interrupt endpoint.
+keyboards and mice are plugged in and pulled out by changing its list and
+counters, and type or move by queueing boot-protocol reports on their
+interrupt endpoint.
 ``HOSTKEYS_USB_TREE`` holds those three modules in one ``usb`` package, and
 ``HOSTKEYS_ENDPOINTKIT`` is the folder endpointkit is in; test_hostkeys.py
 sets both. ``HOSTKEYS_PLANT=<name>`` breaks the bridge one way from `PLANTS`,
@@ -75,11 +77,15 @@ def _config(*parts):
 # a 65-byte report descriptor and an 8-byte interrupt IN endpoint.
 BOOT_KEYBOARD = _config(bytes([9, 4, 0, 0, 1, 3, 1, 1, 0]), bytes([9, 0x21, 0x11, 1, 0, 1, 0x22, 65, 0]),
                         bytes([7, 5, 0x81, 3, 8, 0, 10]))
+# A boot mouse: the same, with the mouse protocol and a 4-byte endpoint.
+BOOT_MOUSE = _config(bytes([9, 4, 0, 0, 1, 3, 1, 2, 0]), bytes([9, 0x21, 0x11, 1, 0, 1, 0x22, 52, 0]),
+                     bytes([7, 5, 0x81, 3, 4, 0, 10]))
 
 
 class Keyboard:
-    def __init__(self, pid, product):
+    def __init__(self, pid, product, config=BOOT_KEYBOARD):
         self.vid, self.pid, self.product = 0x03F0, pid, product
+        self.config = config
         self.reports = []
         self.stalled = False
 
@@ -136,8 +142,7 @@ class FakeUsbHost:
         return tuple((i, k.vid, k.pid, None, None, {"hid"}, "full") for i, k in self.devices.items())
 
     def host_desc(self, dev_id):
-        self._dev(dev_id)
-        return BOOT_KEYBOARD
+        return self._dev(dev_id).config
 
     def host_ctrl(self, dev_id, setup, buf, timeout):
         kb = self._dev(dev_id)
@@ -238,7 +243,8 @@ def _plant_always_reading():
 
 
 def _plant_ignores_choice():
-    HostKeys.in_use = lambda self: [ep for ep in self.registry.endpoints("keys") if endpoints.device(ep) is not None]
+    HostKeys.in_use = lambda self, kind="keys": [ep for ep in self.registry.endpoints(kind)
+                                                 if endpoints.device(ep) is not None]
 
 
 def _plant_unplug_raises():
@@ -274,6 +280,28 @@ def _plant_replug_missed():
     HostKeys._forget_gone = lambda self, want: None
 
 
+def _plant_mouse_ignored():
+    del hostkeys._PROTOCOLS["pointer"]
+
+
+def _plant_click_lost():
+    hostkeys.Pointer.button = lambda self, down: None
+
+
+def _plant_pointer_stays():
+    hostkeys.Pointer.show = lambda self, shown: None
+
+
+def _plant_held_after_pull():
+    real = HostKeys._close
+
+    def close(self, ep_id):
+        self._left.pop(ep_id, None)
+        real(self, ep_id)
+
+    HostKeys._close = close
+
+
 PLANTS = {
     "drops_keys": _plant_drops_keys,
     "keyboard_stays": _plant_keyboard_stays,
@@ -284,6 +312,10 @@ PLANTS = {
     "replug_missed": _plant_replug_missed,
     "s3_takes_the_port": _plant_s3_takes_the_port,
     "never_looks": _plant_never_looks,
+    "mouse_ignored": _plant_mouse_ignored,
+    "click_lost": _plant_click_lost,
+    "pointer_stays": _plant_pointer_stays,
+    "held_after_pull": _plant_held_after_pull,
 }
 plant = os.getenv("HOSTKEYS_PLANT")
 if plant:
@@ -302,6 +334,11 @@ def type_on(kb, text):
         mods = SHIFT if ch.isupper() or ch == "!" else 0
         kb.reports.append(bytes([mods, 0, USAGE[ch.lower()], 0, 0, 0, 0, 0]))
         kb.reports.append(bytes(8))
+
+
+def mouse_on(mouse, dx=0, dy=0, buttons=0):
+    """Queue the report a boot mouse sends for one move or button change."""
+    mouse.reports.append(bytes([buttons, dx & 0xFF, dy & 0xFF, 0]))
 
 
 def settle(ms=200):
@@ -469,6 +506,46 @@ fake.pull(late_id)
 settle(200)
 check(len(looking.open) == there, "and one pulled out")
 looking.close()
+
+# -- a mouse moves a pointer, and its left button taps ----------------------------------
+
+clicks = []
+target = lv.button(scr)
+target.set_size(60, 40)
+target.set_pos(260, 150)
+target.add_event_cb(lambda e: clicks.append(1), lv.EVENT.CLICKED, None)
+pointing = HostKeys(reg)
+check(pointing.pointer is None, "no mouse plugged in: no pointer drawn")
+mouse = Keyboard(0x0945, "HP Wireless Mouse", BOOT_MOUSE)
+mouse_id = fake.plug(mouse)
+reg.poll()
+mouse_ep = [ep.id for ep in reg.endpoints("pointer")]
+check(len(mouse_ep) == 1 and mouse_ep[0] in pointing.open, "plugging a mouse in opens it: %r" % (list(pointing.open),))
+check(pointing.pointer is not None and not pointing.pointer.cursor.has_flag(lv.obj.FLAG.HIDDEN),
+      "and draws the pointer")
+mouse_on(mouse, 40, 10)
+settle()
+where = pointing.pointer and (pointing.pointer.x, pointing.pointer.y)
+check(where == (280, 170), "the mouse moves the pointer from the middle: %r" % (where,))
+mouse_on(mouse, buttons=1)
+mouse_on(mouse, buttons=0)
+settle()
+check(clicks == [1], "a click under the pointer taps the button: %r" % (clicks,))
+for _ in range(4):
+    mouse_on(mouse, -127, -127)
+settle()
+where = (pointing.pointer.x, pointing.pointer.y)
+check(where == (0, 0), "the pointer stops at the screen's edge: %r" % (where,))
+mouse_on(mouse, buttons=1)
+settle()
+check(pointing.pointer.down, "the left button held holds the pointer down")
+fake.pull(mouse_id)
+reg.poll()
+settle()
+check(not pointing.pointer.down, "a mouse pulled out mid-press lets go")
+check(pointing.pointer.cursor.has_flag(lv.obj.FLAG.HIDDEN), "and the pointer hides with no mouse in use")
+pointing.close()
+check(pointing.pointer is None, "close takes the pointer away")
 
 # -- which boards the Shell registers the host port on (connections.usb_host) -----------
 

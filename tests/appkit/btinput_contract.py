@@ -156,14 +156,15 @@ def _plant_click_lost():
 
     def point(self, moves):
         real(self, moves)
-        if self._pending:
-            self._pending[:] = [self._pending[-1]]
+        pending = self.pointer._pending
+        if pending:
+            pending[:] = [pending[-1]]
 
     BtInput._point = point
 
 
 def _plant_moves_lost():
-    BtInput._point = lambda self, moves: self._make_pointer() if self.pointer is None else None
+    BtInput._point = lambda self, moves: setattr(self, "pointer", self.pointer or btinput.Pointer())
 
 
 PLANTS = {
@@ -253,8 +254,8 @@ check(reading.pointer is None, "a pointer not chosen draws no pointer")
 reg.select("pointer", "bt-pointer:a1b2c3d4e5f6", confirm=True)
 move(bc.host, -3, 0)
 settle()
-check(reading.cursor is not None and reading.x == 237 and reading.y == 160,
-      "the chosen pointer moves from the middle: %r" % ((reading.x, reading.y),))
+check(reading.pointer is not None and reading.pointer.x == 237 and reading.pointer.y == 160,
+      "the chosen pointer moves from the middle: %r" % ((reading.pointer and (reading.pointer.x, reading.pointer.y)),))
 move(bc.host, 0, 0, buttons=1)
 move(bc.host, 0, 0, buttons=0)
 settle()
@@ -263,7 +264,7 @@ check(clicks == [1], "a click under the pointer taps the button: %r" % (clicks,)
 reg.select("keys", None)
 reg.select("pointer", None)
 check(reading._timer is None, "nothing chosen again: reading stops")
-check(reading.cursor.has_flag(lv.obj.FLAG.HIDDEN), "and the pointer hides")
+check(reading.pointer.cursor.has_flag(lv.obj.FLAG.HIDDEN), "and the pointer hides")
 field.set_text("")
 type_on(bc.host, "hi")
 settle()

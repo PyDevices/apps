@@ -69,7 +69,7 @@ class Shell:
     def when_connected(self, fn: Callable[[], object]) -> None:
         """Call *fn* once `connect` has finished: now, if it has."""
     def make_host_keys(self) -> HostKeys | None:
-        """What reads a keyboard on the board's USB host port, made once, or None without one."""
+        """What reads a keyboard and a mouse on the board's USB host port, made once, or None without one."""
     def make_bt_input(self) -> BtInput | None:
         """A Bluetooth keyboard chosen in the picker types into the focused field, and a mouse moves a pointer."""
     def bar_mode(self, scope: AppScope) -> str:
