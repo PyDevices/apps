@@ -109,3 +109,4 @@ touchkit.net
 touchkit.settings
 touchkit.shell
 touchkit.ui
+touchkit.updates

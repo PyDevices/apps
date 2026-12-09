@@ -185,6 +185,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/update",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/wake",
       "main"
     ],
