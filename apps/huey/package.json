@@ -61,6 +61,10 @@
       "latest"
     ],
     [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/perch",
       "main"
     ]

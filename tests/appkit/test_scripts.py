@@ -50,6 +50,7 @@ PLANTS = (
     "parent-kept",
     "init-unmade",
     "init-silent",
+    "init-refused",
 )
 
 #: What a good round trip logs, in order.

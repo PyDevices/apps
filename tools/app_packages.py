@@ -23,6 +23,9 @@ under ``url_hashes``, so omip leaves a copy that matches alone on the next
 install. The sha256 is read from the package.json already there while the URL
 is the same, and downloaded once when the URL is new.
 
+Every app needs ``apps/apps-init.json``, which installs the apps folder's
+``__init__.py``, so the folder is a package wherever an app is installed from.
+
 Two more files install every app at once: ``apps/package.json``, the bundle,
 so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
 branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
@@ -337,6 +340,9 @@ def needs_and_libraries(folder):
     packages = {APPLIBS if package in LIBS else package for package in closure}
     deps = [[package, "latest"] for package in sorted(packages)]
     deps += [[url, "main"] for url in sorted(elsewhere)]
+    # The apps folder's own __init__.py comes with every app, so nothing has
+    # to write it on the board: CircuitPython can't while its drive is mounted.
+    deps.append([APPS_INIT_URL, "main"])
     # an app that draws with another's modules installs that app too
     top = [os.path.join(folder, name) for name in os.listdir(folder) if name.endswith(".py")]
     for other in sorted(sibling_apps(top)):
@@ -472,6 +478,24 @@ def check_desktop_split(omnipython):
     with open(os.path.join(omnipython, "mip-split.toml"), "rb") as f:
         split = tomllib.load(f)
     return [name for name in IN_DESKTOP if not split.get(name, {}).get("pypi-desktop")]
+
+
+#: The package of the apps folder itself: its ``__init__.py``, which makes the
+#: folder a package, so appkit imports each app in it as ``apps.<app>``. Every
+#: app needs it, and the index publishes it as ``apps-init``.
+APPS_INIT = "apps-init"
+APPS_INIT_URL = "github:PyDevices/apps/apps/%s.json" % APPS_INIT
+
+
+def render_apps_init():
+    """The text of ``apps/apps-init.json``."""
+    body = {
+        "description": "The apps folder's __init__.py, which every app needs",
+        "target": "apps",
+        "urls": [["__init__.py", "__init__.py"]],
+        "generated": "by tools/app_packages.py from the apps folder; edit the apps, not this",
+    }
+    return json.dumps(body, indent=2) + "\n"
 
 
 def render_bundle():
@@ -645,6 +669,7 @@ def packages():
     for name in apps():
         out.append((os.path.join(APPS, name, "package.json"), render(os.path.join(APPS, name))))
     out.append((os.path.join(APPS, "package.json"), render_bundle()))
+    out.append((os.path.join(APPS, APPS_INIT + ".json"), render_apps_init()))
     out.append((os.path.join(LIB, "applibs.json"), render_libraries()))
     out.append((os.path.join(APPS, "pyproject.toml"), render_pyproject()))
     return out

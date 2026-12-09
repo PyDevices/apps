@@ -69,3 +69,44 @@ class Minimums(unittest.TestCase):
         with open(os.path.join(ROOT, "lib", "appkit", "bar.py"), encoding="utf-8") as f:
             self.assertIn("spread=", f.read())
         self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1.dev6")
+
+
+OWN = "github:PyDevices/apps/"
+
+
+def _installed(spec, seen=None):
+    """The board paths that omip puts this repository's files at when it
+    installs *spec*, an app's ``github:`` address, following the deps that
+    are in this repository. A package with a ``target`` lands in that folder
+    beside ``/lib``, as omip places it."""
+    seen = set() if seen is None else seen
+    if spec in seen or not spec.startswith(OWN):
+        return set()
+    seen.add(spec)
+    path = os.path.join(ROOT, *spec[len(OWN) :].split("/"))
+    if not path.endswith(".json"):
+        path = os.path.join(path, "package.json")
+    with open(path, encoding="utf-8") as f:
+        body = json.load(f)
+    folder = "/" + body["target"] if body.get("target") else "/lib"
+    out = {folder + "/" + dest for dest, _ in body.get("urls", ())}
+    for dep, _version in body.get("deps", ()):
+        out |= _installed(dep, seen)
+    return out
+
+
+class AppsFolderInit(unittest.TestCase):
+    """Any one app, installed on its own, brings the apps folder's __init__.py:
+    CircuitPython can't write it at boot while its drive is mounted."""
+
+    def test_every_app_installs_the_apps_folders_init(self):
+        for name in app_packages.apps():
+            with self.subTest(app=name):
+                self.assertIn("/apps/__init__.py", _installed(OWN + "apps/" + name))
+
+    def test_the_init_it_installs_is_the_apps_folders_own(self):
+        with open(os.path.join(ROOT, "apps", app_packages.APPS_INIT + ".json"), encoding="utf-8") as f:
+            body = json.load(f)
+        self.assertEqual(body["target"], "apps")
+        self.assertEqual(body["urls"], [["__init__.py", "__init__.py"]])
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "apps", "__init__.py")))

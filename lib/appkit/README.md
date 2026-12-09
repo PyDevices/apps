@@ -272,9 +272,10 @@ appkit.run()            # a home screen with a button for each app
 
 The apps are imported as `apps.hello`, `apps.ticker`, so an app can be
 called anything, `json` or the name of a library it uses, without either
-hiding the other. When `apps/` has no `__init__.py`, `scan()` makes one;
-where it can't (a read-only filesystem) it stops with an error saying to
-add an empty one.
+hiding the other. Every app's package installs `apps/__init__.py`. When
+`apps/` has none, `scan()` makes one; where it can't (a read-only
+filesystem) it says to add an empty one and carries on, since the folder
+still imports as a namespace package.
 
 When `apps/` holds an app named `home`, `appkit.run()` starts that as the
 home screen instead of its own list of buttons.

@@ -27,6 +27,10 @@
     [
       "github:PyDevices/omnipython/packages/vtterm",
       "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
     ]
   ],
   "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
