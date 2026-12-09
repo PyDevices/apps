@@ -164,6 +164,14 @@ def _save_face(scope, name):
         print("watch: the face wasn't saved: %r" % (e,))
 
 
+def fill_behind(view, dial):
+    """Give *view*, the whole screen, the background the face gave *dial*,
+    its square: on a screen that isn't square the face's colour then runs
+    to every edge, with the face still round in the middle."""
+    view.set_style_bg_color(dial.get_style_bg_color(lv.PART.MAIN), 0)
+    view.set_style_bg_opa(dial.get_style_bg_opa(lv.PART.MAIN), 0)
+
+
 def _catcher(parent, w, h):
     """A clear, clickable layer over the whole screen."""
     o = lv.obj(parent)
@@ -243,6 +251,7 @@ def main(scope):
         dial.clean()
         state["name"] = name
         state["face"] = faces.make(name, dial, side)
+        fill_behind(face_view, dial)
         line.move_foreground()
         catch.move_foreground()
 

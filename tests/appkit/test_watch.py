@@ -20,11 +20,17 @@ PLANTS = ("no_battery", "own_order", "tap_does_nothing", "face_forgotten", "no_a
           "classic_first", "glance_in_browser", "glance_on_date")
 APPS_CONTRACT = TESTS / "watch_apps_contract.py"
 APPS_PLANTS = ("no_count", "charger_stuck", "radio_left_on", "no_percent")
+FILL_CONTRACT = TESTS / "watch_fill_contract.py"
+#: The T-Embed's and T-Display-S3's screen each way up, and a round one.
+FILL_SCREENS = ({"WATCH_W": "320", "WATCH_H": "170"}, {"WATCH_W": "170", "WATCH_H": "320"},
+                {"WATCH_W": "240", "WATCH_H": "240", "WATCH_ROUND": "1"})
 
 
-def _run(case, interpreter, plant=None, contract=CONTRACT):
+def _run(case, interpreter, plant=None, contract=CONTRACT, screen=None):
     # Each run gets a data root of its own: the saved face and the hidden apps start fresh.
-    extra = {"WATCH_PLANT": plant} if plant else None
+    extra = dict(screen or {})
+    if plant:
+        extra["WATCH_PLANT"] = plant
     r = run([*interpreter, contract], timeout=120, extra_env=extra)
     if r.returncode == 2:
         case.skipTest(r.stdout.strip())
@@ -53,6 +59,19 @@ class WatchCPython(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
 
+    def test_every_face_fills_the_screen(self):
+        for screen in FILL_SCREENS:
+            with self.subTest(screen=screen):
+                r = _run(self, [sys.executable], contract=FILL_CONTRACT, screen=screen)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_square_background_fails_it(self):
+        for screen in FILL_SCREENS[:2]:
+            with self.subTest(screen=screen):
+                r = _run(self, [sys.executable], "square", FILL_CONTRACT, screen)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+
 class WatchMicroPython(unittest.TestCase):
     def test_the_contract_holds(self):
         r = _run(self, [need_micropython(self), "-X", "heapsize=16M"])
@@ -61,6 +80,12 @@ class WatchMicroPython(unittest.TestCase):
     def test_the_apps_contract_holds(self):
         r = _run(self, [need_micropython(self), "-X", "heapsize=16M"], contract=APPS_CONTRACT)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_every_face_fills_the_screen(self):
+        for screen in FILL_SCREENS:
+            with self.subTest(screen=screen):
+                r = _run(self, [need_micropython(self), "-X", "heapsize=16M"], contract=FILL_CONTRACT, screen=screen)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":
