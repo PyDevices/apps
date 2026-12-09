@@ -22,6 +22,7 @@ A missing piece raises ``ImportError`` saying what to install; nothing here
 falls back quietly to something else.
 """
 
+import json
 import struct
 import sys
 import time
@@ -155,6 +156,65 @@ def set_local_time(source):
     """
     global _local_time
     _local_time = source
+
+
+#: The key in the data root's ``settings.json`` (`touchkit.settings`' file)
+#: that says the clock reads 24-hour; 12-hour when it's left out.
+HOUR24_KEY = "clock_24h"
+_hour24 = None
+
+
+def _settings_path():
+    # Here, not at the top: it runs once a start, and net loads without its package in tests.
+    from . import data
+
+    return data.join(data.root(), "settings.json")
+
+
+def _read_settings():
+    try:
+        with open(_settings_path(), "rb") as f:
+            saved = json.loads(f.read().decode("utf-8"))
+    except OSError:  # no settings.json yet: every setting is its default
+        return {}
+    if not isinstance(saved, dict):
+        raise ValueError("%s isn't a JSON object" % (_settings_path(),))
+    return saved
+
+
+def hour24():
+    """Whether the clock reads 24-hour (``14:05``) rather than 12-hour
+    (``2:05 PM``), the default. Settings' Device page switches it."""
+    global _hour24
+    if _hour24 is None:
+        _hour24 = bool(_read_settings().get(HOUR24_KEY, False))
+    return _hour24
+
+
+def set_hour24(on):
+    """Have the clock read 24-hour when *on*, 12-hour otherwise, kept in the
+    data root's ``settings.json`` for every start after."""
+    global _hour24
+    from . import data
+
+    saved = _read_settings()
+    if on:
+        saved[HOUR24_KEY] = True
+    else:
+        saved.pop(HOUR24_KEY, None)
+    data.makedirs(data.root())
+    with open(_settings_path(), "wb") as f:
+        f.write(json.dumps(saved).encode("utf-8"))
+    _hour24 = bool(on)
+
+
+def clock_text(hour, minute, ampm=True):
+    """*hour* and *minute* as the clock reads them: ``2:05 PM``, or ``2:05``
+    without *ampm*, by default, and ``14:05`` once `hour24` is on."""
+    if hour24():
+        return "%02d:%02d" % (hour, minute)
+    text = "%d:%02d" % ((hour + 11) % 12 + 1, minute)
+    return (text + (" PM" if hour >= 12 else " AM")) if ampm else text
 
 
 def set_clock(year, month, day, hour, minute, second):

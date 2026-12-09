@@ -62,6 +62,8 @@ class Alarms(Service):
         """The ringing alarm: ``{"id", "since", "label", "time"}``, or None."""
     def snoozed(self) -> dict[str, Any] | None:
         """The snoozed alarm: ``{"id", "until", "label", "time"}``, or None."""
+    def armed(self) -> dict[str, Any] | None:
+        """The next alarm set to ring, a snoozed one included, or None with none on."""
     def now(self) -> int | None:
         """The local time as a stamp, or None while it isn't known."""
     def snooze(self) -> None:

@@ -1,8 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' Sound page: the device's own synth, "Board synth" under MIDI out,
-and the Spotify speaker where the firmware has one.
+"""Settings' Sound page: where sound goes, the device's own synth, "Board
+synth" under MIDI out, and the Spotify speaker where the firmware has one.
+
+Audio out, at the top, says what's chosen and opens the picker at it: the
+board's own speaker or headphones, a USB sound card, or a Bluetooth speaker.
+It's there on any device with somewhere to send sound, so a board with no
+speaker of its own picks a Bluetooth one here.
 
 The synth is one of the device's services, so its card is on the page its
 service names (Sound), through `services.card_for`. The Spotify speaker
@@ -28,6 +33,8 @@ from appkit import synth
 from touchkit import ui
 
 from . import pages, services
+
+pages.connections("Sound", "Audio out", ("audio.out",), first=True)
 
 MB = 1048576
 #: The memory choices offered on a board, in MB, up to half its heap.

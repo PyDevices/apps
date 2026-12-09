@@ -14,7 +14,7 @@ import sys
 from _harness import ContractCase, need_micropython, run
 
 CONTRACT = "linkapps_contract.py"
-PLANTS = ("address-as-text", "keeps-the-port", "chime-only-in-app", "off-leaves-it-open", "speaker-held", "search-each", "eager-boot")
+PLANTS = ("address-as-text", "keeps-the-port", "chime-only-in-app", "off-leaves-it-open", "speaker-held", "search-each", "eager-boot", "listening-always")
 
 
 class LinkAppsContract(ContractCase):

@@ -5,7 +5,8 @@
 top left; at the right, from the edge in, the connections button, the
 clock, the network, then Bluetooth, the audio output, casting, the battery,
 a bell while an alarm rings or a phone while a call rings on the board's
-Bluetooth speaker, and a file coming in over Bluetooth. It is the app's title bar too: there's no second strip under it.
+Bluetooth speaker, an alarm clock while one is set, a file coming in over
+Bluetooth, and an ear while Doorbell or Baby monitor listens. It is the app's title bar too: there's no second strip under it.
 
 The Shell makes it when asked (``Shell(launcher, bar=True)``) and gives each
 app the screen below it. An app says in its ``app.json`` whether it wants it::
@@ -103,13 +104,15 @@ class Item:
 # -- the built-in items --------------------------------------------------------
 
 
-def clock_item():
-    """The local time, ``14:05``, from `appkit.net.local_time`: the zone a
-    library such as deskkit found, or ``time.localtime`` until one has."""
+def clock_item(ampm=True):
+    """The local time from `appkit.net.local_time` (the zone a library such
+    as deskkit found, or ``time.localtime`` until one has), as
+    `appkit.net.clock_text` reads it: ``2:05 PM``, ``2:05`` without *ampm*,
+    or ``14:05`` with the 24-hour clock on in Settings."""
 
     def read():
         t = net.local_time()
-        return None, "%02d:%02d" % (t[3], t[4])
+        return None, net.clock_text(t[3], t[4], ampm)
 
     return Item("clock", read)
 
@@ -167,14 +170,19 @@ def bluetooth_item(registry):
 
 
 def audio_item(registry, on_click=None):
-    """Where sound goes: headphones or a speaker, and nothing when no output
-    is chosen. A tap opens the picker at audio out."""
+    """Where sound goes: headphones or a speaker once an output is chosen,
+    sound off while the device has outputs and none is chosen (a Bluetooth
+    speaker not picked yet, say), and nothing on a device with no output at
+    all. A tap opens the picker at audio out."""
 
     def read():
         out = registry.selected("audio.out")
         if not out:
-            return None
-        return ("headphones" if "phone" in out[0].label.lower() else "volume_up"), None
+            return ("volume_off", None) if registry.providers("audio.out") else None
+        # Headphones for a jack or a headset, among them; "Phone calls over
+        # Bluetooth", chosen beside a speaker, is no headphone.
+        ears = any("headphone" in ep.label.lower() or "headset" in ep.label.lower() for ep in out)
+        return ("headphones" if ears else "volume_up"), None
 
     return Item("audio", read, on_click=on_click)
 
@@ -220,6 +228,22 @@ def ringing_item(on_click=None, caller=True):
     return Item("ringing", read, on_click=on_click)
 
 
+def alarm_item():
+    """An alarm clock while an alarm is set to ring (`appkit.alarms`, its
+    ``armed``), a snoozed one included, whatever app is open. Nothing while
+    one rings, when `ringing_item`'s bell shows, and nothing otherwise."""
+
+    def read():
+        # Only once the service is running: the bar never starts it.
+        services = sys.modules.get("appkit.services")
+        alarms = services.get("alarms") if services is not None else None
+        if alarms is None or alarms.ringing() is not None or alarms.armed() is None:
+            return None
+        return "alarm_on", None
+
+    return Item("alarm", read)
+
+
 def received_item(text=True):
     """A file coming in over Bluetooth, then its name for a few seconds once
     it's saved (`appkit.btfiles`, Receive files), whatever app is open, with
@@ -240,19 +264,24 @@ def received_item(text=True):
 def link_item(text=True):
     """Someone at the door, or the baby monitor's sound, from the Link apps'
     listening services (`appkit.linklisten`), whatever app is open, with
-    what happened when *text*. Nothing otherwise."""
+    what happened when *text*; between those, an ear while either listens.
+    Nothing otherwise."""
 
     def read():
         # Only once one is running: the bar never starts them.
         services = sys.modules.get("appkit.services")
         if services is None:
             return None
+        listening = False
         for name in ("doorbell", "babymonitor"):
             listener = services.get(name)
-            shown = listener.notice() if listener is not None else None
+            if listener is None:
+                continue
+            shown = listener.notice()
             if shown is not None:
                 return shown[0], (shown[1] if text else None)
-        return None
+            listening = listening or listener.listening()
+        return ("hearing", None) if listening else None
 
     return Item("link", read)
 
@@ -609,9 +638,9 @@ class Bar:
     def default_items(self):
         """The built-in items this device has: the clock, and with endpointkit
         the network, Bluetooth, audio out and casting, the battery when the
-        board has one, a ringing alarm or call, a file coming in over
-        Bluetooth, and the door or the baby monitor."""
-        out = [clock_item()]
+        board has one, a ringing alarm or call, an armed alarm, a file
+        coming in over Bluetooth, and the door or the baby monitor."""
+        out = [clock_item(ampm=not self.compact)]
         if self.registry is not None:
             out.append(net_item(self.registry))
             if not self.compact:
@@ -622,6 +651,7 @@ class Bar:
         if source is not None:
             out.append(battery_item(source))
         out.append(ringing_item(self.on_ringing, caller=not self.compact))
+        out.append(alarm_item())
         out.append(received_item(text=not self.compact))
         out.append(link_item(text=not self.compact))
         return out

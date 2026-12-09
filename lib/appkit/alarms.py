@@ -241,6 +241,11 @@ def next_alarm(now=None):
         now = local_now(saved.get("zone"))
         if now is None:
             return None
+    return _next(saved, now)
+
+
+def _next(saved, now):
+    # next_alarm's search, over the service's settings *saved*.
     best = None
     for a in saved.get("alarms") or ():
         if a.get("on"):
@@ -362,6 +367,23 @@ class Alarms(services.Service):
     def snoozed(self):
         """The snoozed alarm: ``{"id", "until", "label", "time"}``, or None."""
         return self.settings.get("snooze")
+
+    def armed(self):
+        """The next alarm set to ring, a snoozed one included: ``{"id",
+        "hour", "minute", "label"}`` (and ``"snoozed": True`` for a snooze),
+        or None with none on. Before the clock is set it's the first one on,
+        since the clock can't say which comes next yet."""
+        s = self.settings
+        if not s.get("on"):
+            return None
+        now = self.now()
+        if now is not None:
+            nxt = _next(s, now)
+            return nxt[1] if nxt is not None else None
+        for a in s.get("alarms") or ():
+            if a.get("on"):
+                return a
+        return None
 
     def now(self):
         """The local time as a stamp, or None while it isn't known.

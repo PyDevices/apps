@@ -184,6 +184,11 @@ class _Listener(services.Service):
     def _heard(self):
         """What came on the link, before the sound moves."""
 
+    def listening(self):
+        """Whether it's listening now: running, and not stepped aside for
+        its app or stopped by a port it couldn't open."""
+        return self.running and self.link is not None
+
     @property
     def stats(self):
         """The intercom's counts: ``played``, ``underruns``, ``spurts``,

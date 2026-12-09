@@ -38,8 +38,8 @@ class Item:
     on_click: Callable[[], object] | None
     def __init__(self, name: str, read: _Read, every: int = 1, on_click: Callable[[], object] | None = None) -> None: ...
 
-def clock_item() -> Item:
-    """The time, `14:05`."""
+def clock_item(ampm: bool = True) -> Item:
+    """The time, `2:05 PM` (`2:05` without `ampm`), or `14:05` with the 24-hour clock on."""
 def net_item(registry: Any) -> Item:
     """The network carrying traffic, by its icon."""
 def bluetooth_item(registry: Any) -> Item:
@@ -50,10 +50,12 @@ def cast_item(registry: Any, on_click: Callable[[], object] | None = None) -> It
     """The cast icon while the screen goes somewhere, with "viewing" while someone watches."""
 def ringing_item(on_click: Callable[[], object] | None = None, caller: bool = True) -> Item:
     """A bell while an alarm rings, else a phone, with who's calling, while a call rings on the board's Bluetooth speaker."""
+def alarm_item() -> Item:
+    """An alarm clock while an alarm is set to ring and none rings."""
 def received_item(text: bool = True) -> Item:
     """A file coming in over Bluetooth, then its name for a few seconds once it's saved."""
 def link_item(text: bool = True) -> Item:
-    """Someone at the door, or the baby monitor's sound, from the Link apps' listening services."""
+    """Someone at the door, or the baby monitor's sound, from the Link apps' listening services; an ear while either listens."""
 def battery_item(source: Any) -> Item:
     """The battery from the board's `battery()`."""
 def battery_percent(source: Any) -> int | None:

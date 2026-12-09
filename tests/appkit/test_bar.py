@@ -15,7 +15,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "bar_contract.py"
-PLANTS = ("redraws_all", "polls_whole", "root_under_bar", "items_stay", "overlays_die", "home_everywhere", "no_way_home",
+PLANTS = ("clock_24h", "audio_unchosen_hidden", "alarm_hidden", "calls_are_headphones", "listening_hidden", "redraws_all", "polls_whole", "root_under_bar", "items_stay", "overlays_die", "home_everywhere", "no_way_home",
           "touch_header_behind_bar", "mirror_hidden", "gauge_ignored", "status_over_title", "header_kept",
           "row_always", "row_never", "row_late", "home_untitled", "round_row_off",
           "items_left_to_right", "home_wide", "home_opaque", "home_icon_corner")

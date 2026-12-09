@@ -398,6 +398,24 @@ def off_in_settings_nothing_rings_and_deleting_drops_a_snooze():
 
 
 @check
+def armed_says_the_next_alarm_for_the_bar():
+    app = board(at(6, 0))
+    expect(svc().armed() is None, "armed with no alarm set")
+    late = alarms.save_alarm({"hour": 9, "minute": 0})
+    early = alarms.save_alarm({"hour": 7, "minute": 0})
+    nxt = svc().armed()
+    expect(nxt is not None and nxt["id"] == early["id"], "armed isn't the next one: %r" % (nxt,))
+    alarms.turn(early["id"], False)
+    expect(svc().armed()["id"] == late["id"], "armed shows an alarm turned off")
+    alarms.turn(late["id"], False)
+    expect(svc().armed() is None, "armed with every alarm off")
+    alarms.turn(late["id"], True)
+    run_to(app, at(9, 0))
+    svc().snooze()
+    expect(svc().armed().get("snoozed"), "armed doesn't show the snooze")
+
+
+@check
 def bad_times_are_refused():
     board()
     for bad in ({"hour": 24, "minute": 0}, {"hour": 7, "minute": 60}, {"hour": 7, "minute": 0, "days": [7]}):
@@ -471,7 +489,16 @@ def _plant_forget_restart():
     alarms.Alarms.start = start
 
 
+def _plant_armed_first():
+    def armed(self):
+        on = [a for a in self.settings.get("alarms") or () if a.get("on")]
+        return on[0] if on else None
+
+    alarms.Alarms.armed = armed
+
+
 PLANTS = {
+    "armed-first": (_plant_armed_first, "armed_says_the_next_alarm_for_the_bar"),
     "shed-drops": (_plant_shed_drops, "shed_never_drops_an_armed_alarm"),
     "late-rings": (_plant_late_rings, "an_alarm_missed_by_more_is_skipped"),
     "once-stays-on": (_plant_once_stays_on, "stop_ends_it_and_a_one_time_alarm_turns_off"),
