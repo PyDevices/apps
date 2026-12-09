@@ -23,6 +23,7 @@ BOOK_MS: int
 BOOK_WAIT_MS: int
 BOOK_TRIES: int
 IDLE_MS: int
+OUT_RETRY_MS: int
 AHEAD_MS: int
 USER: str
 MEDIA: str

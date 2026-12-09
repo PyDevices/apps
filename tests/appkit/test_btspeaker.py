@@ -14,7 +14,7 @@ import sys
 from _harness import ContractCase, need_micropython, run
 
 CONTRACT = "btspeaker_contract.py"
-PLANTS = ("own-sink", "no-pin", "eager-boot", "radio-alone")
+PLANTS = ("own-sink", "no-pin", "eager-boot", "radio-alone", "no-retry")
 
 
 class BtSpeakerContract(ContractCase):
