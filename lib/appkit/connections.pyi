@@ -51,6 +51,11 @@ BTHID_FILE: str
 def bluetooth_hid(registry: Any = None) -> bool:
     """Register the Bluetooth keyboards, mice and gamepads this board can pair with (`bthid`), once."""
 
+INPUT_KINDS: tuple[str, ...]
+
+def inputs(registry: Any = None, path: str | None = None) -> bool:
+    """Bring the keyboards and mice chosen on the device into a script that runs on its own."""
+
 def usb_host(registry: Any = None) -> bool:
     """Register what's plugged into the board's USB host port once; True when it's registered."""
 

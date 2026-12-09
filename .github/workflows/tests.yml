@@ -52,8 +52,9 @@ env:
   # endpointkit's groups, which the picker and appkit's tests read, and
   # midiports taking backends (add_backend), which "This board's screen" and
   # the board's synth list their ports by, and endpointkit's poll(spread=n),
-  # which the status bar polls a share of the providers with.
-  OMNIPYTHON_REF: 29888b22685bbf884a19f1fbbd937c1bff960be6
+  # which the status bar polls a share of the providers with, and appdev's
+  # mice and keyboards (appdev.hid), which appkit's keyboards and mice come through.
+  OMNIPYTHON_REF: 433aefed12d87452fbc899917acc03aab5a60c5b
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
@@ -361,7 +362,7 @@ jobs:
           PYTHONPATH: ${{ runner.temp }}/ttfio
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-          HOSTKEYS_REQUIRE: "1"
+          USBHOST_REQUIRE: "1"
         run: python -m unittest discover -s tests/appkit -p 'test_*.py' -v
 
   # Each app's package.json matches its folder and its imports, so

@@ -13,6 +13,8 @@ def indev() -> Any:
     """The keypad input that `push` feeds, made the first time."""
 def push(key: str | int) -> None:
     """Type `key` into whatever has focus; a real keyboard typing closes the on-screen one."""
+def adopt(i: Any) -> None:
+    """Give a keypad or encoder made while an overlay has the keys to that overlay."""
 def hid_key(usage: int, modifiers: int = 0) -> str | int | None:
     """`push` what a HID keyboard's key down types; returns it, or None."""
 def focus(group: Any) -> None:

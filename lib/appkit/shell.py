@@ -202,12 +202,12 @@ class Shell:
             self.bar._on_change = self._bar_moved
         elif launcher.home is not None:
             self.home_button = self.make_home_button()
-        #: Typing and pointing with a keyboard and mouse on the board's USB host port
-        #: (`appkit.hostkeys.HostKeys`), or None where there's no such port.
-        self.host_keys = None
-        #: Typing and pointing with Bluetooth keyboards and mice
-        #: (`appkit.btinput.BtInput`), or None where there's no Bluetooth for them.
-        self.bt_input = None
+        #: True once keyboards and mice on the board's USB host port or over
+        #: Bluetooth can type and point (`make_inputs`).
+        self.inputs = False
+        app = getattr(launcher, "app", None)
+        if app is not None and hasattr(app, "on_device"):
+            app.on_device(self._device_changed)
         #: The services that were on when the shell started
         #: (`appkit.services`): the names `start_services` started.
         self.services = []
@@ -283,8 +283,8 @@ class Shell:
     def connect(self):
         """Set up what the shell's first frame didn't wait for, once: the
         rest of the device's connections and the choices kept for them
-        (`appkit.connections.register`), then `make_host_keys`,
-        `make_bt_input` and `start_services`, in that order. Called by the
+        (`appkit.connections.register`), then `make_inputs` and
+        `start_services`, in that order. Called by the
         shell itself: at the loop's turn after the first frame on a board
         with the bar, before an app other than Home or the picker opens, and
         at once everywhere else. Once the first app has started, the
@@ -301,8 +301,7 @@ class Shell:
         before = _allocated() if rebase is not None else None
         if connections.pending():
             connections.register()
-        self.host_keys = self.make_host_keys()
-        self.bt_input = self.make_bt_input()
+        self.inputs = self.make_inputs()
         self.services = self.start_services()
         if before is not None:
             rebase(_allocated() - before)
@@ -332,38 +331,45 @@ class Shell:
         if not foreground.next_turn(_connect, self):
             self.connect()
 
-    def make_host_keys(self):
-        """A keyboard on the board's USB host port types into the focused
-        field, and a mouse there moves a pointer: the
-        `appkit.hostkeys.HostKeys` that reads them, made once when
-        the shell is, or None on a device whose host port isn't registered
-        (`appkit.connections.usb_host`)."""
+    def make_inputs(self):
+        """Let keyboards and mice type and point: register the board's USB
+        host port (`appkit.connections.usb_host`) and the Bluetooth ones
+        (`appkit.connections.bluetooth_hid`). The ``appdev.App`` reads the
+        ones in use, chosen in the picker or, with none chosen, every one
+        plugged in; a keyboard types into the focused field and a mouse moves
+        a pointer whose left button taps. Returns True when either is there."""
         from . import connections
 
-        if not connections.usb_host():
-            return None
-        import endpointkit
+        usb = connections.usb_host()
+        bt = connections.bluetooth_hid()
+        return bool(usb or bt)
 
-        from .hostkeys import HostKeys
+    def _device_changed(self, device, added):
+        # A mouse's pointer outlives the app it was plugged in under, and a
+        # keyboard plugged in while an overlay is open types into it.
+        if not added:
+            return
+        if getattr(device, "user_data", None) is None:
+            # Its LVGL input isn't made yet: look once it is.
+            import multimer
 
-        # The bar polls endpointkit once a second; without it, this looks as often.
-        return HostKeys(endpointkit.registry, look_ms=None if self.bar is not None else 1000)
+            multimer.after(1, lambda t: self._adopt(device))
+            return
+        self._adopt(device)
 
-    def make_bt_input(self):
-        """A Bluetooth keyboard chosen in the picker types into the focused
-        field, and a mouse moves a pointer: the `appkit.btinput.BtInput`
-        that reads them, made once when the shell is, or None on a device
-        whose connections don't include ``bthid`` (`appkit.connections`)."""
-        from . import connections
+    def _adopt(self, device):
+        indev = getattr(device, "user_data", None)
+        if indev is None:
+            return
+        from . import keys, scope
 
-        if not connections.bluetooth_hid():
-            return None
-        import endpointkit
-
-        from .btinput import BtInput
-
-        # The bar polls endpointkit once a second; without it, this looks as often.
-        return BtInput(endpointkit.registry, look_ms=None if self.bar is not None else 1000)
+        # Only display_driver makes these inputs, so it's loaded by now.
+        driver = sys.modules.get("display_driver")
+        pointer = driver.cursor(device) if driver is not None else None
+        if pointer is not None and not scope._is_kept(pointer):
+            scope.keep(pointer)
+        if indev.get_type() in (lv.INDEV_TYPE.KEYPAD, lv.INDEV_TYPE.ENCODER):
+            keys.adopt(indev)
 
     def bar_mode(self, scope):
         """What the app's ``app.json`` asks for: ``"shell"`` (the default),
