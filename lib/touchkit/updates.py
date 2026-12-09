@@ -45,7 +45,9 @@ def check(pre_releases=None):
     Returns:
         list: ``(package, have, newest, frozen)`` for each, as ``omip.outdated``
         gives them. frozen is True for a package the firmware carries, whose
-        newer release comes with a firmware update.
+        newer release comes with a firmware update, and a string saying why
+        for a release that needs a newer copy of something the firmware
+        carries.
 
     Raises:
         OSError: The board isn't online, or an index couldn't be read. The

@@ -49,3 +49,23 @@ class DownloadHashes(unittest.TestCase):
         with open(os.path.join(ROOT, "apps", "backline", "package.json"), encoding="utf-8") as f:
             body = json.load(f)
         self.assertEqual([path for path, _ in body["url_hashes"]], ["soundfonts/backline-drums.sf2"])
+
+
+class Minimums(unittest.TestCase):
+    """A library that calls something only a newer endpointkit has says so on the index."""
+
+    def test_every_library_that_imports_endpointkit_gives_its_oldest_release(self):
+        with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
+            libraries = json.load(f)["libraries"]
+        self.assertEqual(libraries["appkit"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
+        for name, body in libraries.items():
+            if "endpointkit" in body["deps"]:
+                self.assertEqual(body.get("minimums"), {"endpointkit": app_packages.MINIMUMS["endpointkit"]}, name)
+            else:
+                self.assertNotIn("minimums", body, name)
+
+    def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
+        # Registry.poll(spread=n) came in endpointkit 0.9.1.dev6.
+        with open(os.path.join(ROOT, "lib", "appkit", "bar.py"), encoding="utf-8") as f:
+            self.assertIn("spread=", f.read())
+        self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1.dev6")

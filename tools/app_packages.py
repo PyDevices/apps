@@ -242,11 +242,21 @@ def lib_needs(name, seen):
             seen.add(INDEX[other])
 
 
+#: The oldest release of an index package that this repository's libraries
+#: work with. A library that needs one lists it in ``lib/applibs.json`` under
+#: ``minimums``, and the index gives the dep as ``[name, ">=X"]``, so omip won't
+#: install the library on a firmware whose frozen copy is older, and the Update
+#: app says it comes with a firmware update. endpointkit 0.9.1.dev6 is the first
+#: whose ``Registry.poll`` takes ``spread=n``, which appkit's status bar calls.
+MINIMUMS = {"endpointkit": "0.9.1.dev6"}
+
+
 def library_package(name):
     """What the index's package for this repository's library *name* needs:
     ``{"deps": [...], "upstream": [...], "circuitpython": [...]}``, each a
-    sorted list of package names. Its deps are the libraries here and the index
-    packages it imports, not what those need in turn."""
+    sorted list of package names, and ``"minimums": {dep: version}`` for a dep
+    `MINIMUMS` names. Its deps are the libraries here and the index packages
+    it imports, not what those need in turn."""
     deps, upstream = set(), set(HTTP.get(name, ((), ()))[0])
     for other in imported(python_files(os.path.join(LIB, name))):
         if other == name or other in WHERE_INSTALLED.get(name, ()) or other in SOUND.get(name, ()):
@@ -262,11 +272,15 @@ def library_package(name):
     for module in imported(python_files(os.path.join(LIB, name)), dotted=True):
         if module in OPTIONAL and OPTIONAL[module] != name:
             deps.add(OPTIONAL[module])
-    return {
+    body = {
         "deps": sorted(deps),
         "upstream": sorted(upstream),
         "circuitpython": sorted(HTTP.get(name, ((), ()))[1]),
     }
+    minimums = {dep: MINIMUMS[dep] for dep in sorted(deps) if dep in MINIMUMS}
+    if minimums:
+        body["minimums"] = minimums
+    return body
 
 
 def render_libraries():
