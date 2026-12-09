@@ -10,8 +10,13 @@ downloads before any is put in place, so a dropped connection leaves the
 board as it was. Then it says what changed, and restarts into Home when the
 running program had already loaded one of them.
 
-A package the firmware carries is listed without a box: its newer release
-comes with a firmware update, since a copy beside it would never run.
+The list comes in up to three groups, each under a heading that says once
+what its rows have in common. A package the firmware carries is listed
+without a box: its newer release comes with a firmware update, since a copy
+beside it would never run. So is a release that needs a newer copy of
+something the firmware carries, such as an app library that calls what only
+a newer endpointkit has: installing it would stop Home, so it waits under a
+line saying what it needs.
 
 It offers final releases unless pre-releases are switched on, on Settings'
 Device page. The firmware itself isn't updated here. On a computer, pip
@@ -34,12 +39,34 @@ PIP = "pip install -U omnipython-apps"
 HOSTS = ("board", "circuitpython", "desktop")
 
 
+#: Between the version a board has and the newer one, in the fonts' own symbols.
+ARROW = lv.SYMBOL.RIGHT
+
+#: The heading over each group of rows, by `group`.
+HEADINGS = {
+    "update": "Ready to update",
+    "firmware": "Come with a firmware update",
+    "waits": "Need a newer firmware first",
+}
+
+
+def group(row):
+    """Which group a row of ``omip.outdated`` goes in: "update", "firmware" or "waits".
+
+    Its last field is False for one omip can install, True for one the
+    firmware carries, and a string saying why for one that needs a newer copy
+    of something the firmware carries.
+    """
+    held = row[3]
+    if not held:
+        return "update"
+    return "waits" if isinstance(held, str) else "firmware"
+
+
 def row_text(row):
-    """One line for a row of ``omip.outdated``."""
-    name, have, newest, frozen = row
-    if frozen:
-        return "%s %s in firmware; %s is out, and comes with a firmware update" % (name, have, newest)
-    return "%s %s; %s is out" % (name, have, newest)
+    """One line for a row of ``omip.outdated``: the package, its version, and the newer one."""
+    name, have, newest, _ = row
+    return "%s %s %s %s" % (name, have, ARROW, newest)
 
 
 def changed_text(changed):
@@ -93,6 +120,7 @@ class Screen:
         self.list.set_style_pad_row(4 if small else 10, 0)
         self.list.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
         self.font = ui.small if small else ui.font
+        self.small = ui.tiny if small else ui.small
         self.boxes = []
         self.offer(None)
 
@@ -114,20 +142,37 @@ class Screen:
             self.action()
 
     def show(self, rows, apply, again):
-        """List *rows*; Update calls ``apply(names)`` with the ticked ones."""
+        """List *rows* in their groups; Update calls ``apply(names)`` with the ticked ones."""
         self.list.clean()
         self.boxes = []
-        for row in rows:
-            if row[3]:
-                ui.line(self.list, row_text(row), self.font, ui.MUTED)
+        for kind in ("update", "firmware", "waits"):
+            mine = [row for row in rows if group(row) == kind]
+            if not mine:
+                continue
+            ui.line(self.list, HEADINGS[kind], self.font, ui.ACCENT)
+            if kind == "update":
+                for row in mine:
+                    self._box(row)
+            elif kind == "firmware":
+                for row in mine:
+                    ui.line(self.list, row_text(row), self.font, ui.MUTED)
             else:
-                self._box(row)
+                # What they wait for, said once over the rows that wait for it.
+                reasons = []
+                for row in mine:
+                    if row[3] not in reasons:
+                        reasons.append(row[3])
+                for why in reasons:
+                    ui.line(self.list, why, self.small, ui.WARN)
+                    for row in mine:
+                        if row[3] == why:
+                            ui.line(self.list, row_text(row), self.font, ui.MUTED)
         if not rows:
             self.say("Everything is up to date.", "up to date")
             self.offer("Check again", again)
             return
         if not self.boxes:
-            self.say("Only the firmware has newer releases.", "firmware only")
+            self.say("Newer releases wait for a firmware update.", "firmware first")
             self.offer("Check again", again)
             return
         self.say("Newer releases are out.", "%d to update" % len(self.boxes))

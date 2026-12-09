@@ -9,7 +9,10 @@
       "upstream": [
         "requests"
       ],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1.dev6"
+      }
     },
     "chatclient": {
       "deps": [],
@@ -79,7 +82,10 @@
         "icons"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1.dev6"
+      }
     }
   },
   "generated": "by tools/app_packages.py from lib/; edit the libraries, not this"

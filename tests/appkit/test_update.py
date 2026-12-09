@@ -93,12 +93,18 @@ class Words(unittest.TestCase):
             self.skipTest("the app needs %s, which this Python hasn't got" % e.name)
         self.app = app
 
-    def test_a_frozen_package_says_where_its_update_comes_from(self):
-        self.assertEqual(
-            self.app.row_text(("omnipython", "0.9.1", "0.9.2", True)),
-            "omnipython 0.9.1 in firmware; 0.9.2 is out, and comes with a firmware update",
-        )
-        self.assertEqual(self.app.row_text(("bledev", "0.1.0", "0.1.1", False)), "bledev 0.1.0; 0.1.1 is out")
+    def test_a_row_is_the_package_and_its_two_versions(self):
+        arrow = self.app.ARROW
+        self.assertEqual(self.app.row_text(("omnipython", "0.9.1", "0.9.2", True)), "omnipython 0.9.1 %s 0.9.2" % arrow)
+        self.assertEqual(self.app.row_text(("bledev", "0.1.0", "0.1.1", False)), "bledev 0.1.0 %s 0.1.1" % arrow)
+
+    def test_each_row_goes_under_the_heading_that_says_what_it_needs(self):
+        why = "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"
+        self.assertEqual(self.app.group(("bledev", "0.1.0", "0.1.1", False)), "update")
+        self.assertEqual(self.app.group(("omnipython", "0.9.1", "0.9.2", True)), "firmware")
+        # A release the firmware's endpointkit can't run waits, and is never ticked.
+        self.assertEqual(self.app.group(("appkit", "0.2.1.dev3", "0.2.1.dev4", why)), "waits")
+        self.assertIn("firmware", self.app.HEADINGS["firmware"])
 
     def test_what_changed_is_a_line_a_package(self):
         changed = [("bledev", "0.1.0", "0.1.1", False), ("aioble", None, "1.0", False)]
@@ -139,6 +145,8 @@ noop = lambda *a: None
 LONG = [
     ("usb-device-keyboard", "0.1.1.dev3", "0.1.2", False),
     ("omnipython", "0.9.1", "0.9.2", True),
+    ("appkit", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
+    ("touchkit", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
     ("app-medialink_surveillance_camera", "0.2.1.dev4", "0.2.2", False),
 ] + [("lib%%d" %% i, "1.0", "1.1", False) for i in range(8)]
 
@@ -184,8 +192,14 @@ assert s.button_label.get_text() == "Update 10", s.button_label.get_text()
 s.boxes[0][0].remove_state(lv.STATE.CHECKED)
 s.boxes[0][0].send_event(lv.EVENT.VALUE_CHANGED, None)
 assert s.button_label.get_text() == "Update 9", s.button_label.get_text()
-s.show([LONG[1]], noop, noop)
+texts = [c.get_text() for c in walk(s.list) if hasattr(c, "get_text")]
+heads = [t for t in texts if t in update.HEADINGS.values()]
+assert heads == [update.HEADINGS[k] for k in ("update", "firmware", "waits")], heads
+assert not [t for t in texts if "is out" in t], texts
+assert len([t for t in texts if t.startswith("needs endpointkit")]) == 1, texts
+s.show([LONG[1], LONG[2], LONG[3]], noop, noop)
 look("firmware only")
+assert s.button_label.get_text() == "Check again", "nothing to tick, so nothing to update"
 s.done([(n, h, v, False) for n, h, v, f in LONG if not f], True, noop)
 look("done")
 s.failed("Not updated.", OSError("Not enough room in /lib: the new copies download beside the 120 KB of files they replace, and 80 KB is free"), noop)
@@ -199,7 +213,7 @@ os._exit(1 if bad else 0)
 
 class Layout(unittest.TestCase):
     def test_everything_fits_from_a_watch_to_a_panel(self):
-        for w, h, round_ in ((240, 240, True), (240, 240, False), (320, 188, False), (1024, 560, False)):
+        for w, h, round_ in ((240, 240, True), (240, 240, False), (320, 188, False), (480, 272, False), (1024, 560, False)):
             with self.subTest(size="%dx%d%s" % (w, h, " round" if round_ else "")):
                 code = CHILD % {"root": str(ROOT), "paths": PATHS, "w": w, "h": h, "round": round_}
                 r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
