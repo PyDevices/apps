@@ -15,6 +15,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 
+_ssdp = None
+
+
+def setUpModule():
+    # touchkit.net lists the board in the Network folder once it's up. The
+    # real ssdp opens sockets and threads that outlive the tests.
+    global _ssdp
+    _ssdp = mock.patch.dict(sys.modules, {"ssdp": mock.MagicMock()})
+    _ssdp.start()
+
+
+def tearDownModule():
+    _ssdp.stop()
+
+
 class _Launcher:
     home = "home"
     current = "mp3"
