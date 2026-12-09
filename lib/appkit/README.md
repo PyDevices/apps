@@ -282,9 +282,11 @@ home screen instead of its own list of buttons.
 An app that can't run on this board says so with `touchkit.ui.missing()`.
 When there's a home screen, that message has a Hide from Home button:
 `launcher.hide(name, reason)` takes the app off Home's pages and keeps the
-list in the data folder, for every app set on the board. The Hidden apps
-app, on Home's System page, lists them with their reasons and puts each back
-(`launcher.unhide(name)`). A hidden app still runs when something asks for it.
+list in the data folder, for every app set on the board. The Show apps
+app, on Home's System page, lists every app under Home's tabs with a switch
+to show or hide each, and the reason beside one hidden this way
+(`launcher.hide(name)`, `launcher.unhide(name)`). A hidden app still runs
+when something asks for it.
 
 `appkit.run("hello")` runs one app on its own, with no home screen. An app
 set that wants its own home screen, chrome or launcher setup builds a

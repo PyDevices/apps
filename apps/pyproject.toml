@@ -61,7 +61,6 @@ packages = [
     "apps.files",
     "apps.fmsynth",
     "apps.gamepad",
-    "apps.hidden",
     "apps.home",
     "apps.homeassistant",
     "apps.huey",
@@ -83,7 +82,7 @@ packages = [
     "apps.rokucam",
     "apps.security",
     "apps.settings",
-    "apps.shell",
+    "apps.showapps",
     "apps.snake",
     "apps.spotify",
     "apps.steps",
@@ -115,7 +114,6 @@ packages = [
 "apps.files" = ["app.json"]
 "apps.fmsynth" = ["NOTICE", "app.json", "patches/fmsynth-01.syx"]
 "apps.gamepad" = ["app.json"]
-"apps.hidden" = ["app.json"]
 "apps.home" = ["app.json"]
 "apps.homeassistant" = ["app.json"]
 "apps.huey" = ["app.json", "assistants.example.json", "settings.example.json"]
@@ -137,7 +135,7 @@ packages = [
 "apps.rokucam" = ["app.json"]
 "apps.security" = ["app.json"]
 "apps.settings" = ["app.json"]
-"apps.shell" = ["app.json"]
+"apps.showapps" = ["app.json"]
 "apps.snake" = ["app.json"]
 "apps.spotify" = ["app.json"]
 "apps.steps" = ["app.json"]

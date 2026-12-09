@@ -31,6 +31,7 @@ def host() -> Literal['board', 'desktop', 'cpython', 'browser', 'circuitpython']
 SCRIPT: str
 
 RENAMED: dict[str, str]
+RETIRED: tuple[str, ...]
 
 def current_name(name: str) -> str:
     """The name app `name` goes by now: its new one if it was renamed, else `name`."""

@@ -353,7 +353,14 @@ def host():
 #: next boot, a browser page's ``?app=``, the hidden apps list, and a
 #: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
 #: under its old name when the new one is installed beside it.
-RENAMED = {"repl": "terminal"}
+RENAMED = {"repl": "terminal", "hidden": "showapps"}
+
+#: Apps that are no longer part of the set. An install doesn't take an app's
+#: folder off a board, so `Launcher.scan` leaves out a folder still there under
+#: one of these names, and Home has no tile for it. Shell was Terminal with
+#: micropython-lib's upysh loaded: ``from upysh import *`` at Terminal's
+#: prompt gives the same commands.
+RETIRED = ("shell",)
 
 
 def current_name(name):
@@ -879,8 +886,10 @@ class Launcher:
         app that can't start: Terminal, which needs ``os.dupterm``, isn't on
         CircuitPython's home screen. So is one whose ``"screen"`` is bigger
         than the display (see `too_small`). Why each was left out is kept in
-        `left_out`, and `switch` gives that reason for it. Returns the apps'
-        ``app.json`` contents, by name.
+        `left_out`, and `switch` gives that reason for it. An app named in
+        `RETIRED` is left out as well, and isn't in `left_out`: it isn't
+        one of the apps any more. Returns the apps' ``app.json`` contents, by
+        name.
 
         Raises:
             OSError: There is no *folder*, no frozen app and, on CPython, no
@@ -932,6 +941,9 @@ class Launcher:
                     # An install of the new name leaves the old folder behind.
                     _say("%s is left out: it's %s now" % (name, RENAMED[name]))
                     continue
+                if name in RETIRED:
+                    _say("%s is left out: it's no longer one of the apps" % (name,))
+                    continue
                 missing = lacks(info.get("needs"))
                 if missing is not None:
                     missing = "%s, which %s doesn't have" % (missing, sys.implementation.name)
@@ -960,7 +972,7 @@ class Launcher:
 
     def hide(self, name, reason=""):
         """Keep app *name* off Home's pages, remembering *reason* (why it
-        can't run here) to show on Home's Hidden apps page. Only a person
+        can't run here) to show in the Show apps app. Only a person
         hides an app; the list is saved in the data root for the whole
         device. It changes only what Home shows: `request` and scripts still
         run a hidden app."""

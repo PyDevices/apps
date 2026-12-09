@@ -7,7 +7,7 @@ The repository's own apps run through a real Launcher under touchkit's
 TouchShell, on a 480x320 screen with the status bar, as on a board. Home has
 a tab per category, the tabs as tall as the bar, and the Home icon as its
 title with nothing else on the bar; the board's own apps (Info, Settings,
-Hidden apps, Terminal and the Shell) are on the System page and Gamepad on
+Show apps and Terminal) are on the System page and Gamepad on
 Games. Each tile's title takes a second line, broken at a space or a hyphen,
 when it's too long for one, and the tiles have 48 px icons, where a smaller
 screen's keep 24 px. A tab with more apps than its grid holds has a page
@@ -524,17 +524,16 @@ if tv is not None:
     check(tv.get_tab_active() == 0 and page_at(strip) == 0, "a tap on a tab opens it at its first page: %d" % page_at(strip))
 
 system = page_of("System")
-check(all(t in system for t in ("Info", "Settings", "Hidden apps")),
-      "Info, Settings and Hidden apps are on the System page: %r" % (system,))
+check(all(t in system for t in ("Info", "Settings", "Show apps")),
+      "Info, Settings and Show apps are on the System page: %r" % (system,))
 # Chess is there too where svgio is, which it needs.
 check([n for n in page_of("Games") if n != "Chess"] == ["Gamepad", "Snake"],
       "Gamepad and Snake are on Games, with Chess at most: %r" % (page_of("Games"),))
 desk = page_of("Desk")
-check("Terminal" not in desk and "Shell" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
-# Terminal and the Shell need os.dupterm, which CPython lacks, so they aren't
-# scanned here: their app.json says where they go.
-check(app_json("terminal").get("category") == "System" and app_json("shell").get("category") == "System",
-      "Terminal and the Shell are System apps")
+check("Terminal" not in desk and "System" not in desk, "Desk has none of them now: %r" % (desk,))
+# Terminal needs os.dupterm, which CPython lacks, so it isn't scanned here:
+# its app.json says where it goes.
+check(app_json("terminal").get("category") == "System", "Terminal is a System app")
 check(not any(e.get("gear") for e in la.info.values()), "no app asks for a gear button")
 check(la.info.get("system", {}).get("tile") is False and "Info" not in desk,
       "the old System folder stands in for Info, off the pages: %r" % (la.info.get("system"),))
@@ -678,12 +677,12 @@ check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "So
 shot("settings_sound")
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
 
-# -- Hidden apps and Info open --------------------------------------------------------
+# -- Show apps and Info open --------------------------------------------------------
 
-la.switch("hidden")
+la.switch("showapps")
 settle()
-check(any(t.startswith("No app is hidden") for t in texts(la.scope.root)), "Hidden apps with none hidden says so")
-shot("hidden")
+check(la.current == "showapps" and "Always shown" in texts(la.scope.root), "Show apps opens, with the apps it always shows")
+shot("showapps")
 # Unix MicroPython's sockets have no getsockname, which Info's network row reads.
 if sys.implementation.name != "micropython":
     la.switch("info")

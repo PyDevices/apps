@@ -147,7 +147,12 @@ class BleLink(Link):
                 self.state = "disconnected, advertising as %s" % (self.name or "this computer")
 
     def poll(self):
-        self._run(_yield())
+        if self._loop is None:
+            import bledev
+
+            bledev.step()  # does nothing inside a running loop
+        else:
+            self._loop.run_until_complete(_yield())
 
     def read_into(self, buf):
         try:
