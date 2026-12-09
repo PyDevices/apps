@@ -38,8 +38,9 @@ holding the pedal moves to the next part, and two taps end the song.
 
 To give the box a desk on a board, start the desk on the board first, then
 click **USB** or **Bluetooth** under the view and choose the board. With
-Backline in `/apps/backline` on the board, and hmilink with its Bluetooth
-link (`hmilink.ble`), from the board's REPL:
+Backline in `/apps/backline` on the board
+([put it there](../backline/README.md#put-it-on-a-board)), and hmilink with
+its Bluetooth link (`hmilink.ble`), from the board's REPL:
 
 ```python
 from backline import desk_main

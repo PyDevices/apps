@@ -2,18 +2,20 @@
 
 Backline plays its songs on a small SoundFont drum kit of its own,
 `backline-drums.sf2` (1.6 MB). The bank isn't kept in this repository, so
-each way of installing Backline gets it from
+Backline fetches it from
 `https://github.com/PyDevices/lib/releases/download/backline-drums-1/backline-drums.sf2`.
 The drum machines (Rhythm 808, 909, 606, 78 and Electronic Drums 5) need no
 file, and you can pick one from the kit list at any time.
 
 ## How each install gets the bank
 
-| You installed Backline with | The bank comes | It lands in |
+| Backline runs | The bank comes | It lands in |
 |---|---|---|
-| `omip.install("github:PyDevices/apps/apps/backline")` on a board | with the app's other files | `/apps/backline/soundfonts` |
-| `pip install` on a computer | on Backline's first start | Backline's data folder (`~/.local/share/appkit/backline` on Linux) |
-| a firmware with the apps frozen in | on Backline's first start, over the board's Wi-Fi | the first `soundfonts` folder that takes a file: `/sd/soundfonts` with a card in, else `/soundfonts` |
+| on a board ([put it there](../../programs/backline/README.md#put-it-on-a-board)) | on Backline's first start, over the board's Wi-Fi | the first `soundfonts` folder that takes a file: `/sd/soundfonts` with a card in, else `/soundfonts` |
+| on a computer | on Backline's first start | Backline's data folder (`~/.local/share/appkit/backline` on Linux) |
+
+A bank already in the app's own `soundfonts` folder, `/apps/backline/soundfonts`
+on a board, plays from there and nothing is fetched.
 
 While the bank downloads, the screen says so and nothing plays. Backline
 checks the download's SHA-256 before it keeps it, so a broken download leaves

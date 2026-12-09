@@ -17,7 +17,7 @@ import sys
 
 here = __file__.replace("\\", "/")
 ROOT = here[: here.rfind("/tools/")] if "/tools/" in here else "."
-sys.path[:0] = [ROOT + "/apps", ROOT + "/lib", ROOT + "/tests"]
+sys.path[:0] = [ROOT + "/programs", ROOT + "/lib", ROOT + "/tests"]
 
 import audiocore  # noqa: E402
 import hmilink  # noqa: E402

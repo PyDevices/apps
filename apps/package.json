@@ -17,10 +17,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/backline",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/battery",
       "main"
     ],

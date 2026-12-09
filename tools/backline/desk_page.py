@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Write ``apps/backline/page_data.py``, Backline's browser desk as Python.
+"""Write ``programs/backline/page_data.py``, Backline's browser desk as Python.
 
     python tools/backline/desk_page.py           # write it from desk_page.html
     python tools/backline/desk_page.py --check   # fail if it is out of date
 
-A ``mip`` or ``omip`` install, and a frozen build, carry an app's ``.py``
+A copy on a board, and a frozen build, carry an app's ``.py``
 files, so the page travels as a string in a module and the box serves it
 from there. Edit ``desk_page.html`` beside this script, then run it.
 """
@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCE = os.path.join(HERE, "desk_page.html")
-TARGET = os.path.join(ROOT, "apps", "backline", "page_data.py")
+TARGET = os.path.join(ROOT, "programs", "backline", "page_data.py")
 
 HEADER = '''# SPDX-FileCopyrightText: 2026 Brad Barnett
 #
@@ -54,11 +54,11 @@ def main(argv):
         except OSError:
             current = None
         if current != text:
-            sys.exit("apps/backline/page_data.py is out of date: run python tools/backline/desk_page.py and commit it")
+            sys.exit("programs/backline/page_data.py is out of date: run python tools/backline/desk_page.py and commit it")
         return
     with open(TARGET, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    print("wrote apps/backline/page_data.py")
+    print("wrote programs/backline/page_data.py")
 
 
 if __name__ == "__main__":

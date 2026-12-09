@@ -11,7 +11,7 @@ can have some apps frozen and others in ``/apps``. The package has a name of
 its own because ``/apps`` on the filesystem is the package ``apps``, and
 MicroPython looks for a package's modules in one place only.
 
-The other files an app reads beside its code (Backline's songs) are frozen
+The other files an app reads beside its code (Stompbox's boards) are frozen
 too, as bytes in one more module, ``_appkit_files``; `appkit.assets` reads
 them where the files aren't on the filesystem.
 

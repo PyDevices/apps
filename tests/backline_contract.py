@@ -34,7 +34,7 @@ except NameError:  # pragma: no cover
     _here = sys.argv[0]
 _sep = "\\" if "\\" in _here else "/"
 _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
-sys.path[:0] = [_sep.join((_dir, "..", "apps")), _sep.join((_dir, "..", "lib"))]
+sys.path[:0] = [_sep.join((_dir, "..", "programs")), _sep.join((_dir, "..", "lib"))]
 
 from backline import engine as eng  # noqa: E402
 from backline import footswitch  # noqa: E402
@@ -87,7 +87,7 @@ def args():
 
 
 def songs_dir():
-    return _sep.join((_dir, "..", "apps", "backline", "songs"))
+    return _sep.join((_dir, "..", "programs", "backline", "songs"))
 
 
 def load(name):
@@ -857,15 +857,8 @@ def check_default_bank(tmp):
             sys.modules["js"] = real_js
     os.remove(path)
     check("a browser fetches the bank from beside the page", asked == [page], repr(asked))
-    url = None
-    try:
-        with open(songs_dir() + "/../app.json") as f:
-            url = json.load(f)["downloads"]["soundfonts/" + kits.DEFAULT_BANK]
-    except (OSError, KeyError, ValueError):
-        pass
-    check("omip installs the bank from where the app fetches it, into the folder it looks in",
-          url == kits.DEFAULT_URL and kits.default_folders()[0].endswith("backline/soundfonts"),
-          repr((url, kits.DEFAULT_URL, kits.default_folders()[:1])))
+    check("a bank in the app's own soundfonts folder is looked for first",
+          kits.default_folders()[0].endswith("backline/soundfonts"), repr(kits.default_folders()[:1]))
 
 
 def check_frozen_bank(tmp):

@@ -14,7 +14,7 @@ would pull it, and with ``--wav`` written to a file, so an edit made from a
 desk can be heard, and looked at, where it landed. ``--log`` writes every op
 the box took, with the second of the recording it landed at. ``--play``
 taps pedal A at the start. The path needs audioinstruments, audiodsp,
-hmilink and this repo's ``lib/`` and ``apps/`` folders.
+hmilink and this repo's ``lib/`` and ``programs/`` folders.
 
 ``--cast`` also shows the desk view on a screen across the room, drawn at
 1280x720 and cast with castdisplay (and ffmpeg): ``windows:HOST`` for a
@@ -38,7 +38,7 @@ import time
 
 here = __file__.replace("\\", "/")
 ROOT = here[: here.rfind("/tools/")] if "/tools/" in here else "."
-sys.path[:0] = [ROOT + "/apps", ROOT + "/lib", ROOT + "/tools/backline"]
+sys.path[:0] = [ROOT + "/programs", ROOT + "/lib", ROOT + "/tools/backline"]
 
 import audiocore  # noqa: E402
 from hmilink import tcp  # noqa: E402
