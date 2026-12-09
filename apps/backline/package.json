@@ -177,6 +177,10 @@
     [
       "github:PyDevices/omnipython/packages/castdisplay",
       "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
     ]
   ],
   "applibs": [

@@ -39,6 +39,10 @@
     [
       "icons",
       "latest"
+    ],
+    [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
     ]
   ],
   "applibs": [

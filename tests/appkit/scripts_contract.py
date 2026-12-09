@@ -310,7 +310,8 @@ def scan_takes_a_compiled_init():
 
 
 @check
-def scan_refuses_without_init_when_it_cant_make_one():
+def scan_carries_on_without_init_when_it_cant_make_one():
+    # CircuitPython's filesystem is read-only to code while its drive is mounted.
     parent, folder = _tmp_apps("readonly")
     import builtins
 
@@ -327,11 +328,14 @@ def scan_refuses_without_init_when_it_cant_make_one():
         try:
             la.scan(folder)
         except OSError as exc:
-            text = str(exc)
-            expect("__init__.py" in text and folder in text, "the error doesn't say what to add: %s" % (text,))
-        else:
-            raise AssertionError("scan() of a folder with no __init__.py, on a read-only filesystem, said nothing")
-        expect(la.names == (), "scan() registered apps it can't import: %r" % (la.names,))
+            raise AssertionError("scan() of a folder with no __init__.py, on a read-only filesystem, stopped: %s" % (exc,))
+        expect(not _exists(folder + "/__init__.py"), "scan() wrote an __init__.py on a read-only filesystem")
+        said = [m for m in L._said[-3:] if "__init__.py" in m and folder in m]
+        expect(said, "scan() didn't say what to add: %r" % (L._said[-3:],))
+        expect(la.names == ("tiny",), "scan() didn't register the folder's app: %r" % (la.names,))
+        la.boot("tiny")
+        expect(la.current == "tiny" and la.scope.store().get("ran"), "the app didn't run without the folder's __init__.py")
+        la.stop()
     finally:
         L.open = real
         _forget_apps(parent)
@@ -544,12 +548,30 @@ def _plant_init_silent():
     ensure = L._ensure_init
 
     def quiet(folder, package):
+        say = L._say
+        L._say = lambda msg: None
         try:
             return ensure(folder, package)
-        except OSError:
-            return False
+        finally:
+            L._say = say
 
     L._ensure_init = quiet
+
+
+def _plant_init_refused():
+    # Stopping where the __init__.py can't be written, as appkit once did,
+    # leaves a CircuitPython board with its drive mounted without Home.
+    ensure = L._ensure_init
+
+    def refuse(folder, package):
+        made = ensure(folder, package)
+        try:
+            os.stat(folder + "/__init__.py")
+        except OSError:
+            raise OSError("the apps folder %r has no __init__.py" % (folder,))
+        return made
+
+    L._ensure_init = refuse
 
 
 def _plant_init_over_mpy():
@@ -582,7 +604,8 @@ PLANTS = {
     "bare-import": (_plant_bare_import, "an_app_named_like_a_library_runs"),
     "parent-kept": (_plant_parent_kept, "close_purges_the_app_from_its_package"),
     "init-unmade": (_plant_init_unmade, "scan_makes_a_missing_init"),
-    "init-silent": (_plant_init_silent, "scan_refuses_without_init_when_it_cant_make_one"),
+    "init-silent": (_plant_init_silent, "scan_carries_on_without_init_when_it_cant_make_one"),
+    "init-refused": (_plant_init_refused, "scan_carries_on_without_init_when_it_cant_make_one"),
     "init-over-mpy": (_plant_init_over_mpy, "scan_takes_a_compiled_init"),
 }
 

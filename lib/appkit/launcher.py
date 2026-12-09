@@ -265,9 +265,14 @@ def _identifier(name):
 
 
 def _ensure_init(folder, package):
-    """Make *folder*'s ``__init__.py`` if it has none, compiled or not;
-    OSError, saying what to do, when it can't (a read-only filesystem). True
-    when it made one."""
+    """Make *folder*'s ``__init__.py`` if it has none, compiled or not. True
+    when it made one.
+
+    Where it can't (a read-only filesystem, as CircuitPython's is to code
+    while its drive is mounted), it says what to add and carries on: the
+    folder still imports as a namespace package on MicroPython, CircuitPython
+    and CPython, as long as nothing earlier on the path is a package of the
+    same name."""
     import os
 
     path = folder + "/__init__.py"
@@ -281,10 +286,11 @@ def _ensure_init(folder, package):
         with open(path, "w") as f:
             f.write(INIT_TEXT % (package,))
     except OSError as exc:
-        raise OSError(
+        _say(
             "the apps folder %r has no __init__.py and appkit couldn't make one (%s): "
-            "add an empty %s/__init__.py, so its apps import as %s.<app>" % (folder, exc, folder, package)
+            "its apps import as %s.<app> without it, but add an empty %s/__init__.py" % (folder, exc, package, folder)
         )
+        return False
     _say("made %s, so the apps in %r import as %s.<app>" % (path, folder, package))
     return True
 
@@ -869,8 +875,9 @@ class Launcher:
         ``apps/clock`` is imported as ``apps.clock``, so an app can have the
         name of any library without either hiding the other. The folder
         needs an ``__init__.py``: when it has none, scan() makes one, or
-        raises ``OSError`` saying so where it can't (a read-only
-        filesystem). The folder's parent goes on the end of ``sys.path``.
+        where it can't (a read-only filesystem) says to add one and carries
+        on with the folder as a namespace package. The folder's parent goes
+        on the end of ``sys.path``.
 
         Apps frozen into the firmware come from the generated module
         ``_appkit_apps``, frozen as the package ``frozen_apps`` (see

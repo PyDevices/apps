@@ -1,0 +1,11 @@
+{
+  "description": "The apps folder's __init__.py, which every app needs",
+  "target": "apps",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the apps folder; edit the apps, not this"
+}
