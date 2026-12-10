@@ -188,6 +188,9 @@ def _board_audio(registry):
     elif "audio_out" not in getattr(board_peripherals, "FACTORY_ROLES", ()):
         return False  # an audio out that can't be routed
     endpoints.route(board_peripherals, registry)
+    from . import volume
+
+    volume.install(board_peripherals)   # what it opens plays at the device's volume
     return True
 
 

@@ -187,6 +187,7 @@ class Shell:
         self.launcher = launcher
         self.home_button = None
         self.picker = None
+        self.quick = None   # quick settings, made when the bar first opens them
         #: The status bar (`appkit.bar.Bar`), or None without one.
         self.bar = None
         self._scope = None   # the app the bar's room was last given to
@@ -241,7 +242,10 @@ class Shell:
         on_home = None
         if launcher.home is not None:
             on_home = lambda: launcher.request(launcher.home)  # noqa: E731
-        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing)
+        from . import quick
+
+        return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing,
+                   on_quick=self.open_quick, has_quick=quick.available)
 
     def open_ringing(self):
         """What the bar's ringing item does when tapped: bring back a ringing
@@ -417,6 +421,20 @@ class Shell:
             self.picker = Picker(settings=self._open_settings if has else None, opens=self.open_for)
         self.picker.open(kind, only)
         return self.picker
+
+    def open_quick(self):
+        """Drop quick settings down from the bar (`appkit.quick`), or put
+        them away when they're open. They're made the first time; returns
+        them."""
+        if self.quick is None:
+            from .quick import QuickSettings
+
+            has = "settings" in self.launcher.names
+            top = self.bar.height if self.bar is not None and not self.bar.compact else 0
+            self.quick = QuickSettings(top=top, on_connections=self.open_picker,
+                                       on_settings=self._open_settings if has else None)
+        self.quick.toggle()
+        return self.quick
 
     def open_for(self, kind, endpoint):
         """Open the app that shows *endpoint*, just chosen under *kind* in

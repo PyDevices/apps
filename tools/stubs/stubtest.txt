@@ -26,6 +26,7 @@ appkit.linkapps
 appkit.linklisten
 appkit.net
 appkit.picker
+appkit.quick
 appkit.places
 appkit.receivers
 appkit.userfolders
@@ -41,6 +42,7 @@ appkit.spotify
 appkit.storage
 appkit.synth
 appkit.trackpad
+appkit.volume
 appkit.worker
 applibs.app
 applibs.ui

@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 """The status bar: Home and the running app's title and status line at the
-top left; at the right, from the edge in, the connections button, the
+top left; at the right, from the edge in, the quick settings chevron on a
+device with something for it to set (`appkit.quick`), the connections button, the
 clock, the network, then Bluetooth, the audio output, casting, the battery,
 a bell while an alarm rings or a phone while a call rings on the board's
 Bluetooth speaker, an alarm clock while one is set, a file coming in over
@@ -35,7 +36,9 @@ and sits left of the built-in ones::
 
 On a round screen or one under 320x240 the bar is a compact cap at the top
 middle: the clock, the network, the battery and a ringing alarm or call, and a tap
-opens the picker.
+opens quick settings (`appkit.quick`), or the picker on a device with
+nothing for quick settings to set. The full bar opens quick settings from
+the chevron at its right edge.
 
 One timer polls endpointkit, so slow providers report, and once a second
 redraws only the items whose icon or text changed: each redraw costs a
@@ -368,6 +371,13 @@ class Bar:
         on_picker: called with a kind or None when the connections button
             (or an item that opens the picker) is tapped.
         on_ringing: called when the ringing alarm or call is tapped.
+        on_quick: called when the quick settings button (`appkit.quick`)
+            is tapped: the chevron at the full bar's right edge, or the
+            compact cap, which then opens it in place of the picker.
+        has_quick: whether quick settings has anything to set now; asked
+            at each redraw, since the board's audio is routed after the bar
+            is made. The chevron shows, and the cap opens quick settings,
+            only while it says so. Always, when None and *on_quick* is given.
         compact (bool): the compact cap; None decides from the screen.
         items (list): the `Item` list to start with; None for the built-in
             ones this device has.
@@ -375,12 +385,14 @@ class Bar:
     """
 
     def __init__(self, registry=None, on_home=None, on_picker=None, compact=None, items=None, tick_ms=TICK_MS,
-                 on_ringing=None):
+                 on_ringing=None, on_quick=None, has_quick=None):
         if registry is None and endpointkit is not None:
             registry = endpointkit.registry
         self.registry = registry
         self.on_picker = on_picker
         self.on_ringing = on_ringing
+        self.on_quick = on_quick
+        self.has_quick = has_quick
         disp = lv.display_get_default()
         w, h = disp.get_horizontal_resolution(), disp.get_vertical_resolution()
         if compact is None:
@@ -410,7 +422,7 @@ class Bar:
             root.set_style_pad_hor(HEIGHT // 2, 0)
             root.align(lv.ALIGN.TOP_MID, 0, 2)
             root.add_flag(lv.obj.FLAG.CLICKABLE)
-            root.add_event_cb(lambda e: self._picker(None), lv.EVENT.CLICKED, None)
+            root.add_event_cb(lambda e: self._cap_tapped(), lv.EVENT.CLICKED, None)
             self.group.add_obj(root)
         else:
             root.set_size(lv.pct(100), self.height)
@@ -450,6 +462,10 @@ class Bar:
         self.items = []
         for item in (items if items is not None else self.default_items()):
             self.add(item)
+        self.quick = None
+        if on_quick is not None and not compact:
+            self.quick = self._button("expand_more", on_quick)   # rightmost, after the items
+            self.quick.add_flag(lv.obj.FLAG.HIDDEN)   # until there's something to set
         self._timer = None
         self._steps = 0
         if tick_ms:
@@ -665,6 +681,18 @@ class Bar:
         self.group.add_obj(b)
         return b
 
+    def quick_ready(self):
+        """Whether the bar opens quick settings now."""
+        if self.on_quick is None:
+            return False
+        return self.has_quick is None or bool(self.has_quick())
+
+    def _cap_tapped(self):
+        if self.quick_ready():
+            self.on_quick()
+        else:
+            self._picker(None)
+
     def _picker(self, kind):
         if self.on_picker is not None:
             self.on_picker(kind)
@@ -717,6 +745,13 @@ class Bar:
             self._redraw()
 
     def _redraw(self):
+        if self.quick is not None:
+            hidden = self.quick.has_flag(lv.obj.FLAG.HIDDEN)
+            if hidden == self.quick_ready():
+                if hidden:
+                    self.quick.remove_flag(lv.obj.FLAG.HIDDEN)
+                else:
+                    self.quick.add_flag(lv.obj.FLAG.HIDDEN)
         for item in self.items:
             if self._ticks % item.every == 0:
                 self._draw(item)

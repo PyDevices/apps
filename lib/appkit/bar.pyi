@@ -84,6 +84,9 @@ class Bar:
     left: Any | None
     right: Any
     connections: Any
+    quick: Any
+    on_quick: Callable[[], object] | None
+    has_quick: Callable[[], object] | None
     items: list[Item]
     def __init__(
         self,
@@ -94,6 +97,8 @@ class Bar:
         items: list[Item] | None = None,
         tick_ms: int = ...,
         on_ringing: Callable[[], object] | None = None,
+        on_quick: Callable[[], object] | None = None,
+        has_quick: Callable[[], object] | None = None,
     ) -> None: ...
     def open(self, title: str, status: bool = True, icon: str | None = None) -> tuple[Any, Any]:
         """Set the bar up for the app being opened: its title after `icon`, and a fresh status line."""
@@ -109,6 +114,8 @@ class Bar:
         """Take the item called `name` off the bar."""
     def status(self) -> list[tuple[str, str | None, str | None]]:
         """`(name, icon, text)` for each item showing something, in the order added."""
+    def quick_ready(self) -> bool:
+        """Whether the bar opens quick settings now."""
     def tick(self) -> None:
         """Poll endpointkit and redraw what changed."""
     def is_shown(self) -> bool: ...
