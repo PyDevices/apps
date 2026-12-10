@@ -615,6 +615,9 @@ if clock_card is not None:
     clock_switch = found[0] if found else None
 check(clock_switch is not None and not net.hour24(), "Device has a Clock card, 12-hour by default: %r" % (texts(la.scope.root),))
 if clock_switch is not None:
+    # Below the Look card on a small screen: scroll to it, as a finger would.
+    clock_switch.scroll_to_view_recursive(False)
+    settle()
     tap(clock_switch)
     settle()
     on = net.hour24()
@@ -623,6 +626,12 @@ if clock_switch is not None:
     tap(clock_switch)
     settle()
     check(not net.hour24(), "and back to 12-hour")
+    # And back up to the page's top, where its back button is.
+    up = clock_switch.get_parent()
+    while up is not None:
+        up.scroll_to_y(0, False)
+        up = up.get_parent()
+    settle()
 
 # Wi-Fi power saving, on every screen size.
 back = [b for b in walk(la.scope.root, lv.button_class) if b.get_child_count() == 1 and b.get_child(0).check_type(lv.image_class)]

@@ -31,15 +31,39 @@ tiny = _font(14, 12)  # captions and eyebrows over a block of controls
 big = _font(28, 26, 24, 22)
 huge = _font(48, 40, 36, 32, 28)
 
-BG = lv.color_hex(0x0B0E14)  # appkit.shell.BACKGROUND, the screen under every app
-PANEL = lv.color_hex(0x1A2030)
-KEY = lv.color_hex(0x2A3550)  # a secondary button: the Home button's grey
-ACCENT = lv.palette_main(lv.PALETTE.TEAL)
 WARN = lv.palette_main(lv.PALETTE.AMBER)
 BAD = lv.palette_main(lv.PALETTE.RED)
 GOOD = lv.palette_main(lv.PALETTE.GREEN)
-MUTED = lv.palette_main(lv.PALETTE.GREY)
-WHITE = lv.color_hex(0xFFFFFF)
+
+# The rest follow the device's accent and light or dark (`appkit.theme`), and
+# `refresh` sets them again when either changes.
+BG = PANEL = KEY = CARD = LINE = TEXT = MUTED = ACCENT = WHITE = None
+
+
+def refresh():
+    """Take the device's look again (`appkit.theme`): what Settings' change
+    of accent or mode does, so everything drawn after it has the new look.
+
+    `WHITE` is the text colour, named for the dark look it began with: it's
+    dark ink in light mode, as `TEXT` is.
+    """
+    from appkit import theme
+
+    g = globals()
+    for name, rgb in theme.palette().items():
+        g[name] = lv.color_hex(rgb)
+    g["WHITE"] = g["TEXT"]
+
+
+refresh()
+
+
+def ink(color):
+    """The text colour that reads on *color*, an ``lv.color_t``: white on a
+    dark or saturated colour, dark ink on a light one, such as light mode's
+    panels."""
+    lum = (299 * color.red + 587 * color.green + 114 * color.blue) // 1000
+    return lv.color_hex(0x161A22) if lum > 170 else lv.color_hex(0xFFFFFF)
 
 
 def apply_theme():
@@ -216,6 +240,8 @@ def button(parent, text, cb, w=None, h=None, font=None, color=None):
     b.set_style_radius(14, 0)
     lbl = lv.label(b)
     lbl.set_text(text)
+    if color is not None:
+        lbl.set_style_text_color(ink(color), 0)
     lbl.set_style_text_font(font or globals()["font"], 0)
     lbl.center()
 

@@ -19,7 +19,6 @@ import lvgl as lv
 
 from touchkit import ui
 
-CARD = 0x121826  # Home's card colour
 #: The widest the list grows, so a big panel's rows stay readable.
 MAX_W = 720
 #: Apps always on Home besides this one and Home itself.
@@ -67,7 +66,7 @@ def kept(scope):
 def _card(parent, gap):
     c = ui.plain(lv.obj(parent))
     c.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    c.set_style_bg_color(lv.color_hex(CARD), 0)
+    c.set_style_bg_color(ui.CARD, 0)
     c.set_style_bg_opa(lv.OPA.COVER, 0)
     c.set_style_radius(12, 0)
     c.set_style_pad_all(gap, 0)

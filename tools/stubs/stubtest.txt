@@ -41,6 +41,7 @@ appkit.shell
 appkit.spotify
 appkit.storage
 appkit.synth
+appkit.theme
 appkit.trackpad
 appkit.volume
 appkit.worker

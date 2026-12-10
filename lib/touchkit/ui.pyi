@@ -23,8 +23,15 @@ WARN: Any
 BAD: Any
 GOOD: Any
 MUTED: Any
+CARD: Any
+LINE: Any
+TEXT: Any
 WHITE: Any
 
+def refresh() -> None:
+    """Take the device's look again (`appkit.theme`)."""
+def ink(color: Any) -> Any:
+    """The text colour that reads on *color*: white, or dark ink on a light colour."""
 def apply_theme() -> None:
     """The dark theme in the board's colours, on the default display, for a program that draws without a `Shell`."""
 def plain(obj: Any) -> Any:

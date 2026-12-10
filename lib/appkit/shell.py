@@ -25,8 +25,9 @@ in the order they've always come in, or at once when an app other than
 Home starts or the picker opens first.
 
 Every Shell puts the board's look on the display first (`apply_theme`):
-LVGL's dark theme, teal and amber, on a near-black screen. The apps draw
-white text for it, so they read the same on a desktop as on a board.
+LVGL's theme in the device's accent, dark or light as Settings chose
+(`appkit.theme`). The apps draw from `touchkit.ui`'s palette, which follows
+it, so they read the same on a desktop as on a board.
 """
 
 import gc
@@ -67,7 +68,8 @@ def _theme_font():
 
 def apply_theme():
     """Put the board's look on the default display, once: LVGL's dark theme
-    with teal and amber accents, and `BACKGROUND` behind every app.
+    in the device's accent (`appkit.theme`), and its screen colour behind
+    every app.
 
     `Shell` calls it before it makes anything, so a program that builds its
     own Shell needs nothing more. A later call does nothing: setting the
@@ -79,17 +81,33 @@ def apply_theme():
     theme(disp)
     _board.append(disp)
     _themed.append(True)
+    from . import theme as looks
+
+    looks.on_change(_retheme)
+
+
+def _retheme():
+    # Settings changed the accent or the mode: the next thing drawn has it.
+    for disp in _board[:1]:
+        theme(disp)
+    ui = sys.modules.get("touchkit.ui")
+    if ui is not None:
+        ui.refresh()
 
 
 def theme(disp):
     """Put the board's look on *disp*, such as a second screen's display,
-    and `BACKGROUND` on its active screen. `apply_theme` does this once for
-    the board's own display."""
+    and the screen colour on its active screen: the device's accent, dark
+    or light (`appkit.theme`). `apply_theme` does this once for the board's
+    own display, and again for it when Settings changes the look."""
+    from . import theme as looks
+
     try:
-        disp.set_theme(lv.theme_default_init(disp, lv.palette_main(lv.PALETTE.TEAL), lv.palette_main(lv.PALETTE.AMBER), True, _theme_font()))
+        disp.set_theme(lv.theme_default_init(disp, lv.color_hex(looks.accent_rgb()), lv.palette_main(lv.PALETTE.AMBER),
+                                             not looks.light(), _theme_font()))
     except AttributeError:
         pass
-    disp.get_screen_active().set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+    disp.get_screen_active().set_style_bg_color(lv.color_hex(looks.palette()["BG"]), 0)
     # A pointer moves on a second screen too (Split's trackpad, a mouse).
     hover.apply(disp)
 
