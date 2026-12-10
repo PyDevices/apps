@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1rc5 (2026-12-10)
+
+- applibs: the five kits move in, each part under what it does (#655)
+- applibs.app: Open with, so any app opens a file in the app that handles it (#646)
+- appkit: an accent colour and light or dark mode, set in Settings (#645)
+- appkit: quick settings from the bar, and one volume for the device (#644)
+
 ## 0.2.1rc4
 
 - Bit World's folder and package are now `bitworld`. The apps follow omnipython 0.9.1rc4's module names: `omnipython.events` and `omnipython.keys`, `appdev.lvgl` with `start()` in place of `display_driver`, `pixelops`, `castio`, `cameraio`, `_sdl2`, `endpointkit.providers` and the `usbdev` packages. This needs omnipython and omnipython-desktop 0.9.1rc4 or later.
