@@ -129,7 +129,7 @@ la.home = "watch"
 import apps.home as home  # noqa: E402
 import apps.watch as watch  # noqa: E402
 from apps.watch import faces  # noqa: E402
-from apps.watch import wheel as wheel_mod  # noqa: E402
+from applibs.ui import wheel as wheel_mod  # noqa: E402
 
 # -- plants: each must make a check fail -------------------------------------
 

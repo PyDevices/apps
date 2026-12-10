@@ -32,10 +32,10 @@ from appkit import net
 from appkit.bar import battery_percent, board_battery
 from appkit import launcher as running
 from appkit.shell import is_round
+from applibs.ui.wheel import AppWheel
 from touchkit import ui
 
 from . import faces
-from .wheel import Wheel
 
 DEFAULT_COLOR = "#44505E"
 WHEEL_IDLE_MS = 8000  # the wheel goes back to the face after this long untouched
@@ -285,7 +285,7 @@ def main(scope):
     apps = in_order(launcher.info, launcher.hidden())
     names = [a[0] for a in apps]
     at = names.index(kept["app"]) if kept.get("app") in names else 0
-    wheel = Wheel(wheel_view, W, H, apps, scope.switch, at)
+    wheel = AppWheel(wheel_view, W, H, apps, scope.switch, at, ui.WHITE, ui.MUTED, ui.font, ui.tiny)
     clock = ui.label(wheel_view, "", ui.small, ui.MUTED)
     clock.add_flag(lv.obj.FLAG.CLICKABLE)
     clock.set_ext_click_area(12)

@@ -13,10 +13,6 @@
     [
       "faces.py",
       "faces.py"
-    ],
-    [
-      "wheel.py",
-      "wheel.py"
     ]
   ],
   "deps": [
@@ -43,6 +39,7 @@
   ],
   "applibs": [
     "appkit",
+    "applibs.ui",
     "deskkit",
     "touchkit"
   ],
