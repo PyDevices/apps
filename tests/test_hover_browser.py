@@ -36,7 +36,8 @@ window.ready = true;
 APP = """
 import sys
 sys.path.insert(0, "/t")
-import display_driver
+from appdev import lvgl
+lvgl.start()
 import lvgl as lv
 from board_config import display_drv
 from appkit import hover

@@ -19,11 +19,11 @@ dependencies = [
     "numpy",
     "omnipython-audioeffects",
     "omnipython-audioinstruments",
-    "omnipython-desktop>=0.9.1rc1",
+    "omnipython-desktop>=0.9.1rc4",
     "omnipython-lvgl",
     "omnipython-palettes",
     "omnipython-pygraphics",
-    "omnipython>=0.9.1.dev6",
+    "omnipython>=0.9.1rc4",
     "requests",
     "scipy",
     "omnipython-applibs==0.2.1rc3",
@@ -47,7 +47,7 @@ packages = [
     "apps.about",
     "apps.alarms",
     "apps.battery",
-    "apps.bit_world",
+    "apps.bitworld",
     "apps.btreceiver",
     "apps.camera",
     "apps.card",
@@ -100,7 +100,7 @@ packages = [
 "apps.about" = ["app.json"]
 "apps.alarms" = ["app.json"]
 "apps.battery" = ["app.json"]
-"apps.bit_world" = ["app.json"]
+"apps.bitworld" = ["app.json"]
 "apps.btreceiver" = ["app.json"]
 "apps.camera" = ["app.json"]
 "apps.card" = ["app.json"]

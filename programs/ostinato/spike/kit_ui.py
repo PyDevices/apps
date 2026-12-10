@@ -2,12 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""P1 check: workerdisplay + appdev + display_driver + LVGL in a worker, with relayed input."""
+"""P1 check: workerdisplay + appdev + appdev.lvgl + LVGL in a worker, with relayed input."""
 import board_config  # board_configs/workerdisplay
 import appdev
 
 app = appdev.App.current() or appdev.App(board_config)
-import display_driver  # noqa: F401
+from appdev import lvgl
+lvgl.start()
 import lvgl as lv
 from js import self as worker
 
@@ -36,7 +37,7 @@ app.run()
 
 
 def _report():
-    loop = display_driver.event_loop.current_instance()
+    loop = lvgl.event_loop.current_instance()
     import multimer
     print("lvgl passes", loop.passes if loop else None, "paused", loop._pause if loop else None,
           "timer running", loop._timer.running if loop else None, "multimer", multimer.__name__)

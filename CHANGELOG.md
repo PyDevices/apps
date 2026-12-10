@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The apps follow omnipython 0.9.1rc4's module names: `omnipython.events` and `omnipython.keys`, `appdev.lvgl` with `start()` in place of `display_driver`, `pixelops`, `castio`, `cameraio`, `_sdl2`, `endpointkit.providers` and the `usbdev` packages. Bit World's folder and package are now `bitworld`. This needs omnipython and omnipython-desktop 0.9.1rc4 or later.
+
 ## 0.2.1rc3
 
 - Watch, Clock and alarm times follow the 12/24-hour setting in Settings, Device.

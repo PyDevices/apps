@@ -30,14 +30,14 @@ def main(scope):
 
     two_wheels = False
     if getattr(sys, "platform", "") in ("linux", "darwin", "win32"):
-        # Only the display_driver that opened this window: importing it here
+        # Only the appdev.lvgl that opened this window: starting it here
         # would open another.
-        display_driver = sys.modules.get("display_driver")
-        if display_driver is not None and hasattr(display_driver, "set_wheel_mapping"):
+        driver = sys.modules.get("appdev.lvgl")
+        if driver is not None and hasattr(driver, "set_wheel_mapping"):
             # Scrolling turns the control with focus; tilting right moves to the next.
-            display_driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
+            driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
             scope.on_close(
-                lambda: display_driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=False, navigate_sign=1)
+                lambda: driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=False, navigate_sign=1)
             )
             two_wheels = True
 

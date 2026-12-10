@@ -45,7 +45,7 @@ class Itf:
 
 
 class Card:
-    """usb.device.endpoints' sound card, without the USB port: each choice
+    """usbdev.device.endpoints' sound card, without the USB port: each choice
     sets up what the real one would, and the computer comes when `plug` says."""
 
     LABELS = {"speaker": "Speaker", "mic": "Microphone", "headset": "Headset"}

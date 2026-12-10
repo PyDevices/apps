@@ -16,8 +16,8 @@ knob (``controls.py``).
 """
 
 import appdev
-import events
-import keys
+from omnipython import events
+from omnipython import keys
 
 from touchkit import ui
 

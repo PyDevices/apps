@@ -175,7 +175,7 @@ class AppkitApp(unittest.TestCase):
             "class Driver:\n"
             "    def set_wheel_mapping(self, **kw):\n"
             "        calls.append(kw)\n"
-            "sys.modules['display_driver'] = Driver()\n"
+            "sys.modules['appdev.lvgl'] = Driver()\n"
             "lv.group_create().set_default()\n"
             "import controls_demo\n"
             "class Scope:\n"

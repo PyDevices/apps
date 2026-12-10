@@ -18,7 +18,8 @@ import appkit
 
 # A script app Home started runs here, before the display opens.
 if not appkit.run_pending_script():
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
 
     launcher = appkit.Launcher(app)
     launcher.scan("apps")

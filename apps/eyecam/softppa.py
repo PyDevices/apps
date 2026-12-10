@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The PPA's ``srm`` in Python, for an interpreter with no ``ppa`` module.
+"""The PPA's ``srm`` in Python, for an interpreter with no ``pixelops`` module.
 
-Eye Camera crops, scales and turns its RGB565 pictures with ``ppa.srm``. The
+Eye Camera crops, scales and turns its RGB565 pictures with ``pixelops.srm``. The
 MicroPython builds have the module (in software where there's no PPA), but
 CPython doesn't: this takes the same arguments and picks the same source
 pixel for each one it writes, so the picture is the same.
@@ -16,7 +16,7 @@ from array import array
 def srm(src, src_w, src_h, dst, dst_w, dst_h, *, src_rect=None, x=0, y=0, w=0, h=0, rotate=0, mirror_x=False, mirror_y=False, **_ignored):
     """Scale, turn and mirror the RGB565 picture *src* into a block of *dst*.
 
-    The arguments are ``ppa.srm``'s: the whole source, or its
+    The arguments are ``pixelops.srm``'s: the whole source, or its
     ``src_rect=(x, y, w, h)`` block, fills the ``x, y, w, h`` block of the
     destination (0 for the rest of the picture), nearest-neighbour. *rotate*
     is 0, 90, 180 or 270 degrees counter-clockwise, after the scaling and

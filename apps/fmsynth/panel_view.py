@@ -187,7 +187,7 @@ class Panel:
     *volume_default* is where a double-click sends it, ``volume_text(step)``
     what it reads, and ``on_volume(step)`` is called when it is turned.
     *two_wheels* is for a mouse with a second wheel that moves focus between
-    the encoders (see ``display_driver.set_wheel_mapping``): the group stays
+    the encoders (see ``appdev.lvgl.set_wheel_mapping``): the group stays
     in edit mode, so the main wheel always turns the encoder that has focus.
     Without it, one knob or wheel does both: its press switches between
     moving focus and turning the encoder, and the ring round the encoder

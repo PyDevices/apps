@@ -47,7 +47,8 @@ def one(out, state, size, round_=False):
     import appkit
     from appkit.launcher import Launcher
     from appkit.shell import Shell
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
     if round_:
         import board_config
 

@@ -12,7 +12,7 @@ drawing. Nothing here draws, so it runs without LVGL.
 import os
 
 try:
-    from usb.host import mtp
+    from usbdev.host import mtp
 except ImportError:  # no USB host package here: only the board's own pictures
     mtp = None
 
@@ -67,13 +67,13 @@ def _tiff_orientation(b, base, end):
 
 
 class PhoneAlbum:
-    """The photos in DCIM on a phone or a camera, over `usb.host.mtp`.
+    """The photos in DCIM on a phone or a camera, over `usbdev.host.mtp`.
 
     Args:
-        phone: the open ``usb.host.mtp.MTP``.
+        phone: the open ``usbdev.host.mtp.MTP``.
         name (str): what the device is called, for the status line.
 
-    `list` raises ``usb.host.mtp.NoStorageError`` while a phone is locked
+    `list` raises ``usbdev.host.mtp.NoStorageError`` while a phone is locked
     or hasn't been allowed to share its files.
     """
 

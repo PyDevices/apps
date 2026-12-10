@@ -9,7 +9,7 @@ USB mic chosen there is heard as soon as it's plugged in. The input is
 asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 32 or 24 kHz and filtered down (``feed.py``). It needs firmware built with
 ``tflite`` and audiodsp's ``audiofeatures``, and omnipython's
-``medialink``; a USB mic also needs ``usb-host-audio``. On a computer's
+``medialink``; a USB mic also needs ``usbdev-host-audio``. On a computer's
 CPython, ``tflite`` is omnipython-desktop's, over LiteRT
 (``pip install "omnipython-apps[wake]"``), and the input is the computer's microphone.
 The model, ``hey_jarvis.json``, loads from where `appkit.places` keeps

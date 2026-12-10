@@ -177,7 +177,7 @@ saves to the first one that takes a file:
 (read-only unless you pass `write=True`). The drive is looked for only where
 the board's USB host port is already running, which the Shell does on a board
 whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
-`usb-host-msc`. In a browser page the files live in the page's own
+`usbdev-host-msc`. In a browser page the files live in the page's own
 filesystem: `/music`, then `/data/music`.
 
 Holders share one mount, which stays until the last lets go. Something that

@@ -59,7 +59,7 @@ Name the app's folder under [`apps/`](../../apps):
 import omip
 omip.install("github:PyDevices/apps/apps/home")
 omip.install("github:PyDevices/apps/apps/info")
-omip.install("github:PyDevices/apps/apps/bit_world")
+omip.install("github:PyDevices/apps/apps/bitworld")
 ```
 
 The full list, with what each app does and needs, is in
@@ -201,7 +201,8 @@ press away. Copy Home's `main.py` to the board and change the app that
 import appkit
 
 if not appkit.run_pending_script():
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
     from touchkit import net, shell
 
     shell.quiet_app_timers(app)

@@ -229,7 +229,7 @@ def chosen_hosts(registry=None, kind="cast.target"):
     out = []
     for endpoint_id in registry.selection(kind):
         provider, _, local = endpoint_id.partition(":")
-        if provider == "castif" and local.count(".") == 3:
+        if provider == "castio" and local.count(".") == 3:
             out.append(local)
     return out
 
@@ -361,7 +361,7 @@ def add(found):
     what this board's encoder sends to (``castdisplay.endpoints.Receivers``).
 
     Raises:
-        ImportError: there's no castif here (only an ESP32-P4 has it).
+        ImportError: there's no castio here (only an ESP32-P4 has it).
     """
     from castdisplay import endpoints
 

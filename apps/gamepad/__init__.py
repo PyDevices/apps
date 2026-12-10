@@ -28,11 +28,11 @@ LE, other ESP32s over LE).
 In a browser page, it shows the same for the gamepad chosen in
 Connections, or the first the browser shows the page; a browser shows one
 once a button is pressed on it. On a computer, it shows the first gamepad
-plugged into the computer, read through SDL2 (``usdl2``), and waits for
+plugged into the computer, read through SDL2 (``_sdl2``), and waits for
 one when there's none.
 
 A board that can do both asks which. The gamepad needs ``usb-hid`` and the
-tester ``usb-host-hid``, which ``omip.install("usb-host-hid")`` puts in
+tester ``usbdev-host-hid``, which ``omip.install("usbdev-host-hid")`` puts in
 ``/lib``. Both fit a screen of 480 x 320 or larger.
 """
 
@@ -89,14 +89,14 @@ def _computer():
 
 
 def _sdl():
-    """``usdl2`` when it can read a computer's gamepads, or why it can't."""
+    """``_sdl2`` when it can read a computer's gamepads, or why it can't."""
     try:
-        import usdl2
+        import _sdl2
     except (ImportError, OSError) as e:  # OSError: no SDL2 library to load
         return None, str(e)
-    if not hasattr(usdl2, "SDL_JoystickGetButton"):
-        return None, "this usdl2 has no SDL_JoystickGetButton"
-    return usdl2, None
+    if not hasattr(_sdl2, "SDL_JoystickGetButton"):
+        return None, "this _sdl2 has no SDL_JoystickGetButton"
+    return _sdl2, None
 
 
 def sides():
@@ -512,10 +512,10 @@ def test_gamepad(scope, watch=None):
     if watch is None:
         try:
             import usb.core
-            from usb.host import hid_generic
+            from usbdev.host import hid_generic
         except ImportError as e:
             print("gamepad:", e)
-            _missing(scope, "missing: usb-host-hid", 'The tester needs usb-host-hid:\nomip.install("usb-host-hid")')
+            _missing(scope, "missing: usbdev-host-hid", 'The tester needs usbdev-host-hid:\nomip.install("usbdev-host-hid")')
             return None
     if watch is None and not _host_ours():
         # An ESP32-S2's or S3's one USB port is the computer's and the REPL's:
@@ -755,7 +755,7 @@ def _bluetooth():
     """``"chosen"`` when a Bluetooth gamepad is chosen in Connections,
     ``"pairable"`` when this board could pair one, or None."""
     try:
-        import bthid
+        from endpointkit.providers import bthid
     except ImportError:
         return None
     if not bthid.registered():

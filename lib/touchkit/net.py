@@ -290,7 +290,7 @@ def network_folder(on=None):
     if _folder_entry is not None:
         return True
     try:
-        import ssdp
+        from omnipython import ssdp
 
         model = getattr(sys.implementation, "_machine", None) or sys.platform
         # WebREPL's own page, on whatever address the board has then.

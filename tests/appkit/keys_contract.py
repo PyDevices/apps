@@ -329,7 +329,7 @@ settle()
 check(home_field.get_text() == "q", "a keypad made under an overlay goes home when it closes: %r" % (home_field.get_text(),))
 
 # A keyboard plugged in while an overlay is open gets a keypad of its own then
-# (display_driver makes one for it): adopted, it types into the overlay, and
+# (appdev.lvgl makes one for it): adopted, it types into the overlay, and
 # goes home with the others when the overlay closes.
 plugged = []
 

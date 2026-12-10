@@ -172,16 +172,15 @@ HTTP = {
 
 #: omnipython, which every board config installs, and the board config itself.
 BOARD = {
-    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "boardserial", "bthid", "display_driver",
-    "displaydev", "events", "hmilink", "keys", "medialink", "mp4mux", "multimer", "orientation", "sockets", "ssdp",
-    "usb_hid", "webserial", "wifi", "wifi_manager",
+    "appdev", "audiodev", "board_config", "board_peripherals", "boarddev", "displaydev", "hmilink", "medialink",
+    "multimer", "omnipython", "usb_hid", "wifi", "wifi_manager",
 }
 
 #: omnipython's modules for a computer, which omnipython-desktop brings: an app
 #: imports one only where it runs on CPython, and a board never needs it.
-#: hostcamera opens a computer's camera through ffmpeg; usdl2 reads its
+#: hostcamera opens a computer's camera through ffmpeg; _sdl2 reads its
 #: gamepads through SDL2.
-COMPUTER = {"hostcamera", "usdl2", "webbrowser"}
+COMPUTER = {"hostcamera", "_sdl2", "webbrowser"}
 
 #: A module only CPython on a computer has, that pip installs as an extra of
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
@@ -193,11 +192,11 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
-    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "castio", "earful",
+    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
-    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "ppa", "random",
+    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
-    "usb", "usb_midi",
+    "usb", "usb_midi", "usbdev",
     # CPython's own, for Terminal's prompt and the Shell's commands there.
     "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
@@ -293,9 +292,9 @@ def lib_needs(name, seen):
 #: work with. A library that needs one lists it in ``lib/applibs.json`` under
 #: ``minimums``, and the index gives the dep as ``[name, ">=X"]``, so omip won't
 #: install the library on a firmware whose frozen copy is older, and the Update
-#: app says it comes with a firmware update. endpointkit 0.9.1.dev6 is the first
-#: whose ``Registry.poll`` takes ``spread=n``, which appkit's status bar calls.
-MINIMUMS = {"endpointkit": "0.9.1.dev6"}
+#: app says it comes with a firmware update. endpointkit 0.9.1rc4 is the first
+#: with the network providers under ``endpointkit.providers``.
+MINIMUMS = {"endpointkit": "0.9.1rc4"}
 
 
 def library_package(name):
@@ -476,13 +475,13 @@ LVGL = "omnipython-lvgl"
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
 #: The floor is 0.9.1rc1, the first whose omip finishes a set of packages
 #: that a reset stopped halfway, which Home's main.py relies on.
-DESKTOP = "omnipython-desktop>=0.9.1rc1"
+DESKTOP = "omnipython-desktop>=0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.9.1.dev6 is the first whose endpointkit takes
-#: ``Registry.poll(spread=n)``, which the status bar calls.
-OMNIPYTHON = "omnipython>=0.9.1.dev6"
+#: every app imports from; 0.9.1rc4 is the first with ``omnipython.events``,
+#: ``omnipython.keys`` and ``appdev.lvgl``.
+OMNIPYTHON = "omnipython>=0.9.1rc4"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the

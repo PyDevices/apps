@@ -79,10 +79,10 @@ class Minimums(unittest.TestCase):
                 self.assertNotIn("minimums", body, name)
 
     def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
-        # Registry.poll(spread=n) came in endpointkit 0.9.1.dev6.
+        # endpointkit.providers came in endpointkit 0.9.1rc4.
         with open(os.path.join(ROOT, "lib", "appkit", "bar.py"), encoding="utf-8") as f:
             self.assertIn("spread=", f.read())
-        self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1.dev6")
+        self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1rc4")
 
 
 class Namespace(unittest.TestCase):

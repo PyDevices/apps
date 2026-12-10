@@ -279,8 +279,8 @@ class App:
         encoders. True when that's set up."""
         if getattr(sys, "platform", "") not in ("linux", "darwin", "win32"):
             return False
-        # Only the display_driver that opened this window: importing it here would open another.
-        driver = sys.modules.get("display_driver")
+        # Only the appdev.lvgl that opened this window: importing it here would open another.
+        driver = sys.modules.get("appdev.lvgl")
         if driver is None or not hasattr(driver, "set_wheel_mapping"):
             return False
         driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)

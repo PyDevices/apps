@@ -77,7 +77,7 @@ SW, SH = 800, 480
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/split-surfaces-data"
 
 
-# -- the board: castif, a stand-in castdisplay -----------------------------------
+# -- the board: castio, a stand-in castdisplay -----------------------------------
 
 
 class _Board:
@@ -85,7 +85,7 @@ class _Board:
 
 
 sys.modules["board_config"] = _Board()
-sys.modules["castif"] = _Board()  # only an ESP32-P4 has it: here it's there
+sys.modules["castio"] = _Board()  # only an ESP32-P4 has it: here it's there
 
 
 class Sink:
@@ -132,7 +132,7 @@ _headless.display(SW, SH)
 board = lv.display_get_default()
 finger = _headless.pointer()  # the board's touch panel
 
-import events  # noqa: E402
+from omnipython import events  # noqa: E402
 from appdev import App, HostEvents  # noqa: E402
 from appkit import connections, data, keys, screenmidi, services, split  # noqa: E402
 from appkit import launcher as L  # noqa: E402

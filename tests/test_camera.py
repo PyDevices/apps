@@ -223,7 +223,7 @@ def _load_hw():
     """``hw``, ``hw.desktop`` and ``hw.browser`` as a package, loaded over
     stand-ins for LVGL, appkit, multimer and the MicroPython modules they import, which
     are taken out of ``sys.modules`` again afterwards."""
-    fakes = {name: types.ModuleType(name) for name in ("lvgl", "framebuf", "jpegio", "ppa", "appkit", "appkit.assets", "appkit.places", "multimer")}
+    fakes = {name: types.ModuleType(name) for name in ("lvgl", "framebuf", "jpegio", "pixelops", "appkit", "appkit.assets", "appkit.places", "multimer")}
     fakes["jpegio"].JpegEncoder = lambda **kw: None
     fakes["multimer"].ticks_ms = lambda: 0
     fakes["multimer"].ticks_diff = lambda a, b: a - b
@@ -320,8 +320,8 @@ class BrowserChoiceTest(unittest.TestCase):
 
 class BrowserPreviewTest(unittest.TestCase):
     def setUp(self):
-        self.ppa = FakePpa()
-        patcher = mock.patch.object(browser, "ppa", self.ppa)
+        self.pixelops = FakePpa()
+        patcher = mock.patch.object(browser, "pixelops", self.pixelops)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.cam = FakePageCamera()
@@ -336,24 +336,24 @@ class BrowserPreviewTest(unittest.TestCase):
     def test_zoom_cuts_the_centre_as_a_board_does(self):
         for m in (1, 2, 3, 4):
             self.preview.frame(m)
-            sw, sh, dw, dh, kw = self.ppa.calls[-1]
+            sw, sh, dw, dh, kw = self.pixelops.calls[-1]
             side = crop.preview_side(960, 540, m)
             self.assertEqual((sw, sh, dw, dh), (960, 540, 240, 240))
             self.assertEqual(kw["src_rect"], ((960 - side) // 2, (540 - side) // 2, side, side))
-        sides = [c[4]["src_rect"][2] for c in self.ppa.calls]
+        sides = [c[4]["src_rect"][2] for c in self.pixelops.calls]
         self.assertEqual(sides, sorted(sides, reverse=True))
         self.assertLess(sides[-1], sides[0])
 
     def test_rotate_turns_the_cut(self):
         self.preview.rotate(-90)
         self.preview.frame(1)
-        self.assertEqual(self.ppa.calls[-1][4]["rotate"], 270)
+        self.assertEqual(self.pixelops.calls[-1][4]["rotate"], 270)
 
     def test_no_new_frame_keeps_the_last_picture(self):
         first = self.preview.frame(1)
         self.cam.give = False
         self.assertIs(self.preview.frame(2), first)
-        self.assertEqual(len(self.ppa.calls), 1)
+        self.assertEqual(len(self.pixelops.calls), 1)
 
     def test_a_photo_takes_the_whole_frame_at_the_cameras_size(self):
         buf, w, h = self.preview.source()

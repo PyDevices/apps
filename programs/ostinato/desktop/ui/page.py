@@ -319,8 +319,8 @@ def see_event(ev):
     """Every window event passes here on its way to LVGL (which gets it too)."""
     global _keys
     if _keys is None:
-        import events
-        import keys
+        from omnipython import events
+        from omnipython import keys
 
         _keys = (events, keys)
     events, keys = _keys

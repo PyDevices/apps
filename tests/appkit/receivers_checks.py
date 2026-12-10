@@ -200,14 +200,14 @@ check(receivers.name(OTHER_ROKU) is None, "nor named")
 # -- the receivers chosen before ------------------------------------------------
 
 reg = endpointkit.Registry()
-reg.register(endpointkit.fake.FakeProvider("cast.target", "castif", [(ROKU, "Roku at " + ROKU), ("rtsp", "RTSP from this board")]))
+reg.register(endpointkit.fake.FakeProvider("cast.target", "castio", [(ROKU, "Roku at " + ROKU), ("rtsp", "RTSP from this board")]))
 reg.register(endpointkit.fake.FakeProvider("cast.target", "tvs", [("den", "Roku: Den")]))
 reg.refresh("cast.target")
-reg.select("cast.target", "castif:" + ROKU)
+reg.select("cast.target", "castio:" + ROKU)
 check(receivers.chosen_hosts(reg) == [ROKU], "the chosen receiver's address: %r" % (receivers.chosen_hosts(reg),))
-reg.select("cast.target", "castif:rtsp")
+reg.select("cast.target", "castio:rtsp")
 check(receivers.chosen_hosts(reg) == [], "a stream from the board is no address: %r" % (receivers.chosen_hosts(reg),))
-reg.select("cast.target", "castif:" + ROKU)
+reg.select("cast.target", "castio:" + ROKU)
 
 # -- a search, as the second screen starts: the chosen one, then the browse ------
 
