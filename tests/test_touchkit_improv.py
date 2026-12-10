@@ -9,6 +9,7 @@ LVGL's timers are scheduled callbacks there. These fakes stand in for the
 radio, bledev and appkit's loop, and note where the radio was turned on.
 """
 
+import importlib
 import os
 import sys
 import types
@@ -139,8 +140,10 @@ class ImprovTest(unittest.TestCase):
         patcher = mock.patch.dict(sys.modules, fakes)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # A fresh module each time: another test's import leaves the old one
+        # on the touchkit package, where "from touchkit import improv" finds it.
         sys.modules.pop("touchkit.improv", None)
-        from touchkit import improv
+        improv = importlib.import_module("touchkit.improv")
 
         self.improv = improv
         possible = mock.patch.object(improv, "possible", return_value=True)
