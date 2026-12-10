@@ -361,7 +361,10 @@ def tab(ctl, key):
 # The board's links are the outputs the Connections picker lists.
 USB = "out:usb-device-midi-out:0"
 SOCKET = "out:uart-midi-out:0"
-check(links.choices() == [(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
+# A midiports with network MIDI also offers to look for sessions on the network.
+FIND = ("out:rtpsessions-midi-out:allow", "Find network MIDI sessions")
+check(links.choices() in ([(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
+                          [(USB, "Computer over USB"), (SOCKET, "MIDI socket"), FIND]),
       "the board offers its links from the picker: %r" % (links.choices(),))
 check(not _UsbDevice.inits, "listing them starts nothing")
 scope = Scope()
