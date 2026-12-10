@@ -157,10 +157,10 @@ def one(out, mode, size, round_=False):
     import lvgl as lv
     from PIL import Image
 
-    import appkit
-    from appkit import net as appnet
-    from appkit.launcher import Launcher
-    from appkit.shell import Shell
+    import applibs.app
+    from applibs.app import net as appnet
+    from applibs.app.launcher import Launcher
+    from applibs.app.shell import Shell
     from appdev import lvgl
     app = lvgl.start()
 
@@ -174,7 +174,7 @@ def one(out, mode, size, round_=False):
     import spectrum
     from spectrum.fake_music import FakeMusic
 
-    from appkit import spotify as speaker_service
+    from applibs.media import spotify as speaker_service
 
     # The stand-ins: Spotify's answers, the cover's download, the pump and its tap.
     here = speaker_service.DEFAULT_NAME
@@ -262,7 +262,7 @@ def one(out, mode, size, round_=False):
         os._exit(0)
 
     timer = lv.timer_create(poll, 50, None)  # kept: a dropped timer is deleted
-    appkit.serve()
+    applibs.app.serve()
     return timer
 
 

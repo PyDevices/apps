@@ -24,10 +24,12 @@ import sys
 
 import lvgl as lv
 
-from appkit import data
-from appkit import net as appnet
-from touchkit import cam, ecp, net, settings, ui
-from touchkit.clock import sleep_ms
+from applibs.app import data
+from applibs.app import net as appnet
+from applibs.media import cam, roku as ecp
+from applibs.app import wifi as net, settings
+from applibs.ui import look as ui
+from applibs.time.clock import sleep_ms
 
 CONFIG = "config.json"
 SIZES = ((1280, 720), (960, 544), (640, 352))

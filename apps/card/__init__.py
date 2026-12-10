@@ -21,8 +21,8 @@ gallery's spectrum analyzer draws it.
 import lvgl as lv
 
 import spectrum
-from appkit import picker
-from touchkit import ui
+from applibs.ui import picker
+from applibs.ui import look as ui
 
 KIND = "soundcard.out"
 #: What the board is to the computer, for each choice.
@@ -34,7 +34,7 @@ def _registry():
     """The device's endpoint registry, with what this board can be over USB."""
     import endpointkit
 
-    from appkit import connections
+    from applibs.app import connections
 
     connections.register()  # once per device; the Shell has usually done it
     return endpointkit.registry

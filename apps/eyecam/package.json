@@ -230,10 +230,11 @@
     ]
   ],
   "applibs": [
-    "appkit",
-    "applibs.ui",
-    "deskkit",
-    "touchkit"
+    "applibs.app",
+    "applibs.bt",
+    "applibs.media",
+    "applibs.time",
+    "applibs.ui"
   ],
   "upstream": [
     [

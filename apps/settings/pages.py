@@ -32,7 +32,7 @@ and the Bluetooth page the same keyboard over Bluetooth::
 
 import lvgl as lv
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 #: Every page, in the order the list shows them: its title and its icon, a
 #: Material Symbols name.
@@ -84,7 +84,7 @@ def pages():
 
 def _registry():
     import endpointkit
-    from appkit import connections as found
+    from applibs.app import connections as found
 
     found.register()  # once per device; the Shell's bar has usually done it
     return endpointkit.registry
@@ -119,7 +119,7 @@ def connections(page, title, kinds, transports=None, first=False):
 
     @card(page, has, first)
     def show(scope, parent):
-        from appkit import picker
+        from applibs.ui import picker
 
         reg = _registry()
         box_ = box(parent, title)
@@ -144,7 +144,7 @@ def connections(page, title, kinds, transports=None, first=False):
 def _kind_row(scope, parent, kind, only=None):
     """A row that opens the picker at *kind*, listing *only* those providers
     when it isn't None; returns its what's-chosen label."""
-    from appkit import picker
+    from applibs.ui import picker
     from icons import lvgl as lvicons
 
     b = lv.button(parent)

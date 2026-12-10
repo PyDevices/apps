@@ -44,9 +44,9 @@ def one(out, state, size, round_=False):
     import lvgl as lv
     from PIL import Image
 
-    import appkit
-    from appkit.launcher import Launcher
-    from appkit.shell import Shell
+    import applibs.app
+    from applibs.app.launcher import Launcher
+    from applibs.app.shell import Shell
     from appdev import lvgl
     app = lvgl.start()
     if round_:
@@ -55,7 +55,7 @@ def one(out, state, size, round_=False):
         board_config.display_drv.round = True
     from multimer import ticks_diff, ticks_ms
 
-    # As appkit.run builds it: the status bar over the app.
+    # As applibs.app.run builds it: the status bar over the app.
     launcher = Launcher(app)
     launcher.scan("apps")
     launcher.home = "home"
@@ -107,7 +107,7 @@ def one(out, state, size, round_=False):
         os._exit(0)
 
     timer = lv.timer_create(poll, 50, None)  # kept: a dropped timer is deleted
-    appkit.serve()
+    applibs.app.serve()
     return timer
 
 

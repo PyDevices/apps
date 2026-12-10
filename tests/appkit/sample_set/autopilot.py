@@ -27,15 +27,15 @@ def _homes():
 
 
 def _no_loop():
-    # run() returns at once, as a program that doesn't end in appkit.serve()
+    # run() returns at once, as a program that doesn't end in applibs.app.serve()
     # does: the interpreter's exit hook runs the timers from then on.
-    import appkit
+    import applibs.app
 
-    appkit.serve = lambda app=None: None
+    applibs.app.serve = lambda app=None: None
 
 
 def plant():
-    """Break appkit in the way ``APPKIT_PLANT`` names, before it runs.
+    """Break applibs.app in the way ``APPKIT_PLANT`` names, before it runs.
 
     ``APPKIT_NO_LOOP=1`` isn't a fault: it runs the program without the
     foreground loop, as an app set that ends without one does.
@@ -47,12 +47,12 @@ def plant():
     if not name:
         return
     log("PLANTED " + name)
-    import appkit
-    from appkit import launcher as L
+    import applibs.app
+    from applibs.app import launcher as L
 
     if name == "no-pending-check":
         # run() no longer runs a pending script first.
-        appkit.run_pending_script = lambda data_root=None: False
+        applibs.app.run_pending_script = lambda data_root=None: False
     elif name == "script-early":
         # The launcher goes home as soon as the script's import returns.
         L._app_done = lambda app: True
@@ -61,7 +61,7 @@ def plant():
         # the exit code says to restart.
         # Inside the foreground loop the exit code always gets out, so this
         # one only shows without it.
-        from appkit import data
+        from applibs.app import data
 
         _no_loop()
         getenv = data._getenv
@@ -104,13 +104,13 @@ def _button(lv, page, text):
 
 
 def watch():
-    """Wait for the launcher ``appkit.run()`` makes, then `drive` it.
+    """Wait for the launcher ``applibs.app.run()`` makes, then `drive` it.
 
     ``run()`` doesn't return until the program quits, so the autopilot
     finds the launcher through the scope of the app it started.
     """
     import multimer
-    from appkit.scope import open_scopes
+    from applibs.app.scope import open_scopes
 
     def look(timer):
         for scope in open_scopes():
@@ -125,7 +125,7 @@ def watch():
 def drive(launcher):
     import lvgl as lv
 
-    from appkit import foreground
+    from applibs.app import foreground
 
     homes = _homes() + 1
     log("HOME %d current=%s names=%s" % (homes, launcher.current, ",".join(launcher.names)))

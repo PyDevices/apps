@@ -86,7 +86,7 @@ class Spectrum:
     - ``report``: print the frame rate and per-part costs every few seconds.
 
     Set ``covered`` to a function that says whether something else shows
-    over the meter (``touchkit.shell.covered`` for the meter's rectangle):
+    over the meter (``applibs.app.boardshell.covered`` for the meter's rectangle):
     while it does, the meter draws nothing, and once it has gone the meter
     paints its whole rectangle again.
 

@@ -170,7 +170,7 @@ class TestCardSource:
 
     def __init__(self, path):
         import jpegio
-        from appkit import assets
+        from applibs.app import assets
 
         dec = jpegio.JpegDecoder()
         # From /apps, or from the firmware where the app is frozen.

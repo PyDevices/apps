@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's keys: `keys_contract.py` on CPython and MicroPython, and
+"""applibs.app's keys: `keys_contract.py` on CPython and MicroPython, and
 each plant in its ``PLANTS`` failing it.
 
     python -m unittest discover -s tests/appkit -p test_keys.py

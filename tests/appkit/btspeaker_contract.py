@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""``appkit.services`` and the Bluetooth speaker service, on a pretend board.
+"""``applibs.app.services`` and the Bluetooth speaker service, on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -37,7 +37,7 @@ if _omni_lib:
     sys.path.insert(0, _omni_lib.rstrip("/\\").rsplit(_sep, 1)[0] + _sep + "packages" + _sep + "endpointkit")
 
 import endpointkit
-from appkit import data, services
+from applibs.app import data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/btspeaker-data"
@@ -278,7 +278,7 @@ def saved():
 def boot_starts_nothing_and_imports_nothing():
     board()
     expect(services.get("btspeaker") is None, "a service started with nothing saved")
-    expect("appkit.btspeaker" not in sys.modules, "boot imported a service that's off")
+    expect("applibs.bt.btspeaker" not in sys.modules, "boot imported a service that's off")
     expect(saved() == {}, "boot wrote settings: %r" % saved())
 
 
@@ -456,7 +456,7 @@ def it_shares_the_hands_free_unit_connections_runs():
     role = CallRole()
     reg.register(CallIn(role))
     bc.HandsFree = HandsFree
-    import appkit.btspeaker as bs
+    from applibs.bt import btspeaker as bs
 
     hf = bs._open_handsfree(bc.radio, None, bc)
     expect(hf is role.unit, "the speaker made a hands-free unit of its own")
@@ -471,7 +471,7 @@ def it_shares_the_hands_free_unit_connections_runs():
 def with_no_call_provider_it_makes_its_own_hands_free_unit():
     bc, reg, provider, app = board()
     bc.HandsFree = HandsFree
-    import appkit.btspeaker as bs
+    from applibs.bt import btspeaker as bs
 
     hf = bs._open_handsfree(bc.radio, None, bc)
     expect(isinstance(hf, HandsFree) and hf.channel_count == 2, "no stereo unit of its own")
@@ -586,7 +586,7 @@ def users_are_counted_and_take_their_listeners():
 
 
 def svc_module():
-    return sys.modules["appkit.btspeaker"]
+    return sys.modules["applibs.bt.btspeaker"]
 
 
 def playing_speaker():
@@ -621,7 +621,7 @@ def _plant_no_retry():
 
 
 def _plant_eager_boot():
-    import appkit.btspeaker  # noqa: F401
+    import applibs.bt.btspeaker  # noqa: F401
 
 
 PLANTS = {
@@ -659,7 +659,7 @@ def main(argv):
             name = arg.split("=", 1)[1]
             plant, target = PLANTS[name]
             if name != "eager-boot":
-                import appkit.btspeaker  # noqa: F401
+                import applibs.bt.btspeaker  # noqa: F401
             plant()
             only.append(target)
             print("PLANTED", name, "->", target)

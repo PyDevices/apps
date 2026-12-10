@@ -4,7 +4,7 @@
 """The app's own settings: how Huey sounds and acts, apart from which server he talks to.
 
 The server is the device's: the assistant chosen in the picker, from the
-servers in ``assistants.json`` (`appkit.assistants`). Huey keeps only his
+servers in ``assistants.json`` (`applibs.app.assistants`). Huey keeps only his
 own preferences here, and may name another chat model, voice or rate of
 speech than the server's.
 
@@ -73,7 +73,7 @@ def load(path):
 
 
 def server(settings, chosen):
-    """What Huey talks to: the *chosen* server (`appkit.assistants.chosen`) with his own *settings* over it.
+    """What Huey talks to: the *chosen* server (`applibs.app.assistants.chosen`) with his own *settings* over it.
 
     Returns:
         A dict with ``base_url``, ``key_file``, the three models, ``voice``

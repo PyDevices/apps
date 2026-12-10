@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 """Which SoundFonts the midiEngine can play: ``$SOUNDFONT`` alone when it
-is set, else every ``.sf2`` in the folders `appkit.places` keeps
+is set, else every ``.sf2`` in the folders `applibs.app.places` keeps
 ``soundfonts`` in, each folder's in name order: Documents/OmniPython/soundfonts
 on a computer; on a board ``/usb/soundfonts`` and ``/sd/soundfonts`` (the
 drive and card, mounted while the app is open), then ``/soundfonts`` on
@@ -15,10 +15,10 @@ import os
 import sys
 
 #: A computer rather than a board: CPython, or MicroPython on a desktop
-#: operating system (micropython.exe, the unix port); appkit.data's test.
+#: operating system (micropython.exe, the unix port); applibs.app.data's test.
 DESKTOP = sys.implementation.name == "cpython" or sys.platform in (
     "linux", "darwin", "win32", "cygwin", "freebsd", "openbsd", "netbsd")
-SOUNDFONTS = "soundfonts"  # the kind of file, for appkit.places
+SOUNDFONTS = "soundfonts"  # the kind of file, for applibs.app.places
 
 
 def getenv(name):
@@ -28,15 +28,15 @@ def getenv(name):
 
 def folders():
     """Where to look, in order."""
-    # Imported here, not at the top: the contract runs candidates() without appkit.
-    from appkit import places
+    # Imported here, not at the top: the contract runs candidates() without applibs.app.
+    from applibs.app import places
 
     return places.folders(SOUNDFONTS)
 
 
 def where_text():
     """Where to put a SoundFont, for a message."""
-    from appkit import places
+    from applibs.app import places
 
     return places.where_text(SOUNDFONTS)
 

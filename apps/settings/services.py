@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Settings' cards for the things the device keeps running for every app.
 
-Each service in `appkit.services` that this device can run gets a card on
+Each service in `applibs.app.services` that this device can run gets a card on
 the page its ``page`` names (the Bluetooth speaker's is on Bluetooth): a
 switch that turns it on, one for each of its options, and a list for each
 of its choices (the second screen's mode). A device that can run none of a
@@ -14,8 +14,8 @@ SoundFont and memory lists.
 
 import lvgl as lv
 
-import appkit.services
-from touchkit import ui
+import applibs.app.services
+from applibs.ui import look as ui
 
 from . import pages
 
@@ -27,13 +27,13 @@ CARDS = {}
 
 
 def _page(name):
-    page = getattr(appkit.services.service_class(name), "page", FALLBACK)
+    page = getattr(applibs.app.services.service_class(name), "page", FALLBACK)
     return page if page in [p[0] for p in pages.PAGES] else FALLBACK
 
 
 def on_page(page):
     """The names of the services this device can run whose card is on *page*."""
-    return [name for name in appkit.services.known() if _page(name) == page]
+    return [name for name in applibs.app.services.known() if _page(name) == page]
 
 
 def card_for(name):
@@ -62,7 +62,7 @@ def _switch(parent, on, text):
 def service_card(scope, parent, name):
     """The card for the service *name*: its switch, its options' switches,
     its choices' lists, and why it didn't start, when it didn't. Returns the card."""
-    svc = appkit.services
+    svc = applibs.app.services
     cls = svc.service_class(name)
     card = pages.box(parent, cls.title)
     now = svc.settings(name)

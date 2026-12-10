@@ -15,7 +15,7 @@ Plays hands-free in Attract Mode by default; click, tap, or press keys at any
 time to take control or switch scenes. The X at the right of the stage bar,
 or Esc, quits.
 
-An appkit script app: choosing it on Home restarts the board into it, so it
+An applibs.app script app: choosing it on Home restarts the board into it, so it
 has the panel to itself, and quitting restarts back to Home. Without a
 launcher, put this folder on ``sys.path`` and ``import bitworld``.
 

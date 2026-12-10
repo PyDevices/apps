@@ -18,7 +18,7 @@ order, and uses the first that has the file:
 
 On a computer the folder is `Documents/OmniPython/models`
 (`%USERPROFILE%\Documents\OmniPython\models` on Windows). The rest of the
-platforms are in [where files go](../../lib/appkit/README.md#where-files-go).
+platforms are in [where files go](../../lib/applibs/app/README.md#where-files-go).
 
 The firmware needs the matching module too: `tflite` for the wake word, `espdl`
 (the `vision` build) for the detectors. An app that can't find its file says so

@@ -600,7 +600,7 @@ class Mirror(endpointkit.Provider):
             default. One without ``framebuffers()`` lists no endpoint, and
             nor does a `RemoteDisplay`, which is in the browser already.
         push_key (callable): Types a key the browser sends: a character, or
-            an LVGL key code. ``appkit.keys.push`` in the Shell. Keys are
+            an LVGL key code. ``applibs.app.keys.push`` in the Shell. Keys are
             dropped without one.
         port (int): The port the page is served on. Default 80.
         password (str): The password to ask for, in place of WebREPL's.
@@ -710,7 +710,7 @@ _mirror = []
 def register_mirror(registry=None, **kwargs):
     """Register the browser mirror; registering again returns the one already registered.
 
-    Takes `Mirror`'s arguments (``push_key=appkit.keys.push`` in the Shell).
+    Takes `Mirror`'s arguments (``push_key=applibs.app.keys.push`` in the Shell).
     """
     if not _mirror:
         _mirror.append((registry or endpointkit.registry).register(Mirror(**kwargs)))

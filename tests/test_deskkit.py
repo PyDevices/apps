@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""deskkit and the weather app's parts that need no screen and no network."""
+"""applibs.time.desk and the weather app's parts that need no screen and no network."""
 
 import importlib.util
 import os
@@ -39,11 +39,11 @@ REPLY = {
 
 
 def _forecast():
-    fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "wifi_manager", "appkit", "appkit.data")}
+    fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "wifi_manager", "applibs.app", "applibs.app.data")}
     with mock.patch.dict(sys.modules, fakes):
-        for name in ("deskkit", "deskkit.forecast", "deskkit.localtime"):
+        for name in ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime"):
             sys.modules.pop(name, None)
-        from deskkit import forecast
+        from applibs.time import forecast
 
         return forecast, fakes
 
@@ -178,23 +178,23 @@ def _load(name, path):
 
 
 class StatusBarClockTest(unittest.TestCase):
-    """The status bar's clock reads the zone deskkit found, as Clock does."""
+    """The status bar's clock reads the zone applibs.time.desk found, as Clock does."""
 
     def test_the_bar_shows_the_same_local_time_as_clock(self):
-        appkit = mock.MagicMock()
+        applibs.app = mock.MagicMock()
         fakes = {name: mock.MagicMock() for name in ("lvgl", "icons", "icons.lvgl", "requests", "wifi_manager",
-                                                     "appkit.data")}
-        fakes["appkit"] = appkit
+                                                     "applibs.app.data")}
+        fakes["applibs.app"] = applibs.app
         with mock.patch.dict(sys.modules, fakes):
-            for name in ("deskkit", "deskkit.forecast", "deskkit.localtime", "appkit.net", "appkit.bar"):
+            for name in ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.ui.bar"):
                 sys.modules.pop(name, None)
-            # The real appkit.net and appkit.bar, by their files: the package
+            # The real applibs.app.net and applibs.ui.bar, by their files: the package
             # brings the Launcher and the Shell, which this needs neither of.
-            appkit.net = _load("appkit.net", ROOT / "lib" / "appkit" / "net.py")
-            appkit.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
-            appkit.__path__ = [str(ROOT / "lib" / "appkit")]
-            bar = _load("appkit.bar", ROOT / "lib" / "appkit" / "bar.py")
-            from deskkit import localtime
+            applibs.app.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
+            applibs.app.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
+            applibs.app.__path__ = [str(ROOT / "lib" / "applibs" / "app")]
+            bar = _load("applibs.ui.bar", ROOT / "lib" / "applibs" / "ui" / "bar.py")
+            from applibs.time import localtime
 
             localtime.offset_s = -21600  # UTC-6, as the IP lookup sets it
             with mock.patch.object(time, "time", return_value=1793673000):  # 02:30 UTC
@@ -206,40 +206,40 @@ class StatusBarClockTest(unittest.TestCase):
 
 # A module that reads the status bar's clock as it's imported: on a board the
 # bar draws from a timer or a thread, which can land in the middle of an import.
-_READS_THE_CLOCK = "import sys\nREAD = sys.modules['appkit.net'].local_time()\n"
+_READS_THE_CLOCK = "import sys\nREAD = sys.modules['applibs.app.net'].local_time()\n"
 
 
 class ClockDuringImportTest(unittest.TestCase):
-    """The bar's clock can read local time while deskkit is still importing."""
+    """The bar's clock can read local time while applibs.time.desk is still importing."""
 
     def _import(self, first, reader):
         tree = tempfile.TemporaryDirectory()
         self.addCleanup(tree.cleanup)
         Path(tree.name, reader + ".py").write_text(_READS_THE_CLOCK)
-        appkit = mock.MagicMock()
-        fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "appkit.data")}
+        applibs.app = mock.MagicMock()
+        fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "applibs.app.data")}
         if reader != "wifi_manager":
             fakes["wifi_manager"] = mock.MagicMock()
-        fakes["appkit"] = appkit
-        names = ("deskkit", "deskkit.forecast", "deskkit.localtime", "appkit.net", reader)
+        fakes["applibs.app"] = applibs.app
+        names = ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", reader)
         with mock.patch.dict(sys.modules, fakes), mock.patch.object(sys, "path", [tree.name] + sys.path):
             for name in names:
                 sys.modules.pop(name, None)
-            appkit.net = _load("appkit.net", ROOT / "lib" / "appkit" / "net.py")
-            appkit.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
-            appkit.data.app_dir.return_value = tree.name  # no zone.json, no place.json
-            appkit.data.join = os.path.join
+            applibs.app.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
+            applibs.app.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
+            applibs.app.data.app_dir.return_value = tree.name  # no zone.json, no place.json
+            applibs.app.data.join = os.path.join
             importlib.import_module(first)
-            got = sys.modules["deskkit.localtime"].now()
+            got = sys.modules["applibs.time.localtime"].now()
         self.assertEqual(len(got), len(time.localtime()))
 
     def test_while_forecast_imports_after_localtime(self):
         # localtime first: its last line imports forecast, which imports wifi_manager.
-        self._import("deskkit.localtime", "wifi_manager")
+        self._import("applibs.time.localtime", "wifi_manager")
 
     def test_while_forecast_imports_before_localtime(self):
         # forecast first: it imports localtime, then network, before place() is made.
-        self._import("deskkit.forecast", "network")
+        self._import("applibs.time.forecast", "network")
 
 
 class SyncTest(unittest.TestCase):
@@ -283,11 +283,11 @@ class IpZoneTest(unittest.TestCase):
         forecast, _ = _forecast()
         lt = forecast.localtime
         # localtime imports forecast when it asks for the place: give it this one.
-        here = {"deskkit": mock.MagicMock(), "deskkit.forecast": forecast}
+        here = {"applibs.time.desk": mock.MagicMock(), "applibs.time.forecast": forecast}
         patcher = mock.patch.dict(sys.modules, here)
         patcher.start()
         self.addCleanup(patcher.stop)
-        sys.modules["deskkit"].forecast = forecast
+        sys.modules["applibs.time.desk"].forecast = forecast
         lt.data = forecast.data = self._data_folder()
         lt.net = mock.MagicMock()
         lt.net.sets_clock.return_value = True  # as on a board
@@ -301,7 +301,7 @@ class IpZoneTest(unittest.TestCase):
         return lt
 
     def _data_folder(self):
-        """The data folder deskkit keeps its files in: one per test, which a
+        """The data folder applibs.time.desk keeps its files in: one per test, which a
         board's restart (a second `_localtime` in the same test) keeps."""
         if not hasattr(self, "folder"):
             self.folder = tempfile.mkdtemp()
@@ -315,7 +315,7 @@ class IpZoneTest(unittest.TestCase):
         return types.SimpleNamespace(join=os.path.join, app_dir=app_dir)
 
     def _restarted(self):
-        """The board again after a restart: a fresh deskkit on the same data
+        """The board again after a restart: a fresh applibs.time.desk on the same data
         folder, with the network not answering yet."""
         return self._localtime(error=OSError(110), saved_place=True)
 
@@ -362,7 +362,7 @@ class IpZoneTest(unittest.TestCase):
 
     def test_with_no_place_weather_starts_on_the_ips_city(self):
         lt = self._localtime(reply=self.CHICAGO)
-        forecast = sys.modules["deskkit.forecast"]
+        forecast = sys.modules["applibs.time.forecast"]
         self.assertTrue(lt.follow_ip_zone())
         self.assertEqual(
             forecast.ip_place,
@@ -374,11 +374,11 @@ class IpZoneTest(unittest.TestCase):
         reply["timezone"] = {"id": "Europe/Paris", "offset": 3600}
         lt = self._localtime(reply=reply)
         lt.follow_ip_zone()
-        self.assertEqual(sys.modules["deskkit.forecast"].ip_place["units"], "C")
+        self.assertEqual(sys.modules["applibs.time.forecast"].ip_place["units"], "C")
 
     def test_a_daily_lookup_keeps_a_units_switch(self):
         lt = self._localtime(reply=self.CHICAGO)
-        forecast = sys.modules["deskkit.forecast"]
+        forecast = sys.modules["applibs.time.forecast"]
         forecast.ip_place = {"name": "Kennett", "lat": 0, "lon": 0, "units": "C", "from_ip": True}
         lt.follow_ip_zone()
         self.assertEqual(forecast.ip_place["units"], "C")
@@ -388,12 +388,12 @@ class IpZoneTest(unittest.TestCase):
         reply = {"success": True, "timezone": {"id": "America/Chicago", "offset": -21600}}
         lt = self._localtime(reply=reply)
         self.assertTrue(lt.follow_ip_zone())
-        self.assertIsNone(sys.modules["deskkit.forecast"].ip_place)
+        self.assertIsNone(sys.modules["applibs.time.forecast"].ip_place)
 
     def test_a_chosen_place_leaves_no_ip_place(self):
         lt = self._localtime(place={"utc_offset": -18000}, reply=self.CHICAGO)
         lt.follow_ip_zone()
-        self.assertIsNone(sys.modules["deskkit.forecast"].ip_place)
+        self.assertIsNone(sys.modules["applibs.time.forecast"].ip_place)
 
     def test_weather_waits_for_the_lookup_then_falls_back_to_the_keypad(self):
         lt = self._localtime(error=OSError(110))
@@ -403,7 +403,7 @@ class IpZoneTest(unittest.TestCase):
             lt.resync_if_due()
         self.assertEqual(said.call_count, 1)
         self.assertFalse(lt.finding())
-        self.assertIsNone(sys.modules["deskkit.forecast"].ip_place)
+        self.assertIsNone(sys.modules["applibs.time.forecast"].ip_place)
 
     def test_a_failed_clock_also_ends_the_wait(self):
         lt = self._localtime(reply=self.CHICAGO)
@@ -421,7 +421,7 @@ class IpZoneTest(unittest.TestCase):
         self.assertTrue(lt.finding(), "Weather waits for the lookup, not the ZIP pad")
         lt.resync_if_due()
         self.assertFalse(lt.finding())
-        self.assertEqual(sys.modules["deskkit.forecast"].ip_place["name"], "Kennett")
+        self.assertEqual(sys.modules["applibs.time.forecast"].ip_place["name"], "Kennett")
         self.assertEqual((lt.offset_s, lt.zone), (None, None), "the computer's own timezone stays")
 
     def _in_a_browser(self, lt):
@@ -437,7 +437,7 @@ class IpZoneTest(unittest.TestCase):
         self.assertTrue(lt.finding(), "Weather waits for the lookup, not the ZIP pad")
         lt.resync_if_due()
         self.assertFalse(lt.finding())
-        self.assertEqual(sys.modules["deskkit.forecast"].ip_place["name"], "Kennett")
+        self.assertEqual(sys.modules["applibs.time.forecast"].ip_place["name"], "Kennett")
         self.assertEqual(lt.offset_s, -21600)
 
     GEOJS = {"city": "Malden", "country_code": "US", "latitude": "36.557", "longitude": "-89.9665", "timezone": "America/Chicago"}
@@ -451,7 +451,7 @@ class IpZoneTest(unittest.TestCase):
         lt.offset_s = None
         with mock.patch("builtins.print"):
             self.assertTrue(lt.follow_ip_zone())
-        here = sys.modules["deskkit.forecast"].ip_place
+        here = sys.modules["applibs.time.forecast"].ip_place
         self.assertEqual((here["name"], here["lat"], here["lon"], here["units"]), ("Malden", 36.557, -89.9665, "F"))
         self.assertEqual(lt.zone, "America/Chicago")
         self.assertIsNone(lt.offset_s, "GeoJS gives no offset: the forecast brings it")
@@ -469,11 +469,11 @@ class IpZoneTest(unittest.TestCase):
         lt = self._localtime(reply=self.CHICAGO)
         self.assertTrue(lt.follow_ip_zone())
         lt = self._restarted()
-        # The clock worker is part way through importing deskkit.forecast: on
+        # The clock worker is part way through importing applibs.time.forecast: on
         # MicroPython a second import at that moment gets this half-built module.
-        half_built = types.ModuleType("deskkit.forecast")
-        sys.modules["deskkit.forecast"] = half_built
-        sys.modules["deskkit"].forecast = half_built
+        half_built = types.ModuleType("applibs.time.forecast")
+        sys.modules["applibs.time.forecast"] = half_built
+        sys.modules["applibs.time.desk"].forecast = half_built
         with mock.patch.object(lt.time, "time", return_value=1793673000):  # 02:30 UTC
             self.assertEqual(lt.clock_time()[:2], (20, 30), "the zone found before the restart, not UTC")
 
@@ -653,8 +653,8 @@ class BoardClockTest(unittest.TestCase):
     def _sync(self, board):
         forecast, fakes = _forecast()
         lt = forecast.localtime
-        fakes["appkit"].net.sets_clock.return_value = True
-        lt.net = fakes["appkit"].net
+        fakes["applibs.app"].net.sets_clock.return_value = True
+        lt.net = fakes["applibs.app"].net
         with mock.patch.dict(sys.modules, {"board_config": board}):
             self.assertTrue(lt.sync())
 

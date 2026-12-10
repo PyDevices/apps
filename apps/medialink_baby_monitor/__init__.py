@@ -30,11 +30,11 @@ listener skips the search. Then pick "Baby monitor" on the home screen.
 
 The listener can play the room with any app open, too: turn on Baby monitor
 listener on the same card, and it listens while the app is closed
-(`appkit.linklisten`). While the app is open it listens in its place.
+(`applibs.app.linklisten`). While the app is open it listens in its place.
 """
 
-from appkit import connections, linkapps, services
-from touchkit import ui
+from applibs.app import connections, linkapps, services
+from applibs.ui import look as ui
 
 APP = "medialink_baby_monitor"
 RATE = 16000  # samples a second

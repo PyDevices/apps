@@ -20,7 +20,7 @@ import unittest
 from _harness import ICONS_LIB, OMNIPYTHON_LIB
 
 ROOT = Path(__file__).resolve().parents[2]
-# lib/ ahead of tests/, whose appkit folder would hide the real one, then
+# lib/ ahead of tests/, whose applibs.app folder would hide the real one, then
 # omnipython's multimer, omip and icons.
 PATHS = [str(ROOT / "lib"), str(ROOT)] + [str(p) for p in (OMNIPYTHON_LIB, ICONS_LIB) if p]
 sys.path[:0] = PATHS
@@ -32,7 +32,7 @@ ROWS = [
 
 
 class _Omip:
-    """omip as `touchkit.updates` calls it: outdated() gives ROWS, and says what it was asked."""
+    """omip as `applibs.app.updates` calls it: outdated() gives ROWS, and says what it was asked."""
 
     def __init__(self):
         self.asked = []
@@ -45,9 +45,9 @@ class _Omip:
 class KeptAnswer(unittest.TestCase):
     def setUp(self):
         try:
-            from appkit import data
+            from applibs.app import data
         except ImportError as e:
-            self.skipTest("appkit needs %s, which this Python hasn't got" % e.name)
+            self.skipTest("applibs.app needs %s, which this Python hasn't got" % e.name)
 
         self.scratch = tempfile.mkdtemp(prefix="update-test-")
         self.addCleanup(shutil.rmtree, self.scratch, True)
@@ -57,7 +57,7 @@ class KeptAnswer(unittest.TestCase):
         self.omip = _Omip()
         sys.modules["omip"] = self.omip
         self.addCleanup(sys.modules.pop, "omip", None)
-        from touchkit import settings, updates
+        from applibs.app import settings, updates
 
         settings._settings = None
         self.addCleanup(setattr, settings, "_settings", None)
@@ -103,7 +103,7 @@ class Words(unittest.TestCase):
         self.assertEqual(self.app.group(("bledev", "0.1.0", "0.1.1", False)), "update")
         self.assertEqual(self.app.group(("omnipython", "0.9.1", "0.9.2", True)), "firmware")
         # A release the firmware's endpointkit can't run waits, and is never ticked.
-        self.assertEqual(self.app.group(("appkit", "0.2.1.dev3", "0.2.1.dev4", why)), "waits")
+        self.assertEqual(self.app.group(("applibs.app", "0.2.1.dev3", "0.2.1.dev4", why)), "waits")
         self.assertIn("firmware", self.app.HEADINGS["firmware"])
 
     def test_what_changed_is_a_line_a_package(self):
@@ -126,7 +126,7 @@ except ImportError:
     sys.modules["omip"] = types.ModuleType("omip")
 sys.path.insert(0, root + "/tests")
 import _headless
-sys.path.remove(root + "/tests")  # its appkit folder would hide the real one
+sys.path.remove(root + "/tests")  # its applibs.app folder would hide the real one
 W, H, ROUND = %(w)d, %(h)d, %(round)r
 _headless.display(W, H)
 sys.modules["board_config"] = types.SimpleNamespace(display_drv=types.SimpleNamespace(width=W, height=H, round=ROUND))
@@ -145,7 +145,7 @@ noop = lambda *a: None
 LONG = [
     ("usb-device-keyboard", "0.1.1.dev3", "0.1.2", False),
     ("omnipython", "0.9.1", "0.9.2", True),
-    ("appkit", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
+    ("applibs.app", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
     ("touchkit", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
     ("app-medialink_surveillance_camera", "0.2.1.dev4", "0.2.2", False),
 ] + [("lib%%d" %% i, "1.0", "1.1", False) for i in range(8)]

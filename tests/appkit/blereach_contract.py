@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The REPL and files over Bluetooth (``appkit.blerepl``) and Wi-Fi setup over
-Bluetooth while offline (``touchkit.improv``), on a pretend board.
+"""The REPL and files over Bluetooth (``applibs.bt.blerepl``) and Wi-Fi setup over
+Bluetooth while offline (``applibs.bt.improv``), on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -33,7 +33,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 
 import os
 
-from appkit import data, services
+from applibs.app import data, services
 
 import asyncio as _aio
 
@@ -239,7 +239,7 @@ def board():
     hid = BtDevice()
     sys.modules["endpointkit.providers.btdevice"] = hid
     ImprovServer.made[:] = []
-    from touchkit import improv as tk_improv
+    from applibs.bt import improv as tk_improv
 
     tk_improv.stop()
     services.boot(App())
@@ -293,7 +293,7 @@ def it_is_on_the_bluetooth_page_and_off_until_turned_on():
     real = _as_micropython()
     try:
         b = board()
-        from appkit.blerepl import BleRepl
+        from applibs.bt.blerepl import BleRepl
 
         expect(BleRepl.page == "Bluetooth", "on the %r page" % BleRepl.page)
         expect(services.available("blerepl"), "a board with Bluetooth LE doesn't offer it")
@@ -356,8 +356,8 @@ def a_desktop_has_neither():
     if sys.implementation.name == "micropython":
         return
     services._reset()
-    from appkit.blerepl import BleRepl
-    from touchkit import improv
+    from applibs.bt.blerepl import BleRepl
+    from applibs.bt import improv
 
     expect(not BleRepl.available(), "a computer offers the REPL over Bluetooth")
     expect(not improv.possible(), "a computer offers Improv")
@@ -517,20 +517,20 @@ def turning_the_repl_on_stops_improv():
 
 
 def _plant_repl_beside_hid():
-    import appkit.blerepl as m
+    from applibs.bt import blerepl as m
 
     m._hid_in_use = lambda: False
 
 
 def _plant_improv_lingers():
-    from touchkit import improv
+    from applibs.bt import improv
 
     improv.stop = lambda: None
 
 
 def _plant_improv_nests_a_loop():
     import asyncio
-    from touchkit import improv
+    from applibs.bt import improv
 
     async def _yield():
         await asyncio.sleep(0)
@@ -544,7 +544,7 @@ def _plant_improv_nests_a_loop():
 def _plant_radio_on_in_the_timer():
     # Improv as it was: the radio is left off at the start, and its first
     # step turns it on, from inside the timer.
-    from touchkit import improv
+    from applibs.bt import improv
 
     start, step = improv.start, improv._step
 

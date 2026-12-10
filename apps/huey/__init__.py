@@ -11,13 +11,13 @@ through the board's speaker and shows in a speech bubble. The reply also
 says how Huey acts it out: a mood, colours, something to hold, a place.
 
 The server is the assistant chosen for the device in the picker, from the
-servers in ``assistants.json`` (`appkit.assistants`). Huey's own
+servers in ``assistants.json`` (`applibs.app.assistants`). Huey's own
 preferences, such as his voice, are in ``settings.json`` in the app's data
 folder; see ``settings.py``.
 """
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from .settings import DEFAULTS
 from .actor import Actor

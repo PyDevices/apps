@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The Link apps' setup (``appkit.linkapps``) and their listening services
-(``appkit.linklisten``), on a pretend board.
+"""The Link apps' setup (``applibs.app.linkapps``) and their listening services
+(``applibs.app.linklisten``), on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -31,7 +31,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
-from appkit import data, linkapps, services
+from applibs.app import data, linkapps, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/linkapps-data"
@@ -229,7 +229,7 @@ def board():
     ML = Medialink()
     BD = Boarddev()
     _install()
-    L = sys.modules.get("appkit.linklisten")
+    L = sys.modules.get("applibs.app.linklisten")
     if L is not None:
         L._finder, L._finder_users = None, 0
     app = App()
@@ -322,7 +322,7 @@ def a_bad_value_keeps_nothing_and_says_which():
 def boot_starts_nothing_and_imports_nothing():
     board()
     expect(services.get("doorbell") is None and services.get("babymonitor") is None, "one started")
-    expect("appkit.linklisten" not in sys.modules, "boot imported a service that's off")
+    expect("applibs.app.linklisten" not in sys.modules, "boot imported a service that's off")
     expect(not ML.links, "boot opened a port")
 
 
@@ -350,7 +350,7 @@ def the_chime_listens_on_the_saved_port():
 
 @check
 def a_ring_chimes_with_any_app_open():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     board()
     svc = services.enable("doorbell", True)
@@ -486,25 +486,25 @@ def _plant_address_as_text():
 
 
 def _plant_keeps_the_port():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     L._Listener.use = services.Service.use
 
 
 def _plant_chime_only_in_app():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     L.DoorbellChime._heard = lambda self: None
 
 
 def _plant_off_leaves_it_open():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     L._Listener.stop = services.Service.stop
 
 
 def _plant_speaker_held():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     def _open(self, first=L._Listener._open):
         first(self)
@@ -514,18 +514,18 @@ def _plant_speaker_held():
 
 
 def _plant_search_each():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     L._share_finder = lambda medialink: medialink.Network()
     L._drop_finder = lambda: None
 
 
 def _plant_eager_boot():
-    import appkit.linklisten  # noqa: F401
+    import applibs.app.linklisten  # noqa: F401
 
 
 def _plant_listening_always():
-    import appkit.linklisten as L
+    from applibs.app import linklisten as L
 
     L._Listener.listening = lambda self: self.running
 

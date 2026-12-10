@@ -12,7 +12,7 @@ asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 ``medialink``; a USB mic also needs ``usbdev-host-audio``. On a computer's
 CPython, ``tflite`` is omnipython-desktop's, over LiteRT
 (``pip install "omnipython-apps[wake]"``), and the input is the computer's microphone.
-The model, ``hey_jarvis.json``, loads from where `appkit.places` keeps
+The model, ``hey_jarvis.json``, loads from where `applibs.app.places` keeps
 ``models``: Documents/OmniPython/models on a computer; on a board a USB
 flash drive's ``/usb/models``, the SD card's ``/sd/models``, then
 ``/models`` on flash, then ``/data/models``. The drive and card are mounted
@@ -27,8 +27,8 @@ import sys
 
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
-from appkit import places
-from touchkit import ui
+from applibs.app import places
+from applibs.ui import look as ui
 
 from . import model
 
@@ -39,7 +39,7 @@ except ImportError as e:  # CPython without scipy: main() says so
     _feed_error = e
 
 MODEL = "hey_jarvis.json"
-MODELS = "models"  # the kind of file, for appkit.places
+MODELS = "models"  # the kind of file, for applibs.app.places
 PHRASE = "Hey Jarvis"
 FLASH_MS = 1500
 TICK_MS = 20

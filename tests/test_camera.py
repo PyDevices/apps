@@ -221,14 +221,14 @@ class CropTest(unittest.TestCase):
 
 def _load_hw():
     """``hw``, ``hw.desktop`` and ``hw.browser`` as a package, loaded over
-    stand-ins for LVGL, appkit, multimer and the MicroPython modules they import, which
+    stand-ins for LVGL, applibs.app, multimer and the MicroPython modules they import, which
     are taken out of ``sys.modules`` again afterwards."""
-    fakes = {name: types.ModuleType(name) for name in ("lvgl", "framebuf", "jpegio", "pixelops", "appkit", "appkit.assets", "appkit.places", "multimer")}
+    fakes = {name: types.ModuleType(name) for name in ("lvgl", "framebuf", "jpegio", "pixelops", "applibs.app", "applibs.app.assets", "applibs.app.places", "multimer")}
     fakes["jpegio"].JpegEncoder = lambda **kw: None
     fakes["multimer"].ticks_ms = lambda: 0
     fakes["multimer"].ticks_diff = lambda a, b: a - b
-    fakes["appkit"].assets = fakes["appkit.assets"]
-    fakes["appkit"].places = fakes["appkit.places"]
+    fakes["applibs.app"].assets = fakes["applibs.app.assets"]
+    fakes["applibs.app"].places = fakes["applibs.app.places"]
     name = "eyecam_hw"
     spec = importlib.util.spec_from_file_location(
         name, os.path.join(PKG, "hw", "__init__.py"), submodule_search_locations=[os.path.join(PKG, "hw")])

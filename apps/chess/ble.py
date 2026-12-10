@@ -43,7 +43,7 @@ CONNECT_MS = 15000
 
 BROWSER = sys.platform in ("webassembly", "emscripten")
 
-#: The radio and its user, as appkit's services count who has it on, so
+#: The radio and its user, as applibs.app's services count who has it on, so
 #: closing Chess leaves on a radio a service still uses.
 RADIO = "bluetooth"
 USER = "chess"
@@ -51,7 +51,7 @@ USER = "chess"
 
 def _services():
     try:
-        from appkit import services
+        from applibs.app import services
     except ImportError:
         return None
     return services

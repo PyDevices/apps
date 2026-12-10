@@ -6,7 +6,7 @@
     python screens.py OUT_DIR [WIDTH HEIGHT]
     micropython screens.py OUT_DIR [WIDTH HEIGHT]
 
-Run it from outside the folder, with fmsynth's folder and controlkit on the
+Run it from outside the folder, with fmsynth's folder and applibs.ui.controls on the
 path. Each page is written to OUT_DIR as ``<page>-<width>x<height>.raw``
 (a ``width height`` line, then RGB565); ``raw_to_png.py`` turns those into
 PNGs. Prints a line per page and ``RESULT OK``.

@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 TESTS = Path(__file__).resolve().parent
-LIB = TESTS.parents[1] / "lib"  # the apps repo's lib/, where appkit is
+LIB = TESTS.parents[1] / "lib"  # the apps repo's lib/, where applibs.app is
 
 
 def _omnipython_lib():
@@ -52,9 +52,9 @@ ICONS_LIB = _icons_lib()
 #: About the T-Watch S3's MicroPython heap (its PSRAM).
 WATCH_HEAP = "8M"
 #: A tight heap, where leaks and fragmentation show first. These tests
-#: always compile appdev, multimer and appkit from source (omnipython's lib
+#: always compile appdev, multimer and applibs.app from source (omnipython's lib
 #: comes ahead of anything frozen), and MicroPython interns every identifier
-#: it compiles on the heap, so the figure follows appkit's size: the planted
+#: it compiles on the heap, so the figure follows applibs.app's size: the planted
 #: launcher runs pass on 384k with the second screen, 388k with Split's
 #: surfaces, and 400k keeps a little margin over that.
 TIGHT_HEAP = os.environ.get("OMNIPYTHON_TIGHT_HEAP", "400k")
@@ -79,7 +79,7 @@ def micropython():
 def need_micropython(case):
     interpreter = micropython()
     if interpreter is None:
-        message = "no micropython binary: the appkit checks did NOT run on MicroPython"
+        message = "no micropython binary: the applibs.app checks did NOT run on MicroPython"
         if os.environ.get("OMNIPYTHON_REQUIRE_MICROPYTHON") == "1":
             case.fail(message)
         sys.stderr.write("\n*** " + message + " ***\n")

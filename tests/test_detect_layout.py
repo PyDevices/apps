@@ -47,13 +47,13 @@ cam = Cam()
 sys.modules.update({
     "board_config": types.SimpleNamespace(display_drv=types.SimpleNamespace(width=W, height=H, framebuffers=lambda: None)),
     "board_peripherals": types.SimpleNamespace(camera=lambda **kw: cam),
-    "touchkit.net": net,
+    "applibs.app.wifi": net,
     "espdl": types.SimpleNamespace(YOLO11=Yolo),
     "image": types.SimpleNamespace(RGB565=1, Image=lambda w, h, fmt, buffer=None: buffer),
 })
-import touchkit
-from touchkit import cam as tcam
-touchkit.net = net
+import applibs.app
+from applibs.media import cam as tcam
+applibs.app.wifi = net
 tcam.mount_sd = lambda readonly=True: None
 tcam.unmount_sd = lambda card: None
 import apps.detect as detect

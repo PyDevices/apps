@@ -78,10 +78,10 @@ sys.modules["board_config"] = _Board()
 _headless.display(W, H)
 _headless.pointer()
 
-from appkit import connections  # noqa: E402
-from appkit import launcher as L  # noqa: E402
+from applibs.app import connections  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
 from appdev import App  # noqa: E402
-from deskkit import forecast  # noqa: E402
+from applibs.time import forecast  # noqa: E402
 
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
@@ -212,7 +212,7 @@ def shot(name):
         _headless.save_raw(_join(SHOTS, "weather_%s_%s.raw" % (SIZE, name)), W, H)
 
 
-from touchkit import shell as touch  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
 
 la.home = "watch" if ROUND else "home"
 la.shell = touch.TouchShell(la)

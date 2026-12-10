@@ -107,7 +107,7 @@ loudest chords before and after:
 
 The MIDI channel, the VOL knob, and the bank file and
 voice you last played are kept in `settings.json` in the app's data folder:
-`/data/fmsynth` on a board, appkit's data folder on a computer
+`/data/fmsynth` on a board, applibs.app's data folder on a computer
 (`~/.local/share/appkit/fmsynth` on Linux, `%LOCALAPPDATA%\appkit\fmsynth` on
 Windows). A change is written once it has stood for two seconds. Delete the
 file to start from the defaults; a damaged one is ignored, with a line

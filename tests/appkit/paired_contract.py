@@ -35,7 +35,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _ROOT,
           _join(_OMNI, "packages", "endpointkit"), _LIB]
 if sys.implementation.name != "micropython":
@@ -173,7 +173,7 @@ import apps.settings.usb  # noqa: E402, F401  registers the USB page's card
 import endpointkit  # noqa: E402
 from endpointkit import device  # noqa: E402
 from apps.settings import pages  # noqa: E402
-from appkit import services  # noqa: E402
+from applibs.app import services  # noqa: E402
 
 TESTS = []
 

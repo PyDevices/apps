@@ -6,7 +6,7 @@
 Two folders stand in for a board's flash and its SD card. A finger taps
 through them: into a folder and back, a file's actions, Open, Rename,
 Delete with its question, Info and New folder. A stand-in "Cast to" takes
-pictures and songs, as a device's own action would through `appkit.fileactions`.
+pictures and songs, as a device's own action would through `applibs.app.fileactions`.
 
     python tests/appkit/files_contract.py
     micropython -X heapsize=16M tests/appkit/files_contract.py
@@ -38,7 +38,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _ROOT, _join(_OMNI, "packages", "endpointkit"), _LIB]
 if sys.implementation.name != "micropython":
     _PATHS.insert(4, _join(_OMNI, "packages", "icons"))
@@ -68,7 +68,7 @@ _headless.pointer()
 
 import apps.files as files  # noqa: E402
 from apps.files import browse  # noqa: E402
-from appkit import fileactions, net, places  # noqa: E402
+from applibs.app import fileactions, net, places  # noqa: E402
 from applibs.app import openwith  # noqa: E402
 
 SHOTS = None

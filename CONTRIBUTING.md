@@ -39,7 +39,7 @@ lists what its page loads from there, so run it after adding a shared file.
 
 An app must load on every Python, whether or not it can run there. Import
 what only some boards have (`machine`, a USB device port, a decoder) inside
-`main()`, and when it's missing call `touchkit.ui.missing`: it says why on
+`main()`, and when it's missing call `applibs.ui.look.missing`: it says why on
 the app's screen and offers to hide the app from Home. CI checks this by
 installing every app with pip and importing each module:
 

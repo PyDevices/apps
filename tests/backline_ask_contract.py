@@ -205,12 +205,12 @@ def once(names):
     return out
 
 
-#: The assistant server chosen for the device, as `appkit.assistants.chosen` gives it.
+#: The assistant server chosen for the device, as `applibs.app.assistants.chosen` gives it.
 STAND_IN = {"name": "Stand-in", "base_url": "http://stand-in/v1", "chat_model": "song-model"}
 
 
 def chosen(needs):
-    """`appkit.assistants.chosen` with the stand-in chosen; what was needed goes in ``ASKED_FOR``."""
+    """`applibs.app.assistants.chosen` with the stand-in chosen; what was needed goes in ``ASKED_FOR``."""
     ASKED_FOR.append(tuple(needs))
     for n in needs:
         if n not in STAND_IN:

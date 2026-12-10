@@ -795,7 +795,7 @@ class Station:
                 driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
                 two_wheels = True
                 self._wheels = driver
-        from controlkit.multitouch import MultiTouch  # beside the panel, which draws with controlkit
+        from applibs.ui.controls.multitouch import MultiTouch  # beside the panel, which draws with applibs.ui.controls
 
         if self.touch is None:
             # Where the screen reports every finger, the note pads play chords.

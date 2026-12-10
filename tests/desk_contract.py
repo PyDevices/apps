@@ -11,7 +11,7 @@ import os
 import sys
 
 _HERE = __file__.rsplit("/", 1)[0]
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_HERE + "/../lib", _HERE]
 _PYDEVICES = os.getenv("OMNIPYTHON_LIB") or _HERE + "/../../omnipython/lib"
 sys.path.append(_PYDEVICES)
@@ -44,8 +44,8 @@ SIZE = 480
 _headless.display(SIZE, SIZE)
 _headless.pointer()
 
-from deskkit import localtime
-from deskkit.shell import DeskShell, tune_touch
+from applibs.time import localtime
+from applibs.time.deskshell import DeskShell, tune_touch
 
 PLANT = os.getenv("DESK_PLANT")
 
@@ -194,7 +194,7 @@ _headless.advance(1_100)
 check(_Pin.state == 1, "no timezone yet keeps the screen on")
 
 # A board that dims: the screen comes back at the level Settings saved, not full.
-from appkit import backlight, data
+from applibs.app import backlight, data
 
 
 class _PWM:

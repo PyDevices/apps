@@ -26,7 +26,7 @@ TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
 CONTRACT = TESTS / "controls_contract.py"
 # The 32 six-operator algorithms the routing diagram is checked against.
-EXAMPLES = LIB / "controlkit" / "examples"
+EXAMPLES = LIB / "applibs" / "ui" / "controls" / "examples"
 
 
 def _has_lvgl(interpreter):

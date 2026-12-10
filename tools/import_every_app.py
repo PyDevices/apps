@@ -10,7 +10,7 @@
 Every app has to load on every Python, whether or not it can run there. An app
 that needs something this Python lacks (a ``machine`` module, a USB device
 port, an MP3 decoder) imports what it needs inside ``main()`` and says so on
-its screen with ``touchkit.ui.missing``, which offers to hide it from Home.
+its screen with ``applibs.ui.look.missing``, which offers to hide it from Home.
 An import that fails here is a missing dependency in ``tools/app_packages.py``,
 or an app that reaches for hardware at import time.
 

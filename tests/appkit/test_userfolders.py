@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.userfolders on Windows: an account whose Music folder isn't on disk.
+"""applibs.app.userfolders on Windows: an account whose Music folder isn't on disk.
 
     python -m unittest discover -s tests/appkit -p test_userfolders.py
 
@@ -18,7 +18,7 @@ import unittest
 from unittest import mock
 
 _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib")
-_spec = importlib.util.spec_from_file_location("userfolders_under_test", os.path.join(_LIB, "appkit", "userfolders.py"))
+_spec = importlib.util.spec_from_file_location("userfolders_under_test", os.path.join(_LIB, "applibs", "app", "userfolders.py"))
 userfolders = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(userfolders)
 

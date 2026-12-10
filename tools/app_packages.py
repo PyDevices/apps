@@ -115,22 +115,24 @@ INDEX = {
 }
 
 #: A module of an index package -> an index package it needs that the package
-#: itself leaves optional. The instrument and effect panels draw with controlkit,
+#: itself leaves optional. The instrument and effect panels draw with applibs.ui.controls,
 #: and load without it until a panel is built.
 OPTIONAL = {
-    "audioeffects.panel_view": "controlkit",
-    "audioinstruments.panel_view": "controlkit",
+    "audioeffects.panel_view": "applibs.ui",
+    "audioinstruments.panel_view": "applibs.ui",
 }
 
 #: This repository's library -> index packages it imports only where they're
 #: installed, which an app that uses the library doesn't install for it.
-#: appkit's connections lists a computer's MIDI ports where midiports is there,
-#: its synth plays through soundmodule where that is, and its alarms read
-#: Clock's zone from deskkit where that is, and it casts and finds receivers
-#: through castdisplay where that is. castdisplay draws into pygraphics only on
-#: CPython, where the firmware's framebuf isn't.
+#: applibs.app's connections lists a computer's MIDI ports where midiports is
+#: there, it casts and finds receivers through castdisplay where that is, and
+#: its Wi-Fi reads Clock's zone from applibs.time where that is. applibs.media's
+#: synth plays through soundmodule where that is, and its cast menu and MIDI
+#: screen use castdisplay and midiports the same way. castdisplay draws into
+#: pygraphics only on CPython, where the firmware's framebuf isn't.
 WHERE_INSTALLED = {
-    "appkit": {"castdisplay", "deskkit", "midiports", "soundmodule"},
+    "applibs.app": {"castdisplay", "applibs.time", "midiports", "soundmodule"},
+    "applibs.media": {"castdisplay", "midiports", "soundmodule"},
     "castdisplay": {"pygraphics"},
 }
 
@@ -160,13 +162,13 @@ BOARD_UPSTREAM = {
     "usb_hid": "usb-device-hid",
 }
 
-#: A library here -> what it needs over HTTP (see appkit.net): requests from
+#: A library here -> what it needs over HTTP (see applibs.app.net): requests from
 #: micropython-lib on MicroPython, and on CircuitPython adafruit_requests from
 #: Adafruit's library bundle, since CircuitPython's core has no HTTP client.
 #: omip skips the first where the firmware has it frozen in, and reads the
 #: second only on CircuitPython.
 HTTP = {
-    "deskkit": (("requests",), ("adafruit_requests",)),
+    "applibs.time": (("requests",), ("adafruit_requests",)),
     "sayso": (("requests",), ("adafruit_requests",)),
 }
 
@@ -524,7 +526,7 @@ def check_desktop_split(omnipython):
 
 
 #: The package of the apps folder itself: its ``__init__.py``, which makes the
-#: folder a package, so appkit imports each app in it as ``apps.<app>``. Every
+#: folder a package, so applibs.app imports each app in it as ``apps.<app>``. Every
 #: app needs it, and the index publishes it as ``apps-init``.
 APPS_INIT = "apps-init"
 APPS_INIT_URL = "github:PyDevices/apps/apps/%s.json" % APPS_INIT
@@ -653,7 +655,7 @@ def pip_requirements():
             "the apps need %s, which tools/app_packages.py has no pip requirement for: "
             "add each to PIP, or to NOT_FOR_PIP with the reason" % ", ".join(sorted(unknown))
         )
-    # omnipython-desktop is wanted on Pyodide too: appkit needs its icons,
+    # omnipython-desktop is wanted on Pyodide too: applibs.app needs its icons,
     # board_config and midiports there. It marks its own packages that have
     # no build for the browser, so micropip leaves those out instead.
     return sorted(wanted, key=lambda r: (r.startswith("omnipython-applibs"), r))

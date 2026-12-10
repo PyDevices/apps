@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""``appkit.services`` and the Share a hotspot service, on a pretend board.
+"""``applibs.app.services`` and the Share a hotspot service, on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -30,7 +30,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
-from appkit import data, services
+from applibs.app import data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/hotspot-data"
@@ -150,7 +150,7 @@ def saved():
 def boot_starts_nothing_and_imports_nothing():
     board()
     expect(services.get("hotspot") is None, "a service started with nothing saved")
-    expect("appkit.hotspot" not in sys.modules, "boot imported a service that's off")
+    expect("applibs.app.hotspot" not in sys.modules, "boot imported a service that's off")
     expect(not WM.ap and saved() == {}, "boot started the access point, or wrote %r" % saved())
 
 
@@ -210,7 +210,7 @@ def a_refused_start_stays_off_and_says_why():
 @check
 def a_new_password_restarts_a_running_hotspot():
     board()
-    import appkit.hotspot as H
+    from applibs.app import hotspot as H
 
     expect(H.keep("Porch", "long-enough") == "Saved.", "saving with it off")
     expect(not WM.ap and WM.started == [], "saving started it")
@@ -236,17 +236,17 @@ def a_restart_brings_it_back():
 
 
 def _plant_off_leaves_it():
-    import appkit.hotspot as H
+    from applibs.app import hotspot as H
 
     H.Hotspot.stop = services.Service.stop
 
 
 def _plant_eager_boot():
-    import appkit.hotspot  # noqa: F401
+    import applibs.app.hotspot  # noqa: F401
 
 
 def _plant_swallowed_failure():
-    import appkit.hotspot as H
+    from applibs.app import hotspot as H
 
     first = H.Hotspot.start
 

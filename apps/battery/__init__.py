@@ -7,14 +7,14 @@ screen's brightness.
 The battery is the board's ``battery`` role, as the status bar reads it. A
 charger that can be switched (the AXP2101's) gets a switch; one that can't
 is only shown. The brightness slider is Settings' own, saved the same way, and
-is only there where the backlight can dim (``appkit.backlight``).
+is only there where the backlight can dim (``applibs.app.backlight``).
 """
 
 import lvgl as lv
-from appkit import backlight
-from appkit.bar import battery_percent, board_battery
+from applibs.app import backlight
+from applibs.ui.bar import battery_percent, board_battery
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 
 def lines(battery):

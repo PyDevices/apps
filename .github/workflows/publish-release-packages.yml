@@ -26,7 +26,7 @@ jobs:
     with:
       build-kind: pure-python
       distribution-name: omnipython-applibs
-      # The one with no dependencies: controlkit needs lvgl and appkit needs omnipython.
+      # The one with no dependencies: applibs.ui.controls needs lvgl and applibs.app needs omnipython.
       import-name: songmodel
       mip-profile: applibs
       # Every version goes to PyPI; the pypi job below uploads.

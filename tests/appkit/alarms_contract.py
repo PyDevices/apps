@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The alarms service (``appkit.alarms``), on a pretend board and clock.
+"""The alarms service (``applibs.time.alarms``), on a pretend board and clock.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -30,7 +30,8 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 
 import os
 
-from appkit import alarms, data, net, services
+from applibs.time import alarms
+from applibs.app import data, net, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/alarms-data"

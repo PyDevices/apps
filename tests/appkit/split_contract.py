@@ -127,12 +127,13 @@ group = lv.group_create()
 group.set_default()
 
 from appdev import App  # noqa: E402
-from appkit import connections, data, keys, services, split  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit import secondscreen as SS  # noqa: E402
-from appkit import shell as SH_  # noqa: E402
-from appkit import trackpad as TP  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import connections, data, keys, services
+from applibs.ui import split  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app import secondscreen as SS  # noqa: E402
+from applibs.app import shell as SH_  # noqa: E402
+from applibs.ui import trackpad as TP  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 from sample_screen import seen  # noqa: E402
 
 # The wired panel, drawn with no window.

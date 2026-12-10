@@ -9,7 +9,7 @@ adds Cast to under it, which opens the picker at the receivers: a TV, a
 Windows PC, the board's streams, or a browser.
 
 On an ESP32-P4 the board looks for receivers while this page is open
-(`appkit.receivers`), and each one is listed under Cast to as it answers:
+(`applibs.app.receivers`), and each one is listed under Cast to as it answers:
 a TV in a few seconds, a Windows PC with its Wireless Display app open in
 under a minute. Look again looks once more, after you turn a TV on or open
 that app.
@@ -17,7 +17,7 @@ that app.
 
 import lvgl as lv
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import pages
 
@@ -31,7 +31,7 @@ def _has():
 @pages.card("Second screen", has=_has)
 def cast_to(scope, parent):
     """The Cast to card: what's chosen, opening the picker, and the search."""
-    from appkit import picker
+    from applibs.ui import picker
 
     reg = pages._registry()
     card = pages.box(parent, "Cast to")
@@ -53,7 +53,7 @@ def _search(scope, card, reg):
     try:
         import castio  # noqa: F401 - only an ESP32-P4 sends to a receiver itself
 
-        from appkit import receivers
+        from applibs.app import receivers
         from castdisplay import endpoints
     except ImportError:
         return  # a computer's connections list what it finds

@@ -6,7 +6,7 @@
 On a board whose Bluetooth runs from MicroPython's scheduler (a Pico W),
 ``BLE().active(True)`` from inside a scheduled callback never returns, and
 LVGL's timers are scheduled callbacks there. These fakes stand in for the
-radio, bledev and appkit's loop, and note where the radio was turned on.
+radio, bledev and applibs.app's loop, and note where the radio was turned on.
 """
 
 import importlib
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 
 class _Board:
-    """The radio, the scheduler and appkit's loop, as Improv sees them."""
+    """The radio, the scheduler and applibs.app's loop, as Improv sees them."""
 
     def __init__(self, fail=None):
         self.in_callback = False
@@ -135,15 +135,15 @@ class ImprovTest(unittest.TestCase):
             "bledev.auto": bledev.auto,
             "bledev.improv": bledev.improv,
             "lvgl": types.SimpleNamespace(timer_create=timer_create),
-            "appkit": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
+            "applibs.app": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
         }
         patcher = mock.patch.dict(sys.modules, fakes)
         patcher.start()
         self.addCleanup(patcher.stop)
         # A fresh module each time: another test's import leaves the old one
-        # on the touchkit package, where "from touchkit import improv" finds it.
-        sys.modules.pop("touchkit.improv", None)
-        improv = importlib.import_module("touchkit.improv")
+        # on the applibs.bt package, where "from applibs.bt import improv" finds it.
+        sys.modules.pop("applibs.bt.improv", None)
+        improv = importlib.import_module("applibs.bt.improv")
 
         self.improv = improv
         possible = mock.patch.object(improv, "possible", return_value=True)
@@ -166,7 +166,7 @@ class ImprovTest(unittest.TestCase):
 
 class StartTest(ImprovTest):
     def test_the_radio_turns_on_as_it_starts_not_in_a_timer(self):
-        self.assertTrue(self.improv.start())  # touchkit.net.boot, on the main thread
+        self.assertTrue(self.improv.start())  # applibs.app.wifi.boot, on the main thread
         for _ in range(3):
             self.tick()
         self.assertEqual(self.board.turned_on, [False])
@@ -210,7 +210,7 @@ class RadioFailsTest(ImprovTest):
         self.assertIn("Bluetooth didn't start", " ".join(str(a) for a in said.call_args.args))
         self.assertFalse(self.improv.running())
         self.assertEqual(self.timers, [])
-        # touchkit.net's timer asks again every few seconds: no more tries.
+        # applibs.app.wifi's timer asks again every few seconds: no more tries.
         self.assertFalse(self.improv.start_soon())
         self.assertFalse(self.improv.start())
         self.assertEqual(len(self.board.turned_on), 1)

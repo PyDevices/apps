@@ -18,7 +18,7 @@ for a VU meter, a channel strip or a microphone check::
 """
 
 import lvgl as lv
-from touchkit import ui
+from . import look as ui
 
 AMBER = 0.7  # where a level turns amber, as a share of the full scale
 RED = 0.9  # and red

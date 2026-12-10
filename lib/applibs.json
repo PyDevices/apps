@@ -1,8 +1,9 @@
 {
   "libraries": {
-    "appkit": {
+    "applibs.app": {
       "deps": [
-        "bledev",
+        "applibs.bt",
+        "applibs.ui",
         "endpointkit",
         "icons"
       ],
@@ -14,21 +15,61 @@
         "endpointkit": "0.9.1rc4"
       }
     },
-    "applibs.app": {
+    "applibs.bt": {
       "deps": [
-        "applibs.ui"
+        "applibs.app",
+        "applibs.time",
+        "bledev",
+        "endpointkit"
+      ],
+      "upstream": [],
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1rc4"
+      }
+    },
+    "applibs.media": {
+      "deps": [
+        "applibs.app",
+        "applibs.ui",
+        "endpointkit"
+      ],
+      "upstream": [],
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1rc4"
+      }
+    },
+    "applibs.program": {
+      "deps": [
+        "pygraphics"
       ],
       "upstream": [],
       "circuitpython": []
     },
+    "applibs.time": {
+      "deps": [
+        "applibs.app",
+        "icons"
+      ],
+      "upstream": [
+        "requests"
+      ],
+      "circuitpython": [
+        "adafruit_requests"
+      ]
+    },
     "applibs.ui": {
       "deps": [
-        "appkit",
-        "icons",
-        "touchkit"
+        "applibs.app",
+        "endpointkit",
+        "icons"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1rc4"
+      }
     },
     "castdisplay": {
       "deps": [
@@ -42,31 +83,6 @@
     },
     "chatclient": {
       "deps": [],
-      "upstream": [],
-      "circuitpython": []
-    },
-    "controlkit": {
-      "deps": [
-        "icons"
-      ],
-      "upstream": [],
-      "circuitpython": []
-    },
-    "deskkit": {
-      "deps": [
-        "appkit"
-      ],
-      "upstream": [
-        "requests"
-      ],
-      "circuitpython": [
-        "adafruit_requests"
-      ]
-    },
-    "programkit": {
-      "deps": [
-        "pygraphics"
-      ],
       "upstream": [],
       "circuitpython": []
     },
@@ -93,25 +109,11 @@
     },
     "spectrum": {
       "deps": [
-        "pygraphics",
-        "touchkit"
+        "applibs.app",
+        "pygraphics"
       ],
       "upstream": [],
       "circuitpython": []
-    },
-    "touchkit": {
-      "deps": [
-        "appkit",
-        "bledev",
-        "deskkit",
-        "endpointkit",
-        "icons"
-      ],
-      "upstream": [],
-      "circuitpython": [],
-      "minimums": {
-        "endpointkit": "0.9.1rc4"
-      }
     }
   },
   "generated": "by tools/app_packages.py from lib/; edit the libraries, not this"

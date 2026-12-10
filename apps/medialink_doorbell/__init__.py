@@ -11,7 +11,7 @@ just speaks, and the door sends while they do. Inside, hold the house's
 button to answer, like a walkie-talkie. One side talks at a time.
 
 The house can chime with any app open, too: turn on Doorbell chime on the
-same card, and it listens while Doorbell is closed (`appkit.linklisten`).
+same card, and it listens while Doorbell is closed (`applibs.app.linklisten`).
 While Doorbell is open the app listens in its place.
 
 The ring travels as a medialink event, which the link sends again until the
@@ -32,10 +32,10 @@ and the app stays open.
 from omnipython import events
 import medialink
 import multimer
-from appkit import connections, linkapps, services
-from appkit.linklisten import chime
+from applibs.app import connections, linkapps, services
+from applibs.app.linklisten import chime
 from audiodev import AudioFormat
-from touchkit import ui
+from applibs.ui import look as ui
 
 APP = "medialink_doorbell"
 RATE = 16000  # samples a second

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's file actions: `fileactions_checks.py` on CPython and MicroPython,
+"""applibs.app's file actions: `fileactions_checks.py` on CPython and MicroPython,
 and each of its plants failing it.
 
     python -m unittest discover -s tests/appkit -p test_fileactions.py

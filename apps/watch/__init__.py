@@ -19,21 +19,21 @@ in each of its skins (`faces`).
 
 A board's ``main.py`` makes it the home screen with
 ``TouchLauncher(app, home="watch")``; Home's own ``main.py`` does that by
-itself on a round screen or a small one (see ``appkit.shell.is_small``).
+itself on a round screen or a small one (see ``applibs.app.shell.is_small``).
 """
 
 import json
 import sys
 
 import lvgl as lv
-from deskkit import localtime
+from applibs.time import localtime
 
-from appkit import net
-from appkit.bar import battery_percent, board_battery
-from appkit import launcher as running
-from appkit.shell import is_round
+from applibs.app import net
+from applibs.ui.bar import battery_percent, board_battery
+from applibs.app import launcher as running
+from applibs.app.shell import is_round
 from applibs.ui.wheel import AppWheel
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import faces
 
@@ -111,8 +111,8 @@ def steps_text(accel):
 
 def alarm_text():
     """A bell and the next alarm's time (``"7:00 AM"``) while one is set
-    (`appkit.alarms`), else None."""
-    from appkit import alarms
+    (`applibs.time.alarms`), else None."""
+    from applibs.time import alarms
 
     found = alarms.next_alarm()
     if found is None:
@@ -123,7 +123,7 @@ def alarm_text():
 
 def network_text():
     """``"online"`` or ``"offline"``, from the board's network."""
-    from touchkit import net
+    from applibs.app import wifi as net
 
     return "online" if net.ip() else "offline"
 

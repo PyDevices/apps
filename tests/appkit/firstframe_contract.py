@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 """A board's Home is drawn before its slower connections and its services.
 
-On a board (`appkit.shell.DEFER`), a Shell with the bar registers the
-network alone (`appkit.connections.start`) and leaves the rest of the
+On a board (`applibs.app.shell.DEFER`), a Shell with the bar registers the
+network alone (`applibs.app.connections.start`) and leaves the rest of the
 connections, the host keyboard, Bluetooth input and the services for
 `Shell.connect`: at the loop's turn after the first frame, in the order
 they've always come in, then what waits on them (`Shell.when_connected`).
@@ -68,10 +68,10 @@ def check(ok, what):
 _headless.display(480, 320)
 
 from appdev import App  # noqa: E402
-from appkit import connections, foreground, services  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit import shell as S  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import connections, foreground, services  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app import shell as S  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 
 log = []
 made = [0]  # each boot's providers get names of their own, in the one registry

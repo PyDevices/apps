@@ -22,13 +22,13 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 def _load():
     stubs = {}
-    for name in ("lvgl", "appkit", "appkit.data", "appkit.keys", "touchkit", "touchkit.net", "touchkit.ui"):
+    for name in ("lvgl", "applibs.app", "applibs.app.data", "applibs.app.keys", "applibs.app.wifi", "applibs.ui", "applibs.ui.look"):
         stubs[name] = types.ModuleType(name)
-    stubs["appkit.data"].desktop = lambda: True
-    stubs["appkit"].data = stubs["appkit.data"]
-    stubs["appkit"].keys = stubs["appkit.keys"]
-    stubs["touchkit"].net = stubs["touchkit.net"]
-    stubs["touchkit"].ui = stubs["touchkit.ui"]
+    stubs["applibs.app.data"].desktop = lambda: True
+    stubs["applibs.app"].data = stubs["applibs.app.data"]
+    stubs["applibs.app"].keys = stubs["applibs.app.keys"]
+    stubs["applibs.app"].wifi = stubs["applibs.app.wifi"]
+    stubs["applibs.ui"].look = stubs["applibs.ui.look"]
     saved = {k: sys.modules.get(k) for k in stubs}
     sys.modules.update(stubs)
     try:

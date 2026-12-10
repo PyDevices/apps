@@ -18,12 +18,12 @@ and the words). Each may raise OSError, and the panel shows why.
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
-from appkit import keys
-from controlkit import glyphs
-from controlkit.nowplaying import BG, F_BIG, F_BODY, F_SMALL, F_TITLE, LINE, MUTED, SUB, TEAL, TEXT
-from controlkit.nowplaying import box as _box
-from controlkit.nowplaying import label as _label
-from controlkit.nowplaying import show as _show
+from applibs.app import keys
+from applibs.ui.controls import glyphs
+from applibs.media.nowplaying import BG, F_BIG, F_BODY, F_SMALL, F_TITLE, LINE, MUTED, SUB, TEAL, TEXT
+from applibs.media.nowplaying import box as _box
+from applibs.media.nowplaying import label as _label
+from applibs.media.nowplaying import show as _show
 
 GREEN = 0x66BB6A  # call
 KEY_BG = 0x1C2230  # a key, or a text in the list

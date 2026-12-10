@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The board's name comes from ``boarddev.name()``: touchkit moves an older
-``settings.json`` hostname into it once, and passes no name of its own."""
+"""The board's name comes from ``boarddev.name()``: the board's settings move an older
+``settings.json`` hostname into it once, and pass no name of their own."""
 
 import contextlib
 import importlib.util
@@ -19,8 +19,8 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
-# touchkit.settings needs only appkit.data; the rest of appkit wants icons.
-_spec = importlib.util.spec_from_file_location("appkit.data", os.path.join(ROOT, "lib", "appkit", "data.py"))
+# applibs.app.settings needs only applibs.app.data; the rest of applibs.app wants icons.
+_spec = importlib.util.spec_from_file_location("applibs.app.data", os.path.join(ROOT, "lib", "applibs", "app", "data.py"))
 data = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(data)
 
@@ -51,15 +51,15 @@ class _Touchkit(unittest.TestCase):
         fakes = {
             "boarddev": self.boarddev,
             "lvgl": mock.MagicMock(),
-            "appkit": types.SimpleNamespace(data=data),
-            "appkit.data": data,
+            "applibs.app": types.SimpleNamespace(data=data),
+            "applibs.app.data": data,
         }
         patcher = mock.patch.dict(sys.modules, fakes)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for m in ("touchkit", "touchkit.settings", "touchkit.net"):
+        for m in ("applibs.app.settings", "applibs.app.wifi"):
             sys.modules.pop(m, None)
-        from touchkit import net, settings
+        from applibs.app import wifi as net, settings
 
         self.net, self.settings = net, settings
 
@@ -140,9 +140,9 @@ class NetTest(_Touchkit):
 
 class DeskClockTest(unittest.TestCase):
     def test_desk_clock_answers_to_the_board_name(self):
-        import deskkit
+        import applibs.time.desk
 
-        self.assertIsNone(inspect.signature(deskkit.run).parameters["hostname"].default)
+        self.assertIsNone(inspect.signature(applibs.time.desk.run).parameters["hostname"].default)
 
 
 if __name__ == "__main__":

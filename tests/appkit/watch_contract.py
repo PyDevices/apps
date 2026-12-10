@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Watch on a round 240 by 240 screen, on real LVGL with no window.
 
-The repository's own apps run through a real Launcher under touchkit's
+The repository's own apps run through a real Launcher under the board's
 TouchShell, with Watch as the home screen, as Home's ``main.py`` makes it on
 a round or small screen. Watch opens on the hybrid face with the date, the
 battery and the steps under it; a swipe turns to the next face and the
@@ -101,17 +101,17 @@ _headless.pointer()
 
 import time  # noqa: E402
 
-from appkit import connections  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit.shell import is_round, is_small  # noqa: E402
+from applibs.app import connections  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app.shell import is_round, is_small  # noqa: E402
 from appdev import App  # noqa: E402
-from touchkit import shell as touch  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
 
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
-from appkit import net  # noqa: E402
-from deskkit import localtime  # noqa: E402
+from applibs.app import net  # noqa: E402
+from applibs.time import localtime  # noqa: E402
 
 # A Wednesday at 9:24:49 PM, and the clock on its 12-hour default.
 NOW = [(2026, 12, 9, 21, 24, 49, 2, 343, 0)]

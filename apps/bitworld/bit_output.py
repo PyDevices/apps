@@ -4,7 +4,7 @@
 
 """Where Bit World's music plays: the sound outputs, listed and picked from the script.
 
-Needs: boarddev; endpointkit and appkit to list and pick, without which the
+Needs: boarddev; endpointkit and applibs.app to list and pick, without which the
 music plays through the board's audio out as always.
 """
 
@@ -20,7 +20,7 @@ def pick_audio_out():
     picker or an earlier script. A script picks the same way::
 
         import endpointkit
-        from appkit import connections
+        from applibs.app import connections
 
         connections.register()
         for ep in endpointkit.endpoints("audio.out"):
@@ -29,7 +29,7 @@ def pick_audio_out():
     """
     try:
         import endpointkit
-        from appkit import connections
+        from applibs.app import connections
     except ImportError:  # no endpointkit: the board's audio out, as always
         return None
     connections.register()

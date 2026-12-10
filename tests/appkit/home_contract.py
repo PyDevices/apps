@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Home's pages and the board's own apps, on real LVGL with no window.
 
-The repository's own apps run through a real Launcher under touchkit's
+The repository's own apps run through a real Launcher under the board's
 TouchShell, on a 480x320 screen with the status bar, as on a board. Home has
 a tab per category, the tabs as tall as the bar, and the Home icon as its
 title with nothing else on the bar; the board's own apps (Info, Settings,
@@ -41,7 +41,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS,
           _join(_OMNI, "packages", "endpointkit"), _LIB]
 # On MicroPython icons and ttfio come built in, so the font stays in flash and off the heap.
@@ -114,13 +114,13 @@ _headless.pointer()
 
 import time  # noqa: E402
 
-from appkit import connections  # noqa: E402
-from appkit import launcher as L  # noqa: E402
+from applibs.app import connections  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
 import multimer  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 from appdev import App  # noqa: E402
-from touchkit import shell as touch  # noqa: E402
-from touchkit import ui  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
 
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
@@ -606,7 +606,7 @@ if field is not None and save is not None:
     check(field.get_text() == before, "and the field shows it: %r" % (field.get_text(),))
 
 # The Clock card switches the bar between 12-hour, the default, and 24-hour.
-from appkit import net  # noqa: E402
+from applibs.app import net  # noqa: E402
 
 clock_card = find(la.scope.root, "Clock")
 clock_switch = None
@@ -790,7 +790,7 @@ sys.modules["board_config"] = _Round()
 first_frame = _headless._state["frame"]
 _headless.display(RW, RW)
 _headless.pointer().set_display(lv.display_get_default())
-from appkit.shell import is_round  # noqa: E402
+from applibs.app.shell import is_round  # noqa: E402
 
 check(is_round(), "the second screen is round")
 

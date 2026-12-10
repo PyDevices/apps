@@ -17,7 +17,7 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
 ]
 keywords = ["lvgl", "controls", "apps", "micropython"]
-# Most of the libraries draw with LVGL, and appkit also needs omnipython-desktop
+# Most of the libraries draw with LVGL, and applibs.app also needs omnipython-desktop
 # (multimer, appdev, and icons from 0.8.1.dev4). Both are large and a board has
 # them in its firmware, so they come with the `apps` extra, not by default.
 dependencies = []
@@ -33,6 +33,6 @@ where = ["lib"]
 exclude = ["*.examples", "*.examples.*", "*.tests", "*.tests.*", "*.docs", "*.docs.*"]
 
 [tool.setuptools.package-data]
-controlkit = ["NOTICE"]
-"controlkit.fonts" = ["OFL.txt"]
+"applibs.ui.controls" = ["NOTICE"]
+"applibs.ui.controls.fonts" = ["OFL.txt"]
 songmodel = ["page.html"]

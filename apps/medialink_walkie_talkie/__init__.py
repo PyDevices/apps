@@ -33,12 +33,12 @@ stays open.
 from omnipython import events
 import medialink
 import multimer
-from appkit import connections, linkapps
+from applibs.app import connections, linkapps
 from audiodev import AudioFormat
-from touchkit import ui
+from applibs.ui import look as ui
 
 APP = "medialink_walkie_talkie"
-# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# This side's setup, as Settings keeps it on the Link page (`applibs.app.linkapps`):
 # `_setup` reads it as the app opens.
 NAME = PEER = PEER_ADDRESS = PORT = BUTTON_PIN = HOTSPOT_PASSWORD = None
 RATE = 16000  # samples a second

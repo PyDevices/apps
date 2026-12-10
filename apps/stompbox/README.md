@@ -15,9 +15,9 @@ Without them, the app says so and goes no further. Copy this folder to
 launcher from this repository's root:
 
 ```python
-import appkit
+import applibs.app
 
-appkit.run("stompbox")
+applibs.app.run("stompbox")
 ```
 
 ## The board
@@ -61,7 +61,7 @@ On a computer the clips are in the Music folder's `guitar-clips`
 flash drive, `/sd/guitar-clips`, `/guitar-clips` and `/data/guitar-clips`, all
 in one list, and the drive and card are mounted read-only while the app is
 open. The rest of the platforms are in
-[where files go](../../lib/appkit/README.md#where-files-go). Each clip is read into memory, so a board's RAM
+[where files go](../../lib/applibs/app/README.md#where-files-go). Each clip is read into memory, so a board's RAM
 sets how long one can be.
 
 ## Live

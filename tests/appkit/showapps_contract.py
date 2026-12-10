@@ -5,7 +5,7 @@
 on real LVGL with no window.
 
 The repository's own Home runs through a real Launcher beside Nowhere
-(`cant_run_app`), which shows touchkit's shared can't-run message as an app
+(`cant_run_app`), which shows the shared can't-run message as an app
 missing its hardware does. Its "Hide from Home" button takes it off Home's
 pages. Show apps, from its tile on Home's System page, lists every app under
 Home's tabs in Home's order, Nowhere with its reason and its switch off.
@@ -41,7 +41,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS,
           _join(_OMNI, "packages", "icons"),
           _LIB]
@@ -76,8 +76,8 @@ _headless.pointer()
 
 import time  # noqa: E402
 
-from appkit import launcher as L  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 from appdev import App  # noqa: E402
 
 la = L.Launcher(App.current() or App())

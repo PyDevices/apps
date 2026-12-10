@@ -13,7 +13,7 @@ names there are. Set ``OMNIPYTHON_WIDTH``, ``OMNIPYTHON_HEIGHT`` and
 ``OMNIPYTHON_SCALE`` first for another size.
 
 Needs ``omnipython-desktop``, ``omnipython-lvgl``, ``omnipython-applibs``
-(appkit and controlkit) and an ``omnipython-audiodsp`` that has ``audiofm``.
+(applibs.app and applibs.ui.controls) and an ``omnipython-audiodsp`` that has ``audiofm``.
 With no keyboard, ``python tools/play_midi.py`` plays a phrase into it.
 """
 
@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 for name, value in (("OMNIPYTHON_WIDTH", "800"), ("OMNIPYTHON_HEIGHT", "480"), ("OMNIPYTHON_SCALE", "1")):
     os.environ.setdefault(name, value)
 
-import appkit  # noqa: E402
+import applibs.app  # noqa: E402
 import fmsynth.engine  # noqa: E402
 from appdev import lvgl
 app = lvgl.start()
@@ -33,8 +33,8 @@ app = lvgl.start()
 if "--device" in sys.argv:
     fmsynth.engine.DEVICE = sys.argv[sys.argv.index("--device") + 1]
 
-launcher = appkit.Launcher(app)
+launcher = applibs.app.Launcher(app)
 launcher.add("fmsynth", "fmsynth")
-launcher.shell = appkit.Shell(launcher)
+launcher.shell = applibs.app.Shell(launcher)
 launcher.boot("fmsynth")
-appkit.serve(app)
+applibs.app.serve(app)

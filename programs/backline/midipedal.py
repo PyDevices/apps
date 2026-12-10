@@ -344,7 +344,7 @@ def open_input(prefs=None, spec=None):
             raise OSError("no MIDI input named %r" % (name,))
         return midi_in
     if kind == "usb_host":
-        from appkit import connections
+        from applibs.app import connections
 
         if not connections.usb_host_ours():
             raise OSError("the USB host isn't Backline's to start here: choose it in Connections")

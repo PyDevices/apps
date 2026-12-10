@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Sample switchable apps for the appkit scope and launcher tests.
+"""Sample switchable apps for the applibs.app scope and launcher tests.
 
 ``clock`` and ``counter`` are well-behaved. ``leaky`` parks a callback in a
 shared module's global, ``hoarder`` parks plain data there, and ``badclose``

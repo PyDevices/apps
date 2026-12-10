@@ -12,7 +12,7 @@ nearest built-in Montserrat, so the app still runs without them.
 """
 
 import lvgl as lv
-from appkit import assets as _files
+from applibs.app import assets as _files
 
 HEADER = 12  # LVGL 9 image header: magic, cf, flags, w, h, stride, reserved
 

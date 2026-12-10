@@ -21,7 +21,7 @@ import os
 import sys
 
 sys.path.insert(0, "..")
-sys.path.insert(0, "../lib")  # ahead of tests/, whose appkit folder would hide the real one
+sys.path.insert(0, "../lib")  # ahead of tests/, whose applibs.app folder would hide the real one
 
 import jpegio  # noqa: E402
 import lvgl as lv  # noqa: E402
@@ -33,11 +33,12 @@ TOP = 64  # the status bar
 frame = _headless.display(SW, SH)
 _headless.pointer()
 
-from touchkit import cam, ui  # noqa: E402
+from applibs.media import cam
+from applibs.ui import look as ui  # noqa: E402
 
 ui.apply_theme()
 
-from appkit import connections  # noqa: E402
+from applibs.app import connections  # noqa: E402
 
 import apps.photos as app  # noqa: E402
 from apps.photos import album  # noqa: E402

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""`appkit.fileactions` on real LVGL with no window: the actions an app offers
+"""`applibs.app.fileactions` on real LVGL with no window: the actions an app offers
 on a file it holds.
 
     python tests/appkit/fileactions_checks.py
@@ -38,7 +38,7 @@ except ImportError as e:
     sys.exit(2)
 
 import _headless
-from appkit import fileactions as F
+from applibs.app import fileactions as F
 
 FAILS = []
 COUNT = [0]

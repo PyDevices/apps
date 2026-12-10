@@ -19,7 +19,7 @@ The firmware needs `btclassic`. Install your board's package from
 later, for `boarddev.name()`), then, from the apps repo's root:
 
 ```bash
-mcuctl put -r lib/programkit /lib/programkit
+mcuctl put -r lib/applibs/program /lib/applibs/program
 mcuctl put programs/bt-speaker/bt_speaker.py /bt_speaker.py
 ```
 

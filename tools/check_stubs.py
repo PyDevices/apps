@@ -93,7 +93,10 @@ def main():
         stage(scratch)
         files = sorted(str(path) for path in scratch.rglob("*.pyi"))
         print("== mypy over %d stubs" % len(files))
-        status |= run([sys.executable, "-m", "mypy", "--no-incremental", "--no-site-packages", *files])
+        # applibs is a namespace package with no __init__: the scratch folder,
+        # not the nearest __init__, says where each module's dotted name starts.
+        mypy_env = dict(os.environ, MYPYPATH=str(scratch))
+        status |= run([sys.executable, "-m", "mypy", "--no-incremental", "--no-site-packages", "--explicit-package-bases", *files], mypy_env)
 
         env = dict(os.environ, MYPYPATH=str(scratch), PYTHONPATH=str(LIB))
         env.setdefault("SDL_VIDEODRIVER", "dummy")

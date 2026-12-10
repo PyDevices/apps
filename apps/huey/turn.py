@@ -12,7 +12,7 @@ worker, so the picture keeps moving, and each one's time is kept in `last`.
 import time
 from multimer import ticks_diff, ticks_ms
 
-from appkit import assistants
+from applibs.app import assistants
 from chatclient import web
 
 from . import acting, settings as settingsmod
@@ -45,7 +45,7 @@ class Turn:
             ``ring(level)`` for how loud the microphone hears, None when he isn't listening.
         worker: The app's ``scope.worker``.
         path (str): Huey's own settings file; the server is the one chosen
-            for the device (`appkit.assistants`).
+            for the device (`applibs.app.assistants`).
         post: What sends a request; a `web.Session`'s, kept from turn to
             turn, unless a test gives its own.
         microphone: What opens the microphone at a rate, in place of the board's.

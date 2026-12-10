@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Check that controlkit's now-playing labels draw accented letters, in one interpreter.
+"""Check that applibs.ui.controls's now-playing labels draw accented letters, in one interpreter.
 
     python tests/fonts_contract.py   (from tests/, with lib/ on the path)
 
@@ -15,7 +15,7 @@ Prints PASS or FAIL per check, then ALL PASSED.
 
 import sys
 
-sys.path.insert(0, "../lib")  # ahead of tests/, whose appkit folder would hide the real one
+sys.path.insert(0, "../lib")  # ahead of tests/, whose applibs.app folder would hide the real one
 
 import lvgl as lv  # noqa: E402
 
@@ -24,7 +24,8 @@ import _headless  # noqa: E402
 W, H = 120, 60
 frame = _headless.display(W, H)
 
-from controlkit import fonts, nowplaying  # noqa: E402
+from applibs.ui.controls import fonts
+from applibs.media import nowplaying  # noqa: E402
 
 failures = []
 

@@ -17,8 +17,8 @@ A password field gets a Show button beside it.
 """
 
 import lvgl as lv
-from appkit import keys
-from touchkit import ui
+from applibs.app import keys
+from . import look as ui
 
 
 class TextField:

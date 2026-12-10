@@ -111,7 +111,7 @@ class NotePads:
         self._play = play
         self._listeners = []
         #: True when every finger on a pad plays it already (see
-        #: controlkit's MultiTouch), so a pad the pointer picks sounds nothing more.
+        #: applibs.ui.controls's MultiTouch), so a pad the pointer picks sounds nothing more.
         self.touched = False
         labels = [label for _, label in notes]
         self._labels = labels + ["-"] * (PADS - len(labels))

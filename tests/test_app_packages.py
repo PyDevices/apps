@@ -71,7 +71,7 @@ class Minimums(unittest.TestCase):
     def test_every_library_that_imports_endpointkit_gives_its_oldest_release(self):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
             libraries = json.load(f)["libraries"]
-        self.assertEqual(libraries["appkit"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
+        self.assertEqual(libraries["applibs.app"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
         for name, body in libraries.items():
             if "endpointkit" in body["deps"]:
                 self.assertEqual(body.get("minimums"), {"endpointkit": app_packages.MINIMUMS["endpointkit"]}, name)
@@ -80,7 +80,7 @@ class Minimums(unittest.TestCase):
 
     def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
         # endpointkit.providers came in endpointkit 0.9.1rc4.
-        with open(os.path.join(ROOT, "lib", "appkit", "bar.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "lib", "applibs", "ui", "bar.py"), encoding="utf-8") as f:
             self.assertIn("spread=", f.read())
         self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1rc4")
 
@@ -111,16 +111,15 @@ class Namespace(unittest.TestCase):
         self.assertEqual(self.imports("from applibs.ui import busy\n"), {"applibs.ui"})
         self.assertEqual(self.imports("from applibs import ui, app\n"), {"applibs.ui", "applibs.app"})
         self.assertEqual(self.imports("import applibs.app.openwith\n"), {"applibs.app"})
-        self.assertEqual(self.imports("from touchkit.ui import Palette\n"), {"touchkit"})
+        self.assertEqual(self.imports("from applibs.ui.look import Palette\n"), {"applibs.ui"})
 
     def test_an_app_that_imports_a_subpackage_lists_only_that_one(self):
         os.mkdir(os.path.join(self.folder, "demo"))
         with open(os.path.join(self.folder, "demo", "app.py"), "w", encoding="utf-8") as f:
-            f.write("from applibs import ui\n")
+            f.write("from applibs import program\n")
         deps, _, _, libraries = app_packages.needs_and_libraries(os.path.join(self.folder, "demo"))
-        # applibs.ui, and what it imports in turn, but not applibs.app.
-        self.assertIn("applibs.ui", libraries)
-        self.assertNotIn("applibs.app", libraries)
+        # applibs.program imports none of the others, so it comes alone.
+        self.assertEqual(libraries, ["applibs.program"])
         self.assertIn([app_packages.APPLIBS, "latest"], deps)
 
     def test_the_index_is_told_what_each_subpackage_needs(self):

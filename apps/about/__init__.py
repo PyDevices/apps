@@ -18,9 +18,10 @@ it is. A line is left out when this platform can't say it.
 
 import lvgl as lv
 
-from appkit import shell
-from controlkit import fonts
-from touchkit import net, ui
+from applibs.app import shell
+from applibs.ui.controls import fonts
+from applibs.app import wifi as net
+from applibs.ui import look as ui
 
 from ..info import stats
 from . import facts

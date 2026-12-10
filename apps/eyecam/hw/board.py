@@ -17,7 +17,7 @@ the microphone's sound; detection runs esp-dl's pedestrian and face models,
 ``pedestrian.espdl`` and ``face.espdl``, from a ``models`` folder. Where to
 download them: https://github.com/PyDevices/apps/blob/main/docs/reference/models.md
 
-Files follow `appkit.places`: photos in ``/sd/photos``, video in
+Files follow `applibs.app.places`: photos in ``/sd/photos``, video in
 ``/sd/videos`` and models in ``/sd/models`` on the card, else the same
 folders on flash (``/photos``) and then the data root (``/data/photos``).
 """
@@ -26,7 +26,7 @@ import _thread
 import os
 import time
 import lvgl as lv
-from appkit import places
+from applibs.app import places
 
 try:
     import machine
@@ -139,7 +139,7 @@ class Storage(_FolderStorage):
     """The card at /sd, watched for insertion, with flash behind it.
 
     Photos and video go to the card when it's in, else to flash, else the
-    data root (`appkit.places`); the album shows all three."""
+    data root (`applibs.app.places`); the album shows all three."""
 
     def __init__(self, make_card, present=None):
         """*present* is the card-detect pin's reading. A board with no such
@@ -817,7 +817,7 @@ def _scaled(bc, scale, lock):
 
     def home():
         try:
-            from touchkit import shell
+            from applibs.app import boardshell as shell
 
             if shell.launcher is not None:
                 shell.go(shell.launcher.home)

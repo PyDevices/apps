@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 def _mp3():
     """apps.mp3 with its screen-side imports stood in for: what's tested
     here needs no display."""
-    fakes = {name: mock.MagicMock() for name in ("lvgl", "spectrum", "appkit", "touchkit")}
+    fakes = {name: mock.MagicMock() for name in ("lvgl", "spectrum", "applibs.app", "applibs.ui")}
     fakes["multimer"] = mock.MagicMock(ticks_ms=lambda: int(time.monotonic() * 1000), ticks_diff=lambda a, b: a - b)
     with mock.patch.dict(sys.modules, fakes):
         sys.modules.pop("apps.mp3", None)

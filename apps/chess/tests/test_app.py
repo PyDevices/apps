@@ -42,7 +42,7 @@ class AppTests(unittest.TestCase):
 
     def make(self, moves=(), **prefs):
         from chess import app as chess_app
-        from touchkit import ui  # noqa: F401 - the screen's fonts and colours
+        from applibs.ui import look as ui  # noqa: F401 - the screen's fonts and colours
 
         # A screen of its own for each app: a new object where a deleted one
         # was can inherit the old one's callbacks in the bindings.

@@ -17,8 +17,8 @@ gets the whole screen, and a long list scrolls.
 """
 
 import lvgl as lv
-from appkit import keys, shell
-from touchkit import ui
+from applibs.app import keys, shell
+from . import look as ui
 
 ROW = 44  # an option's height: a finger's
 

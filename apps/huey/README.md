@@ -93,7 +93,7 @@ mcuctl put assistants.example.json /data/assistants.json
 mcuctl put deepinfra.key /deepinfra.key
 ```
 
-The picker lists both by name. The [appkit README](../../lib/appkit/README.md#assistant-servers)
+The picker lists both by name. The [applibs.app README](../../lib/applibs/app/README.md#assistant-servers)
 has the rest of the file's rules.
 
 On an ESP32-P4 board a turn through DeepInfra takes about 3 to 4 s from letting go

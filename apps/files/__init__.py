@@ -13,26 +13,26 @@ its type (an ``.mp3`` in the MP3 player), and asks which when several do; an
 app says which types it takes with ``"opens"`` in its ``app.json``
 (`applibs.app.openwith`). Rename, Delete (asked first) and Info
 (its size and when it changed) are always there, and whatever else the
-device offers through `appkit.fileactions` joins them: Cast to while a TV is
+device offers through `applibs.app.fileactions` joins them: Cast to while a TV is
 there to cast to, Send over Bluetooth while Bluetooth is on. Hold a folder
 for the same list.
 
 The card and the drive are mounted read-only while Files is open, as other
-apps mount them (`appkit.places.hold`), and writable only once you rename,
+apps mount them (`applibs.app.places.hold`), and writable only once you rename,
 delete or make something there. Leaving Files lets go of them: unmounted, or
 read-only again when something else still has them.
 """
 
 import lvgl as lv
 
-from appkit import fileactions, keys, places
+from applibs.app import fileactions, keys, places
 from applibs.app import openwith
-from appkit.shell import is_round
-from touchkit import ui
+from applibs.app.shell import is_round
+from applibs.ui import look as ui
 
 from . import browse
 
-#: Files' own actions, registered with `appkit.fileactions` while it's open.
+#: Files' own actions, registered with `applibs.app.fileactions` while it's open.
 OPEN, RENAME, DELETE, INFO = "Open", "Rename", "Delete", "Info"
 #: Where Files' own actions go among the rest: Open first, then what the
 #: device offers, then these.
@@ -434,7 +434,7 @@ class View:
         return any(p.path == path for p in self.places)
 
 
-# -- Files' actions, through appkit.fileactions -------------------------------------
+# -- Files' actions, through applibs.app.fileactions -------------------------------------
 
 
 def _view(scope):

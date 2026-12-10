@@ -326,7 +326,7 @@ class _Own:
             self.scope.after(WAIT_MS, self.take)
             return
         self.status()
-        fg = sys.modules.get("appkit.foreground")
+        fg = sys.modules.get("applibs.app.foreground")
         if fg is not None and fg._serving:
             # The REPL runs once the main loop returns; timers keep going.
             fg.stop()

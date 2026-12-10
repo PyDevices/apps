@@ -40,7 +40,7 @@ from appdev import lvgl
 lvgl.start()
 import lvgl as lv
 from board_config import display_drv
-from appkit import hover
+from applibs.app import hover
 
 hover.apply()
 scr = lv.screen_active()
@@ -66,7 +66,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path.startswith("/wasm/"):
             return str(self.wasm_dir / path[len("/wasm/"):])
         if path == "/hover.py":
-            return str(ROOT / "lib" / "appkit" / "hover.py")
+            return str(ROOT / "lib" / "applibs" / "ui" / "hover.py")
         return super().translate_path(path)
 
     def do_GET(self):

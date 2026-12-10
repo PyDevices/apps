@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """The commands omnipython-apps installs: ``omnipython-apps`` and
 ``omnipython-apps-terminal`` start Home, ``--add-shortcut`` writes a Windows
-Start menu shortcut with Home's icon, and on Windows appkit.run gives the
+Start menu shortcut with Home's icon, and on Windows applibs.app.run gives the
 process its own taskbar identity before the display opens.
 
     python -m unittest tests.test_launchers
@@ -91,19 +91,19 @@ class AppIdTest(unittest.TestCase):
     def _appkit(self, pending):
         # By its file, with its submodules stood in: the real ones bring LVGL.
         stubs = {
-            "appkit.foreground": types.SimpleNamespace(serve=None),
-            "appkit.launcher": types.SimpleNamespace(
+            "applibs.app.foreground": types.SimpleNamespace(serve=None),
+            "applibs.app.launcher": types.SimpleNamespace(
                 Launcher=None, host=None, run_pending_script=lambda data_root: pending,
                 run_supervised=lambda *args: False,
             ),
-            "appkit.scope": types.SimpleNamespace(AppScope=None),
-            "appkit.shell": types.SimpleNamespace(Shell=None),
+            "applibs.app.scope": types.SimpleNamespace(AppScope=None),
+            "applibs.app.shell": types.SimpleNamespace(Shell=None),
         }
         spec = importlib.util.spec_from_file_location(
-            "appkit", ROOT / "lib" / "appkit" / "__init__.py", submodule_search_locations=[]
+            "applibs.app", ROOT / "lib" / "applibs" / "app" / "__init__.py", submodule_search_locations=[]
         )
         module = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(sys.modules, dict(stubs, appkit=module)):
+        with mock.patch.dict(sys.modules, dict(stubs, applibs.app=module)):
             spec.loader.exec_module(module)
         return module
 
@@ -112,10 +112,10 @@ class AppIdTest(unittest.TestCase):
         return types.SimpleNamespace(windll=types.SimpleNamespace(shell32=shell32))
 
     def test_run_sets_the_id_on_windows_before_anything_else(self):
-        appkit = self._appkit(pending=True)  # a pending script: run returns before the display
+        applibs.app = self._appkit(pending=True)  # a pending script: run returns before the display
         ids = []
         with mock.patch.object(sys, "platform", "win32"), mock.patch.dict(sys.modules, {"ctypes": self._fake_ctypes(ids)}):
-            self.assertIsNone(appkit.run())
+            self.assertIsNone(applibs.app.run())
         self.assertEqual(ids, ["PyDevices.OmniPython.Apps"])
 
     def test_shortcut_carries_the_same_id(self):
@@ -123,10 +123,10 @@ class AppIdTest(unittest.TestCase):
         self.assertEqual(desktop.APP_ID, self._appkit(pending=True).WINDOWS_APP_ID)
 
     def test_run_leaves_other_systems_alone(self):
-        appkit = self._appkit(pending=True)
+        applibs.app = self._appkit(pending=True)
         ids = []
         with mock.patch.object(sys, "platform", "linux"), mock.patch.dict(sys.modules, {"ctypes": self._fake_ctypes(ids)}):
-            appkit.run()
+            applibs.app.run()
         self.assertEqual(ids, [])
 
 
@@ -136,10 +136,10 @@ class NoTerminalErrorTest(unittest.TestCase):
 
     def _run(self, platform, stderr, appkit_run):
         shown = []
-        appkit = types.SimpleNamespace(run=appkit_run)
+        applibs.app = types.SimpleNamespace(run=appkit_run)
         with mock.patch.object(sys, "platform", platform), mock.patch.object(
             sys, "stderr", stderr
-        ), mock.patch.dict(sys.modules, {"appkit": appkit}), mock.patch.object(desktop, "show_error", shown.append):
+        ), mock.patch.dict(sys.modules, {"applibs.app": applibs.app}), mock.patch.object(desktop, "show_error", shown.append):
             code = desktop.main([])
         return code, shown
 
@@ -184,13 +184,13 @@ class InstalledAppsTest(unittest.TestCase):
         def run(app, folder="apps"):
             seen.update(app=app, folder=folder)
 
-        appkit = types.SimpleNamespace(run=run)
+        applibs.app = types.SimpleNamespace(run=run)
         here = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "apps" / "docs").mkdir(parents=True)
             os.chdir(tmp)
             try:
-                with mock.patch.dict(sys.modules, {"appkit": appkit}):
+                with mock.patch.dict(sys.modules, {"applibs.app": applibs.app}):
                     self.assertEqual(desktop.main([]), 0)
             finally:
                 os.chdir(here)

@@ -93,7 +93,7 @@ setenv("OMNIPYTHON_WIDTH", w)
 setenv("OMNIPYTHON_HEIGHT", h)
 setenv("OMNIPYTHON_SCALE", "1")
 
-import appkit  # noqa: E402
+import applibs.app  # noqa: E402
 import lvgl as lv  # noqa: E402
 from appdev import lvgl
 window = lvgl.start()
@@ -185,4 +185,4 @@ def poll(_):
 
 
 keep = lv.timer_create(poll, 20, None)
-appkit.run("stompbox")
+applibs.app.run("stompbox")

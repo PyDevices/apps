@@ -17,7 +17,7 @@ git clone https://github.com/PyDevices/apps
 ```
 
 That freezes every app, and the libraries in [`lib/`](../../lib) that they
-share, appkit among them. The rest of what the apps need (LVGL, icons, the
+share, applibs.app among them. The rest of what the apps need (LVGL, icons, the
 instruments and effects) comes from the build's other modules: `all` has it.
 
 ## From your own board manifest
@@ -49,7 +49,7 @@ on the build's import path, and stops when it's in neither.
 A freeze carries Python, not files. The index of every app's `app.json` is
 frozen as a module, and so are the other files an app reads beside its code,
 such as Stompbox's saved boards. An app reads those through
-[`appkit.assets`](../../lib/appkit/assets.py), which finds them frozen when
+[`applibs.app.assets`](../../lib/applibs/app/assets.py), which finds them frozen when
 they aren't on the filesystem. An app of your own that opens a file beside
 its code with `open()` needs the same change before it can be frozen.
 

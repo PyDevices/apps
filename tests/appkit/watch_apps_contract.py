@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Steps, Battery and LoRa, the watch's own apps, on real LVGL with no window.
 
-Each runs through a real Launcher under touchkit's TouchShell on a 240x240
+Each runs through a real Launcher under the board's TouchShell on a 240x240
 screen, against a board whose accelerometer, battery and radio are fakes:
 Steps shows the count and resets it, Battery shows the charge and switches
 the charger, LoRa sends a packet and listens, and the radio's power goes
@@ -141,10 +141,10 @@ _headless.pointer()
 
 import time  # noqa: E402
 
-from appkit import connections  # noqa: E402
-from appkit import launcher as L  # noqa: E402
+from applibs.app import connections  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
 from appdev import App  # noqa: E402
-from touchkit import shell as touch  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
 
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)

@@ -28,8 +28,8 @@ import audiocore
 import audiomixer
 import audiopump
 
-# lib/ goes ahead of this folder, whose appkit tests would hide the real
-# appkit that Stompbox reads its guitar set through.
+# lib/ goes ahead of this folder, whose applibs.app tests would hide the real
+# applibs.app that Stompbox reads its guitar set through.
 sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/lib")
 
 from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, inputs, meter, presets, wavfile
@@ -435,15 +435,15 @@ def chain():
     pedals, missing = presets.pedals({"pedals": [{"name": "NoSuchPedal"}, {"name": "Reverb"}]})
     check(missing == ["NoSuchPedal"] and [p.name for p in pedals] == ["Reverb"],
           "a pedal this build lacks is left out and named")
-    # Boards are kept and read through appkit, which needs LVGL.
+    # Boards are kept and read through applibs.app, which needs LVGL.
     try:
         import lvgl  # noqa: F401
     except ImportError:
         lvgl = None
-        print("SKIP saved and starter boards: this interpreter has no LVGL for appkit")
+        print("SKIP saved and starter boards: this interpreter has no LVGL for applibs.app")
     if lvgl is not None:
         # A board saved and read back is the same board.
-        from appkit import data as appdata
+        from applibs.app import data as appdata
 
         appdata.set_root("stompbox_check_data")
         presets.save("Check board", eng.pedals)

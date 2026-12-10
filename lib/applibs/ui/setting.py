@@ -20,7 +20,7 @@ None when it's tapped, when it's given one.
 """
 
 import lvgl as lv
-from touchkit import ui
+from . import look as ui
 
 KINDS = ("switch", "slider", "choice", "value")
 HEIGHT = 48  # a finger's height

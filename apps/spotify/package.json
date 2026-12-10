@@ -46,12 +46,13 @@
     ]
   ],
   "applibs": [
-    "appkit",
-    "controlkit",
-    "deskkit",
+    "applibs.app",
+    "applibs.bt",
+    "applibs.media",
+    "applibs.time",
+    "applibs.ui",
     "sayso",
-    "spectrum",
-    "touchkit"
+    "spectrum"
   ],
   "upstream": [
     [

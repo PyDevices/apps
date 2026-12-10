@@ -112,7 +112,7 @@ class Output:
         self.device = None
         follow = getattr(scope, "follow", None)
         if follow is not None and self._wire is None:
-            from appkit import connections
+            from applibs.app import connections
 
             self._device_of = connections.device
             self.device = connections.device(follow("audio.out", self._moved))

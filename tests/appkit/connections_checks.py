@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""`appkit.connections`: which providers a device registers.
+"""`applibs.app.connections`: which providers a device registers.
 
     python connections_checks.py          # from tests/appkit, with the harness's paths
 
@@ -33,7 +33,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit. utils holds hostnet.
+# lib first: tests/appkit would hide the real applibs.app. utils holds hostnet.
 sys.path[:0] = [_join(_ROOT, "lib"), _HERE, _TESTS,
                 _join(_OMNI, "packages", "endpointkit"),
                 _join(_OMNI, "packages", "icons"),
@@ -49,7 +49,7 @@ def check(cond, what):
 
 
 import endpointkit  # noqa: E402
-from appkit import connections  # noqa: E402
+from applibs.app import connections  # noqa: E402
 
 PLANT = os.getenv("CONNECTIONS_PLANT")
 if PLANT == "no_wifi":
@@ -486,7 +486,7 @@ audio = [ep.id for ep in reg.endpoints("audio.out")]
 check(audio == ["board-out:main"], "the board's own output is listed, and no speaker before a scan: %r" % audio)
 from audiodev import endpoints as _audio_endpoints  # noqa: E402
 
-from appkit import volume as _volume  # noqa: E402
+from applibs.app import volume as _volume  # noqa: E402
 
 check(isinstance(BoardPeripherals.audio_out, _volume._Master)
       and isinstance(BoardPeripherals.audio_out.inner, _audio_endpoints.RoutedAudioOut),
@@ -635,7 +635,7 @@ for frames, want in ((None, []), ([bytearray(4)], ["mirror"])):
     check(got == want, "the mirror with frames %r: %r" % (frames, got))
     check(len(mirrors) == len(want), "registered %d times: %r" % (len(want), mirrors))
     check(not heard, "and nothing is printed: %r" % heard)
-from appkit import keys  # noqa: E402
+from applibs.app import keys  # noqa: E402
 
 check(mirrors and mirrors[0][0] is reg and mirrors[0][1].get("push_key") is keys.push,
       "the mirror types into the Shell's keys: %r" % (mirrors,))
@@ -748,7 +748,7 @@ Usbdev.device = UsbDevice
 sys.modules["usbdev.device"] = UsbDevice
 sys.modules["usbdev.device.endpoints"] = UsbDeviceEndpoints
 Btclassic.HIDDevice = _Hid
-from appkit import places as _places  # noqa: E402
+from applibs.app import places as _places  # noqa: E402
 
 _host = _places.host
 _places.host = lambda platform=None: "board"

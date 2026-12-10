@@ -43,7 +43,7 @@ to start with. The desk's sparkle button asks for a new one in words ("a
 slow 12-bar blues at 72, 4 times through, slowing in the outro") from any
 OpenAI-compatible chat server, such as lite-assistant on your own network
 or DeepInfra: the assistant chosen for the device in the picker, from the
-servers in ``assistants.json`` (``appkit.assistants``). ``model`` in
+servers in ``assistants.json`` (``applibs.app.assistants``). ``model`` in
 ``settings.json`` in the app's data folder names another chat model to ask
 it for (``ask.py``). A song you keep is
 saved in that folder's ``songs``. The songs play on Backline's own SoundFont

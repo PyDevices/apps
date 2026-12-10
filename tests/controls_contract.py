@@ -24,14 +24,14 @@ PLANT = "--plant" in sys.argv[1:]
 _headless.display(800, 480)
 _headless.pointer()
 
-from controlkit import EnvelopeView, LampButton, LedMeter, PadGrid, RingButton, RoutingDiagram, Slider, SpectrumBars  # noqa: E402
-from controlkit import envelope_view as envelope_module  # noqa: E402
-from controlkit import routing_diagram as routing_module  # noqa: E402
-from controlkit.mock import ENVELOPES, ROUTINGS, MockEnvelope  # noqa: E402
+from applibs.ui.controls import EnvelopeView, LampButton, LedMeter, PadGrid, RingButton, RoutingDiagram, Slider, SpectrumBars  # noqa: E402
+from applibs.ui.controls import envelope_view as envelope_module  # noqa: E402
+from applibs.ui.controls import routing_diagram as routing_module  # noqa: E402
+from applibs.ui.controls.mock import ENVELOPES, ROUTINGS, MockEnvelope  # noqa: E402
 from routing_algorithms import ALGORITHMS, graph  # noqa: E402
-from controlkit import slider as slider_module  # noqa: E402
-from controlkit import encoder as encoder_module  # noqa: E402
-from controlkit.theme import BLACK  # noqa: E402
+from applibs.ui.controls import slider as slider_module  # noqa: E402
+from applibs.ui.controls import encoder as encoder_module  # noqa: E402
+from applibs.ui.controls.theme import BLACK  # noqa: E402
 
 if PLANT:
     # A slider that moves its cap but never tells its host.

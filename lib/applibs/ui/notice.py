@@ -15,8 +15,8 @@ the screen for a couple of seconds, over whatever app is running::
 """
 
 import lvgl as lv
-from appkit import keys, shell
-from touchkit import ui
+from applibs.app import keys, shell
+from . import look as ui
 
 TOAST_MS = 2500  # how long a toast stays
 
@@ -129,7 +129,7 @@ def toast(text, ms=TOAST_MS):
     """Show *text* at the foot of the screen for *ms*; a new toast replaces the last."""
     lbl = _toast["label"]
     if lbl is None:
-        from appkit import scope
+        from applibs.app import scope
 
         lbl = lv.label(shell.layer_top())
         lbl.set_style_bg_color(ui.KEY, 0)

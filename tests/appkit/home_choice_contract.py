@@ -41,6 +41,6 @@ class _Board:
 sys.modules["board_config"] = _Board()
 _headless.display(W, H)
 
-from appkit.shell import fits_home  # noqa: E402
+from applibs.app.shell import fits_home  # noqa: E402
 
 print("home" if fits_home() else "watch")

@@ -25,18 +25,18 @@ on the screen, and the app keeps running with the rest.
 On a computer it uses the sound input and output chosen in the picker, and
 moves to another when you choose one while it runs.
 
-Open it from the appkit launcher: choose "Video doorbell" on its home
+Open it from the applibs.app launcher: choose "Video doorbell" on its home
 screen.
 """
 
 from omnipython import events
 import lvgl as lv
-from appkit import connections, linkapps
-from touchkit import ui
+from applibs.app import connections, linkapps
+from applibs.ui import look as ui
 from multimer import sleep_ms, ticks_diff, ticks_ms
 
 APP = "medialink_video_doorbell"
-# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# This side's setup, as Settings keeps it on the Link page (`applibs.app.linkapps`):
 # `_setup` reads it as the app opens.
 DOOR = DOOR_NAME = DOOR_ADDRESS = PORT = BUTTON_PIN = PICTURES = FPS = SIZE = QUALITY = None
 RATE = 16000  # sound samples a second

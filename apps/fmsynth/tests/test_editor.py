@@ -14,10 +14,10 @@ import unittest
 # The apps folder, which holds the fmsynth package.
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
-# appkit, from the repository's lib/.
+# applibs.app, from the repository's lib/.
 sys.path.insert(0, os.path.join(os.path.dirname(ROOT), "lib"))
 
-from appkit import assets  # noqa: E402
+from applibs.app import assets  # noqa: E402
 from fmsynth.editor import DEFAULT_BANK, Editor  # noqa: E402
 from fmsynth.engine import Silent  # noqa: E402
 from fmsynth.midi import Parser  # noqa: E402
@@ -113,7 +113,7 @@ class EditorTest(unittest.TestCase):
 
     def test_a_frozen_app_opens_its_own_bank(self):
         # Frozen into a firmware, the app's patches folder is no folder:
-        # appkit.index carried the bank in _appkit_files.
+        # applibs.app.index carried the bank in _appkit_files.
         bank = named_bank()
         bank[0].name = "FROZEN"
         here = "frozen_apps/fmsynth"

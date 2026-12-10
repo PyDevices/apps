@@ -12,7 +12,7 @@ A plain script so it runs on CPython and MicroPython alike::
 ``APPKIT_TEST_INDEX`` names a folder holding a generated
 ``_appkit_apps.py`` for ``sample_set/apps`` (``tests/test_scripts.py``
 writes one; on CPython the checks write their own without it).
-``--plant=NAME`` breaks appkit in one known way first (see ``PLANTS``), and
+``--plant=NAME`` breaks applibs.app in one known way first (see ``PLANTS``), and
 the check that guards against it must fail. The whole round trip through
 real restarts is in ``tests/test_scripts.py``.
 """
@@ -32,9 +32,9 @@ import os
 
 import multimer
 from appdev import App
-from appkit import launcher as L
-from appkit import scope as S
-from appkit.scope import open_scopes
+from applibs.app import launcher as L
+from applibs.app import scope as S
+from applibs.app.scope import open_scopes
 from sample_apps import shared
 
 MICROPYTHON = sys.implementation.name == "micropython"
@@ -92,10 +92,10 @@ def _index_dir():
     if explicit:
         return explicit
     if MICROPYTHON:
-        raise RuntimeError("set APPKIT_TEST_INDEX: MicroPython can't run appkit.index")
+        raise RuntimeError("set APPKIT_TEST_INDEX: MicroPython can't run applibs.app.index")
     import tempfile
 
-    from appkit import index
+    from applibs.app import index
 
     out = tempfile.mkdtemp(prefix="appkit-index-")
     index.write(APPS_FOLDER, out)
@@ -559,7 +559,7 @@ def _plant_init_silent():
 
 
 def _plant_init_refused():
-    # Stopping where the __init__.py can't be written, as appkit once did,
+    # Stopping where the __init__.py can't be written, as applibs.app once did,
     # leaves a CircuitPython board with its drive mounted without Home.
     ensure = L._ensure_init
 

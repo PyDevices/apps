@@ -31,7 +31,7 @@ def _join(*parts):
 _HERE = _up(__file__)
 _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _TESTS]
 
 try:
@@ -45,7 +45,7 @@ import _headless
 SIZE = (320, 240)
 _headless.display(*SIZE)
 
-from appkit import keys  # noqa: E402
+from applibs.app import keys  # noqa: E402
 from applibs.ui import busy as B  # noqa: E402
 from applibs.ui import choice as C  # noqa: E402
 from applibs.ui import level as L  # noqa: E402
@@ -53,7 +53,7 @@ from applibs.ui import notice as N  # noqa: E402
 from applibs.ui import setting as S  # noqa: E402
 from applibs.ui import textfield as T  # noqa: E402
 from applibs.ui import wave as V  # noqa: E402
-from touchkit import ui  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
 
 failures = []
 checks = [0]

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""touchkit's Home button: the board's boot script only makes a TouchShell."""
+"""The board shell's Home button: the board's boot script only makes a TouchShell."""
 
 import contextlib
 import io
@@ -19,7 +19,7 @@ _ssdp = None
 
 
 def setUpModule():
-    # touchkit.net lists the board in the Network folder once it's up. The
+    # applibs.app.wifi lists the board in the Network folder once it's up. The
     # real ssdp opens sockets and threads that outlive the tests.
     global _ssdp
     _ssdp = mock.patch.dict(sys.modules, {"ssdp": mock.MagicMock()})
@@ -48,14 +48,13 @@ class HomeButtonTest(unittest.TestCase):
             "multimer": mock.MagicMock(),
             "icons": mock.MagicMock(),
             "icons.lvgl": mock.MagicMock(),
-            "touchkit.ui": mock.MagicMock(),
+            "applibs.ui.look": mock.MagicMock(),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
-            shell.ui = fakes["touchkit.ui"]
+            shell.ui = fakes["applibs.ui.look"]
             calls = []
             fakes["lvgl"].button.return_value.add_event_cb.side_effect = (
                 lambda cb, *a: calls.append(cb)
@@ -66,33 +65,30 @@ class HomeButtonTest(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             calls[0](types.SimpleNamespace())
             self.assertEqual(launcher.asked, ["home"])
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
+            sys.modules.pop("applibs.app.boardshell", None)
 
 
 class BootButtonTest(unittest.TestCase):
     def boot_pin(self, board):
         fakes = {
-            "appkit": mock.MagicMock(),
+            "applibs.app": mock.MagicMock(),
             "lvgl": mock.MagicMock(),
             "multimer": mock.MagicMock(),
             "icons": mock.MagicMock(),
             "icons.lvgl": mock.MagicMock(),
-            "touchkit.ui": mock.MagicMock(),
+            "applibs.ui.look": mock.MagicMock(),
             "board_config": board,
             "machine": mock.MagicMock(),
         }
-        fakes["appkit"].Shell = object
+        fakes["applibs.app"].Shell = object
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
             s = types.SimpleNamespace(boot_pin="unset")
             with mock.patch("builtins.print") as printed:
                 shell.TouchShell._boot_button(s)
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
+            sys.modules.pop("applibs.app.boardshell", None)
         return s.boot_pin, printed.call_count
 
     def test_a_board_without_the_role_says_nothing(self):
@@ -118,14 +114,13 @@ class LendBootTest(unittest.TestCase):
     """An app that reads BOOT itself borrows it, and BOOT goes home again after."""
 
     def test_lent_boot_stops_going_home_until_given_back(self):
-        fakes = {"appkit": mock.MagicMock(), "lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
+        fakes = {"applibs.app": mock.MagicMock(), "lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
                  "icons": mock.MagicMock(), "icons.lvgl": mock.MagicMock(),
-                 "touchkit.ui": mock.MagicMock(), "machine": mock.MagicMock()}
-        fakes["appkit"].Shell = object
+                 "applibs.ui.look": mock.MagicMock(), "machine": mock.MagicMock()}
+        fakes["applibs.app"].Shell = object
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
             pin = mock.MagicMock()
             s = types.SimpleNamespace(boot_pin=pin)
@@ -135,8 +130,7 @@ class LendBootTest(unittest.TestCase):
             self.assertIs(pin.irq.call_args.kwargs["handler"], shell._boot_irq)
             none = types.SimpleNamespace(boot_pin=None)
             shell.TouchShell.lend_boot(none)()
-            sys.modules.pop("touchkit.shell", None)
-            sys.modules.pop("touchkit", None)
+            sys.modules.pop("applibs.app.boardshell", None)
 
 
 class ClockOnJoinTest(unittest.TestCase):
@@ -152,10 +146,10 @@ class ClockOnJoinTest(unittest.TestCase):
             "wifi": types.SimpleNamespace(radio=radio),
             "wifi_manager": types.SimpleNamespace(connect=mock.MagicMock(return_value=None)),
             "webrepl": mock.MagicMock(),
-            "appkit.worker": types.SimpleNamespace(shared=lambda: worker),
-            "deskkit": types.SimpleNamespace(localtime=localtime),
-            "deskkit.localtime": localtime,
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.worker": types.SimpleNamespace(shared=lambda: worker),
+            "applibs.time.desk": types.SimpleNamespace(localtime=localtime),
+            "applibs.time.localtime": localtime,
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
@@ -163,35 +157,33 @@ class ClockOnJoinTest(unittest.TestCase):
 
     def _up(self, fakes):
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             result = net.up()
             timer = fakes["lvgl"].timer_create.call_args
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
             return net, result, timer
 
     def test_joining_sets_the_clock_on_the_worker(self):
         fakes, worker, localtime = self._net(connected=True, due=True)
         net, result, timer = self._up(fakes)
         self.assertTrue(result)
-        worker.submit.assert_called_once_with(localtime.resync_if_due, key="touchkit.clock")
+        worker.submit.assert_called_once_with(localtime.resync_if_due, key="applibs.time.clock")
         self.assertEqual(timer.args[1], net._CLOCK_CHECK_MS)  # and checks again each minute
 
     def test_a_join_asks_once_and_leaves_retries_to_the_timer(self):
         fakes, worker, _ = self._net(connected=True, due=True)
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             for _ in range(5):  # an app polling up()
                 net.up()
             self.assertEqual(worker.submit.call_count, 1)
             fakes["lvgl"].timer_create.call_args.args[0](None)  # a minute on, still unset
             self.assertEqual(worker.submit.call_count, 2)
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
 
     def test_a_set_clock_is_left_alone_until_a_day_has_passed(self):
         fakes, worker, _ = self._net(connected=True, due=False)
@@ -206,8 +198,8 @@ class ClockOnJoinTest(unittest.TestCase):
 
     def test_a_missing_deskkit_is_an_error_not_a_skip(self):
         fakes, worker, _ = self._net(connected=True, due=True)
-        del fakes["deskkit"], fakes["deskkit.localtime"]
-        fakes["deskkit"] = None  # an import of None raises ImportError
+        del fakes["applibs.time.desk"], fakes["applibs.time.localtime"]
+        fakes["applibs.time.desk"] = None  # an import of None raises ImportError
         with self.assertRaises(ImportError):
             self._up(fakes)
         worker.submit.assert_not_called()
@@ -224,20 +216,19 @@ class StartWebreplTest(unittest.TestCase):
         fakes = {
             "lvgl": mock.MagicMock(),
             "webrepl": webrepl,
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             out = io.StringIO()
             with mock.patch.object(net.sys, "implementation", types.SimpleNamespace(name=implementation)):
                 with contextlib.redirect_stdout(out):
                     net.start_webrepl()
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
         return out.getvalue()
 
     def test_it_starts_webrepl_when_nothing_has(self):
@@ -269,20 +260,19 @@ class OfflineJoinTest(unittest.TestCase):
             "wifi": wifi,
             "wifi_manager": manager,
             "webrepl": mock.MagicMock(),
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             net._CP = cp
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 results = [net.up() for _ in range(3)]
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
         return results, out.getvalue()
 
     def test_circuitpython_joins_through_wifi_manager_without_printing_an_error(self):
@@ -312,14 +302,13 @@ class OfflineJoinTest(unittest.TestCase):
             "lvgl": mock.MagicMock(),
             "wifi": wifi,
             "wifi_manager": manager,
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             net._CP = True  # this board runs CircuitPython
             with mock.patch.object(net, "_now_ms", lambda: now[0]):
@@ -339,7 +328,7 @@ class OfflineJoinTest(unittest.TestCase):
                 now[0] += 1
                 net.up()
                 self.assertEqual(net._retry_ms, net._CP_RETRY_MS)
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
 
 
 class DroppedNetworkTest(unittest.TestCase):
@@ -352,14 +341,13 @@ class DroppedNetworkTest(unittest.TestCase):
             "lvgl": lvgl,
             "wifi": wifi,
             "wifi_manager": manager,
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             net._CP = cp
             if no_clock:
@@ -371,7 +359,7 @@ class DroppedNetworkTest(unittest.TestCase):
                 timer = mock.MagicMock()
                 if poll:
                     poll(timer)
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
         return poll, timer
 
     def test_circuitpython_keeps_polling_after_joining_at_boot(self):
@@ -448,7 +436,7 @@ class BootPyJoinedTest(unittest.TestCase):
             "wifi": types.SimpleNamespace(radio=types.SimpleNamespace(connected=station._connected)),
             "wifi_manager": self.manager,
             "webrepl": self.webrepl,
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
@@ -456,9 +444,8 @@ class BootPyJoinedTest(unittest.TestCase):
     def _boot(self, station, listening=False):
         fakes = self._fakes(station, listening)
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             net._CP = False
             with mock.patch.object(net, "keep_time") as keep_time:
@@ -470,7 +457,7 @@ class BootPyJoinedTest(unittest.TestCase):
                 if self.poll:
                     self.timer = mock.MagicMock()
                     self.poll(self.timer)
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
 
     def test_a_connected_station_is_not_joined_again(self):
         station = _FakeStation(active=True, connected=True, status=1010)
@@ -516,13 +503,12 @@ class BootPyJoinedTest(unittest.TestCase):
         fakes = self._fakes(station, listening=False)
         fakes["network"] = None  # an import of None raises ImportError
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             net._CP = True
             self.assertIsNone(net._station_state())
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
 
 
 class WebreplOnTest(unittest.TestCase):
@@ -530,17 +516,16 @@ class WebreplOnTest(unittest.TestCase):
         fakes = {
             "lvgl": mock.MagicMock(),
             "webrepl": types.SimpleNamespace(listen_s=listen_s, start=mock.MagicMock()),
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             result = net.webrepl_on()
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
         return result
 
     def test_a_listener_boot_py_opened_counts(self):
@@ -557,7 +542,7 @@ class OptionalModulesTest(unittest.TestCase):
     def test_a_missing_module_is_looked_for_once(self):
         fakes = {
             "lvgl": mock.MagicMock(),
-            "touchkit.settings": types.SimpleNamespace(
+            "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
         }
@@ -571,14 +556,13 @@ class OptionalModulesTest(unittest.TestCase):
             return real(name, *args, **kwargs)
 
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("touchkit.net", None)
-            sys.modules.pop("touchkit", None)
-            from touchkit import net
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
 
             with mock.patch.object(net, "_host_ip", lambda: None), mock.patch("builtins.__import__", missing):
                 for _ in range(2):
                     self.assertFalse(net.up())
                     self.assertIsNone(net.ip())
                     self.assertIsNone(net.rssi())
-            sys.modules.pop("touchkit.net", None)
+            sys.modules.pop("applibs.app.wifi", None)
         self.assertEqual(sorted(tries), ["network", "wifi"])

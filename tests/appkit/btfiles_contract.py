@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The Receive files service (``appkit.btfiles``), on a pretend board.
+"""The Receive files service (``applibs.bt.btfiles``), on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -29,7 +29,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 
 import os
 
-from appkit import data, places, services
+from applibs.app import data, places, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/btfiles-data"
@@ -193,7 +193,7 @@ def read(name):
 def boot_starts_nothing_and_imports_nothing():
     board()
     expect(services.get("btfiles") is None, "it started with nothing saved")
-    expect("appkit.btfiles" not in sys.modules, "boot imported it while it's off")
+    expect("applibs.bt.btfiles" not in sys.modules, "boot imported it while it's off")
 
 
 @check
@@ -301,9 +301,9 @@ def it_comes_back_after_a_restart():
 
 
 def _module():
-    import appkit.btfiles
+    import applibs.bt.btfiles
 
-    return appkit.btfiles
+    return applibs.bt.btfiles
 
 
 def _plant_radio_alone():

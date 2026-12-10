@@ -3,24 +3,24 @@
 # SPDX-License-Identifier: MIT
 """The camera apps use a USB webcam or a medialink camera chosen in Connections.
 
-`touchkit.cam.open_camera` opens the chosen camera, against a stand-in
+`applibs.media.cam.open_camera` opens the chosen camera, against a stand-in
 medialink peer that sends a JPEG of four coloured quarters, and the picture
 has to come out the right way round: scaled, turned a quarter, flipped and
 mirrored, as a CSI camera's does. A peer that sends nothing, and a webcam
 that was unplugged, say so in words that point at Connections.
 
 Runs on CPython (``hostcamera.PanelCamera``) and on unix MicroPython
-(`touchkit.cam.JpegCamera`, with jpegio and the pixel accelerator); prints
+(`applibs.media.cam.JpegCamera`, with jpegio and the pixel accelerator); prints
 ``ALL PASSED``. ``test_chosen_camera.py`` runs it on both.
 """
 
 import sys
 
-sys.path.insert(0, "../lib")  # ahead of tests/, whose appkit folder would hide the real one
+sys.path.insert(0, "../lib")  # ahead of tests/, whose applibs.app folder would hide the real one
 
 import jpegio  # noqa: E402
 
-from touchkit import cam  # noqa: E402
+from applibs.media import cam  # noqa: E402
 
 W, H = 64, 32
 # Each quarter's colour, as (r, g, b) of 0..255.

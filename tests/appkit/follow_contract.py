@@ -37,7 +37,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit. The repository's root
+# lib first: tests/appkit would hide the real applibs.app. The repository's root
 # holds the apps package, and Bit World's folder its modules by name.
 sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _join(_ROOT, "apps", "bitworld"), _HERE, _TESTS,
                 _join(_OMNI, "packages", "endpointkit"),
@@ -57,7 +57,7 @@ try:
     import icons  # noqa: F401
     NO_ICONS = None
 except ImportError as e:
-    # appkit draws its buttons with icons, which needs ttfio. Nothing before
+    # applibs.app draws its buttons with icons, which needs ttfio. Nothing before
     # the apps' screens draws, so they run with icons stood in, and the
     # screens are skipped.
     NO_ICONS = str(e)
@@ -68,14 +68,14 @@ except ImportError as e:
     sys.modules["icons"] = _Icons
     print("SKIPPED: the apps' screens, since icons won't load here:", e)
 
-from appkit import connections  # noqa: E402
+from applibs.app import connections  # noqa: E402
 
 from endpointkit.fake import FakeProvider  # noqa: E402
 
 import boarddev  # noqa: E402
 from appdev import App  # noqa: E402
-from appkit import scope as S  # noqa: E402
-from appkit.scope import AppScope  # noqa: E402
+from applibs.app import scope as S  # noqa: E402
+from applibs.app.scope import AppScope  # noqa: E402
 
 PLANT = os.getenv("FOLLOW_PLANT")
 #: Each breaks one thing, and must make a check fail.
@@ -516,7 +516,7 @@ R.select("midi.in", None)
 
 # Weather and Clock: when another network connects, the forecast and the clock
 # are asked for again at once.
-from deskkit import forecast, localtime  # noqa: E402
+from applibs.time import forecast, localtime  # noqa: E402
 
 nets = FakeProvider("net", "wifi", [("Home", "Home", endpointkit.CONNECTED), ("Cafe", "Cafe", endpointkit.CONNECTED)])
 R.register(nets)
@@ -720,8 +720,8 @@ class ServiceApp:
 sys.modules["earful"] = Earful
 real_pcm_out = boarddev.pcm_out
 boarddev.pcm_out = lambda fmt=None, **kwargs: Sink(fmt, kwargs)
-from appkit import services  # noqa: E402
-from appkit import spotify as spotify_service  # noqa: E402
+from applibs.app import services  # noqa: E402
+from applibs.media import spotify as spotify_service  # noqa: E402
 
 spotify_service._computer = lambda: True
 spotify_service._online = lambda: True
@@ -907,7 +907,7 @@ if lv is not None:
         midiengine = None
         print("SKIPPED: midiEngine:", e)
     if midiengine is not None:
-        from appkit import synth as board_synth
+        from applibs.media import synth as board_synth
 
         if PLANT == "board_synth_deaf":
             board_synth.Synth._audio_moved = lambda self, event, kind: None
@@ -1056,7 +1056,7 @@ if lv is not None:
                     midiports.usb_host = real_usb_host
         finally:
             midiengine.sys = real_sys
-            from appkit import services as board_services
+            from applibs.app import services as board_services
 
             board_services.stop("synth")  # its timers would keep the program running
 
@@ -1135,7 +1135,7 @@ if lv is not None:
         def set_up(name, settings, fn, *args):
             """Run *fn* with *name*'s Link page set to *settings* (its side, say),
             then put the page back as it was."""
-            from appkit import linkapps
+            from applibs.app import linkapps
 
             linkapps.save(name, settings)
             try:

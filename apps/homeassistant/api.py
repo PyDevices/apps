@@ -13,7 +13,7 @@ answer, which runs to tens of kilobytes on a busy house.
 
 import json
 
-from appkit import net
+from applibs.app import net
 
 TIMEOUT = 8  # seconds for one request
 

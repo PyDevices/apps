@@ -106,7 +106,7 @@ async def _yield():
 class BleLink(Link):
     """BLE-MIDI, served from this computer; a central connects to it.
 
-    bledev runs on asyncio, and appkit runs no event loop, so `poll` runs
+    bledev runs on asyncio, and applibs.app runs no event loop, so `poll` runs
     the loop's ready tasks for one pass each time it's called. MicroPython
     has one loop for the program; on CPython the link keeps a loop of its
     own, since a task needs a loop to belong to.

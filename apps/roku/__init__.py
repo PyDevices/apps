@@ -17,9 +17,11 @@ picked wins while the board stays up.
 """
 
 import lvgl as lv
-from appkit import net as appnet
+from applibs.app import net as appnet
 
-from touchkit import ecp, net, settings, ui
+from applibs.media import roku as ecp
+from applibs.app import wifi as net, settings
+from applibs.ui import look as ui
 
 DEFAULTS = {"prefer": None}
 

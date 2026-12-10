@@ -43,7 +43,8 @@ import time
 
 import lvgl as lv
 
-from touchkit import net, shell, ui
+from applibs.app import wifi as net, boardshell as shell
+from applibs.ui import look as ui
 
 try:
     from board_config import display_drv

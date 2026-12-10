@@ -5,7 +5,7 @@
 
 from typing import Any, Callable, Iterable, Protocol
 
-from appkit.scope import AppScope
+from applibs.app.scope import AppScope
 
 from .analyzer import _LevelSource, Spectrum
 

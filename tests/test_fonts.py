@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""controlkit's Latin-1 fonts: one for every size the now-playing screen can pick.
+"""applibs.ui.controls's Latin-1 fonts: one for every size the now-playing screen can pick.
 
 The file checks need no LVGL. The drawing checks run fonts_contract.py on
 CPython and on unix MicroPython, each with lvgl and svgio; a half with neither
@@ -20,19 +20,19 @@ import unittest
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
-FONTS = ROOT / "lib" / "controlkit" / "fonts"
-NOWPLAYING = ROOT / "lib" / "controlkit" / "nowplaying.py"
+FONTS = ROOT / "lib" / "applibs" / "ui" / "controls" / "fonts"
+NOWPLAYING = ROOT / "lib" / "applibs" / "ui" / "controls" / "nowplaying.py"
 CONTRACT = TESTS / "fonts_contract.py"
 NEEDS = "import lvgl, svgio"
 
 
 def _sizes():
-    """``SIZES`` from controlkit/fonts/__init__.py, read without importing lvgl."""
+    """``SIZES`` from applibs/ui/controls/fonts/__init__.py, read without importing lvgl."""
     tree = ast.parse((FONTS / "__init__.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "SIZES":
             return ast.literal_eval(node.value)
-    raise AssertionError("controlkit/fonts/__init__.py has no SIZES")
+    raise AssertionError("applibs/ui/controls/fonts/__init__.py has no SIZES")
 
 
 def _picked():

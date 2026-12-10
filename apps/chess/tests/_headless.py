@@ -61,19 +61,19 @@ class Timer:
 
 
 class Worker:
-    """appkit's worker, run at once on the calling thread."""
+    """applibs.app's worker, run at once on the calling thread."""
 
     def submit(self, work, done=None, key=None, release=None):
         try:
             value, error = work(), None
-        except Exception as e:  # noqa: BLE001 - handed to done(), as appkit does
+        except Exception as e:  # noqa: BLE001 - handed to done(), as applibs.app does
             value, error = None, e
         if done is not None:
             done(value, error)
 
 
 class Scope:
-    """What the app needs of an appkit scope."""
+    """What the app needs of an applibs.app scope."""
 
     def __init__(self, width, height, data_dir=None):
         self.root = lv.screen_active()
@@ -87,7 +87,7 @@ class Scope:
         self.worker = Worker()
 
     def store(self, name=None):
-        """One dict per name, kept while the script runs, as appkit keeps it."""
+        """One dict per name, kept while the script runs, as applibs.app keeps it."""
         return _stores.setdefault(name, {})
 
     def every(self, ms, callback=None):

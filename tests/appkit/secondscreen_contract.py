@@ -147,11 +147,11 @@ class TVs(endpointkit.Provider):
 _headless.display(SW, SH)
 
 from appdev import App  # noqa: E402
-from appkit import connections, data, keys, services  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit import secondscreen as SS  # noqa: E402
-from appkit import shell as SH_  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import connections, data, keys, services  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app import secondscreen as SS  # noqa: E402
+from applibs.app import shell as SH_  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 from sample_screen import seen  # noqa: E402
 
 connections.register = lambda registry=None: []

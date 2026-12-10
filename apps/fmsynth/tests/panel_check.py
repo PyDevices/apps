@@ -6,7 +6,7 @@
     python panel_check.py SAVE_DIR
     micropython panel_check.py SAVE_DIR
 
-Run it from outside the folder, with fmsynth's folder and controlkit on the
+Run it from outside the folder, with fmsynth's folder and applibs.ui.controls on the
 path. SAVE_DIR is an empty folder the SAVE button writes into. It turns
 every encoder on every page and checks the voice's bytes changed at that
 parameter's offset and nowhere else, presses every button, taps pads and

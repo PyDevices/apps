@@ -4,7 +4,7 @@
 """The services on ``scope``: the checks in ``services_contract.py``.
 
 Run on CPython and unix MicroPython, and then once per planted fault: each
-plant breaks appkit in one known way, and the check that guards against it
+plant breaks applibs.app in one known way, and the check that guards against it
 must fail.
 """
 

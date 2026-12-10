@@ -4,7 +4,7 @@
 """An app for Split's checks: a button, a text field and a list to scroll, on the TV."""
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import seen
 

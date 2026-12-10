@@ -9,7 +9,7 @@ name the firmware's `icons` font has is drawn (``icons.has`` decides), and
 with none of them the glyph is drawn as text, so a board whose firmware
 is older than an icon still shows something in its place.
 
-`bar_reading` is what the app's item on appkit's status bar shows while a
+`bar_reading` is what the app's item on applibs.app's status bar shows while a
 song plays: a dot, the part and the tempo.
 """
 

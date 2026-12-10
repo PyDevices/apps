@@ -38,12 +38,13 @@ what differs from the defaults. Fits a screen of 480 x 320 or larger.
 """
 
 import lvgl as lv
-from controlkit import LampButton, PadGrid, Slider
-from controlkit import encoder as _encoder
-from controlkit.multitouch import MultiTouch
-from controlkit.theme import BLACK
+from applibs.ui.controls import LampButton, PadGrid, Slider
+from applibs.ui.controls import encoder as _encoder
+from applibs.ui.controls.multitouch import MultiTouch
+from applibs.ui.controls.theme import BLACK
 from multimer import ticks_diff, ticks_ms
-from touchkit import settings, ui
+from applibs.app import settings
+from applibs.ui import look as ui
 
 from . import links
 from .surface import (
@@ -122,7 +123,7 @@ def _button(parent, text, cb, x, y, w, h, font=None, color=None):
 
 
 class _KnobPanel:
-    """What controlkit's encoders ask of the panel they sit on."""
+    """What applibs.ui.controls's encoders ask of the panel they sit on."""
 
     fine = False
 
@@ -252,7 +253,7 @@ class Controller:
             return
         import json
 
-        from appkit import data
+        from applibs.app import data
 
         self.surface.changed = False
         self._changed_at = None

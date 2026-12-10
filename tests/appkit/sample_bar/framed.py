@@ -4,7 +4,7 @@
 """An app under the Shell's bar, with an item of its own on it."""
 
 import lvgl as lv
-from appkit import bar
+from applibs.ui import bar
 
 from . import seen
 

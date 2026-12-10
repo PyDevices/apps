@@ -221,9 +221,9 @@ def _app_file(name):
 def guitar_set(path=None):
     """The curated pedals from pedals.txt, in its order, as (group, name)
     pairs. Names this build doesn't carry are left out."""
-    # Imported here: appkit brings the screen with it, and the engine that
+    # Imported here: applibs.app brings the screen with it, and the engine that
     # imports this module runs without one in the audio checks.
-    from appkit import assets
+    from applibs.app import assets
 
     carried = set(names())
     found = []

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's status bar on real LVGL with no window, over endpointkit's fakes.
+"""applibs.app's status bar on real LVGL with no window, over endpointkit's fakes.
 
 Apps from ``sample_bar`` run through a real Launcher with ``Shell(bar=True)``:
 one under the bar with an item of its own, one that takes the whole screen,
@@ -35,7 +35,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS,
           _join(_OMNI, "packages", "endpointkit"), _LIB]
 # On MicroPython icons and ttfio come built in, so the font stays in flash and off the heap.
@@ -105,20 +105,20 @@ sys.modules["board_config"] = _Board()
 _headless.display(SW, SH)
 _headless.pointer()
 
-from appkit import bar as B  # noqa: E402
+from applibs.ui import bar as B  # noqa: E402
 
 # No settings.json here: the clock reads as it does by default.
 B.net._read_settings = lambda: {}
-from appkit import keys  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
-from appkit import connections  # noqa: E402
-from appkit import glass  # noqa: E402
+from applibs.app import keys  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
+from applibs.app import connections  # noqa: E402
+from applibs.ui import glass  # noqa: E402
 
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
-from touchkit import shell as touch  # noqa: E402
-from touchkit import ui  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
 
 # The board's theme goes on once, before any shell; the shells made later
 # leave it, and hover's layer over it, as they are.
@@ -149,9 +149,9 @@ def _plant_items_stay():
 
 
 def _plant_overlays_die():
-    import appkit.scope
+    import applibs.app.scope
 
-    appkit.scope.keep = lambda obj: obj
+    applibs.app.scope.keep = lambda obj: obj
 
 
 def _plant_home_everywhere():
@@ -230,7 +230,7 @@ def _plant_items_left_to_right():
 
 def _plant_home_untitled():
     # Home gets no title and no header on the bar.
-    from appkit.shell import Shell as S
+    from applibs.app.shell import Shell as S
 
     S.home_title = lambda self: ""
     real = S._title
@@ -239,13 +239,13 @@ def _plant_home_untitled():
 
 def _plant_round_row_off():
     # The round title row runs edge to edge, out past the circle.
-    from touchkit import shell as touch
+    from applibs.app import boardshell as touch
 
     touch.round_row = lambda size, y, margin=4: (0, size)
 
 
 def _plant_touch_header_behind_bar():
-    from touchkit import shell as touch
+    from applibs.app import boardshell as touch
 
     touch.TouchShell.bar_area = lambda self, screen: screen
 
@@ -577,7 +577,7 @@ check(icon_of(bar, "cast") is None, "letting it go takes the icon away")
 
 # A call ringing on the Bluetooth speaker shows whatever app is open, with
 # who's calling, and a tap opens Bluetooth Receiver.
-from appkit import services  # noqa: E402
+from applibs.app import services  # noqa: E402
 
 
 class _Speaker:
@@ -831,7 +831,7 @@ la.switch("whole")
 settle()
 check(small.home_button.has_flag(lv.obj.FLAG.HIDDEN), "which hides on the home screen")
 
-# touchkit's shell under the bar: the title and the status line are on the
+# the board shell under the bar: the title and the status line are on the
 # bar, and the app has everything below it; hiding the bar gives it all.
 la.shell = None
 small.bar.close()

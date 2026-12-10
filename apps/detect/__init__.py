@@ -11,7 +11,7 @@ the picture is found and a small one far away isn't.
 Each loop takes a preview-sized frame into a buffer of its own, runs the
 detector on it, draws the boxes into it and copies it to the panel's
 framebuffer, or on a panel with none redraws the LVGL image that shows it
-(`touchkit.cam.Preview`); the list on the right names what was found,
+(`applibs.media.cam.Preview`); the list on the right names what was found,
 in the colour of its box. On a narrow screen the list is under the picture.
 Flip, mirror, light and brightness are the Camera app's.
 
@@ -22,7 +22,7 @@ same boxes and names the page does. MicroPython on a computer has no
 onnxruntime and says so.
 
 On a board it needs a firmware with the ``espdl`` and ``image`` modules, and the model
-file, ``yolo11n_coco.espdl``, where `appkit.places` keeps ``models``:
+file, ``yolo11n_coco.espdl``, where `applibs.app.places` keeps ``models``:
 ``/usb/models`` on a USB flash drive, ``/sd/models`` on the SD card (both
 mounted while the app is open), ``/models`` on flash or ``/data/models``,
 looked at in that order, or Documents/OmniPython/models on a computer. The
@@ -42,14 +42,16 @@ import sys
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
-from appkit import data, places
-from touchkit import cam, net, ui
+from applibs.app import data, places
+from applibs.media import cam
+from applibs.app import wifi as net
+from applibs.ui import look as ui
 
 from . import model
 
 MODEL = "yolo11n_coco.espdl"
 ONNX = model.ONNX[0]  # YOLOX-nano, for a computer with onnxruntime
-MODELS = "models"  # the kind of file, for appkit.places
+MODELS = "models"  # the kind of file, for applibs.app.places
 PREVIEW = 520
 WIDE = 640  # the narrowest app area with the list beside the picture
 SCORE = 0.15  # two clear bottles in a dim room scored 0.27 and 0.18

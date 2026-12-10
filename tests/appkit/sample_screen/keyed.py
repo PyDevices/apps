@@ -5,7 +5,7 @@
 TV that writes down each key and each press."""
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import seen
 

@@ -6,14 +6,15 @@
 The list shows each alarm with its time, the days it repeats and its label,
 and a switch to turn it on or off. Tap an alarm to change it, or Add for a
 new one: the time on two wheels, the days it repeats (none rings once), and
-a label. The alarms ring whatever app is open (`appkit.alarms`), so this app
+a label. The alarms ring whatever app is open (`applibs.time.alarms`), so this app
 needn't be.
 """
 
 import lvgl as lv
-from appkit import alarms, keys, services
-from appkit.shell import is_round
-from touchkit import ui
+from applibs.time import alarms
+from applibs.app import keys, services
+from applibs.app.shell import is_round
+from applibs.ui import look as ui
 
 LETTERS = ("M", "T", "W", "T", "F", "S", "S")
 

@@ -20,7 +20,7 @@ in `secrets.py` as `WIFI_SSID` and `WIFI_PASSWORD`. Then, from the apps repo's
 root:
 
 ```bash
-mcuctl put -r lib/programkit /lib/programkit
+mcuctl put -r lib/applibs/program /lib/applibs/program
 mcuctl put programs/internet-radio/internet_radio.py /internet_radio.py
 ```
 

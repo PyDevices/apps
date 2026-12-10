@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Drive the whole panel with no window: runs panel_check.py on CPython.
 
-panel_check.py needs LVGL and controlkit. controlkit comes from this
+panel_check.py needs LVGL and applibs.ui.controls. applibs.ui.controls comes from this
 repository's ``lib/``; with no LVGL the test is skipped, loudly, and
 ``FMSYNTH_REQUIRE=1`` makes that a failure.
 """

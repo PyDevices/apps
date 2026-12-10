@@ -151,7 +151,7 @@ class FolderAlbum:
 
     Args:
         photos (list): ``[(key, path)]``, newest first, as
-            ``touchkit.cam.photos`` gives them.
+            ``applibs.media.cam.photos`` gives them.
         name (str): what to call them on the status line.
     """
 

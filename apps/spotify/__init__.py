@@ -5,7 +5,7 @@
 whatever device Spotify plays on (say-so, Spotify's Web API).
 
 Where the firmware has earful, the board can be a Spotify Connect speaker:
-the Spotify speaker service (`appkit.spotify`), turned on in Settings under
+the Spotify speaker service (`applibs.media.spotify`), turned on in Settings under
 Sound or with "Play here". The service keeps playing whatever app is open;
 this app is its screen while it's open, and closing it leaves the speaker
 playing. Without earful, the app is the remote alone, for whatever device
@@ -30,7 +30,7 @@ Its data folder (``/data/spotify`` on the board) holds:
     and refreshed here, whatever path ``sayso.local.json`` names.
 ``earful.credentials`` and ``config.json``
     The speaker's pairing, and its name and volume: the speaker service's,
-    described in `appkit.spotify`.
+    described in `applibs.media.spotify`.
 
 On close it lets go of the speaker, which plays on, and closes say-so's
 sockets; the worker drops what it had queued. Wi-Fi stays joined: it's
@@ -39,15 +39,16 @@ shared, like the display.
 
 import sys
 
-from appkit import net as appnet
-from appkit import services
-from appkit.shell import is_round
+from applibs.app import net as appnet
+from applibs.app import services
+from applibs.app.shell import is_round
 from multimer import ticks_diff, ticks_ms
 
 import spectrum
-from controlkit import glyphs
-from touchkit import net, ui
-from touchkit.clock import sleep_ms
+from applibs.ui.controls import glyphs
+from applibs.app import wifi as net
+from applibs.ui import look as ui
+from applibs.time.clock import sleep_ms
 
 from . import setup as signin
 from .screen import BANDS, Screen
@@ -119,7 +120,7 @@ def main(scope):
         ui.missing(scope, "no network", "Spotify reaches Spotify's servers over HTTP, and this Python can't: %s. "
                    "Run it on a board with Wi-Fi, on a computer or on the Pyodide page." % (e,))
         return
-    from appkit import spotify as speaker_service
+    from applibs.media import spotify as speaker_service
 
     conf = speaker_service.config()
     NAME = conf["name"]

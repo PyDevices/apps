@@ -25,7 +25,7 @@ both.
 """
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import art, glyphs
 from .engine import BAR, meter
@@ -104,7 +104,7 @@ class Floor:
     """The floor view on ``root``, ``size`` = (width, height), showing ``panel``.
 
     With ``on_switch``, a button in the corner calls it: the app shows the
-    desk view there instead. With ``touch`` (a controlkit `MultiTouch`), each
+    desk view there instead. With ``touch`` (an applibs.ui.controls `MultiTouch`), each
     pedal follows its own finger, so one can be held while the other taps.
     """
 

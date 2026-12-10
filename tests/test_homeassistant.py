@@ -40,11 +40,11 @@ class _Requests:
 
 
 def _load(fake):
-    # api.py needs only appkit.net.requests(); the real appkit package wants a display.
-    appkit = types.ModuleType("appkit")
-    appkit.net = types.SimpleNamespace(requests=lambda: fake)
-    saved = sys.modules.get("appkit")
-    sys.modules["appkit"] = appkit
+    # api.py needs only applibs.app.net.requests(); the real applibs.app package wants a display.
+    applibs.app = types.ModuleType("applibs.app")
+    applibs.app.net = types.SimpleNamespace(requests=lambda: fake)
+    saved = sys.modules.get("applibs.app")
+    sys.modules["applibs.app"] = applibs.app
     try:
         spec = importlib.util.spec_from_file_location(
             "ha_api", os.path.join(ROOT, "apps", "homeassistant", "api.py")
@@ -53,9 +53,9 @@ def _load(fake):
         spec.loader.exec_module(mod)
     finally:
         if saved is None:
-            del sys.modules["appkit"]
+            del sys.modules["applibs.app"]
         else:
-            sys.modules["appkit"] = saved
+            sys.modules["applibs.app"] = saved
     return mod
 
 

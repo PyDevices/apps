@@ -294,9 +294,9 @@ def _named(spec):
 
 def _host_ours():
     """Raise OSError unless the board's USB host is the app's to start
-    (`appkit.connections.usb_host_ours`): an ESP32-S2's or S3's one USB port
+    (`applibs.app.connections.usb_host_ours`): an ESP32-S2's or S3's one USB port
     is the computer's and the REPL's."""
-    from appkit import connections
+    from applibs.app import connections
 
     if not connections.usb_host_ours():
         raise OSError("the USB host isn't Stompbox's to start here: choose it in Connections")

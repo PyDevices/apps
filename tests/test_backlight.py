@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.backlight: which boards can dim, and the level saved in the data root."""
+"""applibs.app.backlight: which boards can dim, and the level saved in the data root."""
 
 import importlib
 import sys
@@ -13,14 +13,14 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# backlight needs only appkit.data; the rest of appkit wants icons and multimer.
-_package = types.ModuleType("appkit")
-_package.__path__ = [str(ROOT / "lib" / "appkit")]
-with mock.patch.dict(sys.modules, {"appkit": _package}):
-    for _name in ("appkit.data", "appkit.backlight"):
+# backlight needs only applibs.app.data; the rest of applibs.app wants icons and multimer.
+_package = types.ModuleType("applibs.app")
+_package.__path__ = [str(ROOT / "lib" / "applibs" / "app")]
+with mock.patch.dict(sys.modules, {"applibs.app": _package}):
+    for _name in ("applibs.app.data", "applibs.app.backlight"):
         sys.modules.pop(_name, None)
-    data = importlib.import_module("appkit.data")
-    backlight = importlib.import_module("appkit.backlight")
+    data = importlib.import_module("applibs.app.data")
+    backlight = importlib.import_module("applibs.app.backlight")
 
 
 class _PWM:

@@ -8,7 +8,7 @@
 Each picture is a game a few moves in, with a piece picked up (its moves
 dotted), the last move marked and a king in check glowing: one per theme,
 ``OUT_DIR/chess-<theme>-<W>x<H>.png``. Needs LVGL, svgio and Pillow for
-CPython, and touchkit from this repository's ``lib/``.
+CPython, and applibs from this repository's ``lib/``.
 """
 
 import os
@@ -35,7 +35,7 @@ def main(out, width, height):
     os.makedirs(out, exist_ok=True)
     _headless.display(width, height)
     lv = _headless.lv
-    from touchkit import ui
+    from applibs.ui import look as ui
 
     ui.apply_theme()
     for index, theme in enumerate(art.THEMES):

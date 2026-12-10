@@ -4,7 +4,7 @@
 # spectrum's MicroPython manifest. From a board's manifest.py:
 #
 #   include("/path/to/apps/lib/spectrum")                  spectrum
-#   include("/path/to/apps/lib/spectrum", requires=True)   spectrum, pygraphics and touchkit
+#   include("/path/to/apps/lib/spectrum", requires=True)   spectrum, pygraphics and applibs.app
 #
 # The require() lines below are what spectrum needs that it doesn't carry: a
 # mip install of applibs, which holds spectrum, brings them along. A firmware
@@ -16,6 +16,6 @@ options.defaults(requires=False)
 
 if options.requires:
     require("pygraphics")
-    require("touchkit")
+    require("applibs.app")
 
 package("spectrum", base_path="..")  # this folder is spectrum itself; its parent holds the package

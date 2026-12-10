@@ -4,7 +4,7 @@
 """An app that goes on the second screen in Cast only, and opens the keyboard."""
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import seen
 

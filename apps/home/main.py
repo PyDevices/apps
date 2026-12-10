@@ -34,17 +34,17 @@ def _swap_left():
 if _swap_left():
     import omip  # noqa: F401  Importing it finishes the swap.
 
-import appkit
+import applibs.app
 
 HOME = None  # None: Watch on a round screen or one under 320 by 240, else Home
 
 # A script app Home started runs here, before the display opens. Where timers
 # run it in the background, this returns True and Home comes back when it quits.
-if not appkit.run_pending_script():
+if not applibs.app.run_pending_script():
     from appdev import lvgl
     app = lvgl.start()
-    from appkit.shell import fits_home
-    from touchkit import net, shell
+    from applibs.app.shell import fits_home
+    from applibs.app import wifi as net, boardshell as shell
 
     shell.quiet_app_timers(app)
     launcher = shell.TouchLauncher(app, home="home")
@@ -57,4 +57,4 @@ if not appkit.run_pending_script():
     launcher.boot(launcher.home)
     # Join a known network and start WebREPL, now the display is up.
     net.boot()
-    appkit.serve()
+    applibs.app.serve()

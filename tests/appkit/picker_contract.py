@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's picker on real LVGL with no window, over endpointkit's fakes.
+"""applibs.app's picker on real LVGL with no window, over endpointkit's fakes.
 
 endpointkit's ``fake.bench`` stands in for a board's transports: I2S and
 Bluetooth audio, MIDI, Wi-Fi and the rest, some of them slow to find. The
@@ -39,7 +39,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _TESTS,
                 _join(_OMNI, "packages", "endpointkit"), _LIB]
 # On MicroPython icons comes frozen, so its font stays in flash and off the heap.
@@ -56,8 +56,8 @@ except ImportError as e:
     sys.exit(2)
 
 import _headless
-from appkit import picker as P
-from appkit import connections
+from applibs.ui import picker as P
+from applibs.app import connections
 
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
@@ -191,7 +191,7 @@ def _plant_opens_nothing():
 
 def _plant_opens_twice():
     # An app that already uses the serial port gets a second one opened over it.
-    from appkit import scope as scopes
+    from applibs.app import scope as scopes
 
     scopes.following = lambda kind: False
 
@@ -421,7 +421,7 @@ check(row(p, "Ethernet")[3] and not row(p, "Wi-Fi: home")[3], "the tick is on th
 check(row(p, "Wi-Fi: home")[2] == "Connected", "a connected endpoint says so")
 
 # A network behind a password asks for it, on the keyboard, before it's chosen.
-from appkit import keys
+from applibs.app import keys
 
 
 def type_in(text):
@@ -689,7 +689,7 @@ check(p.said == P.NOTHING and texts(p) == [], "with no Settings to open, it only
 p.close()
 
 # The Shell opens one over the running app.
-from appkit.shell import Shell
+from applibs.app.shell import Shell
 
 
 class _Launcher:
@@ -720,7 +720,7 @@ check(la.asked == ["settings"] and not got.is_open(), "which asks the launcher f
 # Choosing a serial port opens Terminal on it, and the picker closes so it's in
 # view, unless an open app uses the serial ports already. Letting one go, or
 # choosing what no app shows, opens nothing.
-from appkit import scope as scopes
+from applibs.app import scope as scopes
 
 if "serial" not in endpointkit.kinds():
     endpointkit.add_kind("serial", endpointkit.MANY, "Serial ports")

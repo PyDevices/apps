@@ -63,7 +63,7 @@ import json
 import os
 
 import hmilink
-from appkit import assets
+from applibs.app import assets
 from hmilink import local
 from songmodel.link import SongModel
 

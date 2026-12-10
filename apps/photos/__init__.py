@@ -17,7 +17,7 @@ shows the phone's small JPEG of it, as does a picture too big for the
 board's memory.
 
 With nothing chosen it shows the photos the camera apps saved on the board
-(`touchkit.cam.photos`). Opened at a picture (Open in Files, which sets
+(`applibs.media.cam.photos`). Opened at a picture (Open in Files, which sets
 ``scope.at``), it shows the pictures in that picture's folder, starting with
 that one, until a phone or a camera is chosen.
 """
@@ -26,8 +26,9 @@ import errno
 import gc
 
 import lvgl as lv
-from appkit import connections, places
-from touchkit import cam, ui
+from applibs.app import connections, places
+from applibs.media import cam
+from applibs.ui import look as ui
 
 from .album import CHUNK, Fetch, FolderAlbum, PhoneAlbum, opens, orientation, pictures_at
 

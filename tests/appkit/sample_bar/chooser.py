@@ -4,7 +4,7 @@
 """An app that opens the picker and the on-screen keyboard while it runs."""
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import seen
 

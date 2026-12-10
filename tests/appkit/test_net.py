@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.net on CircuitPython, with its modules faked on CPython.
+"""applibs.app.net on CircuitPython, with its modules faked on CPython.
 
 The socket pool, the HTTP session, the SNTP query and the clock each take
 CircuitPython's path here; on a real board they are checked by hand.
@@ -15,8 +15,8 @@ import time
 import unittest
 from unittest import mock
 
-# By its file: the appkit package brings LVGL and icons, which this needs neither of.
-_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib", "appkit", "net.py")
+# By its file: the applibs.app package brings LVGL and icons, which this needs neither of.
+_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lib", "applibs", "app", "net.py")
 _spec = importlib.util.spec_from_file_location("appkit_net", _PATH)
 net = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(net)
