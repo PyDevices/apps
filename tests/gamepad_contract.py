@@ -121,7 +121,9 @@ def _stop():
 
 boarddev = _module("boarddev")
 boarddev.name = lambda: "test-board"
-usb = _module("usb", __path__=[os.path.join(_USB, "usbdev-host-hid", "usb")])
+usb = _module("usb", __path__=[])
+usbdev = _module("usbdev", __path__=[])
+usbdev.host = _module("usbdev.host", __path__=[os.path.join(_USB, "usbdev-host-hid", "usbdev", "host")])
 core = _module("usb.core", USBError=USBError, USBTimeoutError=USBTimeoutError, find=_find, start=_start, stop=_stop,
                running=lambda: _Host.running)
 usb.core = core
@@ -616,7 +618,7 @@ shot("missing_usb_hid")
 scope.close()
 
 del sys.modules["usbdev.host.hid_generic"]
-del sys.modules["usb.host"].hid_generic
+del sys.modules["usbdev.host"].hid_generic
 sys.modules["usbdev.host.hid_generic"] = None
 scope = Scope()
 check(gamepad.test_gamepad(scope) is None, "without hid_generic the tester says what's missing")

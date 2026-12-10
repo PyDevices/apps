@@ -87,7 +87,10 @@ def ports(registry):
     registry.register(Listed("audio.out", "usb-spk", [("dac", "USB DAC")]))
 
 
-sys.modules["wifinet"] = Wifinet
+import endpointkit.providers  # noqa: E402
+
+sys.modules["endpointkit.providers.wifi"] = Wifinet
+endpointkit.providers.wifi = Wifinet
 connections._wifi = lambda: True
 connections.BOARD_PROVIDERS = [("speakers", speakers), ("radio", radio), ("nothere", not_installed), ("ports", ports)]
 KEPT = {"audio.out": ["spk:desk"], "walkie": ["walkie:ch2"]}

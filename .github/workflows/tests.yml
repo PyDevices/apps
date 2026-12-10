@@ -59,7 +59,7 @@ env:
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
   # that floor.
-  OMNIPYTHON_INTERPRETERS: v0.8.2
+  OMNIPYTHON_INTERPRETERS: v0.9.1rc4
 
 jobs:
   scope:

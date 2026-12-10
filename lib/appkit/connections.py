@@ -28,7 +28,7 @@ flash drive are listed under Storage (`appkit.storage`), what it can be to a
 computer over USB under "Keyboard to", "Network to", "Share over USB" and the rest
 (``usbdev.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
 (`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
-(``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
+(``endpointkit.providers.btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
 (``btnet``). A phone tethered on the USB host port is a network like Wi-Fi.
 A board whose screen is drawn in memory can be mirrored to a browser from
 "Cast to": it's off until chosen

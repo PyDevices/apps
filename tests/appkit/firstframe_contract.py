@@ -103,7 +103,10 @@ def _rest(registry):
 
 # The network is what `start` registers; the rest waits.
 connections._wifi = lambda: True
-sys.modules["wifinet"] = type("Wifinet", (), {"register": staticmethod(_net)})
+import endpointkit.providers  # noqa: E402
+
+endpointkit.providers.wifi = type("Wifinet", (), {"register": staticmethod(_net)})
+sys.modules["endpointkit.providers.wifi"] = endpointkit.providers.wifi
 connections.BOARD_PROVIDERS = connections.HOST_PROVIDERS = [("rest", _rest)]
 connections.remember_in_data = lambda registry, path=None: log.append("kept") or True
 

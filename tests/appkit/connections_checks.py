@@ -199,7 +199,25 @@ class _Hmilink:
     endpoints = OscEndpoints
 
 
-sys.modules["loraradio"] = Lora
+
+
+def provider(name, fake):
+    """Stand *fake* in for ``endpointkit.providers.<name>``; return what was there."""
+    import endpointkit.providers as providers
+
+    key = "endpointkit.providers." + name
+    was = sys.modules.get(key)
+    if fake is None:
+        sys.modules.pop(key, None)
+        if hasattr(providers, name):
+            delattr(providers, name)
+    else:
+        sys.modules[key] = fake
+        setattr(providers, name, fake)
+    return was
+
+
+provider("lora", Lora)
 sys.modules["medialink"] = Medialink
 sys.modules["medialink.endpoints"] = MedialinkEndpoints
 sys.modules["hmilink"] = _Hmilink
@@ -380,6 +398,10 @@ class Usb:
     host = UsbHost
 
 
+class Usbdev:
+    host = UsbHost
+
+
 class BoardMidi:
     """midiports.endpoints and midiports.onboard on a board: its MIDI links, registered once."""
 
@@ -430,6 +452,8 @@ sys.modules["board_peripherals"] = BoardPeripherals
 sys.modules["usb"] = Usb
 sys.modules["usb.core"] = UsbCore
 sys.modules["usb.host"] = UsbHost
+sys.modules["usbdev"] = Usbdev
+sys.modules["usbdev.host"] = UsbHost
 sys.modules["usbdev.host.endpoints"] = UsbEndpoints
 sys.modules["btclassic"] = Btclassic
 sys.modules["midiports"] = BoardMidiports
@@ -716,6 +740,8 @@ class _Hid:
 
 Usb.device = UsbDevice
 sys.modules["usb.device"] = UsbDevice
+Usbdev.device = UsbDevice
+sys.modules["usbdev.device"] = UsbDevice
 sys.modules["usbdev.device.endpoints"] = UsbDeviceEndpoints
 Btclassic.HIDDevice = _Hid
 from appkit import places as _places  # noqa: E402
@@ -742,8 +768,8 @@ del connections._usb[:]
 names = connections.register(endpointkit.Registry())
 check("usb.device" not in names and not heard, "firmware that can't be a USB device: left out without a word")
 _places.host = _host
-del Usb.device, Btclassic.HIDDevice
-del sys.modules["usb.device"], sys.modules["usbdev.device.endpoints"]
+del Usb.device, Usbdev.device, Btclassic.HIDDevice
+del sys.modules["usb.device"], sys.modules["usbdev.device"], sys.modules["usbdev.device.endpoints"]
 del connections._done[:]
 del connections._usb[:]
 
@@ -796,8 +822,7 @@ class _PageSerial:
         _PageSerial.registered.append(registry)
 
 
-real_serial = sys.modules.get("webserial")
-sys.modules["webserial"] = _PageSerial
+real_serial = provider("webserial", _PageSerial)
 real_input = sys.modules.get("displaydev.endpoints")
 sys.modules["displaydev.endpoints"] = _PageInput
 import displaydev  # noqa: E402
@@ -835,10 +860,7 @@ del sys.modules["midiports"]
 del sys.modules["midiports.endpoints"]
 del sys.modules["midiports.tabs"]
 del sys.modules["midiports.onboard"]
-if real_serial is not None:
-    sys.modules["webserial"] = real_serial
-else:
-    del sys.modules["webserial"]
+provider("webserial", real_serial)
 if real_input is not None:
     sys.modules["displaydev.endpoints"] = real_input
 else:

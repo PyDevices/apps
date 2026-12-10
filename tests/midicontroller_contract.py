@@ -102,6 +102,8 @@ _device = _UsbDevice()
 usb = _module("usb", __path__=[])
 usb.device = _module("usb.device", __path__=[], get=lambda: _device)
 usb.device.midi = _module("usb.device.midi", MIDIInterface=_MIDIInterface)
+usbdev = _module("usbdev", __path__=[])
+usbdev.device = _module("usbdev.device", __path__=[])
 usbdev.device.endpoints = _module("usbdev.device.endpoints", port=_UsbPort())
 _module("machine", USBDevice=object)
 # No USB host port and no Bluetooth on this board.
@@ -743,7 +745,7 @@ def _register_again():
     """The picker's MIDI providers registered afresh, as a board's Shell does at start."""
     for kind in ("midi.in", "midi.out"):
         endpointkit.select(kind, None)
-    for provider in endpointkit.providers():
+    for provider in endpointkit.registry.providers():
         endpointkit.unregister(provider)
     endpoints._providers.clear()
     endpoints.register()
