@@ -86,7 +86,7 @@ class View:
     def _row(self, title):
         b = lv.button(self.list)
         b.set_size(lv.pct(100), 48)
-        b.set_style_bg_color(lv.color_hex(pages.CARD), 0)
+        b.set_style_bg_color(ui.CARD, 0)
         b.set_style_radius(12, 0)
         b.set_flex_flow(lv.FLEX_FLOW.ROW)
         b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
@@ -101,7 +101,11 @@ class View:
         self.page = title
         self.body.clean()
         for name, b in self.rows.items():
-            b.set_style_bg_color(ui.ACCENT if (self.wide and name == title) else lv.color_hex(pages.CARD), 0)
+            bg = ui.ACCENT if (self.wide and name == title) else ui.CARD
+            b.set_style_bg_color(bg, 0)
+            ink = ui.ink(bg) if bg is ui.ACCENT else ui.TEXT
+            b.get_child(0).set_style_image_recolor(ink, 0)  # the page's icon
+            b.get_child(1).set_style_text_color(ink, 0)
         if not self.wide:
             head = pages.row(self.body)
             if len(self.titles) > 1:
@@ -136,12 +140,29 @@ def main(scope):
     root = scope.root
     root.set_style_bg_color(ui.BG, 0)
     root.set_style_bg_opa(lv.OPA.COVER, 0)
-    frame = ui.plain(lv.obj(root))
-    frame.set_size(W, H)
-    view = View(scope, frame, W, H, at=getattr(scope, "at", None))
+    frames = [_frame(root, W, H)]
+    view = View(scope, frames[0], W, H, at=getattr(scope, "at", None))
+
+    def restyle():
+        # Settings chose a new look: draw Settings again in it, on the same page.
+        global view
+        at = view.page if view is not None else None
+        root.set_style_bg_color(ui.BG, 0)
+        frames.pop().delete()
+        frames.append(_frame(root, W, H))
+        view = View(scope, frames[0], W, H, at=at)
+
+    pages.on_look = restyle
     scope.on_close(_forget)
+
+
+def _frame(root, w, h):
+    frame = ui.plain(lv.obj(root))
+    frame.set_size(w, h)
+    return frame
 
 
 def _forget():
     global view
     view = None
+    pages.on_look = None

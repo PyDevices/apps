@@ -20,6 +20,10 @@ Clock switches the time in the status bar between 12-hour (``2:05 PM``),
 the default, and 24-hour (``14:05``). It's kept in ``settings.json`` and
 the bar follows at its next tick.
 
+Look is the device's accent colour and light or dark. Every app opened
+after takes it (`appkit.theme`); Settings redraws itself at once. An app
+with a face of its own, such as Eye Camera or an instrument, keeps it.
+
 Updates says what the Update app offers: final releases only, or, with
 pre-releases on, the newest release of any kind, release candidates and
 development releases too.
@@ -27,7 +31,7 @@ development releases too.
 
 import lvgl as lv
 
-from appkit import backlight, keys, net
+from appkit import backlight, keys, net, theme
 from touchkit import ui, updates
 
 from . import pages
@@ -101,6 +105,67 @@ def brightness(scope, parent):
 
     slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
     slider.add_event_cb(released, lv.EVENT.RELEASED, None)
+    return card
+
+
+LIGHT_HINT = "Light screens behind the apps. Apps opened next take the look."
+#: A swatch's size, and its ring's width when it's the accent in use.
+SWATCH = 36
+RING = 3
+
+
+def _restyle(scope):
+    # Not inside the tap's own event: the redraw deletes what was tapped.
+    if pages.on_look is not None:
+        scope.after(0, lambda *a: pages.on_look())
+
+
+@pages.card("Device")
+def look(scope, parent):
+    """The Look card: a swatch for each accent, and a switch for light mode."""
+    card = pages.box(parent, "Look")
+    swatches = pages.row(card)
+    swatches.set_flex_flow(lv.FLEX_FLOW.ROW_WRAP)
+    said = pages.note(card, "")
+    said.add_flag(lv.obj.FLAG.HIDDEN)  # only for a look that couldn't be saved
+    now = theme.accent()
+    for name, rgb in theme.ACCENTS:
+        b = lv.button(swatches)
+        b.set_size(SWATCH, SWATCH)
+        b.set_style_radius(SWATCH // 2, 0)
+        b.set_style_bg_color(lv.color_hex(rgb), 0)
+        b.set_style_border_color(ui.TEXT, 0)
+        b.set_style_border_width(RING if name == now else 0, 0)
+        b.set_style_shadow_width(0, 0)
+        b.set_ext_click_area(4)
+
+        def picked(e, name=name):
+            failed = theme.set_accent(name)
+            if failed:
+                said.set_text(failed)
+                said.remove_flag(lv.obj.FLAG.HIDDEN)
+                return
+            _restyle(scope)
+
+        b.add_event_cb(picked, lv.EVENT.CLICKED, None)
+    row = pages.row(card)
+    sw = lv.switch(row)
+    sw.set_ext_click_area(8)
+    if theme.light():
+        sw.add_state(lv.STATE.CHECKED)
+    why = ui.label(row, LIGHT_HINT, ui.small, ui.MUTED)
+    why.set_flex_grow(1)
+    why.set_long_mode(lv.label.LONG_MODE.WRAP)
+
+    def switched(e):
+        failed = theme.set_light(sw.has_state(lv.STATE.CHECKED))
+        if failed:
+            said.set_text(failed)
+            said.remove_flag(lv.obj.FLAG.HIDDEN)
+            return
+        _restyle(scope)
+
+    sw.add_event_cb(switched, lv.EVENT.VALUE_CHANGED, None)
     return card
 
 

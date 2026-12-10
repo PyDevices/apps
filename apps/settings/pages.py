@@ -49,9 +49,12 @@ PAGES = (
 )
 
 GAP = 12
-CARD = 0x121826  # Home's card colour
 
 _cards = {}
+
+
+#: Set by Settings while it's open: draws it again, in the look just chosen.
+on_look = None
 
 
 def card(page, has=None, first=False):
@@ -180,7 +183,7 @@ def box(parent, title):
     """A card on a page, with *title* at its top. Returns the card."""
     c = ui.plain(lv.obj(parent))
     c.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    c.set_style_bg_color(lv.color_hex(CARD), 0)
+    c.set_style_bg_color(ui.CARD, 0)
     c.set_style_bg_opa(lv.OPA.COVER, 0)
     c.set_style_radius(12, 0)
     c.set_style_pad_all(GAP, 0)

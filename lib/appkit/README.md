@@ -380,6 +380,29 @@ from appkit import volume
 volume.set_level(40)   # every output playing now, and every start after
 ```
 
+## The device's look
+
+Settings' Look card, on its Device page, sets an accent colour and light or
+dark mode for the whole device (`appkit.theme`). The Shell's LVGL theme and
+`touchkit.ui`'s palette follow it, so an app that draws with `ui.BG`,
+`ui.CARD`, `ui.TEXT`, `ui.ACCENT` and the rest takes the look with no code of
+its own. Read the palette when you draw, not into your own constants at
+import, and an app opened after a change has the new look.
+
+```python
+from appkit import theme
+from touchkit import ui
+
+theme.set_accent("Blue")          # one of theme.ACCENTS
+theme.set_light(True)
+card.set_style_bg_color(ui.CARD, 0)
+label.set_style_text_color(ui.ink(ui.ACCENT), 0)   # text that reads on the accent
+```
+
+The status bar and quick settings keep their own dark look. An app with a
+face of its own, such as a camera's viewfinder or an instrument's panel,
+keeps it too.
+
 ## Choosing connections
 
 `shell.open_picker()` opens one screen over the running app where you choose

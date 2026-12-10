@@ -51,9 +51,6 @@ COLS, ROWS = 4, 2  # landscape; see grid_shape()
 GAP = 12
 TOP = 56
 MARGIN = 8  # around each page's card
-CARD = 0x121826  # a shade lighter than the screen
-LINE = 0x2A3550  # the card's border and the tab bar's top edge
-TAB_ON = 0x1A2438
 DOT = 6  # a page dot
 DOTS = 14  # the row of page dots under the grid, when a tab has more than one page
 
@@ -86,11 +83,11 @@ def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False):
     card.remove_style_all()
     card.set_pos(MARGIN, MARGIN)
     card.set_size(cw, ch)
-    card.set_style_bg_color(lv.color_hex(CARD), 0)
+    card.set_style_bg_color(ui.CARD, 0)
     card.set_style_bg_opa(lv.OPA.COVER, 0)
     card.set_style_radius(12 if small else 20, 0)
     card.set_style_border_width(1, 0)
-    card.set_style_border_color(lv.color_hex(LINE), 0)
+    card.set_style_border_color(ui.LINE, 0)
     card.remove_flag(lv.obj.FLAG.SCROLLABLE)
     card.add_flag(lv.obj.FLAG.EVENT_BUBBLE)  # a swipe on the card still turns the page
     w = (cw - (cols + 1) * gap) // cols
@@ -413,7 +410,7 @@ def main(scope):
     bar.set_style_bg_opa(lv.OPA.COVER, 0)
     bar.set_style_border_side(lv.BORDER_SIDE.TOP, 0)
     bar.set_style_border_width(1, 0)
-    bar.set_style_border_color(lv.color_hex(LINE), 0)
+    bar.set_style_border_color(ui.LINE, 0)
     on = lv.STATE.CHECKED
     stripe = 3 if tab_bar < 40 else 4
     for i in range(bar.get_child_count()):
@@ -427,7 +424,7 @@ def main(scope):
         t.set_style_shadow_width(0, 0)
         # the active tab: a lighter fill and an accent stripe along its top edge
         t.set_style_text_color(ui.WHITE, on)
-        t.set_style_bg_color(lv.color_hex(TAB_ON), on)
+        t.set_style_bg_color(ui.PANEL, on)
         t.set_style_bg_opa(lv.OPA.COVER, on)
         t.set_style_border_side(lv.BORDER_SIDE.TOP, on)
         t.set_style_border_width(stripe, on)
