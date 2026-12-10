@@ -27,6 +27,7 @@ import lvgl as lv
 import omip
 
 from appkit import launcher
+from applibs.ui.busy import Busy
 from touchkit import net, ui, updates
 
 #: How long what changed shows before the app restarts into Home, in milliseconds.
@@ -112,6 +113,7 @@ class Screen:
         self.col = ui.column(scope, y=top, h=bottom - top - 4, scroll=True)
         self.col.set_scroll_dir(lv.DIR.VER)
         self.head = ui.line(self.col, "", ui.font if small else ui.big, ui.WHITE)
+        self.spin = Busy(self.col, font=ui.tiny if small else ui.small)
         self.note = ui.line(self.col, channel_text(pre), ui.tiny if small else ui.small, ui.MUTED)
         self.list = ui.plain(lv.obj(self.col))
         self.list.set_width(lv.pct(100))
@@ -124,8 +126,13 @@ class Screen:
         self.boxes = []
         self.offer(None)
 
-    def say(self, head, status=None):
+    def say(self, head, status=None, busy=False):
+        """Say *head*, with *status* on the status line; *busy* turns the spinner under it."""
         self.head.set_text(head)
+        if busy:
+            self.spin.start()
+        else:
+            self.spin.stop()
         self.status.set_text(status if status is not None else "")
 
     def offer(self, text, action=None):
@@ -143,6 +150,7 @@ class Screen:
 
     def show(self, rows, apply, again):
         """List *rows* in their groups; Update calls ``apply(names)`` with the ticked ones."""
+        self.spin.stop()
         self.list.clean()
         self.boxes = []
         for kind in ("update", "firmware", "waits"):
@@ -211,7 +219,7 @@ class Screen:
         return [name for box, name in self.boxes if box.has_state(lv.STATE.CHECKED)]
 
     def busy(self, head, status):
-        self.say(head, status)
+        self.say(head, status, busy=True)
         self.offer(None)
         for box, _ in self.boxes:
             box.add_state(lv.STATE.DISABLED)
@@ -282,7 +290,7 @@ def main(scope):
             t.deinit()
             check()
         else:
-            screen.say("Joining Wi-Fi...", "no Wi-Fi yet")
+            screen.say("Joining Wi-Fi...", "no Wi-Fi yet", busy=True)
 
-    screen.say("Joining Wi-Fi...", "")
+    screen.say("Joining Wi-Fi...", "", busy=True)
     scope.every(500, wifi)
