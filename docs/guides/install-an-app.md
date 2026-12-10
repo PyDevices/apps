@@ -109,6 +109,19 @@ skipped with a message, the apps after it still install, and the last line
 lists what was left out. It leaves alone any app in `/apps` that isn't
 from this repository.
 
+A board with less than 16 MB of flash gets a smaller set instead: every app
+under 100 KB, and Chess and Spotify.
+[`apps-small.json`](../../apps/apps-small.json) lists them.
+
+```python
+import omip
+omip.install("apps-small")
+```
+
+For the same set from the main branch, name it on GitHub:
+`omip.install("github:PyDevices/apps/apps/apps-small.json")`. Any other app
+still installs by name.
+
 Home draws its icons with `ttfio`, which is part of the firmware, not a file
 omip can install. A firmware built before `ttfio` was added can't start Home
 once the apps are current (`ImportError: no module named 'ttfio'`): flash a

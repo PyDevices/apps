@@ -167,3 +167,30 @@ class AppsFolderInit(unittest.TestCase):
         self.assertEqual(body["target"], "apps")
         self.assertEqual(body["urls"], [["__init__.py", "__init__.py"]])
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "apps", "__init__.py")))
+
+
+class Small(unittest.TestCase):
+    """apps-small, for a board with less than 16 MB of flash, holds every app
+    under 100 KB and the two named anyway, and its list says so."""
+
+    def test_the_list_follows_the_rule(self):
+        for name in app_packages.apps():
+            if not app_packages.in_bundle(name):
+                continue
+            size = app_packages.folder_size(name)
+            wanted = size < app_packages.SMALL_LIMIT or name in app_packages.SMALL_ANYWAY
+            with self.subTest(app=name, size=size):
+                self.assertEqual(name in app_packages.SMALL, wanted)
+
+    def test_the_package_installs_the_list_and_the_folders_init(self):
+        with open(os.path.join(ROOT, "apps", app_packages.SMALL_PACKAGE + ".json"), encoding="utf-8") as f:
+            body = json.load(f)
+        self.assertEqual(body["target"], "apps")
+        self.assertEqual(body["urls"], [["__init__.py", "__init__.py"]])
+        self.assertEqual([dep for dep, _ in body["deps"]], [OWN + "apps/" + name for name in sorted(app_packages.SMALL)])
+
+    def test_every_app_in_it_is_in_the_full_bundle(self):
+        with open(os.path.join(ROOT, "apps", "package.json"), encoding="utf-8") as f:
+            bundle = {dep for dep, _ in json.load(f)["deps"]}
+        for name in app_packages.SMALL:
+            self.assertIn(OWN + "apps/" + name, bundle)
