@@ -11,6 +11,8 @@ import types
 import unittest
 from unittest import mock
 
+import _bare
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
@@ -71,7 +73,7 @@ class HomeButtonTest(unittest.TestCase):
 class BootButtonTest(unittest.TestCase):
     def boot_pin(self, board):
         fakes = {
-            "applibs.app": mock.MagicMock(),
+            "applibs.app": _bare.package("applibs.app", Launcher=object, foreground=mock.MagicMock(), shell=mock.MagicMock()),
             "lvgl": mock.MagicMock(),
             "multimer": mock.MagicMock(),
             "icons": mock.MagicMock(),
@@ -114,7 +116,7 @@ class LendBootTest(unittest.TestCase):
     """An app that reads BOOT itself borrows it, and BOOT goes home again after."""
 
     def test_lent_boot_stops_going_home_until_given_back(self):
-        fakes = {"applibs.app": mock.MagicMock(), "lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
+        fakes = {"applibs.app": _bare.package("applibs.app", Launcher=object, foreground=mock.MagicMock(), shell=mock.MagicMock()), "lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
                  "icons": mock.MagicMock(), "icons.lvgl": mock.MagicMock(),
                  "applibs.ui.look": mock.MagicMock(), "machine": mock.MagicMock()}
         fakes["applibs.app"].Shell = object
@@ -147,7 +149,7 @@ class ClockOnJoinTest(unittest.TestCase):
             "wifi_manager": types.SimpleNamespace(connect=mock.MagicMock(return_value=None)),
             "webrepl": mock.MagicMock(),
             "applibs.app.worker": types.SimpleNamespace(shared=lambda: worker),
-            "applibs.time.desk": types.SimpleNamespace(localtime=localtime),
+            "applibs.time": types.SimpleNamespace(localtime=localtime),
             "applibs.time.localtime": localtime,
             "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
@@ -157,6 +159,7 @@ class ClockOnJoinTest(unittest.TestCase):
 
     def _up(self, fakes):
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -175,6 +178,7 @@ class ClockOnJoinTest(unittest.TestCase):
     def test_a_join_asks_once_and_leaves_retries_to_the_timer(self):
         fakes, worker, _ = self._net(connected=True, due=True)
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -196,10 +200,10 @@ class ClockOnJoinTest(unittest.TestCase):
         self.assertFalse(result)
         worker.submit.assert_not_called()
 
-    def test_a_missing_deskkit_is_an_error_not_a_skip(self):
+    def test_a_missing_clock_is_an_error_not_a_skip(self):
         fakes, worker, _ = self._net(connected=True, due=True)
-        del fakes["applibs.time.desk"], fakes["applibs.time.localtime"]
-        fakes["applibs.time.desk"] = None  # an import of None raises ImportError
+        del fakes["applibs.time"], fakes["applibs.time.localtime"]
+        fakes["applibs.time"] = None  # an import of None raises ImportError
         with self.assertRaises(ImportError):
             self._up(fakes)
         worker.submit.assert_not_called()
@@ -221,6 +225,7 @@ class StartWebreplTest(unittest.TestCase):
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -265,6 +270,7 @@ class OfflineJoinTest(unittest.TestCase):
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -307,6 +313,7 @@ class OfflineJoinTest(unittest.TestCase):
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -346,6 +353,7 @@ class DroppedNetworkTest(unittest.TestCase):
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -444,6 +452,7 @@ class BootPyJoinedTest(unittest.TestCase):
     def _boot(self, station, listening=False):
         fakes = self._fakes(station, listening)
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -503,6 +512,7 @@ class BootPyJoinedTest(unittest.TestCase):
         fakes = self._fakes(station, listening=False)
         fakes["network"] = None  # an import of None raises ImportError
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -521,6 +531,7 @@ class WebreplOnTest(unittest.TestCase):
             ),
         }
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 
@@ -556,6 +567,7 @@ class OptionalModulesTest(unittest.TestCase):
             return real(name, *args, **kwargs)
 
         with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
             sys.modules.pop("applibs.app.wifi", None)
             from applibs.app import wifi as net
 

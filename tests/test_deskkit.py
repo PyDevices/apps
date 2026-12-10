@@ -41,7 +41,7 @@ REPLY = {
 def _forecast():
     fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "wifi_manager", "applibs.app", "applibs.app.data")}
     with mock.patch.dict(sys.modules, fakes):
-        for name in ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime"):
+        for name in ("applibs.time", "applibs.time.forecast", "applibs.time.localtime"):
             sys.modules.pop(name, None)
         from applibs.time import forecast
 
@@ -181,18 +181,18 @@ class StatusBarClockTest(unittest.TestCase):
     """The status bar's clock reads the zone applibs.time.desk found, as Clock does."""
 
     def test_the_bar_shows_the_same_local_time_as_clock(self):
-        applibs.app = mock.MagicMock()
+        appmod = mock.MagicMock()
         fakes = {name: mock.MagicMock() for name in ("lvgl", "icons", "icons.lvgl", "requests", "wifi_manager",
                                                      "applibs.app.data")}
-        fakes["applibs.app"] = applibs.app
+        fakes["applibs.app"] = appmod
         with mock.patch.dict(sys.modules, fakes):
-            for name in ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.ui.bar"):
+            for name in ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.ui.bar"):
                 sys.modules.pop(name, None)
             # The real applibs.app.net and applibs.ui.bar, by their files: the package
             # brings the Launcher and the Shell, which this needs neither of.
-            applibs.app.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
-            applibs.app.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
-            applibs.app.__path__ = [str(ROOT / "lib" / "applibs" / "app")]
+            appmod.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
+            appmod.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
+            appmod.__path__ = [str(ROOT / "lib" / "applibs" / "app")]
             bar = _load("applibs.ui.bar", ROOT / "lib" / "applibs" / "ui" / "bar.py")
             from applibs.time import localtime
 
@@ -216,19 +216,19 @@ class ClockDuringImportTest(unittest.TestCase):
         tree = tempfile.TemporaryDirectory()
         self.addCleanup(tree.cleanup)
         Path(tree.name, reader + ".py").write_text(_READS_THE_CLOCK)
-        applibs.app = mock.MagicMock()
+        appmod = mock.MagicMock()
         fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "applibs.app.data")}
         if reader != "wifi_manager":
             fakes["wifi_manager"] = mock.MagicMock()
-        fakes["applibs.app"] = applibs.app
-        names = ("applibs.time.desk", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", reader)
+        fakes["applibs.app"] = appmod
+        names = ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", reader)
         with mock.patch.dict(sys.modules, fakes), mock.patch.object(sys, "path", [tree.name] + sys.path):
             for name in names:
                 sys.modules.pop(name, None)
-            applibs.app.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
-            applibs.app.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
-            applibs.app.data.app_dir.return_value = tree.name  # no zone.json, no place.json
-            applibs.app.data.join = os.path.join
+            appmod.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
+            appmod.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
+            appmod.data.app_dir.return_value = tree.name  # no zone.json, no place.json
+            appmod.data.join = os.path.join
             importlib.import_module(first)
             got = sys.modules["applibs.time.localtime"].now()
         self.assertEqual(len(got), len(time.localtime()))
@@ -283,11 +283,11 @@ class IpZoneTest(unittest.TestCase):
         forecast, _ = _forecast()
         lt = forecast.localtime
         # localtime imports forecast when it asks for the place: give it this one.
-        here = {"applibs.time.desk": mock.MagicMock(), "applibs.time.forecast": forecast}
+        here = {"applibs.time": mock.MagicMock(), "applibs.time.forecast": forecast}
         patcher = mock.patch.dict(sys.modules, here)
         patcher.start()
         self.addCleanup(patcher.stop)
-        sys.modules["applibs.time.desk"].forecast = forecast
+        sys.modules["applibs.time"].forecast = forecast
         lt.data = forecast.data = self._data_folder()
         lt.net = mock.MagicMock()
         lt.net.sets_clock.return_value = True  # as on a board
@@ -473,7 +473,7 @@ class IpZoneTest(unittest.TestCase):
         # MicroPython a second import at that moment gets this half-built module.
         half_built = types.ModuleType("applibs.time.forecast")
         sys.modules["applibs.time.forecast"] = half_built
-        sys.modules["applibs.time.desk"].forecast = half_built
+        sys.modules["applibs.time"].forecast = half_built
         with mock.patch.object(lt.time, "time", return_value=1793673000):  # 02:30 UTC
             self.assertEqual(lt.clock_time()[:2], (20, 30), "the zone found before the restart, not UTC")
 

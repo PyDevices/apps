@@ -16,6 +16,8 @@ import types
 import unittest
 from unittest import mock
 
+import _bare
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
@@ -51,7 +53,7 @@ class _Touchkit(unittest.TestCase):
         fakes = {
             "boarddev": self.boarddev,
             "lvgl": mock.MagicMock(),
-            "applibs.app": types.SimpleNamespace(data=data),
+            "applibs.app": _bare.package("applibs.app", data=data),
             "applibs.app.data": data,
         }
         patcher = mock.patch.dict(sys.modules, fakes)

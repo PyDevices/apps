@@ -55,12 +55,12 @@ class Links:
         ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
         connections = types.ModuleType("applibs.app.connections")
         connections.usb_host_ours = lambda: ours
-        applibs.app = types.ModuleType("applibs.app")
-        applibs.app.__path__ = []
-        applibs.app.connections = connections
+        appmod = types.ModuleType("applibs.app")
+        appmod.__path__ = []
+        appmod.connections = connections
         self.modules = {"endpointkit": kit, "midiports": ports, "midiports.endpoints": endpoints,
                         "midiports.ble": ble, "midiports.usb_device": usb_device,
-                        "midiports.usb_host": usb_host, "applibs.app": applibs.app, "applibs.app.connections": connections}
+                        "midiports.usb_host": usb_host, "applibs.app": appmod, "applibs.app.connections": connections}
 
     def __enter__(self):
         patcher = mock.patch.dict(sys.modules, self.modules)

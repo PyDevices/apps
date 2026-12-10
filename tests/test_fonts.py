@@ -21,7 +21,7 @@ import unittest
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
 FONTS = ROOT / "lib" / "applibs" / "ui" / "controls" / "fonts"
-NOWPLAYING = ROOT / "lib" / "applibs" / "ui" / "controls" / "nowplaying.py"
+NOWPLAYING = ROOT / "lib" / "applibs" / "media" / "nowplaying.py"
 CONTRACT = TESTS / "fonts_contract.py"
 NEEDS = "import lvgl, svgio"
 

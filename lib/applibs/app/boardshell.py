@@ -30,7 +30,7 @@ import multimer
 from icons import lvgl as lvicons
 from multimer import ticks_diff, ticks_ms
 
-from . import Launcher, Shell, foreground
+from applibs.app import Launcher, Shell, foreground
 from applibs.ui import glass
 from . import shell as appshell
 

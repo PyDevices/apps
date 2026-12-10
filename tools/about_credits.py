@@ -9,7 +9,7 @@
 
 About shows the text on a board that has no other licence file. It is the
 repository's LICENSE, then each app's NOTICE in app order, then each library's
-in lib/, so a NOTICE added to an app or a library reaches About the next time
+under lib/, so a NOTICE added to an app or a library reaches About the next time
 this runs. A test fails when it hasn't.
 """
 
@@ -46,11 +46,11 @@ def sections():
             if first.strip() == title:  # the NOTICE opens with the app's name: the heading says it
                 text = rest.strip()
             out.append((title, text))
-    for name in sorted(os.listdir(LIB)):
-        path = os.path.join(LIB, name, "NOTICE")
-        if os.path.isfile(path):
-            out.append((name, _read(path)))
-    return out
+    found = []
+    for path, dirs, files in os.walk(LIB):
+        if "NOTICE" in files:  # a library's, at any depth: lib/applibs/ui/controls is applibs.ui.controls
+            found.append((os.path.relpath(path, LIB).replace(os.sep, "."), _read(os.path.join(path, "NOTICE"))))
+    return out + sorted(found)
 
 
 def _title(name):

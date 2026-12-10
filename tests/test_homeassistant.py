@@ -41,10 +41,10 @@ class _Requests:
 
 def _load(fake):
     # api.py needs only applibs.app.net.requests(); the real applibs.app package wants a display.
-    applibs.app = types.ModuleType("applibs.app")
-    applibs.app.net = types.SimpleNamespace(requests=lambda: fake)
+    appmod = types.ModuleType("applibs.app")
+    appmod.net = types.SimpleNamespace(requests=lambda: fake)
     saved = sys.modules.get("applibs.app")
-    sys.modules["applibs.app"] = applibs.app
+    sys.modules["applibs.app"] = appmod
     try:
         spec = importlib.util.spec_from_file_location(
             "ha_api", os.path.join(ROOT, "apps", "homeassistant", "api.py")

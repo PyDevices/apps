@@ -43,8 +43,9 @@ env:
   # release of either package yet.
   AUDIOINSTRUMENTS_CATALOG_REF: a6d394852f3957fc188cea9ba03e23c771677587
   AUDIOEFFECTS_CATALOG_REF: 3a39612f4fc0057c7742e82f636188b6af47ce69
-  # The instrument panel isn't in an audioinstruments release yet.
-  AUDIOINSTRUMENTS_PANEL_REF: a32dc9891f9e2d8f12692e73fe835cdc6d54e069
+  # The instrument panel that takes the controls from applibs.ui.controls
+  # isn't in an audioinstruments release yet.
+  AUDIOINSTRUMENTS_PANEL_REF: 1c26c973ddbf13f274c462f65a9708831b888bc8
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
