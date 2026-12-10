@@ -327,7 +327,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
-          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
           ref: ${{ env.OMNIPYTHON_REF }}
 
