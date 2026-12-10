@@ -175,6 +175,7 @@ check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"] and rgb(ui.TEXT
       "touchkit.ui starts on the dark palette in teal")
 check(rgb(ui.WHITE) == rgb(ui.TEXT), "WHITE, what apps draw text in, is the palette's text colour")
 check(rgb(lv.screen_active().get_style_bg_color(0)) == ui.DARK["BG"], "the Shell puts the dark screen colour behind the apps")
+check(T.SCREENS == (ui.DARK["BG"], ui.LIGHT["BG"]), "appkit's screen colours are touchkit.ui's BG, dark and light")
 refused = None
 try:
     T.set_accent("Mauve")

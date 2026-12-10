@@ -64,7 +64,7 @@ BG = PANEL = KEY = CARD = LINE = TEXT = MUTED = ACCENT = WHITE = None
 
 def refresh(palette=None):
     """Draw from *palette* from now on: `DARK` or `LIGHT` with ``"ACCENT"``
-    added, as `appkit.theme.palette` gives. The Shell calls it with the
+    added. The Shell calls it with the
     device's look when it starts and when Settings changes it.
 
     None takes the device's look when a Shell has put one on (it has loaded
@@ -76,7 +76,10 @@ def refresh(palette=None):
     """
     if palette is None:
         looks = sys.modules.get("appkit.theme")
-        palette = looks.palette() if looks is not None else dict(DARK, ACCENT=TEAL)
+        if looks is None:
+            palette = dict(DARK, ACCENT=TEAL)
+        else:
+            palette = dict(LIGHT if looks.light() else DARK, ACCENT=looks.accent_rgb())
     g = globals()
     for name, rgb in palette.items():
         g[name] = lv.color_hex(rgb)

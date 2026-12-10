@@ -6,6 +6,7 @@
 from collections.abc import Callable
 
 ACCENTS: tuple[tuple[str, int], ...]
+SCREENS: tuple[int, int]
 
 def accent() -> str:
     """The accent's name: the saved one, or the first of `ACCENTS`."""
@@ -13,8 +14,8 @@ def accent_rgb(name: str | None = None) -> int:
     """The colour of the accent called *name*, or of the device's."""
 def light() -> bool:
     """Whether the device is in light mode; dark unless light is saved."""
-def palette() -> dict[str, int]:
-    """The palette now: `touchkit.ui`'s ``DARK`` or ``LIGHT``, with ``"ACCENT"`` added."""
+def screen() -> int:
+    """The colour of the screen behind every app now, dark or light."""
 def set_accent(name: str) -> str | None:
     """Make *name*, one of `ACCENTS`' names, the device's accent."""
 def set_light(on: bool) -> str | None:
