@@ -81,9 +81,9 @@ class _PWM:
 class _Out:
     """An output with a volume, like audiodev's PCMOutput."""
 
-    def __init__(self):
+    def __init__(self, is_open=True):
         self.volume = 100
-        self.is_open = True
+        self.is_open = is_open
         self.played_at = []
 
     def set_volume(self, percent):
@@ -99,8 +99,9 @@ class _Module:
 opened = []
 
 
-def _audio_out(*args, **kwargs):
-    out = _Out()
+def _audio_out(*args, is_open=True, **kwargs):
+    # audiodev's outputs open on their first write, so most start closed.
+    out = _Out(is_open)
     opened.append(out)
     return out
 
@@ -172,6 +173,15 @@ def _plant_lift_not_saved():
     Q.QuickSettings._slider = _slider
 
 
+def _plant_forgets_closed():
+    # An output that isn't open at a drag is dropped, and never reached again.
+    def _outputs():
+        V._open[:] = [e for e in V._open if e[0].is_open]
+        return V._open
+
+    V._outputs = _outputs
+
+
 def _plant_stays_open():
     # A tap outside the panel leaves it up.
     Q.QuickSettings.close = lambda self: None
@@ -182,6 +192,7 @@ PLANTS = {
     "volume_overrides_app": _plant_volume_overrides_app,
     "lift_not_saved": _plant_lift_not_saved,
     "stays_open": _plant_stays_open,
+    "forgets_closed": _plant_forgets_closed,
 }
 plant = os.getenv("QUICK_PLANT")
 if plant:
@@ -313,10 +324,21 @@ lift = drag(qs.rows["volume"], 100)
 lift()
 check(first.volume == 80 and second.volume == 100, "back at full, each plays at its own level: %r" % ((first.volume, second.volume),))
 check("volume" not in saved(), "and full is the default, so nothing is kept for it: %r" % (saved(),))
-first.is_open = False
+first.is_open = False   # closed between songs
 lift = drag(qs.rows["volume"], 20)
 lift()
-check(first.played_at[-1] == 80, "a closed output is left alone: %r" % (first.played_at[-3:],))
+first.is_open = True
+lift = drag(qs.rows["volume"], 60)
+lift()
+check(first.played_at[-1] == 48, "an output closed across a drag is still reached once it reopens: %r" % (first.played_at[-3:],))
+third = peripherals.audio_out(is_open=False)
+fourth = peripherals.audio_out(is_open=False)
+check(third.volume == 60 and fourth.volume == 60, "outputs made but not yet written start at the device's level: %r" % ((third.volume, fourth.volume),))
+lift = drag(qs.rows["volume"], 30)
+lift()
+check(third.volume == 30 and fourth.volume == 30, "and a drag reaches both before either opens: %r" % ((third.volume, fourth.volume),))
+lift = drag(qs.rows["volume"], 20)
+lift()
 
 # A tap outside the panel puts it away.
 tap_at(20, SH - 20)
