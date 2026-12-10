@@ -15,7 +15,7 @@ pointer, so a lamp on the floor view is a pedal on the page too.
 """
 
 import _wasm_bridge
-import events
+from omnipython import events
 import lvgl as lv
 from displaydev.wasmdisplay import WasmDevices
 from time import ticks_diff, ticks_ms

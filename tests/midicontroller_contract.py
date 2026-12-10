@@ -84,7 +84,7 @@ class _UsbDevice:
 
 
 class _UsbPort:
-    """``usb.device.endpoints.port``: the board's USB device roles, on one port."""
+    """``usbdev.device.endpoints.port``: the board's USB device roles, on one port."""
 
     def __init__(self):
         self.functions = {}
@@ -102,7 +102,9 @@ _device = _UsbDevice()
 usb = _module("usb", __path__=[])
 usb.device = _module("usb.device", __path__=[], get=lambda: _device)
 usb.device.midi = _module("usb.device.midi", MIDIInterface=_MIDIInterface)
-usb.device.endpoints = _module("usb.device.endpoints", port=_UsbPort())
+usbdev = _module("usbdev", __path__=[])
+usbdev.device = _module("usbdev.device", __path__=[])
+usbdev.device.endpoints = _module("usbdev.device.endpoints", port=_UsbPort())
 _module("machine", USBDevice=object)
 # No USB host port and no Bluetooth on this board.
 sys.modules["_usbhost"] = None
@@ -361,7 +363,10 @@ def tab(ctl, key):
 # The board's links are the outputs the Connections picker lists.
 USB = "out:usb-device-midi-out:0"
 SOCKET = "out:uart-midi-out:0"
-check(links.choices() == [(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
+# A midiports with network MIDI also offers to look for sessions on the network.
+FIND = ("out:rtpsessions-midi-out:allow", "Find network MIDI sessions")
+check(links.choices() in ([(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
+                          [(USB, "Computer over USB"), (SOCKET, "MIDI socket"), FIND]),
       "the board offers its links from the picker: %r" % (links.choices(),))
 check(not _UsbDevice.inits, "listing them starts nothing")
 scope = Scope()
@@ -370,7 +375,7 @@ scope.run()
 check(ctl.link is not None and ctl.link.key == USB, "it opens on the first way out, the computer over USB")
 check(endpointkit.selection("midi.out") == [USB[4:]], "and Connections has it chosen too")
 check(_UsbDevice.inits and len(_UsbDevice.inits[-1]) == 1, "it starts the USB device with the MIDI interface")
-itf = usb.device.endpoints.port.functions.get("midi")
+itf = usbdev.device.endpoints.port.functions.get("midi")
 # What comes back is what's chosen for MIDI in: the same link.
 endpointkit.select("midi.in", "usb-device-midi-in:0")
 check(len(_UsbDevice.inits[-1]) == 1, "choosing its input too opens no second interface")
@@ -503,7 +508,7 @@ check(sent and sent[-1][:3] == (0xB, 0xB0, 1), "the mod wheel sends CC 1: %r" % 
 
 # -- Chords: a screen that reports every finger --------------------------------------------
 
-import events  # noqa: E402
+from omnipython import events  # noqa: E402
 from appdev import HOST  # noqa: E402
 from controlkit.multitouch import MultiTouch  # noqa: E402
 
@@ -740,7 +745,7 @@ def _register_again():
     """The picker's MIDI providers registered afresh, as a board's Shell does at start."""
     for kind in ("midi.in", "midi.out"):
         endpointkit.select(kind, None)
-    for provider in endpointkit.providers():
+    for provider in endpointkit.registry.providers():
         endpointkit.unregister(provider)
     endpoints._providers.clear()
     endpoints.register()

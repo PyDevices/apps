@@ -9,7 +9,7 @@ an app closes. The TV must have "Control by mobile apps" on (it is by
 default).
 """
 
-import ssdp
+from omnipython import ssdp
 
 from appkit import net
 

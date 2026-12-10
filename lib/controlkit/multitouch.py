@@ -30,7 +30,7 @@ import lvgl as lv
 from ._safe import safe
 
 try:
-    import events
+    from omnipython import events
     from appdev import HOST
 except ImportError:  # no omnipython: every target takes LVGL's one pointer
     events = None

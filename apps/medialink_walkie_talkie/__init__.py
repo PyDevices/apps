@@ -30,7 +30,7 @@ speaker or network port, the screen says which one is missing and the app
 stays open.
 """
 
-import events
+from omnipython import events
 import medialink
 import multimer
 from appkit import connections, linkapps

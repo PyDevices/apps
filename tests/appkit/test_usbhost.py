@@ -6,8 +6,8 @@ CPython and MicroPython, and each plant in its ``PLANTS`` failing it.
 
     python -m unittest discover -s tests/appkit -p test_usbhost.py
 
-It runs omnipython's real ``usb.core``, ``usb.host.endpoints`` and
-``usb.host.hid``, from ``$OMNIPYTHON_DIR`` or the checkout ``OMNIPYTHON_LIB``
+It runs omnipython's real ``usb.core``, ``usbdev.host.endpoints`` and
+``usbdev.host.hid``, from ``$OMNIPYTHON_DIR`` or the checkout ``OMNIPYTHON_LIB``
 belongs to, and endpointkit from the same checkout. Without them, or without
 LVGL on the interpreter, it skips, unless ``USBHOST_REQUIRE=1`` says the
 CPython half must run.
@@ -35,8 +35,8 @@ def _omnipython():
 
 # usb.core and usb.host.* live in packages that each hold a usb/ folder, and
 # MicroPython has no namespace packages: one tree holds the three modules.
-_PARTS = (("usb-core", "usb/core.py"), ("usb-core", "usb/util.py"), ("usb-host-endpoints", "usb/host/endpoints.py"),
-          ("usb-host-hid", "usb/host/hid.py"))
+_PARTS = (("usb-core", "usb/core.py"), ("usb-core", "usb/util.py"), ("usbdev-host-endpoints", "usbdev/host/endpoints.py"),
+          ("usbdev-host-hid", "usbdev/host/hid.py"))
 
 
 def setUpModule():

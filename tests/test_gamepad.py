@@ -8,7 +8,7 @@ over.
     python -m unittest tests.test_gamepad
 
 The screen checks run `gamepad_contract.py` in a fresh interpreter, against
-omnipython's ``usb-hid`` and ``usb-host-hid`` from ``$OMNIPYTHON_DIR`` (or a
+omnipython's ``usb-hid`` and ``usbdev-host-hid`` from ``$OMNIPYTHON_DIR`` (or a
 ``omnipython`` checkout beside this one) and LVGL for CPython. Without them
 they skip, unless ``GAMEPAD_REQUIRE=1`` says they must run.
 """
@@ -129,7 +129,7 @@ class SenderTest(unittest.TestCase):
         self.assertEqual(dev.reports, [p.report()])
 
 
-# A stand-in for usb.host.hid_generic: a pad that plays back events.
+# A stand-in for usbdev.host.hid_generic: a pad that plays back events.
 class _USBError(OSError):
     pass
 

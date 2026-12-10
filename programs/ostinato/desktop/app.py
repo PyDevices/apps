@@ -237,7 +237,8 @@ def run_ui(a, runner, orchestrate, state):
     state["window"] = {"width": mod.W, "height": mod.H}
     print("LVGL %dx%d at scale 1" % (mod.W, mod.H), flush=True)
     ui = mod.ostinato
-    import display_driver
+    from appdev import lvgl
+    lvgl.start()
     import lvgl as lv
 
     last = [time.perf_counter()]
@@ -254,7 +255,7 @@ def run_ui(a, runner, orchestrate, state):
             lv.refr_now(disp)
             state["frames"].append(round((time.perf_counter() - t0) * 1000, 2))
         else:
-            loop = display_driver.event_loop.current_instance()
+            loop = lvgl.event_loop.current_instance()
             if loop is not None:
                 state["frames"].append(round(loop.last_pass_ms, 2))
         if orchestrate(ui.engines, ui):

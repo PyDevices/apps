@@ -26,9 +26,9 @@ Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`appkit.storage`), what it can be to a
 computer over USB under "Keyboard to", "Network to", "Share over USB" and the rest
-(``usb.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
+(``usbdev.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
 (`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
-(``btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
+(``endpointkit.providers.btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
 (``btnet``). A phone tethered on the USB host port is a network like Wi-Fi.
 A board whose screen is drawn in memory can be mirrored to a browser from
 "Cast to": it's off until chosen
@@ -36,8 +36,8 @@ there, and the browser asks for the board's WebREPL password. Looking for
 TVs costs a board time on every screen, so a board looks only while
 Settings' Second screen page is open (`appkit.receivers`).
 
-A board with its own camera (cameraif, and a ``camera`` role in its
-``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castif
+A board with its own camera (cameraio, and a ``camera`` role in its
+``board_peripherals``) lists it under ``camera``. An ESP32-P4 with castio
 lists what it casts to under ``cast.target``: the board's own HLS and
 RTSP streams, and the Miracast receivers it has found since it started.
 Settings' Second screen page adds each one it finds, and the second screen
@@ -164,7 +164,7 @@ def _displaydev(registry):
 
 
 def _webserial(registry):
-    import webserial
+    from endpointkit.providers import webserial
 
     webserial.register(registry)
 
@@ -239,7 +239,7 @@ def _board_midi(registry):
 
 
 def _serial(registry):
-    import boardserial
+    from endpointkit.providers import boardserial
 
     if not boardserial.available():
         return False  # no UART in the board config, and no Bluetooth
@@ -248,7 +248,7 @@ def _serial(registry):
 
 
 def _lora(registry):
-    import loraradio
+    from endpointkit.providers import lora as loraradio
 
     try:
         loraradio.register(registry)
@@ -267,7 +267,7 @@ def _medialink(registry):
 
 
 def _ethernet(registry):
-    import ethnet
+    from endpointkit.providers import eth as ethnet
 
     import board_peripherals
 
@@ -295,30 +295,30 @@ if endpointkit is not None:
 
 def _board_camera(registry):
     try:
-        import cameraif
+        import cameraio
     except ImportError:
-        return False  # a firmware without cameraif
+        return False  # a firmware without cameraio
     import board_peripherals
 
     if not hasattr(board_peripherals, "camera"):
         return False  # no camera on this board
-    available = getattr(cameraif, "available", None)
+    available = getattr(cameraio, "available", None)
     if available is not None and not available():
-        return False  # cameraif built in, but not for this chip
+        return False  # cameraio built in, but not for this chip
     registry.register(BoardCamera())
     return True
 
 
 def _castif(registry):
     try:
-        import castif  # noqa: F401
+        import castio  # noqa: F401
     except ImportError:
-        return False  # only an ESP32-P4 has castif
+        return False  # only an ESP32-P4 has castio
     from castdisplay import endpoints
 
     register = getattr(endpoints, "register_receivers", None)
     if register is None:
-        return False  # a castdisplay from before castif's targets
+        return False  # a castdisplay from before castio's targets
     # Nothing is kept: each receiver listed is one that answered.
     register(registry)
     return True
@@ -331,7 +331,7 @@ def _storage(registry):
 
 
 def _usb_device(registry):
-    from usb.device import endpoints
+    from usbdev.device import endpoints
 
     try:
         return bool(endpoints.register(registry))
@@ -340,7 +340,7 @@ def _usb_device(registry):
 
 
 def _bt_device(registry):
-    import btdevice
+    from endpointkit.providers import btdevice
 
     btdevice.register(registry)
     return True
@@ -349,7 +349,7 @@ def _bt_device(registry):
 def _bt_tether(registry):
     if sys.platform != "rp2":
         return False  # only the Pico W's Bluetooth stack has PAN
-    import btnet
+    from endpointkit.providers import bt as btnet
 
     btnet.register(registry)
     return True
@@ -411,8 +411,8 @@ BOARD_PROVIDERS = (
     ("midiports", _board_midi),
     ("serial", _serial),
     ("mirror", _mirror),
-    ("cameraif", _board_camera),
-    ("castif", _castif),
+    ("cameraio", _board_camera),
+    ("castio", _castif),
     ("loraradio", _lora),
     ("medialink", _medialink),
     ("storage", _storage),
@@ -533,7 +533,7 @@ def _begin(registry):
     names = []
     providers = BOARD_PROVIDERS
     if _wifi():
-        import wifinet
+        from endpointkit.providers import wifi as wifinet
 
         wifinet.register(registry)
         names.append("wifinet")
@@ -717,12 +717,12 @@ def usb_host_ours():
 
 def usb_host(registry=None):
     """Register what's plugged into this board's USB host port
-    (`usb.host.endpoints`), once, starting the port when it has a
+    (`usbdev.host.endpoints`), once, starting the port when it has a
     controller of its own; returns True when it's registered.
 
     False on a computer, on firmware without a USB host, on a board whose
     host shares the REPL's port and isn't running, and where endpointkit
-    or usb-host-endpoints isn't installed.
+    or usbdev-host-endpoints isn't installed.
     """
     if _usb:
         return _usb[0]
@@ -730,10 +730,10 @@ def usb_host(registry=None):
     start = _usb_host_start() if endpointkit is not None else None
     if start is not None:
         try:
-            from usb.host import endpoints
+            from usbdev.host import endpoints
         except ImportError:
             endpoints = None
-            print("appkit.connections: install usb-host-endpoints to use the USB host port's keyboards and devices")
+            print("appkit.connections: install usbdev-host-endpoints to use the USB host port's keyboards and devices")
         if endpoints is not None:
             reg = registry if registry is not None else endpointkit.registry
             if start:
@@ -775,7 +775,7 @@ def bluetooth_hid(registry=None):
         return _bt[0]
     ok = False
     try:
-        import bthid
+        from endpointkit.providers import bthid
     except ImportError:
         bthid = None
     if endpointkit is not None and bthid is not None and (bthid.classic_available() or bthid.ble_available()):
@@ -865,8 +865,8 @@ def shares_photos(endpoint):
     if not endpoint.id.startswith("usb-storage:"):
         return False
     try:
-        from usb.host import endpoints
-        from usb.host.mtp import MTP
+        from usbdev.host import endpoints
+        from usbdev.host.mtp import MTP
     except ImportError:
         return False
     dev = endpoints.device(endpoint)

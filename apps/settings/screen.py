@@ -51,7 +51,7 @@ def cast_to(scope, parent):
 def _search(scope, card, reg):
     """Look for receivers while *card* is up, on a board that casts."""
     try:
-        import castif  # noqa: F401 - only an ESP32-P4 sends to a receiver itself
+        import castio  # noqa: F401 - only an ESP32-P4 sends to a receiver itself
 
         from appkit import receivers
         from castdisplay import endpoints

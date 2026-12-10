@@ -23,7 +23,7 @@ it runs only while the board is offline.
 
 It waits while the REPL and files are served over Bluetooth
 (``bledev.repl``) or the board is a Bluetooth keyboard, mouse or gamepad
-(``btdevice``): those hold the board's Bluetooth LE services. It's
+(``endpointkit.providers.btdevice``): those hold the board's Bluetooth LE services. It's
 MicroPython only.
 """
 
@@ -60,7 +60,7 @@ def _radio_taken():
     repl = sys.modules.get("bledev.repl")
     if repl is not None and repl.is_running():
         return True
-    btdevice = sys.modules.get("btdevice")
+    btdevice = sys.modules.get("endpointkit.providers.btdevice")
     in_use = getattr(btdevice, "ble_in_use", None)  # a btdevice without it is Classic only
     return in_use is not None and in_use()
 

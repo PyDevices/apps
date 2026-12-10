@@ -5,7 +5,7 @@
 
 The camera apps read a USB webcam or a medialink camera chosen under Camera
 in Connections, the right way round. CPython needs LVGL, jpegio and
-hostcamera (omnipython-desktop); MicroPython needs LVGL, jpegio and ppa. A
+hostcamera (omnipython-desktop); MicroPython needs LVGL, jpegio and pixelops. A
 half whose interpreter lacks them skips, loudly; ``CHOSEN_CAMERA_REQUIRE=1``
 makes that a failure.
 
@@ -25,7 +25,7 @@ import unittest
 TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
 CONTRACT = TESTS / "chosen_camera_contract.py"
-NEEDS = {"cpython": "import lvgl, jpegio, hostcamera", "micropython": "import lvgl, jpegio, ppa"}
+NEEDS = {"cpython": "import lvgl, jpegio, hostcamera", "micropython": "import lvgl, jpegio, pixelops"}
 
 
 def _env():

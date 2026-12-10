@@ -327,7 +327,7 @@ def covered(x, y, w, h):
 
 
 def quiet_app_timers(app):
-    """Stop the App's own service and refresh timers: display_driver hands
+    """Stop the App's own service and refresh timers: appdev.lvgl hands
     presentation and input to LVGL, after which they fire and return at
     once, 130 times a second, costing the foreground loop."""
     for t in tuple(app.timers):
@@ -339,7 +339,8 @@ def quiet_app_timers(app):
 
 
 def _pointer_indev():
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
 
     for dev in app.devices:
         ind = getattr(dev, "user_data", None)

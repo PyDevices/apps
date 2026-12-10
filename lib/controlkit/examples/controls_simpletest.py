@@ -24,7 +24,8 @@ micropython.exe and circuitpython.exe on Windows 11, and its MicroPython
 firmware on a Waveshare ESP32-P4-WIFI6-DEV-KIT.
 """
 
-from display_driver import app  # noqa: F401  (opens the display and LVGL)
+from appdev import lvgl
+app = lvgl.start()  # (opens the display and LVGL)
 
 from audioinstruments import panel_view
 from controlkit.mock import MockAdapter

@@ -5,7 +5,7 @@
 
 `Watch` looks for a gamepad, reads its events and keeps what it holds now,
 and finds it again after it's unplugged. It takes ``usb.core`` and
-``usb.host.hid_generic`` as arguments, so the tests hand it stand-ins.
+``usbdev.host.hid_generic`` as arguments, so the tests hand it stand-ins.
 `PageWatch` is the same for a browser page: the pad chosen for ``gamepad``
 in Connections, or the first the browser shows, read through the Gamepad
 API. `BtWatch` is a Bluetooth gamepad chosen in Connections, read through
@@ -380,7 +380,7 @@ class SdlWatch:
     order HID gives them: X and Y, Z, Rx and Ry, Rz.
 
     Args:
-        sdl: the ``usdl2`` module, or a stand-in with its joystick calls.
+        sdl: the ``_sdl2`` module, or a stand-in with its joystick calls.
 
     Raises:
         OSError: SDL couldn't start its joystick subsystem.
@@ -502,7 +502,7 @@ class BtWatch:
 
     def __init__(self, bthid=None):
         if bthid is None:
-            import bthid
+            from endpointkit.providers import bthid
         self.bt = bthid
         self.pad = None
         self.name = None

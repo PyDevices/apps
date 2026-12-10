@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def main():
     w = json.loads((ROOT / "wheels.json").read_text())
     ver = w["omnipython"]["version"]
-    raw = "https://raw.githubusercontent.com/PyDevices/omnipython/v%s/board_configs/psdisplay/" % ver
+    raw = "https://raw.githubusercontent.com/PyDevices/omnipython/v%s/board_configs/pyscriptdisplay/" % ver
     page = {
         "packages": ["/vendor/wheels/" + w[n]["file"] for n in ("omnipython", "omnipython-lvgl")],
         "files": {raw + "board_config.py": "./board_config.py", raw + "board_peripherals.py": "./board_peripherals.py"},

@@ -78,9 +78,9 @@ def main(scope):
     try:
         from castdisplay import camcast
     except (ImportError, RuntimeError) as e:
-        # On a board the cast is castif's (an ESP32-P4's encoder); on a
+        # On a board the cast is castio's (an ESP32-P4's encoder); on a
         # computer, ffmpeg's. Anything else has no stream to send.
-        ui.missing(scope, "missing: castif", "Roku camera needs an ESP32-P4 with castif, or a computer "
+        ui.missing(scope, "missing: castio", "Roku camera needs an ESP32-P4 with castio, or a computer "
                    "with ffmpeg, to encode the picture: %s." % (e,))
         return
 

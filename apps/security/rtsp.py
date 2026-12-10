@@ -6,7 +6,7 @@
 A network video recorder (Frigate, Home Assistant, Blue Iris) and VLC open
 ``rtsp://<board>:8554/`` and get the camera with sound, as from any network
 camera. On an ESP32-P4 the camera's scaler writes each frame straight into
-the frame the H.264 encoder reads next (``castif.Rtsp``), so no pixel passes
+the frame the H.264 encoder reads next (``castio.Rtsp``), so no pixel passes
 through Python. The sound is the microphone chosen under Microphone in
 Connections, read on a thread of its own and sent as G.711, which every RTSP
 viewer plays.
@@ -23,9 +23,9 @@ from appkit import connections
 from touchkit.clock import sleep_ms
 
 try:
-    import castif
+    import castio
 except ImportError:  # only an ESP32-P4 has the encoder: `available` says so
-    castif = None
+    castio = None
 
 PORT = 8554
 #: The stream sizes tried, widest first: each side a multiple of 16, as the
@@ -33,14 +33,14 @@ PORT = 8554
 SIZES = ((1280, 720), (960, 544), (640, 352))
 FPS = 25
 BITRATE = {1280: 2_000_000, 960: 1_500_000, 640: 1_000_000}
-#: The microphone's rate: castif sends 8 kHz, and takes any multiple of it.
+#: The microphone's rate: castio sends 8 kHz, and takes any multiple of it.
 RATE = 16000
-CHUNK_MS = 20  # each piece of sound handed over, as castif packs it
+CHUNK_MS = 20  # each piece of sound handed over, as castio packs it
 
 
 def available():
-    """Whether this device can serve RTSP: an ESP32-P4's firmware, with castif."""
-    return castif is not None and hasattr(castif, "Rtsp")
+    """Whether this device can serve RTSP: an ESP32-P4's firmware, with castio."""
+    return castio is not None and hasattr(castio, "Rtsp")
 
 
 def encoder_room(width):
@@ -110,7 +110,7 @@ class Stream:
         self._readers = 0
         self.fed = 0  # frames this side handed the encoder
         rate = RATE if sound else 0
-        self.rtsp = castif.Rtsp(self.width, self.height, fps=FPS, bitrate=BITRATE[self.width], port=PORT,
+        self.rtsp = castio.Rtsp(self.width, self.height, fps=FPS, bitrate=BITRATE[self.width], port=PORT,
                                 yuv420=True, audio_rate=rate)
         try:
             self.rtsp.start()
@@ -145,7 +145,7 @@ class Stream:
 
     def _read(self):
         # A read waits for its 20 ms of sound and lets the camera's loop run
-        # meanwhile; castif stamps each piece by the samples, so a piece that
+        # meanwhile; castio stamps each piece by the samples, so a piece that
         # comes late behind a camera frame still plays in its place.
         self._readers += 1
         try:
@@ -179,7 +179,7 @@ class Stream:
         return True
 
     def stats(self):
-        """castif's counters (``viewers``, ``frames``, ``drops``,
+        """castio's counters (``viewers``, ``frames``, ``drops``,
         ``audio_packets``, ``audio_lost`` and the rest), with the
         microphone's own as ``mic_captured`` and ``mic_dropped`` where it
         counts them."""

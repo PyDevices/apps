@@ -55,4 +55,4 @@ These place the app on a home screen, and `icon` is required for an app with a t
 | Field | Meaning | Read by |
 |---|---|---|
 | `downloads` | Files the app needs that this repository doesn't keep, as `{"<path in the app>": "<https URL>"}`. omip fetches them with the rest, and leaves a copy that matches the sha256 `tools/app_packages.py` writes for each alone. | [`tools/app_packages.py`](../../tools/app_packages.py) |
-| `bundle` | `false` leaves the app out of the lines that install every app (`omip.install("apps")`, `omip.install("github:PyDevices/apps/apps")` and `pip install omnipython-apps`), for an app made for one board; it installs by name. Default `true`. | [`tools/app_packages.py`](../../tools/app_packages.py) `in_bundle()` |
+| `bundle` | `false` leaves the app out of the lines that install every app (`omip.install("apps")`, `omip.install("github:PyDevices/apps/apps")` and `pip install omnipython-apps`) and from `apps-small`, for an app made for one board; it installs by name. Default `true`. | [`tools/app_packages.py`](../../tools/app_packages.py) `in_bundle()` |

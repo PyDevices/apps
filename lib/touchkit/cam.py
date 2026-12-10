@@ -34,9 +34,9 @@ except ImportError:  # CPython: no DMA to line up for
     uctypes = None
 try:
     import jpegio
-    import ppa
+    import pixelops
 except ImportError:  # CPython: a chosen camera goes through hostcamera
-    jpegio = ppa = None
+    jpegio = pixelops = None
 
 from appkit import data, places
 
@@ -47,7 +47,7 @@ from . import ui
 # turned), and binning halves the grain in a dim room. The default if not.
 FORMAT = "MIPI_2lane_24Minput_RAW10_1280x960_binning_45fps"
 # Brightness: the driver's "exposure" is the auto exposure's target, not a
-# shutter time; cameraif takes it as a percent of the driver's 2-235. The
+# shutter time; cameraio takes it as a percent of the driver's 2-235. The
 # camera starts at a target of 140, which is 59%.
 BRIGHT = 59
 # Light: the auto exposure's gain ceiling (OV5647 0x3A18/0x3A19). In a dim
@@ -139,7 +139,7 @@ def open_camera(opts, registry=None):
 
     if not hasattr(bp, "camera"):
         raise NoCameraPort("board_peripherals has no camera role")
-    # cameraif writes both at open and picks the ISP's colour order from them
+    # cameraio writes both at open and picks the ISP's colour order from them
     # (every OV5647 mode opens mirrored unless told otherwise).
     kw = {"flip": opts["flip"], "mirror": opts["mirror"]}
     try:
@@ -161,7 +161,7 @@ def open_chosen(ep, opts):
     """
     try:
         if ep.id.startswith("usb-camera:"):
-            from usb.host import endpoints
+            from usbdev.host import endpoints
 
             dev = endpoints.device(ep)
             if dev is None:
@@ -174,11 +174,11 @@ def open_chosen(ep, opts):
     except (OSError, ImportError, ValueError) as e:
         raise ChosenCameraError("%s: %s" % (ep.label, e))
     try:
-        if ppa is not None and jpegio is not None:
+        if pixelops is not None and jpegio is not None:
             return JpegCamera(frames, ep.label, flip=opts["flip"], mirror=opts["mirror"])
         if sys.implementation.name != "cpython":
             raise ChosenCameraError("%s: this board can't show it: that needs jpegio and the pixel "
-                                    "accelerator (ppa), which only an ESP32-P4's firmware has" % ep.label)
+                                    "accelerator (pixelops), which only an ESP32-P4's firmware has" % ep.label)
         import hostcamera
 
         try:
@@ -219,7 +219,7 @@ class UvcFrames:
     """
 
     def __init__(self, dev, max_size=UVC_SIZE, fps=30):
-        from usb.host.video import Camera
+        from usbdev.host.video import Camera
 
         self.cam = Camera(dev, encoding="mjpeg", max_size=max_size, fps=fps)
         hold = getattr(self.cam, "hold_frame_rate", None)
@@ -297,7 +297,7 @@ class _HostFrames:
 
 
 class JpegCamera:
-    """A camera that sends JPEGs, read the way cameraif reads a CSI camera.
+    """A camera that sends JPEGs, read the way cameraio reads a CSI camera.
 
     `capture_scaled` decodes the next picture (on the P4's JPEG engine where
     there is one) and the pixel accelerator scales, turns and mirrors it
@@ -358,7 +358,7 @@ class JpegCamera:
     def capture_scaled(self, dst, pic_w, pic_h, *, x=0, y=0, w=0, h=0, rotate=0, mirror=False, src_rect=None, swap=False, yuv420=False, timeout=1000):
         """Scale the next picture into a block of a *pic_w* x *pic_h* picture.
 
-        Takes what cameraif's ``capture_scaled`` takes: *rotate* is
+        Takes what cameraio's ``capture_scaled`` takes: *rotate* is
         clockwise, *mirror* is on top of the camera's own, *src_rect* is
         ``(x, y, w, h)`` of the camera's picture, and *yuv420* writes YUV420
         instead of RGB565.
@@ -396,8 +396,8 @@ class JpegCamera:
         mx, my = self._mirror != bool(mirror), self._flip
         if turned:
             mx, my = my, mx
-        ppa.srm(raw, rw, rh, dst, pic_w, pic_h, src_rect=rect, x=x, y=y, w=w, h=h,
-                dst_fmt=ppa.YUV420 if yuv420 else ppa.RGB565, rotate=(360 - rotate) % 360,
+        pixelops.srm(raw, rw, rh, dst, pic_w, pic_h, src_rect=rect, x=x, y=y, w=w, h=h,
+                dst_fmt=pixelops.YUV420 if yuv420 else pixelops.RGB565, rotate=(360 - rotate) % 360,
                 mirror_x=mx, mirror_y=my, swap=swap, approx=True)
         return (w, h)
 
@@ -423,7 +423,7 @@ class JpegCamera:
             return None
         w, h = self._w, self._h
         out = aligned(w * h * 2)
-        ppa.srm(raw, w, h, out, w, h, mirror_x=self._mirror, mirror_y=self._flip)
+        pixelops.srm(raw, w, h, out, w, h, mirror_x=self._mirror, mirror_y=self._flip)
         return jpegio.JpegEncoder(quality).encode(out, w, h)
 
     def flip(self, on=None):

@@ -25,7 +25,7 @@ import board_config
 # P0: PSDisplay.blit_rect writes ImageData one pixel at a time through the
 # JS bridge (4 FFI calls a pixel, ~2 s for a 1280x720 frame). Convert the
 # RGB565 buffer in one JS call instead. The fix goes upstream in P1.
-from displaydev import psdisplay
+from displaydev import pyscriptdisplay
 from pyodide.ffi import to_js
 import js
 
@@ -51,11 +51,12 @@ def _fast_blit(self, buf, x, y, w, h):
     return (x, y, w, h)
 
 
-psdisplay.PSDisplay.blit_rect = _fast_blit
+pyscriptdisplay.PSDisplay.blit_rect = _fast_blit
 
 app = appdev.App.current() or appdev.App(board_config)
 
-import display_driver  # noqa: F401  (wires LVGL to the canvas and the loop)
+from appdev import lvgl
+lvgl.start()  # (wires LVGL to the canvas and the loop)
 import lvgl as lv
 
 # Time every LVGL pass (render + flush to the canvas): the page's real frame cost.

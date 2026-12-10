@@ -14,7 +14,7 @@ pictures went or came, how fast, how late they were and, on the watching
 side, how often the speaker ran dry. The same lines go to the console.
 
 Needs: on the camera side, a camera that board_peripherals.camera() opens
-(an ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named
+(an ESP32-P4 with cameraio), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named
 on the Link page, and a microphone boarddev.pcm_in() reaches. On the watching
 side, a display in board_config with jpegio (built into the firmware, or
 Pillow on CPython) and a speaker. Both on one network: a board
@@ -80,12 +80,12 @@ def main(scope):
         if PICTURES:
             camera = medialink.FileCamera(PICTURES)
         else:
-            # A board can have cameraif and a board_peripherals with no camera
+            # A board can have cameraio and a board_peripherals with no camera
             # in it; that is "no camera" too.
             try:
                 try:
                     import board_peripherals
-                    import cameraif
+                    import cameraio
                 except ImportError:
                     # A computer: the camera chosen in the picker, moving when it changes.
                     camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=status.set_text)
@@ -93,7 +93,7 @@ def main(scope):
                     # Have the chip scale each picture down and encode it, so it is
                     # quick to send and the other side decodes it in hardware.
                     camera = board_peripherals.camera()
-                    camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                    camera.reconfigure(pixel_format=cameraio.PixelFormat.JPEG, frame_size=getattr(cameraio.FrameSize, SIZE))
                     camera.quality = QUALITY
             except Exception as e:
                 print("surveillance camera: camera:", e)

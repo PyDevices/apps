@@ -21,12 +21,12 @@ the lights are the desktop's stand-ins (``hw.desktop``).
 """
 
 try:
-    import ppa
+    import pixelops
 except ImportError:  # CPython: Pillow does the PPA's work
     try:
-        from .. import softppa as ppa
+        from .. import softppa as pixelops
     except ImportError:
-        ppa = None
+        pixelops = None
 
 from . import Hardware
 from .crop import preview_side
@@ -90,7 +90,7 @@ class Preview:
             return self.buf
         side = preview_side(self.pw, self.ph, magnify)
         x0, y0 = (self.pw - side) // 2, (self.ph - side) // 2
-        ppa.srm(self.small, self.pw, self.ph, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation)
+        pixelops.srm(self.small, self.pw, self.ph, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation)
         return self.buf
 
     def source(self):

@@ -16,7 +16,7 @@ not checked, as with MicroPython's ``requests``.
 
 import time
 
-import sockets
+from omnipython import sockets
 
 try:
     import select

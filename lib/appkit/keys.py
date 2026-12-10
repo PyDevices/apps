@@ -16,7 +16,7 @@ real keyboard types::
 
 A keyboard that isn't LVGL's own (a USB one on the board's host port) feeds
 the same input with `push`, or `hid_key` for a HID keycode as
-``usb.host.hid`` reads it. `focus` gives every keypad and encoder to a focus
+``usbdev.host.hid`` reads it. `focus` gives every keypad and encoder to a focus
 group (an overlay's, while it's open) and `release` gives them back, so a
 board with an encoder or a gamepad and no touch can still reach every
 button and type with the on-screen keyboard.

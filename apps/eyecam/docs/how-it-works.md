@@ -6,7 +6,7 @@ The pages never touch hardware. They ask seams, which come in three sets with
 the same methods: `hw.desktop` (stand-ins that run anywhere), `hw.browser`
 (a browser page's camera and object detector, [below](#in-a-browser)) and
 `hw.board` (any ESP32-P4 board). The board's side takes everything from the board
-package: `board_config.camera` (cameraif), `sdcard`, `led`, `accelerometer`,
+package: `board_config.camera` (cameraio), `sdcard`, `led`, `accelerometer`,
 `pcm_in` and `sleep`. A board that lacks one steps down and says so in the
 log:
 
@@ -79,9 +79,9 @@ Every source answers `size()`, `frame(timeout)`, `start()`, `stop()` and
 `deinit()` (`apps/eyecam/hw/sources.py`). A frame is RGB565, borrowed until the
 next call.
 
-- **MIPI-CSI**: the board's cameraif camera, used first when there is one.
+- **MIPI-CSI**: the board's cameraio camera, used first when there is one.
 - **USB**: a UVC camera on the host port, through usbhost's
-  `usb.host.video.Camera`. It asks for MJPEG, up to 1280x720 at 25 fps, within
+  `usbdev.host.video.Camera`. It asks for MJPEG, up to 1280x720 at 25 fps, within
   a webcam's isochronous limit, and the P4's JPEG engine decodes each frame.
   A webcam needs the host port's high speed: plug it into the board's own
   Type-A socket, not behind a hub.

@@ -34,12 +34,12 @@ except ImportError:  # CPython, and MicroPython builds without it: pygraphics do
         framebuf = None
 
 try:
-    import ppa
+    import pixelops
 except ImportError:  # CPython: Pillow does the PPA's work
     try:
-        from .. import softppa as ppa
+        from .. import softppa as pixelops
     except ImportError:
-        ppa = None
+        pixelops = None
 
 from . import Hardware
 from .photo import Photo
@@ -124,11 +124,11 @@ class Preview:
     def frame(self, magnify):
         side = CROPS[max(1, min(4, magnify)) - 1]
         x0, y0 = (SRC_W - side) // 2, (SRC_H - side) // 2
-        ppa.srm(self.src, SRC_W, SRC_H, self.buf, OUT, OUT, src_rect=(x0, y0, side, side))
+        pixelops.srm(self.src, SRC_W, SRC_H, self.buf, OUT, OUT, src_rect=(x0, y0, side, side))
         self.figure, self.head = self._draw_figure(self.fb, x0, y0, OUT / side)
         if self.rotation:
             tmp = bytearray(self.buf)
-            ppa.srm(tmp, OUT, OUT, self.buf, OUT, OUT, rotate=self.rotation)
+            pixelops.srm(tmp, OUT, OUT, self.buf, OUT, OUT, rotate=self.rotation)
         return self.buf
 
     def source(self):

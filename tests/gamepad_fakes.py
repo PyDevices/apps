@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""A stand-in for ``usdl2``'s joystick calls, for the Gamepad tests.
+"""A stand-in for ``_sdl2``'s joystick calls, for the Gamepad tests.
 
 `FakeSdl.plug` adds a pad and `unplug` takes it away again; the pad's
 ``buttons``, ``axes`` and ``hats`` lists are what SDL reads from it.

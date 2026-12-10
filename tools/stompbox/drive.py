@@ -95,7 +95,8 @@ setenv("OMNIPYTHON_SCALE", "1")
 
 import appkit  # noqa: E402
 import lvgl as lv  # noqa: E402
-from display_driver import app as window  # noqa: E402
+from appdev import lvgl
+window = lvgl.start()
 from multimer import ticks_diff, ticks_ms  # noqa: E402
 
 t0 = [None]

@@ -68,7 +68,7 @@ SW, SH = 480, 320
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/split-boot-data"
 
 
-# -- the board: castif and a stand-in castdisplay ------------------------------
+# -- the board: castio and a stand-in castdisplay ------------------------------
 
 
 class _Board:
@@ -76,7 +76,7 @@ class _Board:
 
 
 sys.modules["board_config"] = _Board()
-sys.modules["castif"] = _Board()  # only an ESP32-P4 has it: here it's there
+sys.modules["castio"] = _Board()  # only an ESP32-P4 has it: here it's there
 
 
 class Sink:

@@ -5,7 +5,7 @@
 
 The gamepad side drives omnipython's real ``usb_hid``, whose USB interface is
 replaced by one that keeps what it would send. The tester side reads through
-the real ``usb.host.hid_generic``, from a stand-in device that answers with
+the real ``usbdev.host.hid_generic``, from a stand-in device that answers with
 ``usb_hid``'s own gamepad descriptor and plays back those reports. So a press
 on the screen of one goes through both modules and lights the other.
 
@@ -121,7 +121,9 @@ def _stop():
 
 boarddev = _module("boarddev")
 boarddev.name = lambda: "test-board"
-usb = _module("usb", __path__=[os.path.join(_USB, "usb-host-hid", "usb")])
+usb = _module("usb", __path__=[])
+usbdev = _module("usbdev", __path__=[])
+usbdev.host = _module("usbdev.host", __path__=[os.path.join(_USB, "usbdev-host-hid", "usbdev", "host")])
 core = _module("usb.core", USBError=USBError, USBTimeoutError=USBTimeoutError, find=_find, start=_start, stop=_stop,
                running=lambda: _Host.running)
 usb.core = core
@@ -134,11 +136,11 @@ _module("_usbhost", host_start=None)
 
 try:
     import usb_hid
-    from usb.host import hid_generic  # noqa: F401 - the app imports it; this says whether it can
+    from usbdev.host import hid_generic  # noqa: F401 - the app imports it; this says whether it can
 
     usb_hid.Device.GAMEPAD
 except (ImportError, AttributeError) as e:
-    print("SKIP: omnipython's usb_hid and usb-host-hid aren't at %s (%s); set OMNIPYTHON_DIR" % (_PYDEVICES, e))
+    print("SKIP: omnipython's usb_hid and usbdev-host-hid aren't at %s (%s); set OMNIPYTHON_DIR" % (_PYDEVICES, e))
     sys.exit(2)
 
 usb_hid.time = types.SimpleNamespace(
@@ -615,9 +617,9 @@ _headless.advance(40)
 shot("missing_usb_hid")
 scope.close()
 
-del sys.modules["usb.host.hid_generic"]
-del sys.modules["usb.host"].hid_generic
-sys.modules["usb.host.hid_generic"] = None
+del sys.modules["usbdev.host.hid_generic"]
+del sys.modules["usbdev.host"].hid_generic
+sys.modules["usbdev.host.hid_generic"] = None
 scope = Scope()
 check(gamepad.test_gamepad(scope) is None, "without hid_generic the tester says what's missing")
 _headless.advance(40)
