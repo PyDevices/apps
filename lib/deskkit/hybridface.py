@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 """A hybrid watch face in LVGL: analog hands over a deep blue dial, with the
-time and date in digits in a window under the hands.
+time and date in digits in a window under the hands. The digits read 12- or
+24-hour time as the clock setting says (`appkit.net.hour24`).
 
 Roman numerals at the quarters, a ring of minute ticks, and chartreuse
 seconds. It fits any square it's given; it was drawn for 240 by 240.
@@ -14,6 +15,7 @@ Example::
 """
 
 import lvgl as lv
+from appkit import net
 
 _DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 _MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
@@ -221,5 +223,5 @@ class HybridWatch:
         for which, layers in self.layers.items():
             for line, length in layers:
                 self.hands.set_line_needle_value(line, length, values[which])
-        self.digital_time.set_text("%02d:%02d:%02d" % (hour, minute, second))
+        self.digital_time.set_text(net.clock_text(hour, minute, second=second))
         self.digital_date.set_text("%s  %s %02d" % (_DAYS[t[6] % 7], _MONTHS[(t[1] - 1) % 12], t[2]))

@@ -31,8 +31,8 @@ def hour24() -> bool:
     """Whether the clock reads 24-hour (`14:05`) rather than 12-hour (`2:05 PM`), the default."""
 def set_hour24(on: bool) -> None:
     """Have the clock read 24-hour when `on`, 12-hour otherwise, kept in the data root's `settings.json`."""
-def clock_text(hour: int, minute: int, ampm: bool = True) -> str:
-    """`hour` and `minute` as the clock reads them: `2:05 PM` (`2:05` without `ampm`), or `14:05` with `hour24` on."""
+def clock_text(hour: int, minute: int, ampm: bool = True, second: int | None = None) -> str:
+    """`hour` and `minute` as the clock reads them: `2:05 PM` (`2:05` without `ampm`), or `14:05` with `hour24` on; with a `second`, `2:05:09 PM` or `14:05:09`."""
 def set_clock(year: int, month: int, day: int, hour: int, minute: int, second: int) -> None:
     """Set the board's clock to a UTC time.
 

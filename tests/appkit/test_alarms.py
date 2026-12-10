@@ -13,7 +13,8 @@ import sys
 from _harness import ContractCase, need_micropython, run
 
 CONTRACT = "alarms_contract.py"
-PLANTS = ("shed-drops", "late-rings", "once-stays-on", "snooze-short", "no-rearm", "loud-start", "forget-restart", "armed-first")
+PLANTS = ("shed-drops", "late-rings", "once-stays-on", "snooze-short", "no-rearm", "loud-start", "forget-restart", "armed-first",
+          "own-hours")
 
 
 class AlarmsContract(ContractCase):

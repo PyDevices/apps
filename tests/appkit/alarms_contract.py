@@ -30,7 +30,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 
 import os
 
-from appkit import alarms, data, services
+from appkit import alarms, data, net, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/alarms-data"
@@ -436,6 +436,18 @@ def the_days_read_as_a_person_says_them():
     expect(alarms.weekday(MONDAY) == 0, "2026-12-07 isn't a Monday by its count")
 
 
+@check
+def an_alarm_reads_as_the_clock_does():
+    try:
+        net._hour24 = False
+        expect(alarms.clock_text(7, 0) == "7:00 AM", "12-hour, the default: %r" % (alarms.clock_text(7, 0),))
+        expect(alarms.clock_text(19, 30) == "7:30 PM", "12-hour evening: %r" % (alarms.clock_text(19, 30),))
+        net._hour24 = True
+        expect(alarms.clock_text(7, 0) == "07:00", "24-hour once it's on: %r" % (alarms.clock_text(7, 0),))
+    finally:
+        net._hour24 = None
+
+
 # -- planted faults ---------------------------------------------------------------
 
 
@@ -489,6 +501,10 @@ def _plant_forget_restart():
     alarms.Alarms.start = start
 
 
+def _plant_own_hours():
+    alarms.clock_text = lambda hour, minute: "%02d:%02d" % (hour, minute)
+
+
 def _plant_armed_first():
     def armed(self):
         on = [a for a in self.settings.get("alarms") or () if a.get("on")]
@@ -506,6 +522,7 @@ PLANTS = {
     "no-rearm": (_plant_no_rearm, "a_repeating_alarm_rearms_for_the_next_day"),
     "loud-start": (_plant_loud_start, "the_sound_starts_quiet_and_rises"),
     "forget-restart": (_plant_forget_restart, "an_armed_alarm_survives_a_restart"),
+    "own-hours": (_plant_own_hours, "an_alarm_reads_as_the_clock_does"),
 }
 
 

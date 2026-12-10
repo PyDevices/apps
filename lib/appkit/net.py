@@ -208,12 +208,14 @@ def set_hour24(on):
     _hour24 = bool(on)
 
 
-def clock_text(hour, minute, ampm=True):
+def clock_text(hour, minute, ampm=True, second=None):
     """*hour* and *minute* as the clock reads them: ``2:05 PM``, or ``2:05``
-    without *ampm*, by default, and ``14:05`` once `hour24` is on."""
+    without *ampm*, by default, and ``14:05`` once `hour24` is on. With a
+    *second* it's ``2:05:09 PM`` or ``14:05:09``."""
+    rest = "%02d" % minute if second is None else "%02d:%02d" % (minute, second)
     if hour24():
-        return "%02d:%02d" % (hour, minute)
-    text = "%d:%02d" % ((hour + 11) % 12 + 1, minute)
+        return "%02d:%s" % (hour, rest)
+    text = "%d:%s" % ((hour + 11) % 12 + 1, rest)
     return (text + (" PM" if hour >= 12 else " AM")) if ampm else text
 
 
