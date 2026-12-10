@@ -417,9 +417,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The displays draw into pygraphics' FrameBuffer on CPython.
-      - name: Install pygraphics
-        run: python -m pip install omnipython-pygraphics
+      - *ubuntu-sources
+
+      # The displays draw into pygraphics' FrameBuffer on CPython. The unix
+      # MicroPython links SDL2, which the runner image doesn't carry.
+      - name: Install SDL runtime and pygraphics
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install omnipython-pygraphics
 
       - name: Unix MicroPython from omnipython ${{ env.CASTDISPLAY_OMNIPYTHON }}
         id: mp
