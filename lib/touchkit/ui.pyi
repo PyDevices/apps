@@ -28,8 +28,12 @@ LINE: Any
 TEXT: Any
 WHITE: Any
 
-def refresh() -> None:
-    """Take the device's look again (`appkit.theme`)."""
+DARK: dict[str, int]
+LIGHT: dict[str, int]
+TEAL: int
+
+def refresh(palette: dict[str, int] | None = None) -> None:
+    """Draw from *palette* from now on; None takes the device's look, or `DARK` in `TEAL`."""
 def ink(color: Any) -> Any:
     """The text colour that reads on *color*: white, or dark ink on a light colour."""
 def apply_theme() -> None:
