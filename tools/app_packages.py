@@ -67,12 +67,39 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "apps")
 LIB = os.path.join(ROOT, "lib")
 
-#: This repository's libraries: every folder in lib/ with an __init__.py. The
-#: index publishes them all as one package, applibs, so an app that imports any
-#: of them installs that.
-LIBS = sorted(
-    name for name in os.listdir(LIB) if os.path.isfile(os.path.join(LIB, name, "__init__.py"))
-)
+#: Folders in lib/ that hold libraries instead of being one: a namespace
+#: package with no __init__.py, whose subpackages each install on their own,
+#: so a board takes only the ones its apps use. ``applibs.ui`` is
+#: lib/applibs/ui. MicroPython finds a namespace package only in one folder of
+#: its path, so a board keeps every one of them in /lib, none frozen.
+NAMESPACES = ("applibs",)
+
+
+def lib_folder(name):
+    """The folder of this repository's library *name*: lib/touchkit, or
+    lib/applibs/ui for ``applibs.ui``."""
+    return os.path.join(LIB, *name.split("."))
+
+
+def _libraries():
+    names = []
+    for name in os.listdir(LIB):
+        if name in NAMESPACES and os.path.isdir(os.path.join(LIB, name)):
+            if os.path.isfile(os.path.join(LIB, name, "__init__.py")):
+                # Two packages would each install it, and removing one would take it from the other.
+                raise SystemExit("lib/%s is a namespace package: give it no __init__.py" % name)
+            names.extend(
+                name + "." + sub for sub in os.listdir(os.path.join(LIB, name)) if os.path.isfile(os.path.join(LIB, name, sub, "__init__.py"))
+            )
+        elif os.path.isfile(os.path.join(LIB, name, "__init__.py")):
+            names.append(name)
+    return sorted(names)
+
+
+#: This repository's libraries: every folder in lib/ with an __init__.py, and
+#: every subpackage of a `NAMESPACES` folder. The index publishes each as a
+#: package of its own, and all of them as one package, applibs.
+LIBS = _libraries()
 APPLIBS = "applibs"
 
 #: Import name -> package on the OmniPython index, besides this repository's libraries.
@@ -196,21 +223,30 @@ def app_files(folder):
 
 def imported(paths, dotted=False):
     """The top-level names the Python files in *paths* import, leaving out
-    relative imports. With *dotted*, every module named in full as well:
+    relative imports. A name in `NAMESPACES` counts with its subpackage:
+    ``from applibs.ui import busy`` and ``from applibs import ui`` both give
+    ``applibs.ui``. With *dotted*, every module named in full as well:
     ``from a import b`` gives ``a`` and ``a.b``."""
     names = set()
+
+    def top(name):
+        parts = name.split(".")
+        return ".".join(parts[:2]) if parts[0] in NAMESPACES and len(parts) > 1 else parts[0]
+
     for path in paths:
         with open(path, encoding="utf-8") as f:
             tree = ast.parse(f.read(), path)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                names.update(alias.name if dotted else alias.name.split(".")[0] for alias in node.names)
+                names.update(alias.name if dotted else top(alias.name) for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 if dotted:
                     names.add(node.module)
                     names.update(node.module + "." + alias.name for alias in node.names)
+                elif node.module in NAMESPACES:
+                    names.update(node.module + "." + alias.name for alias in node.names)
                 else:
-                    names.add(node.module.split(".")[0])
+                    names.add(top(node.module))
     return names
 
 
@@ -241,7 +277,7 @@ def lib_needs(name, seen):
     packages, and libraries here (by their own names), and theirs."""
     if name not in LIBS:
         return
-    for other in imported(python_files(os.path.join(LIB, name))):
+    for other in imported(python_files(lib_folder(name))):
         if other in WHERE_INSTALLED.get(name, ()):
             continue
         if other in LIBS and other not in seen:
@@ -267,7 +303,7 @@ def library_package(name):
     `MINIMUMS` names. Its deps are the libraries here and the index packages
     it imports, not what those need in turn."""
     deps, upstream = set(), set(HTTP.get(name, ((), ()))[0])
-    for other in imported(python_files(os.path.join(LIB, name))):
+    for other in imported(python_files(lib_folder(name))):
         if other == name or other in WHERE_INSTALLED.get(name, ()) or other in SOUND.get(name, ()):
             continue
         if other in LIBS:
@@ -278,7 +314,7 @@ def library_package(name):
             upstream.add(UPSTREAM[other])
         elif other in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[other])
-    for module in imported(python_files(os.path.join(LIB, name)), dotted=True):
+    for module in imported(python_files(lib_folder(name)), dotted=True):
         if module in OPTIONAL and OPTIONAL[module] != name:
             deps.add(OPTIONAL[module])
     body = {
