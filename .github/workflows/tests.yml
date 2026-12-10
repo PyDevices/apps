@@ -199,6 +199,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - &ubuntu-sources
+        name: Restore Ubuntu's package sources if the runner left them empty
+        # Some ubuntu-26.04 runners start with an empty ubuntu.sources, so apt finds
+        # no Ubuntu packages: https://github.com/actions/runner-images/issues/15501
+        run: |
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          if [ -f "$src" ] && [ ! -s "$src" ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee "$src"
+          fi
+
       - name: Install LVGL and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -238,6 +250,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       # omnipython for appkit, which reads the app's bank where it's frozen.
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
@@ -272,6 +286,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and svgio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -299,6 +315,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL and pygraphics for CPython
         run: |
@@ -334,6 +352,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       # icons draws with ttfio: on CPython, omnipython's utils/ttfio.py over
       # freetype-py, put on the path alone. Spotify and Chess draw with svgio,
@@ -395,6 +415,8 @@ jobs:
       - name: The apps' package.json files are up to date
         run: python tools/app_packages.py --check --omnipython omnipython
 
+      - *ubuntu-sources
+
       # Every app must load on CPython, whether or not it can run there: one
       # that can't says why on its screen instead. The apps install as pip
       # users get them, with this checkout's libraries, which have the
@@ -424,6 +446,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL, svgio and icons for CPython
         run: |
@@ -483,6 +507,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -512,6 +538,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL, svgio, jpegio and pygraphics for CPython
         run: |
@@ -548,6 +576,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and jpegio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -583,6 +613,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL, svgio and omnipython for CPython
         run: |
@@ -635,6 +667,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and FreeType for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -663,6 +697,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL for CPython
         run: |
@@ -707,6 +743,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and FreeType for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -735,6 +773,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
@@ -781,6 +821,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL and pygraphics for CPython
         run: |
@@ -880,6 +922,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+
+      - *ubuntu-sources
 
       # The controlkit tests import lvgl on CPython.
       # freetype-py: ttfio draws the status bar's icons with it on CPython.
