@@ -182,6 +182,11 @@ def _plant_forgets_closed():
     V._outputs = _outputs
 
 
+def _plant_keeps_closed_apps():
+    # An app's outputs stay after it closes, so app after app they pile up.
+    V._forget = lambda entry: None
+
+
 def _plant_stays_open():
     # A tap outside the panel leaves it up.
     Q.QuickSettings.close = lambda self: None
@@ -193,6 +198,7 @@ PLANTS = {
     "lift_not_saved": _plant_lift_not_saved,
     "stays_open": _plant_stays_open,
     "forgets_closed": _plant_forgets_closed,
+    "keeps_closed_apps": _plant_keeps_closed_apps,
 }
 plant = os.getenv("QUICK_PLANT")
 if plant:
@@ -339,6 +345,16 @@ lift()
 check(third.volume == 30 and fourth.volume == 30, "and a drag reaches both before either opens: %r" % ((third.volume, fourth.volume),))
 lift = drag(qs.rows["volume"], 20)
 lift()
+
+from appdev import App  # noqa: E402
+from appkit.scope import AppScope  # noqa: E402
+
+player = AppScope(App(), "player")
+mine = peripherals.audio_out(is_open=False)
+check(any(e[0] is mine for e in V._open), "an app's output is reached while the app runs")
+player.close()
+check(not any(e[0] is mine for e in V._open), "and forgotten when the app closes, so apps opened one after another don't pile up")
+check(any(e[0] is first for e in V._open), "an output opened outside any app stays")
 
 # A tap outside the panel puts it away.
 tap_at(20, SH - 20)

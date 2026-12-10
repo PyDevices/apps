@@ -15,7 +15,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "quick_contract.py"
-PLANTS = ("cap_ignores_quick", "volume_overrides_app", "lift_not_saved", "stays_open", "forgets_closed")
+PLANTS = ("cap_ignores_quick", "volume_overrides_app", "lift_not_saved", "stays_open", "forgets_closed", "keeps_closed_apps")
 
 
 def _run(case, interpreter, plant=None):
