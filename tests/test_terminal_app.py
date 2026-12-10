@@ -285,7 +285,9 @@ class TerminalScrollbackTest(unittest.TestCase):
             return port
 
         ep = types.SimpleNamespace(id="ble-serial:nus", label="Bluetooth LE serial")
-        scope = self.board_port(ep, {"boardserial": types.SimpleNamespace(open=open_port)})
+        boardserial = types.SimpleNamespace(open=open_port)
+        scope = self.board_port(ep, {"endpointkit.providers": types.SimpleNamespace(boardserial=boardserial),
+                                     "endpointkit.providers.boardserial": boardserial})
         self.assertNotIn(0, self.slots, "the board's own REPL was taken while a port is chosen")
         self.assertEqual(opened, [("ble-serial:nus", None)], "the port wasn't opened, or not at its own speed")
         scope.ticks()
@@ -318,7 +320,7 @@ class TerminalScrollbackTest(unittest.TestCase):
         cdc = types.SimpleNamespace(Serial=serial)
         endpoints = types.SimpleNamespace(device=lambda e: dev if e is ep else None)
         host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
-        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
+        mods = {"usbdev": types.SimpleNamespace(host=host), "usbdev.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
         scope = self.board_port(ep, mods)
         self.assertEqual(made, [(dev, self.terminal.BAUDRATE)])
         scope.ticks()
@@ -329,7 +331,7 @@ class TerminalScrollbackTest(unittest.TestCase):
         cdc = types.SimpleNamespace(Serial=None)
         endpoints = types.SimpleNamespace(device=lambda e: None)
         host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
-        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
+        mods = {"usbdev": types.SimpleNamespace(host=host), "usbdev.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
         self.board_port(ep, mods)
         self.assertEqual(self.said(), "USB serial (1a86:7523) was unplugged")
 
