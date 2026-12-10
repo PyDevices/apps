@@ -20,7 +20,9 @@
       "circuitpython": []
     },
     "applibs.ui": {
-      "deps": [],
+      "deps": [
+        "icons"
+      ],
       "upstream": [],
       "circuitpython": []
     },
