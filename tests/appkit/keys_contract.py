@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's keys on real LVGL with no window: the merged keypad, the
+"""applibs.app's keys on real LVGL with no window: the merged keypad, the
 on-screen keyboard and the focus groups.
 
     python tests/appkit/keys_contract.py
@@ -25,7 +25,7 @@ def _up(path):
 _HERE = _up(__file__)
 _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_ROOT + "/lib", _TESTS]
 
 try:
@@ -35,7 +35,7 @@ except ImportError as e:
     sys.exit(2)
 
 import _headless
-from appkit import keys
+from applibs.app import keys
 
 SW, SH = 480, 320
 failures = []

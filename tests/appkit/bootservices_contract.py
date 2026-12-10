@@ -30,7 +30,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
-from appkit import data, services
+from applibs.app import data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/bootservices-data"

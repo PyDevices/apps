@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.storage: a board's flash, SD card and USB flash drive as endpointkit
-``storage`` endpoints, mounted and unmounted through `appkit.places`.
+"""applibs.app.storage: a board's flash, SD card and USB flash drive as endpointkit
+``storage`` endpoints, mounted and unmounted through `applibs.app.places`.
 
     python -m unittest discover -s tests/appkit -p test_storage.py
 
@@ -25,7 +25,7 @@ _KIT = None if OMNIPYTHON_LIB is None else OMNIPYTHON_LIB.parent / "packages" / 
 
 
 def _load(name, modules):
-    spec = importlib.util.spec_from_file_location("appkit." + name, os.path.join(_LIB, "appkit", name + ".py"))
+    spec = importlib.util.spec_from_file_location("applibs.app." + name, os.path.join(_LIB, "applibs", "app", name + ".py"))
     module = importlib.util.module_from_spec(spec)
     with mock.patch.dict(sys.modules, modules):
         spec.loader.exec_module(module)
@@ -73,15 +73,15 @@ class StorageTest(unittest.TestCase):
 
         self.ek = endpointkit
         data = types.SimpleNamespace(desktop=lambda: False)
-        package = types.ModuleType("appkit")
-        package.__path__ = [os.path.join(_LIB, "appkit")]
+        package = types.ModuleType("applibs.app")
+        package.__path__ = [os.path.join(_LIB, "applibs", "app")]
         package.data = data
         userfolders = _load("userfolders", {})
         package.userfolders = userfolders
-        mods = {"appkit": package, "appkit.data": data, "appkit.userfolders": userfolders}
+        mods = {"applibs.app": package, "applibs.app.data": data, "applibs.app.userfolders": userfolders}
         self.places = _load("places", mods)
         package.places = self.places
-        mods["appkit.places"] = self.places
+        mods["applibs.app.places"] = self.places
         self.storage = _load("storage", mods)
         self.disk = _Disk()
         self.card = _Card()

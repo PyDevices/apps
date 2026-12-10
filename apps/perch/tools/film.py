@@ -27,7 +27,7 @@ from perch.tools.still import write_bmp  # noqa: E402
 
 
 class Scope:
-    """As much of an appkit scope as the app uses."""
+    """As much of an applibs.app scope as the app uses."""
 
     def __init__(self, size):
         self.size = size

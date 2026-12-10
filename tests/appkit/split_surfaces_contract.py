@@ -134,11 +134,13 @@ finger = _headless.pointer()  # the board's touch panel
 
 from omnipython import events  # noqa: E402
 from appdev import App, HostEvents  # noqa: E402
-from appkit import connections, data, keys, screenmidi, services, split  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit import secondscreen as SS  # noqa: E402
-from appkit import shell as SH_  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import connections, data, keys, services
+from applibs.media import screenmidi
+from applibs.ui import split  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app import secondscreen as SS  # noqa: E402
+from applibs.app import shell as SH_  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 from sample_screen import seen  # noqa: E402
 
 from apps.gamepad import split as pad_split  # noqa: E402

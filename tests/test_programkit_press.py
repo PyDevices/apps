@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""programkit's `Press` on CPython, whose ``time`` has no ticks: a board with a
+"""applibs.program's `Press` on CPython, whose ``time`` has no ticks: a board with a
 touch screen hears a press and times it.
 
 The ticks come from multimer: installed, or in ``lib/`` of an omnipython
@@ -39,11 +39,11 @@ HAVE_MULTIMER = _find_multimer()
 
 
 def _board_with_touch(touched):
-    """A `programkit.Board` whose ``board_config`` has only a touch screen."""
+    """A `applibs.program.Board` whose ``board_config`` has only a touch screen."""
     config = types.ModuleType("board_config")
     config.touch_read = lambda: (10, 20) if touched[0] else None
     with mock.patch.dict(sys.modules, {"board_config": config, "board_peripherals": None}):
-        from programkit import Board
+        from applibs.program import Board
 
         return Board()
 
@@ -52,11 +52,11 @@ def _board_with_touch(touched):
 class PressOnCPython(unittest.TestCase):
     def setUp(self):
         self.assertFalse(hasattr(time, "ticks_ms"), "this test is for an interpreter without time.ticks_ms")
-        for name in ("programkit", "programkit.board", "programkit.press", "programkit.rows"):
+        for name in ("applibs.program", "applibs.program.board", "applibs.program.press", "applibs.program.rows"):
             sys.modules.pop(name, None)
 
     def test_a_touch_is_one_press_and_its_length_is_timed(self):
-        from programkit import Press
+        from applibs.program import Press
 
         touched = [False]
         press = Press(_board_with_touch(touched))

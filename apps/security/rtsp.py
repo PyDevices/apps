@@ -19,8 +19,8 @@ import _thread
 
 from multimer import ticks_diff, ticks_ms
 
-from appkit import connections
-from touchkit.clock import sleep_ms
+from applibs.app import connections
+from applibs.time.clock import sleep_ms
 
 try:
     import castio

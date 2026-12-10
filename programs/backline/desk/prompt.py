@@ -23,8 +23,8 @@ from .. import glyphs
 from .strip import Strip
 
 try:
-    from appkit import keys
-except ImportError:  # a desk with no appkit: the field takes keys without an on-screen keyboard
+    from applibs.app import keys
+except ImportError:  # a desk with no applibs.app: the field takes keys without an on-screen keyboard
     keys = None
 
 HINT = "A slow 12-bar blues at 72, 4 times through, slowing in the outro"

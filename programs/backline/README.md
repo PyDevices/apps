@@ -12,7 +12,7 @@ chosen in Connections, an OSC app such as TouchOSC drives it: buttons at
 `/tempo` and `/tracks/0/volume`. Ask for a groove in words ("a slow 12-bar
 blues at 72, 4 times through, slowing in the outro") and the assistant server
 chosen for the device writes the song, from the servers in `assistants.json`
-([appkit](../../lib/appkit/README.md#assistant-servers)).
+([applibs.app](../../lib/applibs/app/README.md#assistant-servers)).
 
 Runs on: a MicroPython board with a screen and audio out, in Home, with
 `svgio` in its firmware; or a computer with Python, LVGL and the audio modules.
@@ -51,7 +51,7 @@ pip install omnipython omnipython-desktop omnipython-lvgl omnipython-audiodsp om
 Then, from the apps repo's root:
 
 ```bash
-PYTHONPATH=lib python -c "import appkit; appkit.run('backline', folder='programs')"
+PYTHONPATH=lib python -c "import applibs.app; applibs.app.run('backline', folder='programs')"
 ```
 
 `tools/backline/host.py` runs a box with no screen for desks to join, and

@@ -8,7 +8,7 @@ Adapted from Synth Station's ``audio.py`` and ``meters.py`` (PyDevices/apps,
 MIT; see NOTICE): how it reads the level from the pump's tap, how it works
 out the render load and counts underruns from the pump's status, and how its
 bar falls and its light fades. The drawing isn't here: the panel shows these
-on controlkit's controls.
+on applibs.ui.controls's controls.
 
 Together the meter and the light say which side a silence is on: the light
 with no meter is a note the engine didn't sound, and neither means nothing

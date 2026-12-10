@@ -62,8 +62,8 @@ def open_chosen():
 
 def _host_ours():
     """Whether FM Synth may start the board's USB host, or join it running,
-    as the Shell decides (`appkit.connections.usb_host_ours`)."""
-    from appkit import connections
+    as the Shell decides (`applibs.app.connections.usb_host_ours`)."""
+    from applibs.app import connections
 
     return connections.usb_host_ours()
 

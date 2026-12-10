@@ -36,8 +36,8 @@ _headless.pointer()
 import endpointkit
 from endpointkit import fake
 from appdev import App
-from appkit import connections, launcher as L
-from touchkit import shell as touch
+from applibs.app import connections, launcher as L
+from applibs.app import boardshell as touch
 
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)

@@ -34,26 +34,24 @@ env:
   # change upstream can't redden this repository with nothing here moved.
   # audioeffects names its own audiodsp in AUDIODSP_PIN, and audioinstruments
   # needs one that new (audiodsp 0.6.11 or later), so the pin stands for both.
-  # audioinstruments is v0.5.3rc1, which plays a bank frozen into
-  # firmware. audioeffects is v0.5.2, whose audiodsp (0.6.16.dev5) is new
+  # audioinstruments is v0.5.6rc2, the first whose panel takes its controls
+  # from applibs.ui.controls. audioeffects is v0.5.2, whose audiodsp (0.6.16.dev5) is new
   # enough for it.
-  AUDIOINSTRUMENTS_REF: 0ec64b9408e282a150e9f7e1abcfa5af171ecd38
+  AUDIOINSTRUMENTS_REF: e3d41e67ae32566bd10db30ecb285d03de483741
   AUDIOEFFECTS_REF: a5a65dd7976ea5ecda4653bbb16290679effaedd
   # The catalogs the sound module's DAW names are built from aren't in a
   # release of either package yet.
   AUDIOINSTRUMENTS_CATALOG_REF: a6d394852f3957fc188cea9ba03e23c771677587
   AUDIOEFFECTS_CATALOG_REF: 3a39612f4fc0057c7742e82f636188b6af47ce69
-  # The instrument panel isn't in an audioinstruments release yet.
-  AUDIOINSTRUMENTS_PANEL_REF: a32dc9891f9e2d8f12692e73fe835cdc6d54e069
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
   # appdev's Touch passing every finger a board's panel reports, and
-  # endpointkit's groups, which the picker and appkit's tests read, and
+  # endpointkit's groups, which the picker and the applibs tests read, and
   # midiports taking backends (add_backend), which "This board's screen" and
   # the board's synth list their ports by, and endpointkit's poll(spread=n),
   # which the status bar polls a share of the providers with, and appdev's
-  # mice and keyboards (appdev.hid), which appkit's keyboards and mice come through.
+  # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
   OMNIPYTHON_REF: 8d5ffdf80aa324237322aa23f2f537818c0ff546  # v0.9.1rc4
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
@@ -127,22 +125,22 @@ jobs:
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "engines=$(has '^(lib/|tests/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "fmsynth=$(has '^(apps/fmsynth/|lib/controlkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/(appkit|applibs|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/applibs/|apps/(home|watch|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/applibs/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "gamepad=$(has '^(apps/gamepad/|lib/(touchkit|appkit)/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "touchcal=$(has '^(apps/touchcal/|lib/touchkit/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "perch=$(has '^(apps/perch/|lib/appkit/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "btreceiver=$(has '^(apps/btreceiver/|lib/(touchkit|appkit|controlkit|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|lib/appkit/(assistants|connections)\.py$|tests/(test_huey|huey_contract|huey_fakes|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "midicontroller=$(has '^(apps/midicontroller/|lib/(touchkit|appkit|controlkit)/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "backline=$(has '^(programs/backline/|lib/(songmodel|chatclient)/|lib/appkit/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "photos=$(has '^(apps/photos/|lib/(touchkit|appkit)/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "card=$(has '^(apps/card/|lib/(touchkit|appkit)/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "gamepad=$(has '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "touchcal=$(has '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "perch=$(has '^(apps/perch/|lib/applibs/ui/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "btreceiver=$(has '^(apps/btreceiver/|lib/(applibs|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|lib/applibs/app/(assistants|connections)\.py$|tests/(test_huey|huey_contract|huey_fakes|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "midicontroller=$(has '^(apps/midicontroller/|lib/applibs/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "backline=$(has '^(programs/backline/|lib/(songmodel|chatclient)/|lib/applibs/app/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "chess=$(has '^(apps/chess/|lib/applibs/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "photos=$(has '^(apps/photos/|lib/applibs/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "card=$(has '^(apps/card/|lib/applibs/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "castdisplay=$(has '^(lib/castdisplay/|tests/castdisplay/|tools/castdisplay/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
@@ -172,7 +170,7 @@ jobs:
         working-directory: programs/ostinato
         run: python -m unittest discover -s tests -v
 
-  # Synth Station's tests on CPython, against controlkit from lib/,
+  # Synth Station's tests on CPython, against applibs.ui.controls from lib/,
   # audioinstruments from its main branch and omnipython from its main branch,
   # on a display with no window, then on omnipython's released unix
   # MicroPython, which has LVGL and audiodsp.
@@ -239,7 +237,7 @@ jobs:
 
   # FM Synth's tests on CPython: the voice and bank format, the editor, the
   # volume and meters, Bluetooth MIDI through a stand-in radio, and the whole
-  # panel driven on a display with no window, against controlkit from lib/.
+  # panel driven on a display with no window, against applibs.ui.controls from lib/.
   fmsynth:
     needs: scope
     if: needs.scope.outputs.fmsynth == 'true'
@@ -254,7 +252,7 @@ jobs:
 
       - *ubuntu-sources
 
-      # omnipython for appkit, which reads the app's bank where it's frozen.
+      # omnipython for applibs.app, which reads the app's bank where it's frozen.
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -331,7 +329,7 @@ jobs:
           CARD_REQUIRE: "1"
         run: python -m unittest tests.test_card -v
 
-  # appkit's tests on CPython and unix MicroPython, against omnipython from its
+  # the applibs tests on CPython and unix MicroPython, against omnipython from its
   # main branch (appdev, events and multimer come from there). MicroPython keeps
   # a built-in lvgl out of sys.modules and has a heap that fragments, so a check
   # can pass on CPython alone and still be wrong on a board: both halves run.
@@ -378,7 +376,7 @@ jobs:
           imports: lvgl, ttfio, icons
           token: ${{ github.token }}
 
-      - name: appkit's tests
+      - name: applibs' tests
         working-directory: studio
         env:
           OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
@@ -921,7 +919,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/audioinstruments
-          ref: ${{ env.AUDIOINSTRUMENTS_PANEL_REF }}
+          ref: ${{ env.AUDIOINSTRUMENTS_REF }}
           path: audioinstruments-panel
 
       - uses: actions/checkout@v7
@@ -952,7 +950,7 @@ jobs:
           ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
 
-      # appkit draws its icons with icons (and icons with ttfio, on CPython
+      # applibs.app draws its icons with icons (and icons with ttfio, on CPython
       # utils/ttfio.py over freetype-py), and Terminal's test pages
       # through vtterm's scrollback, from the same pinned commit.
       - uses: actions/checkout@v7
@@ -974,7 +972,7 @@ jobs:
 
       - *ubuntu-sources
 
-      # The controlkit tests import lvgl on CPython.
+      # The applibs.ui.controls tests import lvgl on CPython.
       # freetype-py: ttfio draws the status bar's icons with it on CPython.
       - name: Install LVGL for CPython
         run: |

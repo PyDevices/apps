@@ -62,10 +62,12 @@
     ]
   ],
   "applibs": [
-    "appkit",
-    "deskkit",
-    "soundmodule",
-    "touchkit"
+    "applibs.app",
+    "applibs.bt",
+    "applibs.media",
+    "applibs.time",
+    "applibs.ui",
+    "soundmodule"
   ],
   "upstream": [
     [

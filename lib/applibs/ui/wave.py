@@ -18,7 +18,7 @@ It's one LVGL line, redrawn only when a column moves.
 import struct
 
 import lvgl as lv
-from touchkit import ui
+from . import look as ui
 
 # A line's points are whole numbers or floats, as LVGL was built.
 _probe = lv.point_precise_t()

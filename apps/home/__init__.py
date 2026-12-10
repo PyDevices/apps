@@ -28,7 +28,7 @@ is cut short with dots. A small tile with room for a 48 px icon over its two
 lines shows one, as large tiles do, so a 480x320 screen gets them; a smaller
 tile keeps the 24 px icon.
 
-On a round screen (see ``appkit.shell.is_round``) the pages and their tabs
+On a round screen (see ``applibs.app.shell.is_round``) the pages and their tabs
 fill the square inside the circle, two apps by two, so nothing falls
 outside the circle. They turn in pages the same way.
 """
@@ -37,9 +37,9 @@ import lvgl as lv
 
 import icons
 from icons import lvgl as lvicons
-from appkit.bar import height_for
-from appkit.shell import ROUND_MARGIN, is_round
-from touchkit import ui
+from applibs.ui.bar import height_for
+from applibs.app.shell import ROUND_MARGIN, is_round
+from applibs.ui import look as ui
 
 DEFAULT_COLOR = "#44505E"
 
@@ -484,7 +484,7 @@ def main(scope):
     # About). It's only on while Settings has it on, and Home closes to open
     # Settings, so it's enough to look as Home opens, once the shell has
     # started the services: on a board that's after Home's first frame.
-    from appkit import services
+    from applibs.app import services
 
     def look():
         if not getattr(scope, "closed", False) and services.get("secondscreen") is not None:

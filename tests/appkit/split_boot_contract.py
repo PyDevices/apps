@@ -140,11 +140,11 @@ group = lv.group_create()
 group.set_default()
 
 from appdev import App  # noqa: E402
-from appkit import connections, data, services  # noqa: E402
-from appkit import launcher as L  # noqa: E402
-from appkit import secondscreen as SS  # noqa: E402
-from appkit import shell as SH_  # noqa: E402
-from appkit.shell import Shell  # noqa: E402
+from applibs.app import connections, data, services  # noqa: E402
+from applibs.app import launcher as L  # noqa: E402
+from applibs.app import secondscreen as SS  # noqa: E402
+from applibs.app import shell as SH_  # noqa: E402
+from applibs.app.shell import Shell  # noqa: E402
 
 connections.register = lambda registry=None: []
 SS.SecondScreen._look = lambda self: None  # the checks list the Roku themselves: nothing searches the network

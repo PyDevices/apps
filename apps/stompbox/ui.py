@@ -12,7 +12,7 @@ own descriptions, and its patches. Tap an empty slot to add a pedal.
 """
 
 import lvgl as lv
-from touchkit import ui as kit
+from applibs.ui import look as kit
 
 from . import effects, styles
 from .engine import MAX_PEDALS
@@ -520,7 +520,7 @@ class Screen:
         self.name_field.set_style_text_font(kit.small, 0)
         self.name_field.add_event_cb(lambda e: self._save_named(), lv.EVENT.READY, None)
         try:
-            from appkit import keys
+            from applibs.app import keys
 
             keys.attach(self.name_field)
         except ImportError:
@@ -560,7 +560,7 @@ class Screen:
             return
         show(self.name_row, False)
         try:
-            from appkit import keys
+            from applibs.app import keys
 
             keys.hide()
         except ImportError:

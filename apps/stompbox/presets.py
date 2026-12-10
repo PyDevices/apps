@@ -10,7 +10,7 @@ A board is plain JSON, the same on a computer, a board and in the browser::
      "pedals": [{"name": "Overdrive", "on": true, "patch": 0,
                  "macros": [64, 64, 100, 127, 64, 127, 64]}]}
 
-Saved boards go in the app's data folder (`appkit.data.app_dir`), one file
+Saved boards go in the app's data folder (`applibs.app.data.app_dir`), one file
 each. The starter boards ship with the app in ``boards.json``.
 """
 
@@ -20,10 +20,10 @@ import os
 from . import effects
 
 
-# appkit is imported where a board is read or kept, not with the module: it
+# applibs.app is imported where a board is read or kept, not with the module: it
 # brings the shell and LVGL, which the engine and its checks do without.
 def _appdata():
-    from appkit import data
+    from applibs.app import data
 
     return data
 
@@ -48,7 +48,7 @@ def _file_name(name):
 def starters():
     """The boards that ship with the app, as dicts, in their order."""
     try:
-        from appkit import assets
+        from applibs.app import assets
 
         return json.loads(assets.read(effects._app_file("boards.json")))
     except (OSError, ValueError):

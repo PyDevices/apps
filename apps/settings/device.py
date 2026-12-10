@@ -21,7 +21,7 @@ the default, and 24-hour (``14:05``). It's kept in ``settings.json`` and
 the bar follows at its next tick.
 
 Look is the device's accent colour and light or dark. Every app opened
-after takes it (`appkit.theme`); Settings redraws itself at once. An app
+after takes it (`applibs.ui.theme`); Settings redraws itself at once. An app
 with a face of its own, such as Eye Camera or an instrument, keeps it.
 
 Updates says what the Update app offers: final releases only, or, with
@@ -31,8 +31,10 @@ development releases too.
 
 import lvgl as lv
 
-from appkit import backlight, keys, net, theme
-from touchkit import ui, updates
+from applibs.app import backlight, keys, net
+from applibs.ui import theme
+from applibs.ui import look as ui
+from applibs.app import updates
 
 from . import pages
 

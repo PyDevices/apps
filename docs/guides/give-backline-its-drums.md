@@ -56,7 +56,7 @@ Any General MIDI SoundFont with a drum kit on bank 128 works:
 
 - Put its `.sf2` in a `soundfonts` folder: `Documents/OmniPython/soundfonts`
   on a computer, or `/usb/soundfonts`, `/sd/soundfonts`, `/soundfonts` or
-  `/data/soundfonts` on a board ([where files go](../../lib/appkit/README.md#where-files-go)).
+  `/data/soundfonts` on a board ([where files go](../../lib/applibs/app/README.md#where-files-go)).
   It shows in the kit list under its file name.
 - Or set the `SOUNDFONT` environment variable to its path. Backline then plays
   it in place of its own bank.

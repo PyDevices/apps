@@ -2,7 +2,7 @@
 # Say why above each one.
 # Testing a package walks its submodules. Each package's manifest.py is a firmware build
 # manifest, which doesn't import under CPython here; mypy checks their stubs.
-\w+\.manifest
+[\w.]+\.manifest
 # songmodel.link imports where hmilink is installed, and not elsewhere. Its stub names
 # hmilink's Model base and the Host protocol for type checkers only; neither is a name
 # the module itself defines.

@@ -30,7 +30,7 @@ import os
 import sys
 
 _HERE = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
-# lib for appkit, whose glass controls the dock is drawn with
+# lib for applibs.app, whose glass controls the dock is drawn with
 sys.path[:0] = [_HERE + "/../lib", _HERE + "/../apps"]
 
 import svgio

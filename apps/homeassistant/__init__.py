@@ -31,9 +31,10 @@ import sys
 
 import lvgl as lv
 
-from appkit import data
-from appkit import net as appnet
-from touchkit import net, settings, ui
+from applibs.app import data
+from applibs.app import net as appnet
+from applibs.app import wifi as net, settings
+from applibs.ui import look as ui
 
 from . import api
 

@@ -18,7 +18,7 @@ import os
 from multimer import ticks_diff, ticks_ms
 
 import lvgl as lv
-from appkit import assets, places
+from applibs.app import assets, places
 
 try:
     import jpegio
@@ -147,7 +147,7 @@ class Preview:
 class Storage:
     """A stand-in card, with the board's folder names.
 
-    Given `appkit.places`, photos and video go where it keeps ``photos`` and
+    Given `applibs.app.places`, photos and video go where it keeps ``photos`` and
     ``videos`` (Pictures/OmniPython and Videos/OmniPython on a computer), and
     photos an older version left in the app's data folder's ``sd`` still
     show. Without it, both live under *root*'s ``sd`` (the browser page's

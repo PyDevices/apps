@@ -19,7 +19,7 @@ import appdev
 from omnipython import events
 from omnipython import keys
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import assets, controls, hw
 from . import control as _control
@@ -45,7 +45,7 @@ def main(scope):
         if not hw.in_browser():
             raise
         # No test card in a browser: say why the page's camera didn't open.
-        from touchkit import cam
+        from applibs.media import cam
 
         text = cam.no_camera_text(e, "Eye Camera")
         ui.missing(scope, text.split(":")[0], text)

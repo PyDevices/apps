@@ -26,9 +26,10 @@ keeps OmniPython and the apps up to date, and the app says so.
 import lvgl as lv
 import omip
 
-from appkit import launcher
+from applibs.app import launcher
 from applibs.ui.busy import Busy
-from touchkit import net, ui, updates
+from applibs.app import wifi as net, updates
+from applibs.ui import look as ui
 
 #: How long what changed shows before the app restarts into Home, in milliseconds.
 RESTART_MS = 4000

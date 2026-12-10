@@ -13,7 +13,7 @@ omnipython-apps chess
 
 On Windows, `omnipython-apps` opens no terminal window. To read what the apps
 print, start `omnipython-apps-terminal` instead, which takes the same
-arguments. From Python, `import appkit; appkit.run()` does the same.
+arguments. From Python, `import applibs.app; applibs.app.run()` does the same.
 
 ## A Start menu entry on Windows
 
@@ -44,7 +44,7 @@ there:
 ```bash
 cd ~/.micropython
 micropython -c "import omip; omip.install('apps')"
-micropython -c "import appkit; appkit.run()"
+micropython -c "import applibs.app; applibs.app.run()"
 ```
 
 ## The shared libraries on desktop MicroPython

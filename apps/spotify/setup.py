@@ -21,9 +21,10 @@ the same files say-so's own login writes.
 """
 
 import lvgl as lv
-from appkit import data as appdata
-from appkit import keys
-from touchkit import net, ui
+from applibs.app import data as appdata
+from applibs.app import keys
+from applibs.app import wifi as net
+from applibs.ui import look as ui
 
 REDIRECT = "http://127.0.0.1:8080"
 PORT = 8080

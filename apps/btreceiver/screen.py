@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """The receiver's screen: the cover, what's playing, the transport, and calls.
 
-`Screen` is controlkit's now-playing screen with the receiver's own parts
+`Screen` is applibs.ui.controls's now-playing screen with the receiver's own parts
 added: the pairing steps, the sender's battery and signal, shuffle and
 repeat, and a call's card. While a stream plays, twelve spectrum bars sit
 under a smaller cover; before one starts, the cover takes their room. It builds every widget once and then only
@@ -14,16 +14,13 @@ the hands-free unit say.
 """
 
 import lvgl as lv
-from controlkit import RingButton, glyphs
-from controlkit import nowplaying
-from controlkit.nowplaying import (
-    BG, COLUMN, F_BIG, F_BODY, F_HUGE, F_MID, F_SMALL, F_TINY, F_TITLE, LINE, MODE_HIT, MODE_ICON, MUTED, SUB,
-    SWITCH_ROOM, TEAL, TEXT, clock,
-)
-from controlkit.nowplaying import box as _box
-from controlkit.nowplaying import label as _label
-from controlkit.nowplaying import show as _show
-from controlkit.theme import BLACK
+from applibs.ui.controls import RingButton, glyphs
+from applibs.media import nowplaying
+from applibs.media.nowplaying import BG, COLUMN, F_BIG, F_BODY, F_HUGE, F_MID, F_SMALL, F_TINY, F_TITLE, LINE, MODE_HIT, MODE_ICON, MUTED, SUB, SWITCH_ROOM, TEAL, TEXT, clock
+from applibs.media.nowplaying import box as _box
+from applibs.media.nowplaying import label as _label
+from applibs.media.nowplaying import show as _show
+from applibs.ui.controls.theme import BLACK
 from icons import lvgl as lvicons
 
 AMBER = 0xFFB74D  # a warning about the sender: its battery, its signal
@@ -64,7 +61,7 @@ CALL_RINGS = {"large": (64, 80, 40), "medium": (48, 60, 24), "small": (36, 44, 2
 
 
 class Layout(nowplaying.Layout):
-    """Where everything goes in an app area *w* x *h* pixels: controlkit's
+    """Where everything goes in an app area *w* x *h* pixels: applibs.ui.controls's
     now-playing layout, with the pairing steps and the call card.
 
     *switch* is True when the calls setting sits in the app's area, not in

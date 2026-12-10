@@ -10,7 +10,7 @@ one, lights a pedal's lamp while it is down, a touch on a lamp reaches the
 device, the corner button asks for the desk view, and the beat's digit
 pulses as a beat lands and settles before the next.
 
-Then the app's item on appkit's status bar shows the part and the tempo
+Then the app's item on applibs.app's status bar shows the part and the tempo
 while a song plays and nothing while it's stopped, and on a firmware whose
 icons font is older than Backline's newest icons, each icon falls back to
 one the font has, or to a glyph.
@@ -37,7 +37,7 @@ from hmilink import local  # noqa: E402
 
 import _headless  # noqa: E402
 import icons  # noqa: E402
-from appkit import bar as appbar  # noqa: E402
+from applibs.ui import bar as appbar  # noqa: E402
 from backline import art, floor, glyphs  # noqa: E402
 from backline.engine import BAR  # noqa: E402
 

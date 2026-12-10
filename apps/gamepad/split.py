@@ -18,7 +18,7 @@ on the board's screen, and what it does goes two ways:
 """
 
 import lvgl as lv
-from appkit import keys
+from applibs.app import keys
 
 from . import controls
 from .pad import A, B, L, R, SELECT, START, Pad
@@ -45,8 +45,8 @@ def stick_key(x, y):
 
 
 class Gamepad:
-    """The Gamepad app's pad as Split's surface: `appkit.split` makes it
-    with the `appkit.split.Control` it serves.
+    """The Gamepad app's pad as Split's surface: `applibs.ui.split` makes it
+    with the `applibs.ui.split.Control` it serves.
 
     Attributes:
         pad (Pad): what's held now.

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """MP3 player: the songs in a folder, with the spectrum of what plays.
 
-The songs are wherever `appkit.places` keeps ``music``, all in one list: a
+The songs are wherever `applibs.app.places` keeps ``music``, all in one list: a
 computer's Music folder, or on a board ``/usb/music`` on a USB flash drive,
 ``/sd/music`` on the SD card, ``/music`` on flash and ``/data/music``. On a
 computer ``$MP3_DIR`` names another folder. Opened at a song
@@ -20,7 +20,7 @@ It plays to the sound output chosen for the whole device (``audio.out`` in
 the connections picker), and choosing another while a song plays moves the
 song there: it starts again from the top on the new output. Share, beside
 the song's name, casts it to a TV or sends it to a phone, when the device can
-(`appkit.fileactions`).
+(`applibs.app.fileactions`).
 """
 
 import gc
@@ -32,13 +32,13 @@ import lvgl as lv
 import multimer
 
 import spectrum
-from appkit import connections
-from appkit import data as appdata
-from appkit import fileactions
-from appkit import places
-from touchkit import ui
+from applibs.app import connections
+from applibs.app import data as appdata
+from applibs.app import fileactions
+from applibs.app import places
+from applibs.ui import look as ui
 
-MUSIC = "music"  # the kind of file, for appkit.places
+MUSIC = "music"  # the kind of file, for applibs.app.places
 VOLUME = 80  # ES8311 steps of 0.5 dB: 80 is -10 dB
 MIN_H = 48  # the shortest spectrum worth drawing
 MARGIN = 16

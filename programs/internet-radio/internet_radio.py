@@ -25,7 +25,7 @@ import time
 import audiomp3
 import wifi_manager
 from audiodev import AudioFormat
-from programkit import Board, Press, Rows
+from applibs.program import Board, Press, Rows
 
 # Change these to match your setup, or put them in /internet_radio.json.
 STATIONS = [

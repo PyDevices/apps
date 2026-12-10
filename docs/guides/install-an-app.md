@@ -66,7 +66,7 @@ The full list, with what each app does and needs, is in
 [the apps](../reference/apps.md); any folder there installs the same way.
 
 Each app lands in `/apps/<name>`, where Home looks, and what it imports goes in
-`/lib`: appkit, touchkit and the other libraries the apps share from the
+`/lib`: applibs.app, applibs.ui and the other libraries the apps share from the
 OmniPython index, as one package (`applibs`), vtterm for Terminal,
 `requests` from micropython-lib for the apps that go online. Anything the
 firmware has frozen in is skipped. On a WT32-SC01 Plus over Wi-Fi each of these
@@ -198,12 +198,12 @@ press away. Copy Home's `main.py` to the board and change the app that
 `launcher.boot` starts, here the Video Camera app (`apps/camera`):
 
 ```python
-import appkit
+import applibs.app
 
-if not appkit.run_pending_script():
+if not applibs.app.run_pending_script():
     from appdev import lvgl
     app = lvgl.start()
-    from touchkit import net, shell
+    from applibs.app import boardshell as shell, wifi as net
 
     shell.quiet_app_timers(app)
     launcher = shell.TouchLauncher(app, home="home")
@@ -211,7 +211,7 @@ if not appkit.run_pending_script():
     launcher.shell = shell.TouchShell(launcher)
     launcher.boot("camera")
     net.boot()
-    appkit.serve()
+    applibs.app.serve()
 ```
 
 The Home button, and BOOT on a board that has one, still go to Home. For a

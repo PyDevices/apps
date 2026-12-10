@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""``appkit.services`` and the Spotify speaker service, on a pretend board.
+"""``applibs.app.services`` and the Spotify speaker service, on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -30,7 +30,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import json
 import os
 
-from appkit import data, services
+from applibs.app import data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/spotify-data"
@@ -183,8 +183,8 @@ def board():
 
 
 def speaker_module():
-    """appkit.spotify, its sound and network made the pretend board's."""
-    import appkit.spotify as M
+    """applibs.media.spotify, its sound and network made the pretend board's."""
+    from applibs.media import spotify as M
 
     def opener(fmt, device=None):
         s = Stream()
@@ -227,7 +227,7 @@ def running_ticker(svc):
 def boot_starts_nothing_and_imports_nothing():
     board()
     expect(services.get("spotify") is None, "a service started with nothing saved")
-    expect("appkit.spotify" not in sys.modules, "boot imported a service that's off")
+    expect("applibs.media.spotify" not in sys.modules, "boot imported a service that's off")
     expect(saved() == {}, "boot wrote settings: %r" % saved())
 
 
@@ -409,7 +409,7 @@ def _plant_no_shed():
 
 
 def _plant_eager_boot():
-    import appkit.spotify  # noqa: F401
+    import applibs.media.spotify  # noqa: F401
 
 
 PLANTS = {

@@ -28,11 +28,11 @@ What is missing is named on screen, and the rest of the app keeps running.
 Change the setup in Settings and open the app again.
 """
 
-from appkit import connections, linkapps
-from touchkit import ui
+from applibs.app import connections, linkapps
+from applibs.ui import look as ui
 
 APP = "medialink_surveillance_camera"
-# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# This side's setup, as Settings keeps it on the Link page (`applibs.app.linkapps`):
 # `_setup` reads it as the app opens.
 CAMERA = CAMERA_NAME = CAMERA_ADDRESS = PORT = PICTURES = FPS = SIZE = QUALITY = None
 RATE = 16000  # sound samples a second

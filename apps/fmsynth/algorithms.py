@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: MIT
 """The 32 six-operator FM algorithms as graphs.
 
-The table is copied from controlkit's ``examples/routing_algorithms.py``
+The table is copied from applibs.ui.controls's ``examples/routing_algorithms.py``
 (PyDevices/apps, MIT); see NOTICE. Each entry of ALGORITHMS is
 ``(edges, carriers, feedback)`` for operators 1 to 6. An edge ``(6, 5)``
 means operator 6 modulates operator 5, the carriers are the operators that
 are heard, and the feedback pair is the loop: ``(6, 6)`` is an operator that
-feeds itself. ``graph(number)`` gives the four arguments a controlkit
+feeds itself. ``graph(number)`` gives the four arguments an applibs.ui.controls
 `RoutingDiagram` takes.
 """
 

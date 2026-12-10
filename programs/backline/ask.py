@@ -20,7 +20,7 @@ from the starter song closest in style, and the play plan as the song's
 anyone hears it.
 
 The server is the assistant chosen for the device in the picker, from the
-servers in ``assistants.json`` (`appkit.assistants`), the same list Huey
+servers in ``assistants.json`` (`applibs.app.assistants`), the same list Huey
 asks, so one lite-assistant or DeepInfra account serves both. Backline's
 own ``settings.json`` may name another chat model to ask it for
 (`load_settings`).
@@ -703,7 +703,7 @@ def plan_text(p):
 
 def _chosen(needs):
     # imported when a song is asked for, as chatclient is: a desk never asks
-    from appkit import assistants
+    from applibs.app import assistants
 
     return assistants.chosen(needs)
 
@@ -726,7 +726,7 @@ class Asker:
         starters (list): ``[(name, project)]``, for the parts a spec leaves out.
         post: What sends a request; `chatclient.web.post` unless a test gives its own.
         server: What gives the server to ask, called with what it must have;
-            `appkit.assistants.chosen` unless a test gives its own.
+            `applibs.app.assistants.chosen` unless a test gives its own.
     """
 
     def __init__(self, settings, kits, starters, post=None, server=None):

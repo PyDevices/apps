@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The device's look (`appkit.theme`) on real LVGL with no window.
+"""The device's look (`applibs.ui.theme`) on real LVGL with no window.
 
 Settings' Look card offers an accent and light or dark. A tap on a swatch
-saves the accent, `touchkit.ui`'s palette and the Shell's LVGL theme take
+saves the accent, `applibs.ui.look`'s palette and the Shell's LVGL theme take
 it, and Settings draws itself again in it on the same page. The light
 switch does the same for the mode, and going back to the defaults leaves
 nothing behind in ``settings.json``.
@@ -34,7 +34,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _ROOT, _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
 if sys.implementation.name != "micropython":
     _PATHS.insert(3, _join(_OMNI, "packages", "icons"))
@@ -68,11 +68,11 @@ SW, SH = 800, 480
 _headless.display(SW, SH)
 _headless.pointer()
 
-from appkit import data  # noqa: E402
-from appkit import keys  # noqa: E402
-from appkit import shell  # noqa: E402
-from appkit import theme as T  # noqa: E402
-from touchkit import ui  # noqa: E402
+from applibs.app import data  # noqa: E402
+from applibs.app import keys  # noqa: E402
+from applibs.app import shell  # noqa: E402
+from applibs.ui import theme as T  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
 
 _root = _join(os.getenv("TMPDIR") or "/tmp", "theme_contract_%d" % (os.getpid() if hasattr(os, "getpid") else 0))
 data.set_root(_root)
@@ -172,10 +172,10 @@ def rgb(color):
 
 check(T.accent() == "Teal" and not T.light(), "a new device is teal and dark: %r %r" % (T.accent(), T.light()))
 check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"] and rgb(ui.TEXT) == 0xFFFFFF,
-      "touchkit.ui starts on the dark palette in teal")
+      "applibs.ui.look starts on the dark palette in teal")
 check(rgb(ui.WHITE) == rgb(ui.TEXT), "WHITE, what apps draw text in, is the palette's text colour")
 check(rgb(lv.screen_active().get_style_bg_color(0)) == ui.DARK["BG"], "the Shell puts the dark screen colour behind the apps")
-check(T.SCREENS == (ui.DARK["BG"], ui.LIGHT["BG"]), "appkit's screen colours are touchkit.ui's BG, dark and light")
+check(T.SCREENS == (ui.DARK["BG"], ui.LIGHT["BG"]), "applibs.app's screen colours are applibs.ui.look's BG, dark and light")
 refused = None
 try:
     T.set_accent("Mauve")
@@ -240,7 +240,7 @@ check(rgb(row.get_style_bg_color(0)) == 0x009688, "the page on show is marked in
 blue = [i for i, (n, _) in enumerate(T.ACCENTS) if n == "Blue"][0]
 tap(swatches[blue])
 check(saved().get("accent") == "Blue", "tapping Blue saves it: %r" % (saved(),))
-check(rgb(ui.ACCENT) == 0x2196F3, "touchkit.ui's accent is blue now: %06x" % (rgb(ui.ACCENT),))
+check(rgb(ui.ACCENT) == 0x2196F3, "applibs.ui.look's accent is blue now: %06x" % (rgb(ui.ACCENT),))
 check(settings.view.page == "Device", "Settings is still on the Device page")
 row = settings.view.rows["Device"]
 check(rgb(row.get_style_bg_color(0)) == 0x2196F3, "and draws itself again in blue: %06x" % (rgb(row.get_style_bg_color(0)),))
@@ -257,7 +257,7 @@ if sw is not None:
     tap(sw)
 check(saved().get("light") is True and T.light(), "the switch saves light mode: %r" % (saved(),))
 check(rgb(ui.BG) == ui.LIGHT["BG"] and rgb(ui.TEXT) == ui.LIGHT["TEXT"] and rgb(ui.CARD) == ui.LIGHT["CARD"],
-      "touchkit.ui's palette is the light one")
+      "applibs.ui.look's palette is the light one")
 check(rgb(scope.root.get_style_bg_color(0)) == ui.LIGHT["BG"], "Settings' screen is light")
 card = look_card()
 title = None
@@ -281,7 +281,7 @@ swatches = walk(card, lv.button_class) if card else []
 if swatches:
     tap(swatches[0])
 check(saved() == {}, "teal and dark again leave nothing saved: %r" % (saved(),))
-check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"], "and touchkit.ui is back on the dark palette")
+check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"], "and applibs.ui.look is back on the dark palette")
 
 for fn in scope.closing:
     fn()

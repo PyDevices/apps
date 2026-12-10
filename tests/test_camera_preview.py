@@ -150,16 +150,16 @@ class PreviewTest(unittest.TestCase):
         mods = {
             "board_config": types.SimpleNamespace(display_drv=display),
             "board_peripherals": types.SimpleNamespace(camera=lambda **kw: cam),
-            "touchkit.net": net,
+            "applibs.app.wifi": net,
         }
         mods.update(extra or {})
         saved = {k: sys.modules.get(k) for k in mods}
         sys.modules.update(mods)
         try:
-            import touchkit
-            from touchkit import cam as tcam
+            import applibs.app
+            from applibs.media import cam as tcam
 
-            touchkit.net = net
+            applibs.app.wifi = net
             tcam.mount_sd = lambda readonly=True: None
             tcam.unmount_sd = lambda card: None
             sys.modules.pop("apps." + name, None)
@@ -334,7 +334,7 @@ class PreviewTest(unittest.TestCase):
     def test_no_camera_in_a_browser_points_at_the_browser_and_connections(self):
         from unittest import mock
 
-        from touchkit import cam as tcam
+        from applibs.media import cam as tcam
 
         with mock.patch.object(sys, "platform", "webassembly"):
             text = tcam.no_camera_text(OSError("the browser found no camera"), "Video Camera")
@@ -345,7 +345,7 @@ class PreviewTest(unittest.TestCase):
     def test_no_camera_on_a_computer_points_at_connections_not_the_csi_port(self):
         from unittest import mock
 
-        from touchkit import cam as tcam
+        from applibs.media import cam as tcam
 
         with mock.patch.object(sys, "platform", "win32"), mock.patch.object(sys.implementation, "name", "cpython"):
             text = tcam.no_camera_text(OSError("No camera found"), "Video Camera")

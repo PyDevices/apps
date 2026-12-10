@@ -9,11 +9,11 @@ trip through real restarts, on the sample app set in ``sample_set/``: the
 home screen comes up, the autopilot taps "Blocks" (a plain script), the
 program restarts into it, the script plays on its timer and quits, and the
 program restarts to the home screen again. On MicroPython that runs under
-``python -m appkit.launcher``, and again with nothing around it, where
-``appkit.run()`` supervises itself; on CPython the restarts are ``os.execv``. The
+``python -m applibs.app.launcher``, and again with nothing around it, where
+``applibs.app.run()`` supervises itself; on CPython the restarts are ``os.execv``. The
 frozen-style run does the same from a folder with no ``apps/`` in it, with
 the apps and their generated index on the module path as a frozen build
-has them. Last, the index generator itself, and appkit's manifest through
+has them. Last, the index generator itself, and applibs.app's manifest through
 MicroPython's own manifest reader when a MicroPython checkout is found.
 """
 
@@ -33,11 +33,11 @@ if OMNIPYTHON_LIB is not None:
     sys.path.insert(1, str(OMNIPYTHON_LIB))
 if ICONS_LIB is not None:
     sys.path.insert(1, str(ICONS_LIB))
-from appkit import index  # noqa: E402  (runs without the rest of appkit)
+from applibs.app import index  # noqa: E402  (runs without the rest of applibs.app)
 
 CONTRACT = "scripts_contract.py"
 SET = TESTS / "sample_set"
-SUPERVISE = [sys.executable, "-m", "appkit.launcher", "--"]
+SUPERVISE = [sys.executable, "-m", "applibs.app.launcher", "--"]
 
 PLANTS = (
     "script-early",
@@ -160,7 +160,7 @@ class RoundTrip(ContractCase):
         self.assertRoundTrip(*self._run(SUPERVISE + [mp, "main.py"]))
 
     def test_micropython_supervised_without_the_loop(self):
-        # A program that doesn't end in appkit.serve(): the restarts go
+        # A program that doesn't end in applibs.app.serve(): the restarts go
         # through the interpreter's exit hook, and the restart file.
         mp = need_micropython(self)
         result, lines = self._run(SUPERVISE + [mp, "main.py"], extra={"APPKIT_NO_LOOP": "1"})
@@ -171,7 +171,7 @@ class RoundTrip(ContractCase):
 
     def test_micropython_unsupervised(self):
         # Started as the install guide starts Home, with nothing around it:
-        # appkit.run() does the restarts itself, as a board resets.
+        # applibs.app.run() does the restarts itself, as a board resets.
         mp = need_micropython(self)
         self.assertRoundTrip(*self._run([mp, "main.py"]))
 
@@ -244,7 +244,7 @@ class Index(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "x.py")
             result = subprocess.run(
-                [sys.executable, str(LIB / "appkit" / "index.py"), str(SET / "apps"), "-o", out],
+                [sys.executable, str(LIB / "applibs" / "app" / "index.py"), str(SET / "apps"), "-o", out],
                 capture_output=True,
                 text=True,
                 env=dict(os.environ, PYTHONPATH=os.pathsep.join(_libs() + [os.environ.get("PYTHONPATH", "")])),
@@ -252,7 +252,7 @@ class Index(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             with open(out) as f:
                 self.assertIn("('hello', {'name': 'hello', 'title': 'Hello', 'icon': 'language'})", f.read())
-            result = subprocess.run([sys.executable, str(LIB / "appkit" / "index.py")], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, str(LIB / "applibs" / "app" / "index.py")], capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn("usage", result.stdout)
 
@@ -260,7 +260,7 @@ class Index(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             # -S as well: no site-packages, where omnipython-desktop may have put icons.
             result = subprocess.run(
-                [sys.executable, "-I", "-S", str(LIB / "appkit" / "index.py"), str(SET / "apps"), "-o", os.path.join(tmp, "x.py")],
+                [sys.executable, "-I", "-S", str(LIB / "applibs" / "app" / "index.py"), str(SET / "apps"), "-o", os.path.join(tmp, "x.py")],
                 capture_output=True,
                 text=True,
             )
@@ -410,7 +410,7 @@ class Index(unittest.TestCase):
             with open(os.path.join(out, "_appkit_files.py")) as f:
                 exec(f.read(), ns)
             self.assertEqual(ns["FILES"], {"frozen_apps/stage/songs/rock.json": b'{"name": "Rock"}'})
-            from appkit import assets
+            from applibs.app import assets
 
             saved = assets._files
             assets._files = ns["FILES"]
@@ -431,7 +431,7 @@ class Index(unittest.TestCase):
                 assets._files = saved
 
     def test_manifest_through_micropythons_reader(self):
-        # appkit's manifest.py as a firmware build reads it.
+        # applibs.app's manifest.py as a firmware build reads it.
         found = None
         for parent in TESTS.parents:
             candidate = parent / "micropython" / "tools" / "manifestfile.py"
@@ -460,19 +460,19 @@ class Index(unittest.TestCase):
                 "appkit/launcher.py",
             ):
                 self.assertIn(frozen_as, listed, listed)
-            # The firmware brings icons; appkit's manifest doesn't freeze it.
+            # The firmware brings icons; applibs.app's manifest doesn't freeze it.
             self.assertNotIn("icons/__init__.py", listed, listed)
             self.assertTrue(os.path.isfile(os.path.join(tmp, "index", "_appkit_apps.py")))
 
     def _freeze(self, manifestfile, tmp, library=None):
-        """appkit's manifest, with *apps* from the sample set, read by MicroPython's own reader in a
+        """applibs.app's manifest, with *apps* from the sample set, read by MicroPython's own reader in a
         process that has icons on no import path, not even site-packages; *library* is
         ``$OMNIPYTHON_LIBRARY``, an omnipython-lib tree."""
         board = os.path.join(tmp, "manifest.py")
         with open(board, "w") as f:
             f.write(
                 "include(%r, apps=%r, index_dir=%r)\n"
-                % (str(TESTS.parents[1] / "lib" / "appkit"), str(SET / "apps"), os.path.join(tmp, "index"))
+                % (str(TESTS.parents[1] / "lib" / "applibs" / "app"), str(SET / "apps"), os.path.join(tmp, "index"))
             )
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "OMNIPYTHON_LIBRARY")}
         if library:

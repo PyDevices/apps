@@ -13,9 +13,9 @@ With a knob, turn it between the two pages and hold it down for the ZIP code.
 """
 
 import lvgl as lv
-from appkit import keys
-from appkit.shell import is_round
-from deskkit import forecast, localtime
+from applibs.app import keys
+from applibs.app.shell import is_round
+from applibs.time import forecast, localtime
 
 from . import icons, sizing
 from .zippad import ZipPad

@@ -32,7 +32,7 @@ def _join(*parts):
 _HERE = _up(__file__)
 _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _TESTS]
 
 try:

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.places: where each kind of file lives on a board, a computer and in a
+"""applibs.app.places: where each kind of file lives on a board, a computer and in a
 browser, and mounting and unmounting the SD card and a USB flash drive.
 
     python -m unittest discover -s tests/appkit -p test_places.py
@@ -22,7 +22,7 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.absp
 
 
 def _load(name, modules):
-    spec = importlib.util.spec_from_file_location("appkit." + name, os.path.join(_LIB, "appkit", name + ".py"))
+    spec = importlib.util.spec_from_file_location("applibs.app." + name, os.path.join(_LIB, "applibs", "app", name + ".py"))
     module = importlib.util.module_from_spec(spec)
     with mock.patch.dict(sys.modules, modules):
         spec.loader.exec_module(module)
@@ -30,14 +30,14 @@ def _load(name, modules):
 
 
 def _places(data=None):
-    # By its file: the appkit package brings LVGL and icons, which this needs neither of.
+    # By its file: the applibs.app package brings LVGL and icons, which this needs neither of.
     data = data or types.SimpleNamespace(desktop=lambda: False)
-    package = types.ModuleType("appkit")
-    package.__path__ = [os.path.join(_LIB, "appkit")]
+    package = types.ModuleType("applibs.app")
+    package.__path__ = [os.path.join(_LIB, "applibs", "app")]
     package.data = data
     userfolders = _load("userfolders", {})
     package.userfolders = userfolders
-    return _load("places", {"appkit": package, "appkit.data": data, "appkit.userfolders": userfolders})
+    return _load("places", {"applibs.app": package, "applibs.app.data": data, "applibs.app.userfolders": userfolders})
 
 
 def _data(desktop, root):

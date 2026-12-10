@@ -16,7 +16,7 @@ import time
 
 sys.path.insert(0, "../..")
 sys.path.insert(0, "../../tests")
-# this checkout's appkit, ahead of tests/appkit and of one frozen into the build
+# this checkout's applibs.app, ahead of tests/appkit and of one frozen into the build
 sys.path.insert(0, "../../lib")
 
 import _headless  # noqa: E402

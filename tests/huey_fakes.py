@@ -10,7 +10,7 @@ with no network and no sound hardware.
 import json
 
 import endpointkit
-from appkit import assistants, data
+from applibs.app import assistants, data
 from chatclient import web
 from apps.huey.client import wav_header
 
@@ -248,7 +248,7 @@ class Sound:
 
 
 class Scope:
-    """As much of an appkit scope as the app uses."""
+    """As much of an applibs.app scope as the app uses."""
 
     def __init__(self, lv, size, data_dir):
         self.size = size

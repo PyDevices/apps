@@ -4,7 +4,7 @@
 """applibs as a MicroPython manifest: freeze every shared library in lib/.
 
 Each folder in ``lib/`` is one top-level package, so a board imports
-``controlkit``, ``songmodel`` and the rest under their own names, exactly as
+``applibs.ui.controls``, ``songmodel`` and the rest under their own names, exactly as
 after a ``mip`` install. The list is read from ``lib/`` itself, so a new
 shared folder is included without anyone editing this file.
 

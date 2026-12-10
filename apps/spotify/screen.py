@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Spotify's screen: controlkit's now-playing screen, with the speaker's spectrum.
+"""Spotify's screen: applibs.ui.controls's now-playing screen, with the speaker's spectrum.
 
 The cover is on the left (in the middle on a square or round screen), and
 beside it the device Spotify plays on, the track, the progress line, round
@@ -13,15 +13,15 @@ moves playback to the board, on a firmware that has the speaker.
 """
 
 import lvgl as lv
-from controlkit import nowplaying
-from controlkit.nowplaying import F_SMALL, LINE, SUB, TEAL, show
+from applibs.media import nowplaying
+from applibs.media.nowplaying import F_SMALL, LINE, SUB, TEAL, show
 
 BANDS = 12
 HERE_W = 96  # "Play here"
 
 
 class Screen(nowplaying.NowPlaying):
-    """The Spotify screen in *root*, *size* pixels, laid out by controlkit's
+    """The Spotify screen in *root*, *size* pixels, laid out by applibs.ui.controls's
     `Layout`. `set_bars` puts the spectrum under the cover while the board
     is the speaker.
 

@@ -7,9 +7,9 @@ The apps are listed under Home's tabs, in Home's order: a card for each
 category, its name at the top, then its apps. An app's switch is on while it has a tile on Home.
 Flip as many as you like: each switch takes effect as you flip it, and Home
 shows the result when you go back to it. The list is saved in the data root
-for the whole device (`Launcher.hide <appkit.launcher.Launcher.hide>`).
+for the whole device (`Launcher.hide <applibs.app.launcher.Launcher.hide>`).
 
-An app hidden from its can't-run screen (``touchkit.ui.hide_button``) shows
+An app hidden from its can't-run screen (``applibs.ui.look.hide_button``) shows
 the reason it gave under its name, and keeps it if you hide it again. Show
 apps itself, Home and Settings are always shown, so there's always a way
 back: their switches stay on and can't be flipped.
@@ -17,7 +17,7 @@ back: their switches stay on and can't be flipped.
 
 import lvgl as lv
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 #: The widest the list grows, so a big panel's rows stay readable.
 MAX_W = 720

@@ -27,7 +27,7 @@ import boarddev  # noqa: E402
 import lvgl as lv  # noqa: E402
 import endpointkit  # noqa: E402
 from appdev import App  # noqa: E402
-from appkit.scope import AppScope  # noqa: E402
+from applibs.app.scope import AppScope  # noqa: E402
 
 import _headless  # noqa: E402
 import backline_bank  # noqa: E402

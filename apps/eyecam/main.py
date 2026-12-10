@@ -14,25 +14,25 @@ A board with a ``secrets.py`` joins its Wi-Fi and starts WebREPL once Camera
 is on the screen, as Home does. Without one, Eye Camera runs offline.
 """
 
-import appkit
+import applibs.app
 
 # A script app Home started runs here, before the display opens.
-if not appkit.run_pending_script():
+if not applibs.app.run_pending_script():
     from appdev import lvgl
     app = lvgl.start()
 
-    launcher = appkit.Launcher(app)
+    launcher = applibs.app.Launcher(app)
     launcher.scan("apps")
-    launcher.shell = appkit.Shell(launcher)
+    launcher.shell = applibs.app.Shell(launcher)
     launcher.boot("eyecam")
     try:
         import secrets  # noqa: F401
     except ImportError:
         pass
     else:
-        from touchkit import net
+        from applibs.app import wifi as net
 
         # Join a known network and start WebREPL, now Eye Camera is up.
         net.boot()
-    if appkit.host() != "browser":
-        appkit.serve(app)
+    if applibs.app.host() != "browser":
+        applibs.app.serve(app)

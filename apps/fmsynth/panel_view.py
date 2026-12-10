@@ -4,7 +4,7 @@
 """The front panel: a header with the display, a row of page buttons, and the pages.
 
 ``build(editor, screen=...)`` puts the panel on a screen for an
-``editor.Editor``. Every control is one of controlkit's:
+``editor.Editor``. Every control is one of applibs.ui.controls's:
 
 - **BANK**: 32 pads, one per voice, and the buttons that load and save a
   bank file, store the voice and start a new one;
@@ -24,27 +24,27 @@ load and the underruns. The MIDI button opens 18 pads to choose the channel.
 A page is built the first time it is opened. The six operators share one
 page, which shows whichever operator is chosen.
 
-controlkit and LVGL are imported inside a guard: without them this module
+applibs.ui.controls and LVGL are imported inside a guard: without them this module
 still loads, and ``build()`` raises ImportError.
 """
 
 try:
     import lvgl as lv
-    from controlkit import encoder as _encoder
-    from controlkit import sprites
-    from controlkit._draw import Lamp as _Lamp
-    from controlkit._draw import box as _box
-    from controlkit._draw import fill as _fill
-    from controlkit._draw import finish as _finish
-    from controlkit._draw import label as _label
-    from controlkit._safe import safe
-    from controlkit.dotmatrix import DotMatrix
-    from controlkit.envelope_view import EnvelopeView
-    from controlkit.lamp_button import LampButton
-    from controlkit.meter import LedMeter
-    from controlkit.pad_grid import PadGrid
-    from controlkit.routing_diagram import RoutingDiagram
-    from controlkit.theme import resolve
+    from applibs.ui.controls import encoder as _encoder
+    from applibs.ui.controls import sprites
+    from applibs.ui.controls._draw import Lamp as _Lamp
+    from applibs.ui.controls._draw import box as _box
+    from applibs.ui.controls._draw import fill as _fill
+    from applibs.ui.controls._draw import finish as _finish
+    from applibs.ui.controls._draw import label as _label
+    from applibs.ui.controls._safe import safe
+    from applibs.ui.controls.dotmatrix import DotMatrix
+    from applibs.ui.controls.envelope_view import EnvelopeView
+    from applibs.ui.controls.lamp_button import LampButton
+    from applibs.ui.controls.meter import LedMeter
+    from applibs.ui.controls.pad_grid import PadGrid
+    from applibs.ui.controls.routing_diagram import RoutingDiagram
+    from applibs.ui.controls.theme import resolve
 except ImportError:  # the controls, or LVGL, aren't here: this file still loads
     lv = None
 
@@ -54,7 +54,7 @@ from .voice import CURVES, LFO_WAVES, NAME_SIZE, VOICES, note_name, param_max
 
 def _require():
     if lv is None:
-        raise ImportError("this panel needs LVGL and controlkit (PyDevices/apps, lib/controlkit)")
+        raise ImportError("this panel needs LVGL and applibs.ui.controls (PyDevices/apps, lib/applibs/ui/controls)")
 
 
 PAGES = ("bank", "algo", "op1", "op2", "op3", "op4", "op5", "op6", "global")
@@ -179,7 +179,7 @@ class Panel:
 
     *editor* is what it edits. *screen* is the object to build on (the
     active screen by default) and *group* the input group the encoders join
-    (the default group). *theme* is a controlkit theme name or dict.
+    (the default group). *theme* is an applibs.ui.controls theme name or dict.
     *engine_text* is the small print under the name. *channel* is the MIDI
     channel listened to, 1 to 16 or 0 for all, and ``on_channel(channel)`` is
     called when another is chosen on the panel. *volume* is the VOLUME knob's

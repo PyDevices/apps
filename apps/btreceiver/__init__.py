@@ -36,7 +36,7 @@ card, or the text in the keypad button's Texts page, to read all of it and
 answer: a tap on a short answer sends it, or write your own. The phone asks
 its owner to allow this the first time, and sends the answers itself.
 
-The speaker is `appkit.btspeaker`; it needs a firmware with ``btclassic``.
+The speaker is `applibs.bt.btspeaker`; it needs a firmware with ``btclassic``.
 On a computer with no Bluetooth module the app plays a demo: a pretend phone
 that pairs, plays a few tracks and follows the buttons, with the calls
 setting as a switch in the header, kept in the app's ``config.json``.
@@ -48,14 +48,14 @@ import sys
 import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
-from appkit import data as appdata
-from appkit import btspeaker, keys, services
-from appkit.btspeaker import (  # noqa: F401 - the demo's speaker reaches these here
-    MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, Speaker, _microphone, _speaker,
-)
-from appkit.shell import is_round
-from controlkit import glyphs
-from touchkit import settings, ui
+from applibs.app import data as appdata
+from applibs.bt import btspeaker
+from applibs.app import keys, services
+from applibs.bt.btspeaker import MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, Speaker, _microphone, _speaker
+from applibs.app.shell import is_round
+from applibs.ui.controls import glyphs
+from applibs.app import settings
+from applibs.ui import look as ui
 
 from .phone import CARD_MS, Phone, TextCard
 from .screen import BANDS, Screen, calls_switch, settings_link, switch_header

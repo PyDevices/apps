@@ -26,7 +26,8 @@ import sys
 
 import lvgl as lv
 
-from touchkit import net, settings, ui
+from applibs.app import wifi as net, settings
+from applibs.ui import look as ui
 
 from . import pages
 

@@ -12,8 +12,8 @@ d-pad steers and A starts.
 """
 
 import lvgl as lv
-from appkit import keys
-from touchkit import ui
+from applibs.app import keys
+from applibs.ui import look as ui
 
 from .game import DOWN, LEFT, RIGHT, UP, Game
 

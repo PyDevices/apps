@@ -15,7 +15,7 @@ import os
 import sys
 
 sys.path.insert(0, "..")
-sys.path.insert(0, "../lib")  # ahead of tests/, whose appkit folder would hide the real one
+sys.path.insert(0, "../lib")  # ahead of tests/, whose applibs.app folder would hide the real one
 
 import lvgl as lv  # noqa: E402
 
@@ -25,8 +25,8 @@ SW, SH = 800, 480
 _headless.display(SW, SH)
 _headless.pointer()
 
-from touchkit import ui  # noqa: E402
-from touchkit.shell import TouchShell  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
+from applibs.app.boardshell import TouchShell  # noqa: E402
 
 ui.apply_theme()
 
@@ -643,7 +643,7 @@ if CAN_MIX:
     from array import array
 
     import audiocore
-    from appkit import chimes as chime
+    from applibs.time import chimes as chime
 
     music = audiocore.RawSample(array("h", [0] * 256), sample_rate=44100, channel_count=2)
     chimes = chime.Chimes()

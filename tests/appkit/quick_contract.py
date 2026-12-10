@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Quick settings (`appkit.quick`) and the device's volume (`appkit.volume`)
+"""Quick settings (`applibs.ui.quick`) and the device's volume (`applibs.app.volume`)
 on real LVGL with no window.
 
 A board that can dim and plays through a routed ``audio_out``: the bar's
@@ -36,7 +36,7 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 _PATHS = [_join(_ROOT, "lib"), _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
 if sys.implementation.name != "micropython":
     _PATHS.insert(2, _join(_OMNI, "packages", "icons"))
@@ -120,12 +120,12 @@ sys.modules["board_peripherals"] = peripherals
 _headless.display(SW, SH)
 _headless.pointer()
 
-from appkit import backlight  # noqa: E402
-from appkit import bar as B  # noqa: E402
-from appkit import data  # noqa: E402
-from appkit import keys  # noqa: E402
-from appkit import quick as Q  # noqa: E402
-from appkit import volume as V  # noqa: E402
+from applibs.app import backlight  # noqa: E402
+from applibs.ui import bar as B  # noqa: E402
+from applibs.app import data  # noqa: E402
+from applibs.app import keys  # noqa: E402
+from applibs.ui import quick as Q  # noqa: E402
+from applibs.app import volume as V  # noqa: E402
 
 B.net._read_settings = lambda: {}
 _root = _join(os.getenv("TMPDIR") or "/tmp", "quick_contract_%d" % (os.getpid() if hasattr(os, "getpid") else 0))
@@ -347,7 +347,7 @@ lift = drag(qs.rows["volume"], 20)
 lift()
 
 from appdev import App  # noqa: E402
-from appkit.scope import AppScope  # noqa: E402
+from applibs.app.scope import AppScope  # noqa: E402
 
 player = AppScope(App(), "player")
 mine = peripherals.audio_out(is_open=False)

@@ -27,7 +27,7 @@ from pathlib import Path
 GUI_COMMAND = "omnipython-apps"
 SHORTCUT_NAME = "OmniPython Apps.lnk"
 ICON = Path(__file__).with_name("omnipython-apps.ico")
-#: The taskbar identity appkit.run gives Home (appkit.WINDOWS_APP_ID). The
+#: The taskbar identity applibs.app.run gives Home (applibs.app.WINDOWS_APP_ID). The
 #: shortcut carries it too, so a pinned shortcut and the running Home share
 #: one taskbar button.
 APP_ID = "PyDevices.OmniPython.Apps"
@@ -201,11 +201,11 @@ def _main(argv: list[str] | None) -> int:
         print(f"removed {remove_shortcut()}")
         return 0
 
-    import appkit
+    import applibs.app
 
-    # The apps installed with this command, wherever it's started: appkit.run's
+    # The apps installed with this command, wherever it's started: applibs.app.run's
     # own default, "apps", is read from the current folder.
-    appkit.run(args.app, folder=str(Path(__file__).resolve().parent))
+    applibs.app.run(args.app, folder=str(Path(__file__).resolve().parent))
     return 0
 
 

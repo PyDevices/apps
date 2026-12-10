@@ -24,7 +24,7 @@ import time
 import boarddev
 import btclassic
 from audiodev import AudioFormat
-from programkit import Board, Press, Rows
+from applibs.program import Board, Press, Rows
 
 # Change these to match your setup, or put them in /bt_speaker.json.
 NAME = None  # the name senders see, or None for the board's name

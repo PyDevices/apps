@@ -126,7 +126,7 @@ class CardTest(unittest.TestCase):
         if KIND not in endpointkit.KINDS:  # an omnipython older than the role
             endpointkit.add_kind(KIND, endpointkit.ONE, "Sound card to", "headset_mic")
         cls.ek = endpointkit
-        from touchkit import ui
+        from applibs.ui import look as ui
 
         cls.ui = ui
         cls.card_app = __import__("apps.card", None, None, ["main"])

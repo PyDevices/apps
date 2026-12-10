@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.scope: the checks and the leak test in ``scope_contract.py``.
+"""applibs.app.scope: the checks and the leak test in ``scope_contract.py``.
 
 Run on CPython, on unix MicroPython at the T-Watch S3's heap (8M) and at a
 tight one (see ``_harness.TIGHT_HEAP``), and with each planted leak, which

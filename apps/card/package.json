@@ -38,10 +38,11 @@
     ]
   ],
   "applibs": [
-    "appkit",
-    "deskkit",
-    "spectrum",
-    "touchkit"
+    "applibs.app",
+    "applibs.bt",
+    "applibs.time",
+    "applibs.ui",
+    "spectrum"
   ],
   "upstream": [
     [

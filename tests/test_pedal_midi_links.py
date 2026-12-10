@@ -31,7 +31,7 @@ footswitch = _load("stompbox_footswitch", "apps", "stompbox", "footswitch.py")
 
 
 class Links:
-    """Stand-ins for endpointkit, midiports and appkit.connections, made with `chosen` links."""
+    """Stand-ins for endpointkit, midiports and applibs.app.connections, made with `chosen` links."""
 
     def __init__(self, chosen, ours):
         provider = object()
@@ -53,14 +53,14 @@ class Links:
         ports = types.ModuleType("midiports")
         ports.__path__ = []
         ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
-        connections = types.ModuleType("appkit.connections")
+        connections = types.ModuleType("applibs.app.connections")
         connections.usb_host_ours = lambda: ours
-        appkit = types.ModuleType("appkit")
-        appkit.__path__ = []
-        appkit.connections = connections
+        appmod = types.ModuleType("applibs.app")
+        appmod.__path__ = []
+        appmod.connections = connections
         self.modules = {"endpointkit": kit, "midiports": ports, "midiports.endpoints": endpoints,
                         "midiports.ble": ble, "midiports.usb_device": usb_device,
-                        "midiports.usb_host": usb_host, "appkit": appkit, "appkit.connections": connections}
+                        "midiports.usb_host": usb_host, "applibs.app": appmod, "applibs.app.connections": connections}
 
     def __enter__(self):
         patcher = mock.patch.dict(sys.modules, self.modules)

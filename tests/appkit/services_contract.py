@@ -11,7 +11,7 @@ A plain script so it runs on CPython and MicroPython alike::
     python tests/services_contract.py --plant=worker-late    # must FAIL
 
 It prints one PASS/FAIL line per check and exits non-zero on any failure.
-``--plant=NAME`` breaks appkit in one known way first (see ``PLANTS``), and
+``--plant=NAME`` breaks applibs.app in one known way first (see ``PLANTS``), and
 the check that guards against it must fail. ``tests/test_services.py`` runs
 it both ways, and every plant.
 
@@ -33,12 +33,12 @@ import os
 
 import multimer
 from appdev import App
-from appkit import data
-from appkit import foreground as F
-from appkit import launcher as L
-from appkit import scope as S
-from appkit import worker as W
-from appkit.scope import AppScope, open_scopes
+from applibs.app import data
+from applibs.app import foreground as F
+from applibs.app import launcher as L
+from applibs.app import scope as S
+from applibs.app import worker as W
+from applibs.app.scope import AppScope, open_scopes
 
 MICROPYTHON = sys.implementation.name == "micropython"
 
@@ -504,8 +504,8 @@ def data_root_follows_each_system():
         ("linux", "cpython", {"HOME": "/home/u"}, "/home/u/.local/share/appkit"),
         ("linux", "micropython", {"HOME": "/home/u", "XDG_DATA_HOME": "/x"}, "/x/appkit"),
         ("linux", "circuitpython", {"HOME": "/home/u"}, "/home/u/.local/share/appkit"),
-        ("win32", "cpython", {"LOCALAPPDATA": "C:\\Users\\u\\AppData\\Local"}, "C:\\Users\\u\\AppData\\Local\\appkit"),
-        ("win32", "micropython", {"USERPROFILE": "C:\\Users\\u"}, "C:\\Users\\u\\AppData\\Local\\appkit"),
+        ("win32", "cpython", {"LOCALAPPDATA": "C:\\Users\\u\\AppData\\Local"}, "C:\\Users\\u\\AppData\\Local\\applibs.app"),
+        ("win32", "micropython", {"USERPROFILE": "C:\\Users\\u"}, "C:\\Users\\u\\AppData\\Local\\applibs.app"),
         ("darwin", "cpython", {"HOME": "/Users/u"}, "/Users/u/Library/Application Support/appkit"),
         ("linux", "cpython", {"HOME": "/home/u", "APPKIT_DATA": "/elsewhere"}, "/elsewhere"),
         ("esp32", "micropython", {}, "/data"),
@@ -800,7 +800,7 @@ def shell_gives_size_and_rect():
     if lv is None:
         print("    (no lvgl: skipped)")
         return
-    from appkit.shell import Shell
+    from applibs.app.shell import Shell
 
     shell = Shell(_fake_launcher())
     s = AppScope(_app(), "whole")
@@ -833,7 +833,7 @@ def shell_home_button_is_a_hook():
     if lv is None:
         print("    (no lvgl: skipped)")
         return
-    from appkit.shell import Shell
+    from applibs.app.shell import Shell
 
     la = _fake_launcher()
     la.home = "home"
@@ -887,7 +887,7 @@ def shell_data_root_moves_it():
     if lv is None:
         print("    (no lvgl: skipped)")
         return
-    from appkit.shell import Shell
+    from applibs.app.shell import Shell
 
     try:
         Shell(_fake_launcher(), data_root=_tmp("root4"))
@@ -1007,7 +1007,7 @@ def _plant_restart_file():
 
 
 def _plant_rect():
-    from appkit.shell import Shell
+    from applibs.app.shell import Shell
 
     measure = Shell.measure
 
@@ -1062,7 +1062,7 @@ def _plant_fg_failing_kept():
 
 def _plant_home_hook():
     # The plain button whatever the subclass says.
-    from appkit.shell import Shell
+    from applibs.app.shell import Shell
 
     plain = Shell.make_home_button
 

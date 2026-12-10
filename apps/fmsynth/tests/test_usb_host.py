@@ -65,7 +65,7 @@ class HostTests(unittest.TestCase):
         self.assertEqual(calls, [("all_ports",), ("stop",)])
 
     def test_a_port_the_computer_uses_is_left_alone(self):
-        # An ESP32-S3: the Shell's rule (appkit.connections.usb_host_ours) says no.
+        # An ESP32-S3: the Shell's rule (applibs.app.connections.usb_host_ours) says no.
         inputs, calls = self._open(running=False, ours=False)
         self.assertEqual(calls, [], "no host started")
         self.assertEqual(inputs.kind, "board")

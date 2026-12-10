@@ -4,21 +4,21 @@
 """Settings' Link page: how each Link app on this device is set up.
 
 A card for each Link app installed here (Doorbell, Baby monitor,
-Walkie-talkie and the rest, `appkit.linkapps`): which side this device is,
+Walkie-talkie and the rest, `applibs.app.linkapps`): which side this device is,
 the names the two sides go by, an address that skips the search, the port,
 and what else that app takes. Save keeps them, and the app reads them as it
 opens.
 
 Doorbell and Baby monitor have a listening side that keeps running with any
-app open (`appkit.linklisten`). Their cards start with its switch, and a
+app open (`applibs.app.linklisten`). Their cards start with its switch, and a
 Save while it runs starts it again with what was saved.
 """
 
 import lvgl as lv
 
-import appkit.services
-from appkit import keys, linkapps
-from touchkit import ui
+import applibs.app.services
+from applibs.app import keys, linkapps
+from applibs.ui import look as ui
 
 from . import pages, services
 
@@ -29,7 +29,7 @@ LISTENS = {"medialink_doorbell": "doorbell", "medialink_baby_monitor": "babymoni
 def _installed():
     """The Link apps the launcher has, in `linkapps.APPS` order."""
     try:
-        from touchkit import shell
+        from applibs.app import boardshell as shell
 
         names = shell.launcher.names
     except (ImportError, AttributeError):
@@ -113,7 +113,7 @@ def fields(scope, card, app):
             said.set_text("Not saved: %s." % (exc,))
             return False
         keys.hide()
-        listening = appkit.services.get(LISTENS.get(app, ""))
+        listening = applibs.app.services.get(LISTENS.get(app, ""))
         if listening is not None:
             try:
                 listening.restart()

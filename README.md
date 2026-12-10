@@ -30,14 +30,14 @@ when you start it. To build the apps into a firmware instead, see
 [freeze the apps](docs/guides/freeze-the-apps.md).
 
 The libraries the apps share, every folder in [`lib/`](lib), also install as
-one package. Each is imported directly, as in `import controlkit`:
+one package. Each is imported by its own name, as in `from applibs.ui import controls`:
 
 ```bash
 pip install "omnipython-applibs[apps]"
 ```
 
-The `apps` extra brings LVGL and omnipython-desktop, which controlkit, appkit
-and the other libraries that draw need on a computer. On a board, use
+The `apps` extra brings LVGL and omnipython-desktop, which applibs and the
+other libraries that draw need on a computer. On a board, use
 `mip.install("applibs", index="https://lib.omnipython.org")`. To freeze them
 into firmware, name this repository's folder as a module of the build: its [manifest.py](manifest.py) lists them.
 

@@ -22,7 +22,7 @@ import json
 import sys
 
 import lvgl as lv
-from touchkit import ui
+from applibs.ui import look as ui
 
 from .fit import analyse, tolerance
 

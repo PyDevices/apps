@@ -15,7 +15,7 @@ through the sound module.
 [play through a Bluetooth speaker](guides/play-through-a-bluetooth-speaker.md), and
 [cast an app to a TV](guides/cast-to-a-tv.md) with castdisplay.
 
-**Reference.** [The apps, and what each does](reference/apps.md). [What an appkit app must provide](reference/app-requirements.md). [The icons an app can use](https://github.com/PyDevices/omnipython/tree/main/packages/icons). [The model files](reference/models.md) that Wake word, Object detection and Camera need. [The sound module's MIDI](reference/sound-module-midi.md): banks,
+**Reference.** [The apps, and what each does](reference/apps.md). [What an applibs.app app must provide](reference/app-requirements.md). [The icons an app can use](https://github.com/PyDevices/omnipython/tree/main/packages/icons). [The model files](reference/models.md) that Wake word, Object detection and Camera need. [The sound module's MIDI](reference/sound-module-midi.md): banks,
 controllers, System Exclusive, and the `soundmodule.run` options. [What each castdisplay module holds](reference/castdisplay.md).
 
 **How it works.** [How the apps are built](how-it-works/apps.md), [what is in the apps](how-it-works/overview.md),

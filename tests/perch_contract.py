@@ -14,7 +14,7 @@ import os
 import sys
 
 _HERE = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
-# lib for appkit, whose glass controls the dock is drawn with
+# lib for applibs.app, whose glass controls the dock is drawn with
 sys.path[:0] = [_HERE + "/../lib", _HERE + "/../apps", _HERE]
 
 import lvgl as lv
@@ -76,7 +76,7 @@ def check(ok, what):
 
 
 class Scope:
-    """As much of an appkit scope as the app uses."""
+    """As much of an applibs.app scope as the app uses."""
 
     def __init__(self):
         self.size = (W, H)

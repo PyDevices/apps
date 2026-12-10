@@ -19,7 +19,7 @@ omip.install("github:PyDevices/apps/apps/btreceiver")
 ```
 
 Home shows it on the Audio page. It needs a firmware with `btclassic`. The
-speaker it shows is appkit's Bluetooth speaker service, which plays through
+speaker it shows is applibs.app's Bluetooth speaker service, which plays through
 the board config's `audio_out` on the audio pump, wherever Connections sends
 it. The spectrum
 needs audiodsp's `audiometer`; without it the app plays with no spectrum.
@@ -171,7 +171,7 @@ sits at the top right, kept in the app's `config.json`. From this
 repository's root, with the desktop `lvgl`, `svgio` and `jpegio` installed:
 
 ```bash
-PYTHONPATH=lib python -c "import appkit; appkit.run('btreceiver')"
+PYTHONPATH=lib python -c "import applibs.app; applibs.app.run('btreceiver')"
 ```
 
 A few seconds after it starts playing, a pretend text arrives, and you hear

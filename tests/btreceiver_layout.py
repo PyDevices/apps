@@ -5,7 +5,7 @@
 
     python tests/btreceiver_layout.py   (from tests/, with lib/ and the root on the path)
 
-The screen is built in the app areas appkit's status bar leaves on a
+The screen is built in the app areas applibs.app's status bar leaves on a
 320 x 240, 480 x 320 and 800 x 480 display and on round 240 x 240 and
 480 x 480 panels. In each, while pairing, playing a track, ringing, on a
 call, and with the phone's keypad, its texts, a text open and a new text's
@@ -17,7 +17,7 @@ and state, then ALL PASSED.
 import sys
 
 sys.path.insert(0, "..")
-sys.path.insert(0, "../lib")  # ahead of tests/, whose appkit folder would hide the real one
+sys.path.insert(0, "../lib")  # ahead of tests/, whose applibs.app folder would hide the real one
 
 import lvgl as lv  # noqa: E402
 

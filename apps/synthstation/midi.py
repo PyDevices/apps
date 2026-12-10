@@ -46,7 +46,7 @@ OWNER = "synthstation"
 
 class Pin:
     """Synth Station's pin on ``midi.in`` while it's open, which tells the
-    device's synth (`appkit.synth`) to leave the inputs to it.
+    device's synth (`applibs.media.synth`) to leave the inputs to it.
 
     The pin follows the device's choice: an input chosen in Connections
     while Synth Station is open is pinned in its place, so the app moves to
@@ -111,8 +111,8 @@ def open_chosen():
 
 def _host_ours():
     """Whether Synth Station may start the board's USB host, or join it
-    running, as the Shell decides (`appkit.connections.usb_host_ours`)."""
-    from appkit import connections
+    running, as the Shell decides (`applibs.app.connections.usb_host_ours`)."""
+    from applibs.app import connections
 
     return connections.usb_host_ours()
 

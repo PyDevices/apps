@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.launcher: the checks, the switch run and the restart fallback.
+"""applibs.app.launcher: the checks, the switch run and the restart fallback.
 
 ``launcher_contract.py`` holds the checks. This file runs them on CPython and
 unix MicroPython, runs 100 alternating in-process switches and requires the
 heap to stay flat, and plants leaks that must end in a REAL restart which
-lands in the app the switch asked for: through ``python -m appkit.launcher``
+lands in the app the switch asked for: through ``python -m applibs.app.launcher``
 (exit and start again) on MicroPython, through ``os.execv`` on CPython.
 """
 
@@ -18,7 +18,7 @@ import tempfile
 from _harness import TESTS, TIGHT_HEAP, WATCH_HEAP, ContractCase, need_micropython, run
 
 CONTRACT = "launcher_contract.py"
-SUPERVISE = [sys.executable, "-m", "appkit.launcher", "--"]
+SUPERVISE = [sys.executable, "-m", "applibs.app.launcher", "--"]
 
 
 class LauncherChecks(ContractCase):
@@ -77,7 +77,7 @@ class RestartFallback(ContractCase):
         mp = need_micropython(self)
         result = run([mp, "-X", "heapsize=" + TIGHT_HEAP, CONTRACT, "--switches=1000", "--plant=global"])
         self.assertEqual(result.returncode, 75, result.stdout + result.stderr)
-        self.assertIn("python -m appkit.launcher", result.stdout + result.stderr)
+        self.assertIn("python -m applibs.app.launcher", result.stdout + result.stderr)
 
     def test_cpython_execv(self):
         # CPython can see the parked callback through close()'s report; plain
@@ -143,7 +143,7 @@ class Supervise(ContractCase):
                 [
                     mp,
                     "-c",
-                    "import sys; sys.path.insert(0, %r); from appkit import launcher; "
+                    "import sys; sys.path.insert(0, %r); from applibs.app import launcher; "
                     "sys.exit(launcher.supervise([%r, %r]))" % (env_lib, mp, script),
                 ]
             )

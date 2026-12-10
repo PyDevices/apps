@@ -7,7 +7,7 @@ The preview is cameraio's ``capture_scaled``: the P4's pixel accelerator
 scales each frame straight into a box of the panel's framebuffer, beside
 the LVGL widgets, and only that box is presented. A panel on a bus (SPI or
 i80) has no framebuffer, so there the frame goes into a buffer an LVGL
-image shows (`touchkit.cam.Preview`). It runs as the set's foreground loop,
+image shows (`applibs.media.cam.Preview`). It runs as the set's foreground loop,
 one frame per call, so LVGL and the timers keep going between frames.
 
 On a screen too narrow for the controls beside the picture (240 x 240, say)
@@ -15,14 +15,14 @@ the picture takes the width with the shutter under it, and the other
 controls are left off.
 
 The shutter takes a JPEG on the P4's encoder (``capture_jpeg``) and saves it
-where `appkit.places` keeps ``photos``: ``/usb/photos`` on a USB flash drive
+where `applibs.app.places` keeps ``photos``: ``/usb/photos`` on a USB flash drive
 or ``/sd/photos`` on the SD card, both mounted while the app is open.
 Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
 flash won't take it. The screen says which folder. The last shot shows on
 the right, and every shot in all those folders is on a small web page on
 the board: open the address on the screen from a phone or a PC. Share, on
 the last shot, casts it to a TV or sends it to a phone, when the device can
-(`appkit.fileactions`).
+(`applibs.app.fileactions`).
 
 In a browser page the camera is the one the browser gives the page, chosen
 under Camera in Connections (from Home's bar). The shutter's photos stay
@@ -39,9 +39,11 @@ import os
 
 import lvgl as lv
 
-from appkit import fileactions
-from touchkit import cam, net, ui
-from touchkit.clock import sleep_ms
+from applibs.app import fileactions
+from applibs.media import cam
+from applibs.app import wifi as net
+from applibs.ui import look as ui
+from applibs.time.clock import sleep_ms
 
 PREVIEW = 400  # the preview's longer side on the panel
 WIDE = 640  # the narrowest app area with the controls beside the picture

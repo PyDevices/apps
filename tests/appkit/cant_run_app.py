@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 """An app that can't run anywhere, for `showapps_contract.py`: it shows
-touchkit's can't-run message, as an app missing its hardware does."""
+the shared can't-run message, as an app missing its hardware does."""
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 
 def main(scope):

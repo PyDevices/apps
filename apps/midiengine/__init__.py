@@ -30,7 +30,7 @@ down the left, the pieces of one (or all of them) on the right, each
 with its title, composer and length; tap a piece to play it. "Genre
 only" keeps next, previous and the end of a piece within the current
 genre; off, they walk the whole library. The library is a folder of
-.mid files, wherever `appkit.places` keeps ``midi``: on a computer
+.mid files, wherever `applibs.app.places` keeps ``midi``: on a computer
 Documents/OmniPython/midi (or ``$MIDI_DIR``), on a board every ``midi``
 folder, ``/usb/midi`` on a USB flash drive, ``/sd/midi`` on the card (both
 mounted read-only while the app is open, as the MP3 player does), ``/midi``
@@ -40,9 +40,9 @@ the file's name as its title. With no folder or no files, the face says
 where to put them. ``player.py`` is the player, ``umidiparser.py`` the
 parser it reads files with.
 
-The sound is the device's own synth (`appkit.synth`), "Board synth" under
+The sound is the device's own synth (`applibs.media.synth`), "Board synth" under
 MIDI out: the SoundFont chosen in Settings, under Sound, or the first
-``.sf2`` where `appkit.places` keeps ``soundfonts`` (``$SOUNDFONT`` first on
+``.sf2`` where `applibs.app.places` keeps ``soundfonts`` (``$SOUNDFONT`` first on
 a computer), played through the output chosen for ``audio.out``. midiEngine
 is its face: the bank opens as the app does, and it keeps playing for other
 apps after midiEngine closes. While midiEngine is open it reads MIDI in
@@ -59,8 +59,9 @@ import sys
 
 from multimer import ticks_diff, ticks_ms
 
-from appkit import connections, places, synth
-from touchkit import ui
+from applibs.app import connections, places
+from applibs.media import synth
+from applibs.ui import look as ui
 
 try:
     from soundmodule import engine as gm  # the sound module's engine
@@ -82,7 +83,7 @@ SETUP_MS = 500  # how often to look for a keyboard until one is found
 #: The status line on a board whose USB port is the computer's, with no link chosen.
 NO_MIDI_HOSTLESS = "no MIDI in: choose one in Connections"
 SEP = "  \u2022  "  # between the facts of a line: a bullet, which every LVGL font has
-MIDI = "midi"  # the kind of file, for appkit.places
+MIDI = "midi"  # the kind of file, for applibs.app.places
 #: Who steps the synth's own MIDI in reading aside while midiEngine reads it.
 OWNER = "midiengine"
 SYNTH_OFF = "Turn on Synth in Settings"
@@ -98,7 +99,7 @@ def pan_text(v):
 
 def midi_folders(scope):
     """Where the .mid files are, and how to say so: ``$MIDI_DIR`` on a
-    computer when it is set, else every folder `appkit.places` keeps
+    computer when it is set, else every folder `applibs.app.places` keeps
     ``midi`` in (a board's drive and card mounted read-only while the app
     is open)."""
     chosen = banks.getenv("MIDI_DIR") if banks.DESKTOP else None

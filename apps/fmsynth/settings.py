@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 """What the app keeps across a reboot, in ``settings.json`` in its data folder.
 
-The MIDI channel, the VOLUME knob, and the bank file and slot last played. appkit gives each app a
-data folder (``/data/fmsynth`` on a board, appkit's data root on a computer)
+The MIDI channel, the VOLUME knob, and the bank file and slot last played. applibs.app gives each app a
+data folder (``/data/fmsynth`` on a board, applibs.app's data root on a computer)
 but no settings file, so this is a small JSON one there. A missing or
 unreadable file means the defaults, with a line printed to say so.
 

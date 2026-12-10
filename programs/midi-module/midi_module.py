@@ -33,7 +33,7 @@ import sys
 import time
 
 from audiodev import AudioFormat
-from programkit import Board, Press, Rows
+from applibs.program import Board, Press, Rows
 
 # Change these to match your setup, or put them in /midi_module.json.
 MIDI_UART = 1  # the UART the DIN input is read on

@@ -12,7 +12,8 @@ buttons in.
 """
 
 import lvgl as lv
-from appkit import glass, keys
+from applibs.ui import glass
+from applibs.app import keys
 
 from .stage import TICK_MS, Stage
 

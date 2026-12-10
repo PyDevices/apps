@@ -45,7 +45,7 @@ under `_rack`, `__init__`, `_component`, `_gm`, `_lazy`, `_sf2`, `adapter`,
 apps repo's root:
 
 ```bash
-mcuctl put -r lib/programkit /lib/programkit
+mcuctl put -r lib/applibs/program /lib/applibs/program
 mcuctl put -r lib/soundmodule /lib/soundmodule
 mcuctl put programs/midi-module/midi_module.py /midi_module.py
 ```

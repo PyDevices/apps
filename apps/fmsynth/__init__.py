@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""fmsynth: a six-operator FM synthesizer app. appkit calls ``main(scope)``.
+"""fmsynth: a six-operator FM synthesizer app. applibs.app calls ``main(scope)``.
 
 Importing this does nothing and imports nothing else: the app's modules
 load when it opens.

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.launcher checks, the switch test and the restart run.
+"""applibs.app.launcher checks, the switch test and the restart run.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -14,7 +14,7 @@ and requires free heap and the largest free block to stay flat. With
 ``--plant=global`` (an app that parks a callback in a shared global) or
 ``--plant=data`` (one that parks plain data) the run must end in a REAL
 restart instead: the process exits (MicroPython, run it under
-``python -m appkit.launcher``) or execs itself (CPython), boots into the
+``python -m applibs.app.launcher``) or execs itself (CPython), boots into the
 app the switch asked for, and prints ``LANDED <name>``.
 
 On a board whose heap grows into PSRAM (an ESP32-S3), add
@@ -46,9 +46,9 @@ for _arg in sys.argv[1:]:
 
 import multimer
 from appdev import App
-from appkit import foreground
-from appkit import launcher as L
-from appkit.scope import open_scopes
+from applibs.app import foreground
+from applibs.app import launcher as L
+from applibs.app.scope import open_scopes
 from sample_apps import shared
 
 MICROPYTHON = sys.implementation.name == "micropython"
@@ -430,7 +430,7 @@ def _stream_after_home(owned, leak=0):
     # Home starts, then a stream takes three fifths of what was free: enough
     # to leave four fifths of min_free once the app has closed. Returns the
     # restarts the next switch asked for.
-    from appkit import services
+    from applibs.app import services
 
     la = _launcher()
     la.boot("clock")
@@ -463,7 +463,7 @@ def what_a_service_holds_on_purpose_does_not_restart():
     if gc.mem_free() + gc.mem_alloc() < 1 << 20:
         print("    (a heap under 1 MB is too broken up to hold the stream beside an app: skipped)")
         return
-    from appkit import services
+    from applibs.app import services
 
     calls = _stream_after_home(True)
     expect(calls == [], "restarted for memory a service holds on purpose: %r" % (L._said[-1:],))
@@ -567,17 +567,17 @@ def restarts_in_a_row_are_bounded():
 
 @check
 def run_keeps_a_scanned_home():
-    import appkit
+    import applibs.app
 
     la = L.Launcher(_app())
     la.scan(_dir + _sep + "sample_home" + _sep + "apps")
-    appkit._use_home(la)
+    applibs.app._use_home(la)
     expect(la.home == "home", "home is %r" % (la.home,))
     expect(la._apps["home"] == "apps.home", "the scanned home was replaced by %r" % (la._apps["home"],))
     la = L.Launcher(_app())
     la.scan(_dir + _sep + "sample_set" + _sep + "apps")
-    appkit._use_home(la)
-    expect(la._apps["home"] == "appkit.home", "a folder without home got %r" % (la._apps["home"],))
+    applibs.app._use_home(la)
+    expect(la._apps["home"] == "applibs.app.home", "a folder without home got %r" % (la._apps["home"],))
 
 
 @check
@@ -827,7 +827,7 @@ def board_fallback_uses_rtc_memory():
             pass
         _drop_reset_timer()
         expect(m.resets == 1, "no soft_reset")
-        expect(m.mem == b"appkit:counter\n2", "RTC memory %r" % (m.mem,))
+        expect(m.mem == b"applibs.app:counter\n2", "RTC memory %r" % (m.mem,))
         expect(L.take_next() == ("counter", 2), "boot did not read RTC memory")
         expect(m.mem == b"", "RTC memory not cleared")
         expect(L.take_next() is None, "read twice")

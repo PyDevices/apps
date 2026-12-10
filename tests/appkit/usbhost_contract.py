@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit's connections and the board's USB host port: which boards the
+"""applibs.app's connections and the board's USB host port: which boards the
 Shell starts the port on, and that the Shell and an appdev App each
 registering it leaves it registered once.
 
@@ -35,7 +35,7 @@ _ENDPOINTKIT = os.getenv("USBHOST_ENDPOINTKIT")
 if not _TREE or not _ENDPOINTKIT:
     print("can't run the USB host checks: USBHOST_USB_TREE and USBHOST_ENDPOINTKIT aren't set")
     sys.exit(2)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_ROOT + "/lib", _TESTS, _TREE, _ENDPOINTKIT]
 # usb.util imports micropython's const: on CPython, omnipython's stand-in.
 if os.getenv("USBHOST_UTILS"):
@@ -196,7 +196,7 @@ except ImportError as e:
     print("can't run the USB host checks:", e)
     sys.exit(2)
 
-from appkit import connections  # noqa: E402
+from applibs.app import connections  # noqa: E402
 
 
 # -- plants -------------------------------------------------------------------

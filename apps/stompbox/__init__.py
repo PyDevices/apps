@@ -6,7 +6,7 @@
 
 Each pedal is an audioeffects effect, drawn in a style of its own, with its
 knobs and patches on screen. Live takes the board's input, a capture device
-on Windows, or the browser's. The clips are where `appkit.places` keeps
+on Windows, or the browser's. The clips are where `applibs.app.places` keeps
 ``guitar-clips``: Music/guitar-clips on a computer (or ``$STOMPBOX_CLIPS``),
 and on a board ``/usb/guitar-clips``, ``/sd/guitar-clips``,
 ``/guitar-clips`` and ``/data/guitar-clips``. It needs
@@ -19,7 +19,7 @@ BLOCK_FRAMES = 256
 
 
 def main(scope):
-    from touchkit import ui
+    from applibs.ui import look as ui
 
     try:
         import audioeffects  # noqa: F401

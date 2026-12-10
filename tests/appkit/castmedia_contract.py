@@ -242,7 +242,7 @@ sys.modules["castdisplay.endpoints"] = Endpoints
 sys.modules["castdisplay.fileserve"] = Fileserve
 sys.modules.pop("castio", None)
 
-from appkit import data, places, services, worker  # noqa: E402
+from applibs.app import data, places, services, worker  # noqa: E402
 
 
 class Now:
@@ -553,7 +553,7 @@ def off_takes_the_roku_list_away():
 
 @check
 def offers_cast_to_while_on():
-    from appkit import fileactions
+    from applibs.app import fileactions
 
     fresh()
     expect("Cast to" not in fileactions.offered(), "off, no app offers Cast to")
@@ -569,7 +569,7 @@ def offers_cast_to_while_on():
 
 
 def _plant_page_owns():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     def release(self, user):
         services.Service.release(self, user)
@@ -579,25 +579,25 @@ def _plant_page_owns():
 
 
 def _plant_never_ends():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     castmedia.DONE = ()
 
 
 def _plant_finder_left():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     castmedia.CastMedia._ours = property(lambda self: [], lambda self, v: None)
 
 
 def _plant_with_castif():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     castmedia.CastMedia.available = classmethod(lambda cls: True)
 
 
 def _plant_old_receiver():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     def follow(self):
         if self.target is None:
@@ -608,20 +608,20 @@ def _plant_old_receiver():
 
 
 def _plant_never_offers():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     castmedia._offer = lambda on: None
 
 
 def _plant_offer_left():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     offer = castmedia._offer
     castmedia._offer = lambda on: offer(True)
 
 
 def _plant_dlna_only():
-    from appkit import castmedia
+    from applibs.media import castmedia
 
     castmedia.CastMedia.plays_on = staticmethod(lambda ep: ep.caps.get("type") == "dlna")
 

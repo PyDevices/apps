@@ -24,7 +24,7 @@ import types
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [os.path.join(_ROOT, "lib"), _ROOT, _HERE]
 
 try:
@@ -95,13 +95,13 @@ indev = lv.indev_create()
 indev.set_type(lv.INDEV_TYPE.POINTER)
 indev.set_read_cb(_read)
 
-import touchkit.ui  # noqa: E402  (after the display: its fonts and colours need LVGL running)
+import applibs.ui.look  # noqa: E402  (after the display: its fonts and colours need LVGL running)
 
 from apps import touchcal  # noqa: E402
 
 
 class Scope:
-    """What the app uses of an appkit scope."""
+    """What the app uses of an applibs.app scope."""
 
     def __init__(self, data_dir):
         self.name = "touchcal"

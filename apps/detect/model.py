@@ -5,7 +5,7 @@
 
 ``yolo11n_coco.espdl`` (YOLO11n at 160 x 160, the 80 COCO classes) comes from
 a fixed commit, is checked against its SHA-256, and goes in the first
-``models`` folder that takes a file (`appkit.places`): a USB drive's, the
+``models`` folder that takes a file (`applibs.app.places`): a USB drive's, the
 card's, flash's, or the data root's. It is 2.8 MB, more than some boards have
 free on flash, so the room is checked before a byte is fetched. The file takes
 its name only once its bytes match, so a failed download leaves nothing behind.
@@ -57,7 +57,7 @@ def room_text(folder, have, total=BYTES):
 
 def _http_get(url, write):
     """Stream *url* into *write*; the HTTP status."""
-    from appkit import net
+    from applibs.app import net
 
     r = net.requests().get(url, timeout=30)
     try:
@@ -84,7 +84,7 @@ def fetch(folder, progress=None, get=None, which=None):
         progress: ``progress(done, total)`` in bytes, after each piece. It
             runs on the thread that fetches.
         get: ``get(url, write)`` streams the body into ``write`` and returns
-            the HTTP status; by default ``requests`` through `appkit.net`.
+            the HTTP status; by default ``requests`` through `applibs.app.net`.
         which: ``(name, url, sha256, bytes)`` of the model; `ONNX` for
             YOLOX-nano, the board's model by default.
 

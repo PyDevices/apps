@@ -26,9 +26,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
 _PYDEVICES = os.getenv("OMNIPYTHON_DIR") or os.path.join(_ROOT, "..", "omnipython")
 _USB = os.path.join(_PYDEVICES, "packages", "usb")
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [os.path.join(_ROOT, "lib"), _ROOT, _HERE]
-# The shell's header draws through appkit, which wants icons.
+# The shell's header draws through applibs.app, which wants icons.
 sys.path += [os.path.join(_PYDEVICES, "lib"), os.path.join(_PYDEVICES, "packages", "icons"),
              os.path.join(_PYDEVICES, "packages", "_boardname")]
 
@@ -200,8 +200,8 @@ import _headless  # noqa: E402
 _headless.display(SW, SH)
 _headless.pointer()
 
-from touchkit import ui  # noqa: E402
-from touchkit.shell import TouchShell  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
+from applibs.app.boardshell import TouchShell  # noqa: E402
 
 ui.apply_theme()
 # The app's area: the screen below the shell's header.

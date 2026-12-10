@@ -61,7 +61,7 @@ class Timer:
 
 
 class Scope:
-    """What the app needs of an appkit scope."""
+    """What the app needs of an applibs.app scope."""
 
     def __init__(self, width, height, data_dir=None):
         self.root = lv.screen_active()
@@ -73,7 +73,7 @@ class Scope:
         self.followers = []
 
     def store(self, name=None):
-        """One dict per name, kept while the script runs, as appkit keeps it."""
+        """One dict per name, kept while the script runs, as applibs.app keeps it."""
         return _stores.setdefault(name, {})
 
     def every(self, ms, callback):
@@ -90,12 +90,12 @@ class Scope:
         self.closes.append(fn)
 
     def follow(self, kind, callback):
-        """Note *callback* for *kind*, as appkit does; `moved` calls it."""
+        """Note *callback* for *kind*, as applibs.app does; `moved` calls it."""
         self.followers.append((kind, callback))
         return []
 
     def moved(self, kind):
-        """What appkit does when the choice for *kind* changes."""
+        """What applibs.app does when the choice for *kind* changes."""
         for k, callback in list(self.followers):
             if k == kind:
                 callback([])

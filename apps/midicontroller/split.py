@@ -6,7 +6,7 @@
 An app whose ``app.json`` says ``"split": "midi"`` gets it, and so does an
 app with no ``split`` key that follows MIDI in. It's MIDI Controller with
 every view but Setup, and what it plays goes into the app's MIDI in as the
-input "This board's screen" (`appkit.screenmidi`), chosen beside the
+input "This board's screen" (`applibs.media.screenmidi`), chosen beside the
 device's other inputs while it's up. Synth Station plays it as it would a
 keyboard on the board's USB port; an app that doesn't read MIDI leaves it
 to the board's synth.
@@ -15,7 +15,7 @@ It keeps no settings of its own: the channel and the mapping are MIDI
 Controller's defaults.
 """
 
-from appkit import screenmidi
+from applibs.media import screenmidi
 
 from . import VIEWS, Controller, links
 
@@ -56,8 +56,8 @@ class _Room:
 
 
 class Midi(Controller):
-    """MIDI Controller as Split's surface: `appkit.split` makes it with the
-    `appkit.split.Control` it serves.
+    """MIDI Controller as Split's surface: `applibs.ui.split` makes it with the
+    `applibs.ui.split.Control` it serves.
 
     Raises:
         ValueError: there's no MIDI here (midiports or endpointkit isn't

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""appkit.synth: "Board synth" under MIDI out, loaded on the first note and
+"""applibs.media.synth: "Board synth" under MIDI out, loaded on the first note and
 let go when it's quiet.
 
     python -m unittest discover -s tests/appkit -p test_synth.py
@@ -180,8 +180,8 @@ class _Case(unittest.TestCase):
             join=os.path.join,
             makedirs=lambda p: None,
         )
-        package = types.ModuleType("appkit")
-        package.__path__ = [os.path.join(_LIB, "appkit")]
+        package = types.ModuleType("applibs.app")
+        package.__path__ = [os.path.join(_LIB, "applibs", "app")]
         package.data, package.places = data, self.places
         _Module.made, _Out.opened = [], []
         engine = types.ModuleType("soundmodule.engine")
@@ -198,15 +198,15 @@ class _Case(unittest.TestCase):
         bp.audio_power = lambda on, volume=None: bp.powered.append((on, volume))
         self.bp = bp
         patch = mock.patch.dict(sys.modules, {
-            "appkit": package, "soundmodule": soundmodule, "soundmodule.engine": engine,
+            "applibs.app": package, "soundmodule": soundmodule, "soundmodule.engine": engine,
             "audiodev": audiodev, "board_peripherals": bp,
         })
         patch.start()
         self.addCleanup(patch.stop)
-        # The stand-in package's path is lib/appkit, so appkit.services and
-        # appkit.synth are this checkout's, sharing its data and places.
-        synth = importlib.import_module("appkit.synth")
-        services = importlib.import_module("appkit.services")
+        # The stand-in package's path is lib/applibs/app, so applibs.app.services and
+        # applibs.media.synth are this checkout's, sharing its data and places.
+        synth = importlib.import_module("applibs.media.synth")
+        services = importlib.import_module("applibs.app.services")
         self.clock = [1000]
         synth.ticks_ms = lambda: self.clock[0]
         synth.ticks_diff = lambda a, b: a - b
@@ -382,7 +382,7 @@ class SynthTest(_Case):
     def test_a_low_heap_restart_sheds_it(self):
         service = self.start()
         self.play_note()
-        launcher = importlib.import_module("appkit.launcher")
+        launcher = importlib.import_module("applibs.app.launcher")
         self.assertTrue(launcher._shed_services())
         self.assertIsNone(service.module)
 

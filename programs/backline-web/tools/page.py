@@ -77,7 +77,8 @@ def files() -> list[list[str]]:
     system: Backline, the libraries it uses, and the page's own modules."""
     out = _python(REPO, "programs/backline", "repo", "/lib/backline", (".py", ".json"))
     out += _python(REPO, "lib/songmodel", "repo", "/lib/songmodel")
-    out += _python(REPO, "lib/appkit", "repo", "/lib/appkit")
+    out += _python(REPO, "lib/applibs/app", "repo", "/lib/applibs/app")
+    out += _python(REPO, "lib/applibs/ui", "repo", "/lib/applibs/ui")
     out += _python(PAGE, "backline_web", "", "/lib/backline_web")
     for entry in out:
         if entry[1] == "/lib/backline_web/ttfio.py":

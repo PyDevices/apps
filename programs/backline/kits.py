@@ -12,7 +12,7 @@
   Otherwise a copy in the app's ``soundfonts`` folder plays (an older omip
   install of Backline put it there), and with none Backline fetches it on
   its first start (`fetch_default`).
-  Every other ``.sf2`` where `appkit.places` keeps ``soundfonts`` is a kit
+  Every other ``.sf2`` where `applibs.app.places` keeps ``soundfonts`` is a kit
   of its own: Documents/OmniPython/soundfonts on a computer, or the USB
   drive's, the card's, flash's or the data root's on a board.
 - A drum machine from audioinstruments (`DrumMachineKit`): ``rhythm606``,
@@ -55,10 +55,10 @@ DEFAULT_BYTES = 1657008
 #: nothing is fetched.
 FROZEN_MODULE = "backline_drums"
 #: Backline's data folder, which the app sets from its scope; a computer keeps
-#: the fetched bank there. Leaving the import of appkit to the app keeps this
+#: the fetched bank there. Leaving the import of applibs.app to the app keeps this
 #: module, and the box, free of LVGL.
 data_folder = None
-#: `appkit.places`, which the app sets: where the other banks are. Without it
+#: `applibs.app.places`, which the app sets: where the other banks are. Without it
 #: a computer (the kits used alone, as the checks do) has no other banks.
 places = None
 DESKTOP = sys.implementation.name == "cpython" or sys.platform in (
@@ -93,14 +93,14 @@ def _listdir(folder):
 
 def _places():
     if places is None and not DESKTOP:
-        from appkit import places as board_places  # every board that runs Backline has appkit
+        from applibs.app import places as board_places  # every board that runs Backline has applibs.app
 
         return board_places
     return places
 
 
 def bank_folders():
-    """Where other SoundFonts are found: every folder `appkit.places` keeps
+    """Where other SoundFonts are found: every folder `applibs.app.places` keeps
     ``soundfonts`` in; none on a computer before the app has set `places`."""
     found = _places()
     return found.folders("soundfonts") if found is not None else []
@@ -181,7 +181,7 @@ def _fetch_folder():
 
 def _http_get(url, write):
     """Stream ``url`` into ``write``, following redirects; the HTTP status."""
-    from appkit import net
+    from applibs.app import net
 
     r = net.requests().get(url, timeout=30)
     try:

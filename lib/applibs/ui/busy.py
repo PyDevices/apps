@@ -17,7 +17,7 @@ The arc turns only while it's shown, so a stopped one costs nothing.
 """
 
 import lvgl as lv
-from touchkit import ui
+from . import look as ui
 
 SPIN_MS = 1000  # one turn
 

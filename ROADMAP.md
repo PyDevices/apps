@@ -77,5 +77,5 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 ## Libraries
 
-- [appkit](lib/appkit/ROADMAP.md), [controlkit](lib/controlkit/ROADMAP.md)
+- [applibs.app](lib/applibs/app/ROADMAP.md), [applibs.ui.controls](lib/applibs/ui/controls/ROADMAP.md)
   and [sayso](lib/sayso/ROADMAP.md) keep their own roadmaps.

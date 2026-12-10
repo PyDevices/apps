@@ -23,9 +23,9 @@ holds plus the device engine's period on each side, four times a second.
 
 import os
 
-from appkit import connections
-from appkit import data as appdata
-from appkit import places
+from applibs.app import connections
+from applibs.app import data as appdata
+from applibs.app import places
 from multimer import ticks_diff, ticks_ms
 
 from . import SAMPLE_RATE, effects, engine, footswitch, inputs, meter, outputs, presets, ui
@@ -35,7 +35,7 @@ try:
 except ImportError:
     audiopump = None
 
-FOLDER = "guitar-clips"  # the kind of file, for appkit.places
+FOLDER = "guitar-clips"  # the kind of file, for applibs.app.places
 
 # A board can't run every chain in real time. Nothing fails, the sound just
 # arrives in fragments, so the app measures each pedal as it goes on the board,
@@ -62,7 +62,7 @@ def _env(name):
 
 def clips_folders():
     """``$STOMPBOX_CLIPS`` on a computer when it is set, else where
-    `appkit.places` keeps ``guitar-clips``: a computer's Music/guitar-clips,
+    `applibs.app.places` keeps ``guitar-clips``: a computer's Music/guitar-clips,
     or a board's ``/usb/guitar-clips``, ``/sd/guitar-clips``,
     ``/guitar-clips`` and ``/data/guitar-clips``."""
     chosen = _env("STOMPBOX_CLIPS") if appdata.desktop() else None

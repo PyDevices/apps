@@ -7,9 +7,9 @@ A face is made with `make` on a square parent and has ``update_time()``,
 which Watch calls a few times a second; it redraws when the second changes.
 """
 
-from deskkit import localtime
-from deskkit.clockface import AnalogClock
-from deskkit.hybridface import HybridWatch
+from applibs.time import localtime
+from applibs.time.clockface import AnalogClock
+from applibs.time.hybridface import HybridWatch
 
 HYBRID = "OmniPython Hybrid"
 DEFAULT = HYBRID

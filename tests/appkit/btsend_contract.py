@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Send over Bluetooth (``appkit.btsend``), on a pretend board.
+"""Send over Bluetooth (``applibs.bt.btsend``), on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
 
@@ -32,7 +32,8 @@ import os
 
 from multimer import ticks_add, ticks_ms
 
-from appkit import btsend, data, services
+from applibs.bt import btsend
+from applibs.app import data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/btsend-data"
@@ -339,7 +340,7 @@ def the_paired_devices_are_listed_by_address():
 @check
 def it_is_offered_only_where_the_board_can_send():
     try:
-        from appkit import fileactions
+        from applibs.app import fileactions
     except ImportError:  # no LVGL here: nothing would show it
         return
     board()

@@ -27,7 +27,7 @@ import unittest
 TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
 CONTRACT = TESTS / "panel_contract.py"
-DEMO = LIB / "controlkit" / "examples" / "controls_demo" / "apps"
+DEMO = LIB / "applibs" / "ui" / "controls" / "examples" / "controls_demo" / "apps"
 _CHECKOUT = os.environ.get("AUDIOINSTRUMENTS_PANEL_DIR") or os.environ.get("AUDIOINSTRUMENTS_DIR")
 PANEL_LIB = Path(_CHECKOUT) / "lib" if _CHECKOUT else None
 

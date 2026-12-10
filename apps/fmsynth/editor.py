@@ -13,7 +13,7 @@ It draws nothing and imports no LVGL, so the panel, the MIDI input and a
 test all drive the same object.
 """
 
-from appkit import assets
+from applibs.app import assets
 
 from .voice import BANK_SYSEX_SIZE, SINGLE_SYSEX_SIZE, VOICES, Bank, Voice
 
@@ -136,7 +136,7 @@ class Editor:
     def files(self):
         """The banks found, as (name, path), sorted by name. The save folder's copy wins."""
         found = {}
-        # appkit.assets reads a folder on the filesystem, or the app's own
+        # applibs.app.assets reads a folder on the filesystem, or the app's own
         # files where the app is frozen into the firmware.
         for folder in self.folders:
             try:

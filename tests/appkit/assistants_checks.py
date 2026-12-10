@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""`appkit.assistants`: the device's list of assistant servers, the picker's view of it, and the move from the apps' own settings.
+"""`applibs.app.assistants`: the device's list of assistant servers, the picker's view of it, and the move from the apps' own settings.
 
     python assistants_checks.py          # from tests/appkit, with the harness's paths
 
@@ -29,11 +29,11 @@ _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _join(_OMNI, "packages", "endpointkit"), _LIB]
 
 import endpointkit  # noqa: E402
-from appkit import assistants, connections, data  # noqa: E402
+from applibs.app import assistants, connections, data  # noqa: E402
 
 FAILS = []
 TMP = os.getenv("APPKIT_TEST_DIR") or "."

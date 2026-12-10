@@ -13,7 +13,7 @@ Copy the app and the libraries it imports to the board, with mcuctl, mpremote
 or any file tool:
 
 - `apps/synthstation/` to `/apps/synthstation/`
-- `lib/controlkit/` from this repository to `/lib/controlkit/`, and audioinstruments' `lib/audioinstruments/panel_view.py` beside it
+- `lib/applibs/ui/controls/` from this repository to `/lib/applibs/ui/controls/`, and audioinstruments' `lib/audioinstruments/panel_view.py` beside it
 - audioinstruments' `lib/` and `packages/midiports` from omnipython, to `/lib/`
 
 It needs a display and an audio out, and a USB MIDI keyboard to play.

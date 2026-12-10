@@ -109,7 +109,7 @@ class Preview:
 
 
 def _find_model():
-    from appkit import places
+    from applibs.app import places
 
     return places.find("models", MODEL)
 

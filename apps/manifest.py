@@ -10,7 +10,7 @@ From a firmware's manifest::
 
 or name this folder in omnipython-builds' ``build_mp.py --modules all,path/to/apps/apps``.
 
-The shared libraries in ``lib/`` (appkit and the rest) are frozen with them,
+The shared libraries in ``lib/`` (applibs.app and the rest) are frozen with them,
 from the repository's own ``manifest.py``; ``libs=False`` leaves them out for a
 build that brings its own. The apps are frozen as the package ``frozen_apps``,
 and Home lists them beside any in ``/apps``. What they need from elsewhere,
@@ -56,7 +56,7 @@ if options.libs:
     include(os.path.dirname(_here))
 
 _spec = importlib.util.spec_from_file_location(
-    "apps_freeze_index", os.path.join(os.path.dirname(_here), "lib", "appkit", "index.py")
+    "apps_freeze_index", os.path.join(os.path.dirname(_here), "lib", "applibs", "app", "index.py")
 )
 _index = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_index)

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Settings' Share a hotspot card, on the Network page, after its other cards.
 
-Share a hotspot runs a Wi-Fi network of the board's own (`appkit.hotspot`).
+Share a hotspot runs a Wi-Fi network of the board's own (`applibs.app.hotspot`).
 The card has its switch, the name and password a phone or computer joins
 with (the password hidden until Show), and Save. While it's on, the card says
 where to find the board, how many have joined, and whether the board stayed
@@ -13,9 +13,9 @@ such card.
 
 import lvgl as lv
 
-import appkit.services
-from appkit import hotspot, keys
-from touchkit import ui
+import applibs.app.services
+from applibs.app import hotspot, keys
+from applibs.ui import look as ui
 
 from . import pages, services
 
@@ -25,7 +25,7 @@ LOOK_MS = 2000
 
 
 def hotspot_says(status):
-    """What the hotspot card says about *status*, `appkit.hotspot`'s
+    """What the hotspot card says about *status*, `applibs.app.hotspot`'s
     ``Hotspot.status()`` or None while it's off."""
     if not status or not status.get("on"):
         return "Off."
@@ -88,7 +88,7 @@ def hotspot_card(scope, parent, name):
     doing = pages.note(card, "")
 
     def look(t=None):
-        svc = appkit.services.get(name)
+        svc = applibs.app.services.get(name)
         doing.set_text(hotspot_says(svc.status() if svc is not None else None))
 
     look()

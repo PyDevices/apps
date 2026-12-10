@@ -8,9 +8,9 @@ Alarms app).
 """
 
 import lvgl as lv
-from appkit import alarms
-from deskkit import forecast, localtime
-from deskkit.clockface import AnalogClock
+from applibs.time import alarms
+from applibs.time import forecast, localtime
+from applibs.time.clockface import AnalogClock
 
 FACE = "Grand Classic"
 _TICK_MS = 200  # the second hand is at most this late
@@ -62,6 +62,6 @@ def main(scope):
     scope.every(_TICK_MS, tick)
     tick()
     # The board sets its clock and finds its timezone from its IP address when
-    # it joins a network (touchkit.net, deskkit.localtime). A place chosen in
+    # it joins a network (applibs.app.wifi, applibs.time.localtime). A place chosen in
     # Weather wins: the forecast's reply gives that place's offset.
     forecast.keep_fresh(scope)

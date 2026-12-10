@@ -12,7 +12,7 @@ The panel beside the board (under it on a tall screen) says whose move it
 is and how the game ended, and has the buttons: New, Undo (two moves back,
 so it's your turn again), Flip, Theme, the engine's Level, and Friend, which
 lists the other Chess apps on this network to play. The engine thinks on
-appkit's worker, so the screen keeps moving while it does.
+applibs.app's worker, so the screen keeps moving while it does.
 
 The theme, the level, your side and the game in progress are kept while the
 program runs, so the game is still there when you come back to the app.
@@ -22,7 +22,7 @@ import math
 import sys
 
 import lvgl as lv
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import art, engine
 from . import game as _game
@@ -119,7 +119,7 @@ def _casting():
     if sys.platform != "esp32":
         return False
     try:
-        from appkit import services
+        from applibs.app import services
     except ImportError:
         return False
     tv = services.get("secondscreen")

@@ -30,7 +30,7 @@ import types
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
 _PYDEVICES = os.getenv("OMNIPYTHON_DIR") or os.path.join(_ROOT, "..", "omnipython")
-# lib first: tests/appkit would hide the real appkit.
+# lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [os.path.join(_ROOT, "lib"), _ROOT, _HERE, os.path.join(_PYDEVICES, "packages", "midiports"),
                 os.path.join(_PYDEVICES, "packages", "endpointkit")]
 # multimer, and the shell's header, which draws through icons.
@@ -168,8 +168,8 @@ import _headless  # noqa: E402
 _headless.display(SW, SH)
 _headless.pointer()
 
-from touchkit import ui  # noqa: E402
-from touchkit.shell import TouchShell  # noqa: E402
+from applibs.ui import look as ui  # noqa: E402
+from applibs.app.boardshell import TouchShell  # noqa: E402
 
 ui.apply_theme()
 W, H = SW, SH - ui.HEADER
@@ -510,7 +510,7 @@ check(sent and sent[-1][:3] == (0xB, 0xB0, 1), "the mod wheel sends CC 1: %r" % 
 
 from omnipython import events  # noqa: E402
 from appdev import HOST  # noqa: E402
-from controlkit.multitouch import MultiTouch  # noqa: E402
+from applibs.ui.controls.multitouch import MultiTouch  # noqa: E402
 
 
 class _Host:

@@ -131,6 +131,6 @@ except OSError:
     pass
 run(load(sys.argv[1] if len(sys.argv) > 1 else "apps/eyecam/tools/shots.txt"))
 
-import appkit  # noqa: E402
+import applibs.app  # noqa: E402
 
-appkit.run("eyecam")
+applibs.app.run("eyecam")

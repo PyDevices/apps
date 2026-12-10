@@ -16,10 +16,10 @@ except ImportError:
     from multimer import ticks_diff, ticks_ms
 
 import hmilink
-from appkit import connections, places
-from controlkit.multitouch import MultiTouch
+from applibs.app import connections, places
+from applibs.ui.controls.multitouch import MultiTouch
 from hmilink import local, tcp
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import art
 from . import ask as askmod
@@ -71,7 +71,7 @@ def _config(scope):
     """The app's ``config.json`` (the MIDI input and the switches' map), or
     an empty dict where there's no data folder."""
     try:
-        from touchkit import settings
+        from applibs.app import settings
 
         return settings.config(scope, {})
     except Exception:  # noqa: BLE001 - no data folder: start from the defaults
@@ -84,7 +84,7 @@ def _save_config(scope, config):
     import json
 
     try:
-        from appkit import data
+        from applibs.app import data
 
         with open(data.join(scope.data_dir, "config.json"), "w") as f:
             json.dump(config, f)
@@ -390,7 +390,7 @@ def start(scope):
     # brings the floor view back to the front.
     bar = getattr(scope, "bar", None)
     if bar is not None:
-        from appkit.bar import Item
+        from applibs.ui.bar import Item
 
         bar.add(Item("backline", lambda: glyphs.bar_reading(box.telemetry()), on_click=lambda: show("floor")), scope)
     held = set()

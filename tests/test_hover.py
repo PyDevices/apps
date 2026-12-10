@@ -32,9 +32,9 @@ class HoverStylesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.frame = _headless.display(W, H)
-        # By path: appkit's package pulls in omnipython, which this test doesn't need.
+        # By path: applibs.app's package pulls in omnipython, which this test doesn't need.
         spec = importlib.util.spec_from_file_location(
-            "hover", os.path.join(ROOT, "lib", "appkit", "hover.py")
+            "hover", os.path.join(ROOT, "lib", "applibs", "ui", "hover.py")
         )
         hover = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hover)

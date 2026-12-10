@@ -4,8 +4,8 @@
 """A keypad for a ZIP code, sized so every key sits inside a round screen."""
 
 import lvgl as lv
-from appkit.shell import is_round
-from deskkit import forecast
+from applibs.app.shell import is_round
+from applibs.time import forecast
 
 from . import sizing
 

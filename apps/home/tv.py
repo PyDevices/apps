@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """What the TV shows while the board is Home, when the second screen is in Cast only or Split.
 
-The second screen (`appkit.secondscreen`) keeps a clock on the TV while no
+The second screen (`applibs.app.secondscreen`) keeps a clock on the TV while no
 app is there. While Home is open, the TV shows the page chosen in Settings,
 on the Second screen page, under "At Home, the TV shows":
 
@@ -22,10 +22,12 @@ import sys
 import lvgl as lv
 from multimer import ticks_add, ticks_diff, ticks_ms
 
-from appkit import net as clock_net
-from appkit import places, services
-from touchkit import cam, net, ui
-from touchkit.clock import sleep_ms
+from applibs.app import net as clock_net
+from applibs.app import places, services
+from applibs.media import cam
+from applibs.app import wifi as net
+from applibs.ui import look as ui
+from applibs.time.clock import sleep_ms
 
 #: How long each photo stays, in milliseconds.
 PHOTO_MS = 8000

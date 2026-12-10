@@ -15,7 +15,7 @@ detector where the firmware has it, and a level gate over the room's own
 noise elsewhere. Name a microWakeWord model's manifest as the wake word, in
 Settings on the Link page, and a turn starts only with the word, so the
 room's talk stays home. That needs firmware with tflite and audiodsp. The model is looked for in a ``models``
-folder, as the Wake app does, wherever `appkit.places` keeps ``models``:
+folder, as the Wake app does, wherever `applibs.app.places` keeps ``models``:
 Documents/OmniPython/models on a computer; on a board ``/usb/models`` on a
 USB flash drive and ``/sd/models`` on the SD card (mounted just while it
 loads), ``/models`` on flash, then ``/data/models``. The model files, and where to download them, are at
@@ -37,12 +37,12 @@ then choose "Hands free" on the home screen of both.
 
 import medialink
 import multimer
-from appkit import connections, linkapps, places
+from applibs.app import connections, linkapps, places
 from audiodev import AudioFormat
-from touchkit import ui
+from applibs.ui import look as ui
 
 APP = "medialink_hands_free"
-# This side's setup, as Settings keeps it on the Link page (`appkit.linkapps`):
+# This side's setup, as Settings keeps it on the Link page (`applibs.app.linkapps`):
 # `_setup` reads it as the app opens.
 NAME = PEER = PEER_ADDRESS = PORT = WAKE_WORD = None
 RATE = 16000  # samples a second

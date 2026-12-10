@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""`appkit.connections.start`: the network first, the rest after the first frame.
+"""`applibs.app.connections.start`: the network first, the rest after the first frame.
 
     python connections_start_checks.py          # from tests/appkit, with the harness's paths
 
@@ -39,7 +39,7 @@ sys.path[:0] = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "en
 import json  # noqa: E402
 
 import endpointkit  # noqa: E402
-from appkit import connections, data  # noqa: E402
+from applibs.app import connections, data  # noqa: E402
 
 FAILS = []
 PLANT = os.getenv("CONNECTIONS_START_PLANT")

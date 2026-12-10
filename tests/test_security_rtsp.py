@@ -255,16 +255,16 @@ class RtspTest(unittest.TestCase):
         mods = {
             "board_config": types.SimpleNamespace(display_drv=types.SimpleNamespace(framebuffers=lambda: None)),
             "board_peripherals": types.SimpleNamespace(camera=lambda **kw: self.cam),
-            "touchkit.net": net,
+            "applibs.app.wifi": net,
             "socket": quiet_socket(),
         }
         saved = {k: sys.modules.get(k) for k in mods}
         sys.modules.update(mods)
-        import touchkit
-        from touchkit import cam as tcam
+        import applibs.app
+        from applibs.media import cam as tcam
 
-        saved_net = getattr(touchkit, "net", None)
-        touchkit.net = net
+        saved_net = getattr(applibs.app, "wifi", None)
+        applibs.app.wifi = net
         tcam.mount_sd = lambda readonly=True: None
         tcam.unmount_sd = lambda card: None
         sys.modules.pop("apps.security", None)
@@ -283,7 +283,7 @@ class RtspTest(unittest.TestCase):
                     sys.modules.pop(k, None)
                 else:
                     sys.modules[k] = v
-            touchkit.net = saved_net
+            applibs.app.wifi = saved_net
 
         self.addCleanup(close)
         return app, scope

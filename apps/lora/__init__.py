@@ -13,7 +13,7 @@ import sys
 
 import lvgl as lv
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 LORA_MHZ = 915.0
 LORA_DBM = 10

@@ -25,7 +25,7 @@ import icons
 import lvgl as lv
 from icons import lvgl as lvicons
 
-from touchkit import ui
+from applibs.ui import look as ui
 
 from . import pages
 from . import device, network, bluetooth, services, sound, screen, storage, usb, assistants, link  # noqa: F401  each registers its cards

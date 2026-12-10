@@ -23,8 +23,8 @@ is on the USB page.
 
 import lvgl as lv
 
-from appkit import services
-from touchkit import ui
+from applibs.app import services
+from applibs.ui import look as ui
 
 from . import pages
 

@@ -11,7 +11,7 @@ speaker of its own picks a Bluetooth one here.
 
 The synth is one of the device's services, so its card is on the page its
 service names (Sound), through `services.card_for`. The Spotify speaker
-(`appkit.spotify`) is another, with the plain card every service gets: "Be a
+(`applibs.media.spotify`) is another, with the plain card every service gets: "Be a
 Spotify speaker", and the board shows in Spotify's devices whatever app is
 open.
 
@@ -29,8 +29,8 @@ next note.
 
 import lvgl as lv
 
-from appkit import synth
-from touchkit import ui
+from applibs.media import synth
+from applibs.ui import look as ui
 
 from . import pages, services
 

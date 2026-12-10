@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""touchkit.ui.status on a round screen: with no status bar line of its own to
+"""applibs.ui.look.status on a round screen: with no status bar line of its own to
 give, the label it makes sits inside the circle.
 
 Runs in a child process on CPython with LVGL and no window; it skips where
@@ -23,7 +23,7 @@ import _headless
 size = %(size)d
 _headless.display(size, size)
 sys.modules["board_config"] = types.SimpleNamespace(display_drv=type("D", (), {"round": %(round)r})())
-from touchkit import ui
+from applibs.ui import look as ui
 
 scr = lv.obj(lv.screen_active())
 scr.set_size(size, size)

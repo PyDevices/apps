@@ -39,10 +39,10 @@ tester ``usbdev-host-hid``, which ``omip.install("usbdev-host-hid")`` puts in
 import sys
 
 import lvgl as lv
-from appkit import keys
-from controlkit.multitouch import MultiTouch
+from applibs.app import keys
+from applibs.ui.controls.multitouch import MultiTouch
 from multimer import ticks_diff, ticks_ms
-from touchkit import ui
+from applibs.ui import look as ui
 
 from .pad import A, B, L, R, SELECT, START, X, Y, Pad, Sender, hat_at, stick_at
 from .watch import (AXIS_NAMES, BUTTON_NAMES, CENTRED, COMPUTER_WAITING, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF,  # noqa: F401
@@ -141,9 +141,9 @@ def _one_port():
 
 def _host_ours():
     """Whether the Shell lets a program start the USB host:
-    `appkit.connections.usb_host_ours`. True where the host has a port of its
+    `applibs.app.connections.usb_host_ours`. True where the host has a port of its
     own or runs already; False on an ESP32-S2 or S3 until it's chosen."""
-    from appkit import connections
+    from applibs.app import connections
 
     return connections.usb_host_ours()
 
@@ -182,7 +182,7 @@ def _status_row(scope):
 
 def _missing(scope, short, text):
     """What this board lacks: *short* on the status line, *text* in the
-    middle, and touchkit's Hide from Home button under it."""
+    middle, and the board shell's Hide from Home button under it."""
     status, row = _status_row(scope)
     status.set_text(short)
     W, H = scope.size

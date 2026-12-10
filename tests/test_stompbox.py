@@ -7,7 +7,7 @@ on CPython and unix MicroPython, then once per planted fault.
     python -m unittest tests.test_stompbox
 
 The interpreters and the audioeffects checkout are found as ``test_engine.py``
-finds them, and both interpreters need audiodsp. appkit needs multimer, from
+finds them, and both interpreters need audiodsp. applibs.app needs multimer, from
 OmniPython's ``lib`` (``$OMNIPYTHON_DIR``, or a checkout beside this one) where
 the interpreter doesn't have it already. A missing MicroPython is skipped,
 loudly.
@@ -32,7 +32,7 @@ PLANTS = ("noclip", "nomaster", "sparse", "mono", "stays", "keeps_old",
           "nobypass", "forgets", "fifth", "leaks", "nosave", "nolatch", "doubles", "nolearn",
           "nodefault", "nomic", "lags")
 #: Plants the saved-boards section catches, which an interpreter without LVGL
-#: for appkit skips.
+#: for applibs.app skips.
 NEEDS_LVGL = ("nosave",)
 SKIPPED_BOARDS = "SKIP saved and starter boards"
 

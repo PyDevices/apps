@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""`appkit.receivers`: how a board finds the screens it can cast to.
+"""`applibs.app.receivers`: how a board finds the screens it can cast to.
 
     python receivers_checks.py          # from tests/appkit, with the harness's paths
 
@@ -150,7 +150,7 @@ class Worker:
 
 import endpointkit  # noqa: E402
 import endpointkit.fake  # noqa: E402, F401
-from appkit import receivers, worker  # noqa: E402
+from applibs.app import receivers, worker  # noqa: E402
 
 _worker = Worker()
 worker.shared = lambda: _worker
