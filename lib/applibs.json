@@ -15,7 +15,9 @@
       }
     },
     "applibs.app": {
-      "deps": [],
+      "deps": [
+        "applibs.ui"
+      ],
       "upstream": [],
       "circuitpython": []
     },
