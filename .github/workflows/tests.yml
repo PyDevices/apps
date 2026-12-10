@@ -686,6 +686,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
           # icons draws with ttfio: on CPython, utils/ttfio.py over freetype-py.
           sparse-checkout: |
