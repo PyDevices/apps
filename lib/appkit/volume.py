@@ -26,10 +26,11 @@ LOW = 0
 FULL = 100
 _KEY = "volume"
 
-# [output, its app's own level, the set_volume it came with], for every
-# output opened since the start. An output that isn't open yet, or is closed
-# between songs, still takes the level: audiodev's outputs keep it and play
-# at it when they open. A board opens only a handful, so none is forgotten.
+# [output, its app's own level, the set_volume it came with]. An output
+# that isn't open yet, or is closed between songs, still takes the level:
+# audiodev's outputs keep it and play at it when they open. Its entry goes
+# when the app that opened it closes; one opened outside any app, by a
+# service at boot, stays.
 _open = []
 _wrapped = []
 _unsaved = None
@@ -139,9 +140,22 @@ def track(out):
     except AttributeError:
         pass   # a native output: the device's level, without its own
     _outputs().append(entry)
+    _owned_by_app(entry)
     if current() != FULL:   # at full it plays as opened: no call to its codec
         raw(entry[1] * current() // FULL)
     return out
+
+
+def _owned_by_app(entry):
+    from . import scope
+
+    scopes = scope.open_scopes()
+    if scopes:   # the newest is the app running now
+        scopes[-1].on_close(lambda: _forget(entry))
+
+
+def _forget(entry):
+    _open[:] = [e for e in _open if e is not entry]
 
 
 def install(peripherals):
