@@ -118,6 +118,27 @@ class Timer:
         self.deleted = True
 
 
+class Radio:
+    """``bluetooth.BLE()``. It notes each start made from inside a timer's
+    callback, where on a Pico W it would never return."""
+
+    def __init__(self):
+        self.on = False
+        self.in_timer = False
+        self.started_in_timer = 0
+
+    def irq(self, handler):
+        pass
+
+    def active(self, on=None):
+        if on is not None and on and not self.on:
+            self.started_in_timer += self.in_timer
+            self.on = True
+        elif on is not None and not on:
+            self.on = False
+        return self.on
+
+
 class Lvgl:
     def __init__(self):
         self.timers = []
@@ -207,7 +228,10 @@ def board():
     sys.modules["bledev.filetransfer"] = repl
     sys.modules["bledev.improv"] = improv
     sys.modules["bledev.auto"] = auto
-    sys.modules["bluetooth"] = Module()
+    radio = Radio()
+    bluetooth = Module()
+    bluetooth.BLE = lambda: radio
+    sys.modules["bluetooth"] = bluetooth
     lv = Lvgl()
     sys.modules["lvgl"] = lv
     wm = WifiManager()
@@ -219,7 +243,7 @@ def board():
 
     tk_improv.stop()
     services.boot(App())
-    BOARD.update(repl=repl, lv=lv, wm=wm, hid=hid, improv=tk_improv)
+    BOARD.update(repl=repl, lv=lv, wm=wm, hid=hid, improv=tk_improv, radio=radio)
     return BOARD
 
 
@@ -241,10 +265,14 @@ def _restore(real):
 
 
 def _step(b, times=5):
-    for _ in range(times):
-        for t in list(b["lv"].timers):
-            if not t.deleted:
-                t.cb(t)
+    b["radio"].in_timer = True
+    try:
+        for _ in range(times):
+            for t in list(b["lv"].timers):
+                if not t.deleted:
+                    t.cb(t)
+    finally:
+        b["radio"].in_timer = False
 
 
 def _asyncio_steps():
@@ -417,6 +445,34 @@ def improv_steps_through_bledev_and_never_starts_a_loop_of_its_own():
 
 
 @check
+def improv_turns_the_radio_on_before_its_timer_runs():
+    aio = _asyncio_steps()
+    real = _as_micropython()
+    try:
+        b = board()
+        tk = b["improv"]
+
+        def go_sync():
+            expect(tk.start(), "an offline board didn't offer Improv")
+            expect(b["radio"].on, "Improv started with the radio off")
+            _step(b, 3)
+            expect(b["radio"].started_in_timer == 0, "the radio was turned on from a timer's callback")
+            tk.stop()
+
+        if aio is not None:
+
+            async def go():
+                go_sync()
+                await aio.sleep(0)
+
+            aio.run(go())
+        else:
+            go_sync()
+    finally:
+        _restore(real)
+
+
+@check
 def improv_waits_while_the_repl_or_a_keyboard_holds_bluetooth():
     real = _as_micropython()
     try:
@@ -485,7 +541,31 @@ def _plant_improv_nests_a_loop():
     improv._step = _step
 
 
+def _plant_radio_on_in_the_timer():
+    # Improv as it was: the radio is left off at the start, and its first
+    # step turns it on, from inside the timer.
+    from touchkit import improv
+
+    start, step = improv.start, improv._step
+
+    def _start():
+        bluetooth = sys.modules["bluetooth"]
+        radio = bluetooth.BLE
+        bluetooth.BLE = lambda: Radio()
+        try:
+            return start()
+        finally:
+            bluetooth.BLE = radio
+
+    def _step(_timer=None):
+        sys.modules["bluetooth"].BLE().active(True)
+        step(_timer)
+
+    improv.start, improv._step = _start, _step
+
+
 PLANTS = {
+    "radio-on-in-the-timer": (_plant_radio_on_in_the_timer, "improv_turns_the_radio_on_before_its_timer_runs"),
     "improv-nests-a-loop": (_plant_improv_nests_a_loop, "improv_steps_through_bledev_and_never_starts_a_loop_of_its_own"),
     "repl-beside-hid": (_plant_repl_beside_hid, "not_beside_a_bluetooth_keyboard"),
     "improv-lingers": (_plant_improv_lingers, "turning_the_repl_on_stops_improv"),

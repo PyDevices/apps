@@ -50,6 +50,20 @@ class _Board:
             fn(arg)
 
 
+class _Radio:
+    """``bluetooth.BLE()``: the one radio, on or off."""
+
+    def __init__(self, board):
+        self.board = board
+
+    def active(self, on=None):
+        if on is None:
+            return self.board.active
+        if on:
+            self.board.ensure_active()
+        return self.board.active
+
+
 class _Server:
     def __init__(self, board, ble, on_join=None):
         self.board = board
@@ -115,11 +129,10 @@ class ImprovTest(unittest.TestCase):
         bledev.auto = types.SimpleNamespace(adapter=lambda: object())
         bledev.improv = types.SimpleNamespace(Server=lambda ble, on_join=None: _Server(board, ble, on_join))
         fakes = {
-            "bluetooth": types.ModuleType("bluetooth"),
+            "bluetooth": types.SimpleNamespace(BLE=lambda: _Radio(board)),
             "bledev": bledev,
             "bledev.auto": bledev.auto,
             "bledev.improv": bledev.improv,
-            "aioble": types.SimpleNamespace(core=types.SimpleNamespace(ensure_active=board.ensure_active)),
             "lvgl": types.SimpleNamespace(timer_create=timer_create),
             "appkit": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
         }

@@ -86,12 +86,14 @@ def start():
         return False
     import bledev.auto
     import bledev.improv
+    import bluetooth
     import lvgl as lv
-    from aioble import core
 
-    adapter = bledev.auto.adapter()
     try:
-        core.ensure_active()  # aioble's start, which loads saved bonds first
+        radio = bluetooth.BLE()
+        if not radio.active():
+            _load_bonds()
+            radio.active(True)
     except OSError as e:
         if e.args and e.args[0] == _EBUSY:
             # Called from a callback after all: try again from the loop.
@@ -99,11 +101,21 @@ def start():
         _failed = True
         print("touchkit: improv: Bluetooth didn't start, so no Wi-Fi setup over it:", e)
         return False
-    _server = bledev.improv.Server(adapter, on_join=_remember)
+    _server = bledev.improv.Server(bledev.auto.adapter(), on_join=_remember)
     _task = asyncio.create_task(_serve(_server))
     _timer = lv.timer_create(_step, STEP_MS, None)
     print("touchkit: Wi-Fi setup over Bluetooth (Improv) as", _server.name)
     return True
+
+
+def _load_bonds():
+    # What aioble does before it turns the radio on, so saved pairings
+    # still count once it's on.
+    try:
+        from aioble.security import load_secrets
+    except ImportError:
+        return
+    load_secrets()
 
 
 def start_soon():
