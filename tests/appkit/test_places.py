@@ -342,7 +342,7 @@ class DriveTest(unittest.TestCase):
         os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)),
                                     mount=lambda dev, path, readonly=True: calls.append(("mount", path)),
                                     umount=lambda path: calls.append(("umount", path)))
-        modules = {"usb": usb, "usb.core": core, "usb.host": host, "usb.host.msc": msc, "board_peripherals": board}
+        modules = {"usb": usb, "usb.core": core, "usb.host": host, "usbdev.host.msc": msc, "board_peripherals": board}
         scope = _Scope()
         with mock.patch.dict(sys.modules, modules), mock.patch.object(places, "os", os_):
             held = places.hold(scope)

@@ -47,7 +47,7 @@ drawn once at 240x240, enlarged by a whole number and centred, so
 
 ## Put it on a board
 
-The firmware is MicroPython from omnipython-builds with `cameraif`, `ppa`,
+The firmware is MicroPython from omnipython-builds with `cameraio`, `pixelops`,
 `jpegio`, `h264enc` and `vision`, and OmniPython 0.8.1 or later, which carries
 `mp4mux` for video. With your board's config installed, one line at the
 board's REPL puts Eye Camera in `/apps/eyecam`, where Home lists it, and the

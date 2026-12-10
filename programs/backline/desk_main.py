@@ -175,7 +175,8 @@ def start(argv=()):
     argv = list(argv)
     spec = argv[0] if argv else "%s:%d" % remote.target()
     where, connect = opener(spec)
-    from display_driver import app  # noqa: F401  (the display, on LVGL)
+    from appdev import lvgl
+    app = lvgl.start()  # (the display, on LVGL)
 
     disp = lv.display_get_default()
     size = (disp.get_horizontal_resolution(), disp.get_vertical_resolution())
@@ -197,7 +198,7 @@ def start(argv=()):
         return on_key
 
     try:
-        import events
+        from omnipython import events
 
         app.on(events.KEYDOWN, key(True))
         app.on(events.KEYUP, key(False))
@@ -210,7 +211,8 @@ def start(argv=()):
 def main(argv=None):
     """Run the desk until the window closes or Ctrl-C."""
     view = start(sys.argv[1:] if argv is None else argv)
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
 
     try:
         app.run()

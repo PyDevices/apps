@@ -59,7 +59,7 @@ Name the app's folder under [`apps/`](../../apps):
 import omip
 omip.install("github:PyDevices/apps/apps/home")
 omip.install("github:PyDevices/apps/apps/info")
-omip.install("github:PyDevices/apps/apps/bit_world")
+omip.install("github:PyDevices/apps/apps/bitworld")
 ```
 
 The full list, with what each app does and needs, is in
@@ -108,6 +108,19 @@ the board 4 MB free to be safe. On a smaller drive, an app that doesn't fit is
 skipped with a message, the apps after it still install, and the last line
 lists what was left out. It leaves alone any app in `/apps` that isn't
 from this repository.
+
+A board with less than 16 MB of flash gets a smaller set instead: every app
+under 100 KB, and Chess and Spotify.
+[`apps-small.json`](../../apps/apps-small.json) lists them.
+
+```python
+import omip
+omip.install("apps-small")
+```
+
+For the same set from the main branch, name it on GitHub:
+`omip.install("github:PyDevices/apps/apps/apps-small.json")`. Any other app
+still installs by name.
 
 Home draws its icons with `ttfio`, which is part of the firmware, not a file
 omip can install. A firmware built before `ttfio` was added can't start Home
@@ -188,7 +201,8 @@ press away. Copy Home's `main.py` to the board and change the app that
 import appkit
 
 if not appkit.run_pending_script():
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
     from touchkit import net, shell
 
     shell.quiet_app_timers(app)

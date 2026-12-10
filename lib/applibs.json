@@ -11,7 +11,7 @@
       ],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1.dev6"
+        "endpointkit": "0.9.1rc4"
       }
     },
     "applibs.app": {
@@ -27,6 +27,16 @@
       ],
       "upstream": [],
       "circuitpython": []
+    },
+    "castdisplay": {
+      "deps": [
+        "endpointkit"
+      ],
+      "upstream": [],
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1rc4"
+      }
     },
     "chatclient": {
       "deps": [],
@@ -98,7 +108,7 @@
       "upstream": [],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1.dev6"
+        "endpointkit": "0.9.1rc4"
       }
     }
   },

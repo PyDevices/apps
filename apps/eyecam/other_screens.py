@@ -7,12 +7,12 @@
 import lvgl as lv
 
 try:
-    import ppa
+    import pixelops
 except ImportError:  # CPython: Pillow does the PPA's work
     try:
-        from . import softppa as ppa
+        from . import softppa as pixelops
     except ImportError:
-        ppa = None
+        pixelops = None
 
 from . import assets
 from .widgets import CENTER, FOCUSED, bar, hide, image, label, panel, pin_to_panel, rgb565_dsc, show, visible
@@ -154,7 +154,7 @@ class AlbumScreen:
             sw, sh, side = w >> 1, h >> 1, side >> 1
             tmp = bytearray(sw * sh * 2)
             dec.decode(tmp, 1)
-            ppa.srm(tmp, sw, sh, self.buf, 240, 240, src_rect=((sw - side) // 2, (sh - side) // 2, side, side))
+            pixelops.srm(tmp, sw, sh, self.buf, 240, 240, src_rect=((sw - side) // 2, (sh - side) // 2, side, side))
             return True
         except (OSError, ValueError, RuntimeError):
             return False

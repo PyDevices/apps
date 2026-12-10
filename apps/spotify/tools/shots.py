@@ -161,7 +161,8 @@ def one(out, mode, size, round_=False):
     from appkit import net as appnet
     from appkit.launcher import Launcher
     from appkit.shell import Shell
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
 
     if round_:
         import board_config

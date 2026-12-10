@@ -1,1 +1,1 @@
-{"name": "rokucam", "title": "Roku camera", "category": "Video", "icon": "live_tv", "color": "#5B2C8C", "needs": ["castif|subprocess"]}
+{"name": "rokucam", "title": "Roku camera", "category": "Video", "icon": "live_tv", "color": "#5B2C8C", "needs": ["castio|subprocess"]}

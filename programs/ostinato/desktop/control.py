@@ -296,10 +296,10 @@ def _window_op(op, frac):
 def _inject_key(name, mods, op="press"):
     """A key into the window's own event stream, so it takes the path a real
     key takes: the shortcuts (page.see_event), then LVGL."""
-    import keys
+    from omnipython import keys
     from displaydev import windisplay
 
-    import events
+    from omnipython import events
 
     mod = 0
     for m in mods:

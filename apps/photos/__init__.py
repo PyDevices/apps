@@ -32,7 +32,7 @@ from touchkit import cam, ui
 from .album import CHUNK, Fetch, FolderAlbum, PhoneAlbum, opens, orientation, pictures_at
 
 try:
-    from usb.host import endpoints, mtp
+    from usbdev.host import endpoints, mtp
 except ImportError:  # no USB host: only the board's own photos
     endpoints = mtp = None
 

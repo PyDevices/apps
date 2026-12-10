@@ -16,7 +16,7 @@ The box's own screen, if it has one, carries on as before.
         cast.step()
 
 The cast itself is ``castdisplay``'s (CPython with ffmpeg, or a board whose
-firmware has castif). The sound stays where the box plays it.
+firmware has castio). The sound stays where the box plays it.
 """
 
 import lvgl as lv

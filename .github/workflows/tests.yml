@@ -54,12 +54,12 @@ env:
   # the board's synth list their ports by, and endpointkit's poll(spread=n),
   # which the status bar polls a share of the providers with, and appdev's
   # mice and keyboards (appdev.hid), which appkit's keyboards and mice come through.
-  OMNIPYTHON_REF: 433aefed12d87452fbc899917acc03aab5a60c5b
+  OMNIPYTHON_REF: 8d5ffdf80aa324237322aa23f2f537818c0ff546  # v0.9.1rc4
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
   # that floor.
-  OMNIPYTHON_INTERPRETERS: v0.8.2
+  OMNIPYTHON_INTERPRETERS: v0.9.1rc4
 
 jobs:
   scope:
@@ -71,7 +71,7 @@ jobs:
       synthstation: ${{ steps.scope.outputs.synthstation }}
       fmsynth: ${{ steps.scope.outputs.fmsynth }}
       appkit: ${{ steps.scope.outputs.appkit }}
-      bit_world: ${{ steps.scope.outputs.bit_world }}
+      bitworld: ${{ steps.scope.outputs.bitworld }}
       camera: ${{ steps.scope.outputs.camera }}
       camera_apps: ${{ steps.scope.outputs.camera_apps }}
       app_packages: ${{ steps.scope.outputs.app_packages }}
@@ -85,6 +85,7 @@ jobs:
       chess: ${{ steps.scope.outputs.chess }}
       photos: ${{ steps.scope.outputs.photos }}
       card: ${{ steps.scope.outputs.card }}
+      castdisplay: ${{ steps.scope.outputs.castdisplay }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,7 +104,7 @@ jobs:
             echo "synthstation=true" >> "$GITHUB_OUTPUT"
             echo "fmsynth=true" >> "$GITHUB_OUTPUT"
             echo "appkit=true" >> "$GITHUB_OUTPUT"
-            echo "bit_world=true" >> "$GITHUB_OUTPUT"
+            echo "bitworld=true" >> "$GITHUB_OUTPUT"
             echo "camera=true" >> "$GITHUB_OUTPUT"
             echo "camera_apps=true" >> "$GITHUB_OUTPUT"
             echo "app_packages=true" >> "$GITHUB_OUTPUT"
@@ -117,6 +118,7 @@ jobs:
             echo "chess=true" >> "$GITHUB_OUTPUT"
             echo "photos=true" >> "$GITHUB_OUTPUT"
             echo "card=true" >> "$GITHUB_OUTPUT"
+            echo "castdisplay=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE...$GITHUB_SHA")
@@ -127,7 +129,7 @@ jobs:
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/controlkit/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "appkit=$(has '^(lib/(appkit|applibs|touchkit|deskkit)/|apps/(home|watch|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "bit_world=$(has '^(apps/bit_world/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/(touchkit|appkit)/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -141,6 +143,7 @@ jobs:
           echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "photos=$(has '^(apps/photos/|lib/(touchkit|appkit)/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "card=$(has '^(apps/card/|lib/(touchkit|appkit)/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "castdisplay=$(has '^(lib/castdisplay/|tests/castdisplay/|tools/castdisplay/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -159,7 +162,7 @@ jobs:
 
       # icons, which draws Ostinato's icons, and ttfio over freetype-py.
       - name: Install omnipython-desktop
-        run: pip install --pre omnipython-desktop
+        run: pip install --pre "omnipython-desktop>=0.9.1rc4"
 
       - name: Vendor PyScript
         working-directory: programs/ostinato
@@ -191,11 +194,24 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - &ubuntu-sources
+        name: Restore Ubuntu's package sources if the runner left them empty
+        # Some ubuntu-26.04 runners start with an empty ubuntu.sources, so apt finds
+        # no Ubuntu packages: https://github.com/actions/runner-images/issues/15501
+        run: |
+          src=/etc/apt/sources.list.d/ubuntu.sources
+          if [ -f "$src" ] && [ ! -s "$src" ]; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee "$src"
+          fi
 
       - name: Install LVGL and audiodsp for CPython
         run: |
@@ -236,11 +252,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       # omnipython for appkit, which reads the app's bank where it's frozen.
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.17" "omnipython-desktop>=0.8.1.dev4"
+          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.17" "omnipython-desktop>=0.9.1rc4"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth
@@ -263,16 +281,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and svgio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" resvg_py
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" resvg_py
 
       - name: Chess's tests
         working-directory: apps/chess
@@ -297,10 +318,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" numpy
 
       - name: Sound card's tests
         env:
@@ -331,6 +354,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       # icons draws with ttfio: on CPython, omnipython's utils/ttfio.py over
       # freetype-py, put on the path alone. Spotify and Chess draw with svgio,
@@ -365,6 +390,53 @@ jobs:
           USBHOST_REQUIRE: "1"
         run: python -m unittest discover -s tests/appkit -p 'test_*.py' -v
 
+  # castdisplay's tests: the cast protocols, the receivers it finds and the
+  # endpoints it lists, on CPython and on omnipython's unix MicroPython.
+  castdisplay:
+    needs: scope
+    if: needs.scope.outputs.castdisplay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: studio
+
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
+          path: omnipython
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - *ubuntu-sources
+
+      # The displays draw into pygraphics' FrameBuffer on CPython. The unix
+      # MicroPython links SDL2, which the runner image doesn't carry.
+      - name: Install SDL runtime and pygraphics
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install omnipython-pygraphics
+
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./studio/.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: json
+          token: ${{ github.token }}
+
+      - name: castdisplay's tests
+        working-directory: studio/tests/castdisplay
+        env:
+          OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
+        run: python -m unittest discover -s . -p 'test_*.py' -v
+
   # Each app's package.json matches its folder and its imports, so
   # omip.install("github:PyDevices/apps/apps/<name>") installs what it needs.
   app_packages:
@@ -384,12 +456,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
           sparse-checkout: mip-split.toml
           sparse-checkout-cone-mode: false
 
       - name: The apps' package.json files are up to date
         run: python tools/app_packages.py --check --omnipython omnipython
+
+      - *ubuntu-sources
 
       # Every app must load on CPython, whether or not it can run there: one
       # that can't says why on its screen instead. The apps install as pip
@@ -398,7 +473,7 @@ jobs:
       - name: Install every app, as pip users do
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install . ./apps
+          python -m pip install . ./apps "omnipython>=0.9.1rc4" "omnipython-desktop>=0.9.1rc4"
 
       - name: Every module of every app imports
         working-directory: ${{ runner.temp }}
@@ -421,10 +496,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL, svgio and icons for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -479,10 +556,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" omnipython-audiodsp numpy resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" omnipython-audiodsp numpy resvg_py pillow
 
       - name: Backline's tests
         env:
@@ -509,10 +588,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL, svgio, jpegio and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -544,10 +625,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and jpegio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -580,10 +663,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL, svgio and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -600,7 +685,7 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: python -m unittest tests.test_huey -v
 
-  # The Gamepad app on CPython against omnipython's usb-hid and usb-host-hid from
+  # The Gamepad app on CPython against omnipython's usb-hid and usbdev-host-hid from
   # its main branch, on a display with no window: a press on the gamepad's
   # screen is read back by the tester's.
   gamepad:
@@ -616,6 +701,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
           # icons draws with ttfio: on CPython, utils/ttfio.py over freetype-py.
           sparse-checkout: |
@@ -629,6 +715,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL and FreeType for CPython
         run: |
@@ -659,6 +747,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -686,6 +776,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
           # icons draws with ttfio: on CPython, utils/ttfio.py over freetype-py.
           sparse-checkout: |
@@ -700,6 +791,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *ubuntu-sources
 
       - name: Install LVGL and FreeType for CPython
         run: |
@@ -718,9 +811,9 @@ jobs:
   # Bit World's tests on CPython, against the released omnipython, pygraphics
   # and audiodsp, on a display with no window: the partial repaint matches a
   # full redraw, and the exit button quits and closes the audio.
-  bit_world:
+  bitworld:
     needs: scope
-    if: needs.scope.outputs.bit_world == 'true'
+    if: needs.scope.outputs.bitworld == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -730,13 +823,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-desktop>=0.8.0.dev22" "omnipython-pygraphics>=0.1.7.dev0" "omnipython-palettes>=0.0.16.dev0" "omnipython-audiodsp>=0.6.16.dev6" "omnipython>=0.8.0.dev22"
+          python -m pip install "omnipython-desktop>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" "omnipython-palettes>=0.0.16.dev0" "omnipython-audiodsp>=0.6.16.dev6" "omnipython>=0.9.1rc4"
 
       - name: Bit World's tests
-        working-directory: apps/bit_world
+        working-directory: apps/bitworld
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
@@ -776,10 +871,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *ubuntu-sources
+
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.8.1.dev4" "omnipython>=0.8.0.dev21" "omnipython-pygraphics>=0.1.7.dev0" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" numpy
 
       - name: Camera, Detect and Security cam's previews, and Security cam's RTSP switch
         env:
@@ -792,7 +889,7 @@ jobs:
         uses: ./.github/actions/omnipython-micropython
         with:
           release: ${{ env.OMNIPYTHON_INTERPRETERS }}
-          imports: lvgl, jpegio, ppa
+          imports: lvgl, jpegio, pixelops
           token: ${{ github.token }}
 
       - name: A webcam or medialink camera chosen in Connections
@@ -857,10 +954,11 @@ jobs:
 
       # appkit draws its icons with icons (and icons with ttfio, on CPython
       # utils/ttfio.py over freetype-py), and Terminal's test pages
-      # through vtterm's scrollback, all newer than the pin above.
+      # through vtterm's scrollback, from the same pinned commit.
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython-main
           sparse-checkout: |
             /packages/icons/
@@ -873,6 +971,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+
+      - *ubuntu-sources
 
       # The controlkit tests import lvgl on CPython.
       # freetype-py: ttfio draws the status bar's icons with it on CPython.

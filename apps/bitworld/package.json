@@ -1,6 +1,6 @@
 {
   "description": "Bit World, an app for Home",
-  "target": "apps/bit_world",
+  "target": "apps/bitworld",
   "urls": [
     [
       "act_deck.py",
@@ -35,8 +35,8 @@
       "bit_sprites.py"
     ],
     [
-      "bit_world.py",
-      "bit_world.py"
+      "bitworld.py",
+      "bitworld.py"
     ]
   ],
   "deps": [

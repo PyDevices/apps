@@ -17,7 +17,7 @@ or Esc, quits.
 
 An appkit script app: choosing it on Home restarts the board into it, so it
 has the panel to itself, and quitting restarts back to Home. Without a
-launcher, put this folder on ``sys.path`` and ``import bit_world``.
+launcher, put this folder on ``sys.path`` and ``import bitworld``.
 
 Needs: audiodsp, multimer, palettes, pygraphics.
 """
@@ -35,7 +35,7 @@ try:
     import board_peripherals
 except ImportError:  # a board with no audio out: the game runs silent
     board_peripherals = None
-import keys
+from omnipython import keys
 from multimer import ticks_diff, ticks_ms
 
 try:

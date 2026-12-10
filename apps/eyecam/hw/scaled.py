@@ -15,10 +15,10 @@ import lvgl as lv
 import time
 
 try:
-    import ppa
+    import pixelops
     import uctypes
 except ImportError:  # CPython: the PPA is an ESP32-P4's
-    ppa = uctypes = None
+    pixelops = uctypes = None
 
 BASE = 240
 HOME_ZONE = 110  # panel pixels: a press held in the top-left corner goes Home
@@ -79,7 +79,7 @@ class ScaledDisplay:
             if self.lock is not None:
                 self.lock.acquire()
             try:
-                ppa.srm(self.buf, BASE, BASE, self.fb, self.W, self.H, src_rect=(x, y, w, h),
+                pixelops.srm(self.buf, BASE, BASE, self.fb, self.W, self.H, src_rect=(x, y, w, h),
                         x=dx, y=dy, w=dw, h=dh, hardware=True)
             finally:
                 if self.lock is not None:
@@ -91,7 +91,7 @@ class ScaledDisplay:
 
     # Touch arrives as the app's pointer events, in the panel's pixels.
     def pointer(self, e, *_):  # LVGL's read path adds (indev, data)
-        import events
+        from omnipython import events
 
         if e.type == events.MOUSEBUTTONDOWN and e.button == 1:
             self._down = True

@@ -186,7 +186,7 @@ def _open_port(endpoint):
     if web is not None:
         return web.open(endpoint, BAUDRATE)
     if endpoint.id.startswith("usb-serial:"):
-        from usb.host import cdc, endpoints
+        from usbdev.host import cdc, endpoints
 
         dev = endpoints.device(endpoint)
         if dev is None:
@@ -195,7 +195,7 @@ def _open_port(endpoint):
             return _Port(cdc.Serial(dev, baudrate=BAUDRATE), endpoint.label)
         except ValueError as e:
             raise OSError("%s: %s" % (endpoint.label, e))
-    import boardserial
+    from endpointkit.providers import boardserial
 
     return _Port(boardserial.open(endpoint), endpoint.label)
 
@@ -239,7 +239,7 @@ def _webserial():
     if sys.platform not in ("webassembly", "emscripten"):
         return None
     try:
-        import webserial
+        from endpointkit.providers import webserial
     except ImportError:
         return None
     return webserial

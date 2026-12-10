@@ -29,16 +29,13 @@
       "latest"
     ],
     [
-      "github:PyDevices/omnipython/packages/castdisplay",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/apps-init.json",
       "main"
     ]
   ],
   "applibs": [
     "appkit",
+    "castdisplay",
     "deskkit",
     "touchkit"
   ],

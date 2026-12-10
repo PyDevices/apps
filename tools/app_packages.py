@@ -37,6 +37,12 @@ says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
 installs it by name. omnipython-apps carries every app, since a computer has
 the room.
 
+A board with less than 16 MB of flash installs ``apps/apps-small.json`` in
+place of the bundle (``omip.install("apps-small")``). It holds every app whose
+folder is under 100 KB, and Chess and Spotify, all listed in ``SMALL`` below.
+The list doesn't change by itself: when an app crosses the line, the tests say
+so, and ``SMALL`` is edited to follow.
+
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
 them as ``apps``. It publishes each library in ``lib/`` as a package of its
@@ -120,9 +126,12 @@ OPTIONAL = {
 #: installed, which an app that uses the library doesn't install for it.
 #: appkit's connections lists a computer's MIDI ports where midiports is there,
 #: its synth plays through soundmodule where that is, and its alarms read
-#: Clock's zone from deskkit where that is.
+#: Clock's zone from deskkit where that is, and it casts and finds receivers
+#: through castdisplay where that is. castdisplay draws into pygraphics only on
+#: CPython, where the firmware's framebuf isn't.
 WHERE_INSTALLED = {
-    "appkit": {"deskkit", "midiports", "soundmodule"},
+    "appkit": {"castdisplay", "deskkit", "midiports", "soundmodule"},
+    "castdisplay": {"pygraphics"},
 }
 
 #: This repository's library -> index packages it imports only inside the
@@ -134,7 +143,6 @@ SOUND = {
 
 #: Import name -> a package.json in another repository, at its main branch.
 ELSEWHERE = {
-    "castdisplay": "github:PyDevices/omnipython/packages/castdisplay",
     "vtterm": "github:PyDevices/omnipython/packages/vtterm",
 }
 
@@ -164,16 +172,15 @@ HTTP = {
 
 #: omnipython, which every board config installs, and the board config itself.
 BOARD = {
-    "appdev", "audiodev", "backends", "board_config", "board_peripherals", "boarddev", "boardserial", "bthid", "display_driver",
-    "displaydev", "events", "hmilink", "keys", "medialink", "mp4mux", "multimer", "orientation", "sockets", "ssdp",
-    "usb_hid", "webserial", "wifi", "wifi_manager",
+    "appdev", "audiodev", "board_config", "board_peripherals", "boarddev", "displaydev", "hmilink", "medialink",
+    "multimer", "omnipython", "usb_hid", "wifi", "wifi_manager",
 }
 
 #: omnipython's modules for a computer, which omnipython-desktop brings: an app
 #: imports one only where it runs on CPython, and a board never needs it.
-#: hostcamera opens a computer's camera through ffmpeg; usdl2 reads its
+#: hostcamera opens a computer's camera through ffmpeg; _sdl2 reads its
 #: gamepads through SDL2.
-COMPUTER = {"hostcamera", "usdl2", "webbrowser"}
+COMPUTER = {"hostcamera", "_sdl2", "webbrowser"}
 
 #: A module only CPython on a computer has, that pip installs as an extra of
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
@@ -185,11 +192,11 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
-    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraif", "castif", "earful",
+    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
-    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "platform", "ppa", "random",
+    "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
-    "usb", "usb_midi",
+    "usb", "usb_midi", "usbdev",
     # CPython's own, for Terminal's prompt and the Shell's commands there.
     "code", "ctypes", "rlcompleter", "shutil", "traceback",
 }
@@ -285,9 +292,9 @@ def lib_needs(name, seen):
 #: work with. A library that needs one lists it in ``lib/applibs.json`` under
 #: ``minimums``, and the index gives the dep as ``[name, ">=X"]``, so omip won't
 #: install the library on a firmware whose frozen copy is older, and the Update
-#: app says it comes with a firmware update. endpointkit 0.9.1.dev6 is the first
-#: whose ``Registry.poll`` takes ``spread=n``, which appkit's status bar calls.
-MINIMUMS = {"endpointkit": "0.9.1.dev6"}
+#: app says it comes with a firmware update. endpointkit 0.9.1rc4 is the first
+#: with the network providers under ``endpointkit.providers``.
+MINIMUMS = {"endpointkit": "0.9.1rc4"}
 
 
 def library_package(name):
@@ -468,13 +475,13 @@ LVGL = "omnipython-lvgl"
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
 #: The floor is 0.9.1rc1, the first whose omip finishes a set of packages
 #: that a reset stopped halfway, which Home's main.py relies on.
-DESKTOP = "omnipython-desktop>=0.9.1rc1"
-IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
+DESKTOP = "omnipython-desktop>=0.9.1rc4"
+IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.9.1.dev6 is the first whose endpointkit takes
-#: ``Registry.poll(spread=n)``, which the status bar calls.
-OMNIPYTHON = "omnipython>=0.9.1.dev6"
+#: every app imports from; 0.9.1rc4 is the first with ``omnipython.events``,
+#: ``omnipython.keys`` and ``appdev.lvgl``.
+OMNIPYTHON = "omnipython>=0.9.1rc4"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
@@ -542,6 +549,50 @@ def render_bundle():
         "target": "apps",
         "urls": [["__init__.py", "__init__.py"]],
         "deps": [["github:PyDevices/apps/apps/" + name, "main"] for name in apps() if in_bundle(name)],
+        "generated": "by tools/app_packages.py from the apps folder; edit the apps, not this",
+    }
+    return json.dumps(body, indent=2) + "\n"
+
+
+#: The package for a board with less than 16 MB of flash: ``apps/apps-small.json``.
+SMALL_PACKAGE = "apps-small"
+#: An app whose folder holds less than this, in bytes, goes in apps-small.
+SMALL_LIMIT = 100 * 1024
+#: Apps in apps-small though their folders are bigger.
+SMALL_ANYWAY = ("chess", "spotify")
+#: The apps in apps-small: every app under SMALL_LIMIT, and SMALL_ANYWAY.
+SMALL = (
+    "alarms", "battery", "camera", "card", "chess", "clock", "detect", "files",
+    "gamepad", "home", "homeassistant", "info", "lora",
+    "medialink_baby_monitor", "medialink_doorbell", "medialink_hands_free",
+    "medialink_surveillance_camera", "medialink_video_doorbell",
+    "medialink_videophone", "medialink_walkie_talkie", "midicontroller", "mp3",
+    "photos", "roku", "rokucam", "security", "settings", "showapps", "snake",
+    "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
+    "watch", "weather",
+)
+
+
+def folder_size(name):
+    """The bytes in app *name*'s folder, compiled files left out."""
+    total = 0
+    for top, folders, files in os.walk(os.path.join(APPS, name)):
+        folders[:] = [f for f in folders if f != "__pycache__"]
+        total += sum(os.path.getsize(os.path.join(top, f)) for f in files)
+    return total
+
+
+def render_small():
+    """The text of ``apps/apps-small.json``: the apps in ``SMALL``, for a
+    board with less than 16 MB of flash."""
+    unknown = sorted(set(SMALL) - set(apps()))
+    if unknown:
+        sys.exit("SMALL names %s, which apps/ doesn't hold" % ", ".join(unknown))
+    body = {
+        "description": "The apps for a board with less than 16 MB of flash",
+        "target": "apps",
+        "urls": [["__init__.py", "__init__.py"]],
+        "deps": [["github:PyDevices/apps/apps/" + name, "main"] for name in sorted(SMALL) if in_bundle(name)],
         "generated": "by tools/app_packages.py from the apps folder; edit the apps, not this",
     }
     return json.dumps(body, indent=2) + "\n"
@@ -700,11 +751,12 @@ def in_bundle(name):
 
 
 def packages():
-    """``(path, text)`` for each app's package.json, the bundle and the pyproject."""
+    """``(path, text)`` for each app's package.json, the bundles and the pyproject."""
     out = []
     for name in apps():
         out.append((os.path.join(APPS, name, "package.json"), render(os.path.join(APPS, name))))
     out.append((os.path.join(APPS, "package.json"), render_bundle()))
+    out.append((os.path.join(APPS, SMALL_PACKAGE + ".json"), render_small()))
     out.append((os.path.join(APPS, APPS_INIT + ".json"), render_apps_init()))
     out.append((os.path.join(LIB, "applibs.json"), render_libraries()))
     out.append((os.path.join(APPS, "pyproject.toml"), render_pyproject()))

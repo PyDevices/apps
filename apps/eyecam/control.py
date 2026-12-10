@@ -254,11 +254,12 @@ class Eye:
     def _lvgl_rest(ms):
         """Cap the LVGL loop's rest after a slow refresh; None restores its default."""
         try:
-            import display_driver
+            from appdev import lvgl
+            lvgl.start()
 
-            loop = display_driver.event_loop.current_instance()
+            loop = lvgl.event_loop.current_instance()
             if loop is not None:
-                loop.max_yield_ms = display_driver.event_loop.max_yield_ms if ms is None else ms
+                loop.max_yield_ms = lvgl.event_loop.max_yield_ms if ms is None else ms
         except Exception:
             pass  # a desktop display has no such loop
 

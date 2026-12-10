@@ -385,8 +385,8 @@ class Shell:
             return
         from . import keys, scope
 
-        # Only display_driver makes these inputs, so it's loaded by now.
-        driver = sys.modules.get("display_driver")
+        # Only appdev.lvgl makes these inputs, so it's started by now.
+        driver = sys.modules.get("appdev.lvgl")
         pointer = driver.cursor(device) if driver is not None else None
         if pointer is not None and not scope._is_kept(pointer):
             scope.keep(pointer)

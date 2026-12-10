@@ -11,12 +11,12 @@ The crop for zoom N is the centre 1/N of the frame (1920x1080, 960x540,
 """
 
 try:
-    import ppa
+    import pixelops
 except ImportError:  # CPython: Pillow does the PPA's work
     try:
-        from .. import softppa as ppa
+        from .. import softppa as pixelops
     except ImportError:
-        ppa = None
+        pixelops = None
 
 try:
     import jpegio
@@ -56,7 +56,7 @@ class Photo:
                 cx, cy = cx + (cw - zw) // 2, cy + (ch - zh) // 2
                 cw, ch = zw, zh
             out = memoryview(self.work)[: ow * oh * 2] if self.work is not None else bytearray(ow * oh * 2)
-            ppa.srm(src, sw, sh, out, ow, oh, src_rect=(cx, cy, cw, ch), approx=True)  # 3x is not a whole sixteenth
+            pixelops.srm(src, sw, sh, out, ow, oh, src_rect=(cx, cy, cw, ch), approx=True)  # 3x is not a whole sixteenth
             data = self._enc.encode(out, ow, oh)
             del out
             path = self.storage.next_photo()

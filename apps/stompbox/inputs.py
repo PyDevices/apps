@@ -244,7 +244,7 @@ def _usb_mic():
     chosen, or no USB host."""
     try:
         import endpointkit
-        from usb.host import endpoints as usb_endpoints
+        from usbdev.host import endpoints as usb_endpoints
     except ImportError:
         return None
     for ep in endpointkit.selected("audio.in"):
@@ -275,7 +275,7 @@ class UsbInput:
 
     def __init__(self, dev, label="USB input", target=None):
         import audiopump
-        from usb.host.audio import Microphone
+        from usbdev.host.audio import Microphone
 
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
