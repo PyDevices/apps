@@ -21,7 +21,9 @@
     },
     "applibs.ui": {
       "deps": [
-        "icons"
+        "appkit",
+        "icons",
+        "touchkit"
       ],
       "upstream": [],
       "circuitpython": []

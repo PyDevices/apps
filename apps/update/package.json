@@ -35,6 +35,7 @@
   ],
   "applibs": [
     "appkit",
+    "applibs.ui",
     "deskkit",
     "touchkit"
   ],
