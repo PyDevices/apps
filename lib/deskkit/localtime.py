@@ -74,6 +74,7 @@ _ip_retry_at = None  # when a failed IP lookup is tried again
 _ip_wait_s = 0  # the wait before that try
 _restored = False  # `restore` has run
 _kept = None  # the (zone, offset) in the zone file
+forecast = None  # deskkit.forecast, imported on the last line
 
 
 def is_set():
@@ -324,10 +325,16 @@ def restore():
     the network answers. A desktop keeps its own zone, so nothing changes
     there."""
     global _restored, _kept, offset_s, zone
-    _restored = True
     if offset_s is not None or keeps_zone():
+        _restored = True
         return
-    if forecast.place() is not None:
+    # The bar's clock can call this while this module or forecast is still
+    # being imported. Until forecast has place(), the next call tries again.
+    place = getattr(forecast, "place", None)
+    if place is None:
+        return
+    _restored = True
+    if place() is not None:
         return  # reading the place set its offset
     try:
         with open(_zone_file()) as f:
