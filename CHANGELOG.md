@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.1rc4
 
-- The apps follow omnipython 0.9.1rc4's module names: `omnipython.events` and `omnipython.keys`, `appdev.lvgl` with `start()` in place of `display_driver`, `pixelops`, `castio`, `cameraio`, `_sdl2`, `endpointkit.providers` and the `usbdev` packages. Bit World's folder and package are now `bitworld`. This needs omnipython and omnipython-desktop 0.9.1rc4 or later.
+- Bit World's folder and package are now `bitworld`. The apps follow omnipython 0.9.1rc4's module names: `omnipython.events` and `omnipython.keys`, `appdev.lvgl` with `start()` in place of `display_driver`, `pixelops`, `castio`, `cameraio`, `_sdl2`, `endpointkit.providers` and the `usbdev` packages. This needs omnipython and omnipython-desktop 0.9.1rc4 or later.
+- applibs.ui gains the shared widgets: a setting row, a choice page, a text field, confirm and toast notices, progress and level meters, a waveform and a busy spinner. Update shows the spinner while it joins Wi-Fi, checks and updates.
+- castdisplay is one of the apps' libraries now. Roku Cam, Settings' screen page and Backline install it with the other app libraries, and on a computer it comes in omnipython-applibs.
+- applibs splits into applibs.ui and applibs.app, each installed on its own, so a board takes only the parts its apps import. Watch and Eye Camera share one wheel from applibs.ui.
+- apps-small installs 38 apps for a board with less than 16 MB of flash: every app under 100 KB, plus Chess and Spotify.
 
 ## 0.2.1rc3
 
