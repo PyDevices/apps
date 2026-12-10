@@ -4,7 +4,7 @@
 """What every sample app makes: a timer, a subscription, a device, a buffer
 and, where LVGL is loaded, a screen of widgets."""
 
-import events
+from omnipython import events
 
 from . import shared
 

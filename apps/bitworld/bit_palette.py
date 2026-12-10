@@ -82,7 +82,7 @@ class BitPalette(Palette):
     )
 
     def __init__(self):
-        super().__init__("bit_world", 16)
+        super().__init__("bitworld", 16)
 
 
 PALETTE = BitPalette()

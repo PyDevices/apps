@@ -135,7 +135,7 @@ check(got == (32, 16), "capture_scaled says what it wrote: %r" % (got,))
 check(same(cs, [RED, GREEN, BLUE, WHITE]), "scaled down, the right way up: %r" % (cs,))
 
 got, cs = shot(c, 16, 32, rotate=90)
-check(same(cs, [BLUE, RED, WHITE, GREEN]), "a quarter turn is clockwise, as cameraif's: %r" % (cs,))
+check(same(cs, [BLUE, RED, WHITE, GREEN]), "a quarter turn is clockwise, as cameraio's: %r" % (cs,))
 
 got, cs = shot(c, 32, 16, mirror=True)
 check(same(cs, [GREEN, RED, WHITE, BLUE]), "mirror on the call: %r" % (cs,))
@@ -182,14 +182,14 @@ except cam.ChosenCameraError as e:
 if sys.implementation.name != "cpython":
     # A board without the pixel accelerator says so, rather than look for
     # a computer's camera module.
-    ppa, cam.ppa = cam.ppa, None
+    pixelops, cam.pixelops = cam.pixelops, None
     cam.FIRST_MS = 3000
     try:
         cam.open_camera({"flip": False, "mirror": False}, Registry(Endpoint("medialink-camera:kitchen", Provider(Peer(jpeg)))))
-        check(False, "a board without ppa raises")
+        check(False, "a board without pixelops raises")
     except cam.ChosenCameraError as e:
-        check("ppa" in str(e), "a board without ppa says what it lacks: %s" % (e,))
-    cam.ppa = ppa
+        check("pixelops" in str(e), "a board without pixelops says what it lacks: %s" % (e,))
+    cam.pixelops = pixelops
 
 if failures:
     print("%d FAILED on %s" % (len(failures), sys.implementation.name))

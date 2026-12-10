@@ -41,7 +41,8 @@ HOME = None  # None: Watch on a round screen or one under 320 by 240, else Home
 # A script app Home started runs here, before the display opens. Where timers
 # run it in the background, this returns True and Home comes back when it quits.
 if not appkit.run_pending_script():
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
     from appkit.shell import fits_home
     from touchkit import net, shell
 

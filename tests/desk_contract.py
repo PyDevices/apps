@@ -69,7 +69,7 @@ class _Scope:
         return scr
 
 
-# The real panel's indev: display_driver asks for 255 px.
+# The real panel's indev: appdev.lvgl asks for 255 px.
 _headless.pointer().set_gesture_min_distance(255)
 if PLANT != "untuned_touch":
     tune_touch(_headless.pointer())

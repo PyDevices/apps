@@ -22,7 +22,8 @@ for name, value in (("OMNIPYTHON_WIDTH", "800"), ("OMNIPYTHON_HEIGHT", "480"), (
     os.environ.setdefault(name, value)
 
 import appkit  # noqa: E402
-from display_driver import app  # noqa: E402
+from appdev import lvgl
+app = lvgl.start()
 
 launcher = appkit.Launcher(app)
 launcher.add("chess", "chess")

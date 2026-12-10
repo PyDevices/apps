@@ -97,7 +97,7 @@ HOST_SYNTHS = ("General MIDI Synth", "Microsoft GS Wavetable Synth", "FluidSynth
 #: The prefix of a ``soundfont`` setting that names a computer's synth.
 HOST = "host:"
 SOUNDFONTS = "soundfonts"
-#: The provider ``usb.host.endpoints`` lists the hub's MIDI devices under.
+#: The provider ``usbdev.host.endpoints`` lists the hub's MIDI devices under.
 HUB_PROVIDER = "usb-midi-in"
 BROWSERS = ("webassembly", "emscripten")
 #: A computer rather than a board: appkit.data's test.

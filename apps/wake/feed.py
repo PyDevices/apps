@@ -54,7 +54,7 @@ class Unsupported(ValueError):
 
 
 def offers(text):
-    """What a mic offers, in words, from usb-host-audio's ``ValueError``
+    """What a mic offers, in words, from usbdev-host-audio's ``ValueError``
     ("... it offers: itf 1 alt 1: in 16000/32000 Hz x 2ch x 16bit, ep ...").
     Only its inputs; an empty string when it lists none."""
     seen = []

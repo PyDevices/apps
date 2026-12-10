@@ -8,7 +8,7 @@ registering it leaves it registered once.
     python -m unittest discover -s tests/appkit -p test_usbhost.py
 
 The stand-in is the firmware's ``_usbhost`` C module, so omnipython's real
-``usb.core``, ``usb.host.endpoints`` and ``usb.host.hid`` run on top of it:
+``usb.core``, ``usbdev.host.endpoints`` and ``usbdev.host.hid`` run on top of it:
 keyboards and mice are plugged in and pulled out by changing its list and
 counters, and type or move by queueing boot-protocol reports on their
 interrupt endpoint.
@@ -191,7 +191,7 @@ sys.modules["_usbhost"] = fake
 try:
     import endpointkit
     import usb.core
-    from usb.host import endpoints
+    from usbdev.host import endpoints
 except ImportError as e:
     print("can't run the USB host checks:", e)
     sys.exit(2)

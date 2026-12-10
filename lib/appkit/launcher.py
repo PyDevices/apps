@@ -1107,7 +1107,7 @@ class Launcher:
         if pending is not None and pending[0] in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
-            # A script app named by its app name (a page's ?app=bit_world)
+            # A script app named by its app name (a page's ?app=bitworld)
             # runs as Home runs it: `switch` restarts into the script.
             _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:

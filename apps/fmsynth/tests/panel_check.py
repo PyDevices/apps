@@ -617,8 +617,8 @@ class _Wheels:
         calls.append(kw)
 
 
-_had_driver = sys.modules.get("display_driver")
-sys.modules["display_driver"] = _Wheels()
+_had_driver = sys.modules.get("appdev.lvgl")
+sys.modules["appdev.lvgl"] = _Wheels()
 if lv.group_get_default() is None:
     lv.group_create().set_default()
 scope = _headless.Scope(WIDTH, HEIGHT, data_dir=save_dir)
@@ -641,9 +641,9 @@ check(group.get_editing(), "and goes back into it when focus lands on an encoder
 scope.close()
 check(calls[-1]["navigate"] is False and calls[-1]["adjust_axis"] == "v", "closing puts the one wheel back (%r)" % calls)
 if _had_driver is None:
-    del sys.modules["display_driver"]
+    del sys.modules["appdev.lvgl"]
 else:
-    sys.modules["display_driver"] = _had_driver
+    sys.modules["appdev.lvgl"] = _had_driver
 if failures:
     print("RESULT FAIL", len(failures))
     sys.exit(1)

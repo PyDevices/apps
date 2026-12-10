@@ -26,7 +26,7 @@ DRIVER = """
 import sys
 sys.path.insert(0, %r)
 %s
-import bit_world as bw, multimer
+import bitworld as bw, multimer
 frames = [0]
 step = bw.director.step
 def counted(t=None):

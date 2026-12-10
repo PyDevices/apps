@@ -57,9 +57,9 @@ if PLANT == "no_wifi":
 elif PLANT == "board_finds_rokus":
     connections.BOARD_PROVIDERS = (("castdisplay", connections._castdisplay),)
 elif PLANT == "board_without_camera":
-    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "cameraif")
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "cameraio")
 elif PLANT == "board_without_cast_targets":
-    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castif")
+    connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS if p[0] != "castio")
 elif PLANT == "no_host_camera":
     connections.HOST_PROVIDERS = tuple(p for p in connections.HOST_PROVIDERS if p[0] != "hostcamera")
 elif PLANT == "headless_silent":
@@ -360,7 +360,7 @@ class UsbCore:
 
 
 class UsbEndpoints:
-    """usb.host.endpoints: register starts the port unless told not to, as the real one does."""
+    """usbdev.host.endpoints: register starts the port unless told not to, as the real one does."""
 
     registered = []
 
@@ -430,7 +430,7 @@ sys.modules["board_peripherals"] = BoardPeripherals
 sys.modules["usb"] = Usb
 sys.modules["usb.core"] = UsbCore
 sys.modules["usb.host"] = UsbHost
-sys.modules["usb.host.endpoints"] = UsbEndpoints
+sys.modules["usbdev.host.endpoints"] = UsbEndpoints
 sys.modules["btclassic"] = Btclassic
 sys.modules["midiports"] = BoardMidiports
 sys.modules["midiports.endpoints"] = BoardMidi
@@ -512,7 +512,7 @@ del Btclassic.Serial
 del connections._done[:]
 del connections._usb[:]
 _audio_endpoints._routes[:] = []
-import boardserial  # noqa: E402
+from endpointkit.providers import boardserial  # noqa: E402
 from audiodev import bt_audio  # noqa: E402
 
 bt_audio._registered[:] = []
@@ -617,10 +617,10 @@ del connections._usb[:]
 check("mirror" not in connections.register(endpointkit.Registry()), "an older castdisplay has no mirror")
 del sys.modules["board_config"]
 
-# An ESP32-P4 with its own camera and castif: the camera is listed under
-# camera, and what castif sends to under cast.target, with no remembered
-# receivers: each one listed is one that answered. A board without the camera role, or a cameraif that
-# isn't for this chip, lists no camera; a castdisplay from before castif's
+# An ESP32-P4 with its own camera and castio: the camera is listed under
+# camera, and what castio sends to under cast.target, with no remembered
+# receivers: each one listed is one that answered. A board without the camera role, or a cameraio that
+# isn't for this chip, lists no camera; a castdisplay from before castio's
 # targets lists none; each says nothing.
 
 
@@ -645,7 +645,7 @@ receivers = []
 
 def _register_receivers(registry=None, keep=None):
     receivers.append(keep)
-    registry.register(endpointkit.fake.FakeProvider("cast.target", "castif", [("rtsp", "RTSP from this board")]))
+    registry.register(endpointkit.fake.FakeProvider("cast.target", "castio", [("rtsp", "RTSP from this board")]))
 
 
 def p4_names(camera=True, chip=True, targets=True):
@@ -663,29 +663,29 @@ def p4_names(camera=True, chip=True, targets=True):
     del connections._done[:]
     del connections._usb[:]
     r = endpointkit.Registry()
-    got = [n for n in connections.register(r) if n in ("cameraif", "castif")]
+    got = [n for n in connections.register(r) if n in ("cameraio", "castio")]
     return got, r
 
 
-sys.modules["cameraif"] = Cameraif
-sys.modules["castif"] = Castif
+sys.modules["cameraio"] = Cameraif
+sys.modules["castio"] = Castif
 got, r = p4_names()
-check(got == ["cameraif", "castif"], "a P4 with a camera and castif registers both: %r" % (got,))
+check(got == ["cameraio", "castio"], "a P4 with a camera and castio registers both: %r" % (got,))
 check([(ep.id, ep.label, ep.caps.get("type")) for ep in r.endpoints("camera")] == [("board-camera:csi", "Board camera", "csi")],
       "the board's camera is listed under camera: %r" % ([ep.id for ep in r.endpoints("camera")],))
-check([ep.id for ep in r.endpoints("cast.target")] == ["castif:rtsp"], "castif's targets under cast.target")
+check([ep.id for ep in r.endpoints("cast.target")] == ["castio:rtsp"], "castio's targets under cast.target")
 check(receivers == [None], "with nothing kept from before: %r" % (receivers,))
 check(not heard, "and nothing is printed: %r" % heard)
 got, r = p4_names(camera=False)
-check(got == ["castif"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))
+check(got == ["castio"] and not r.endpoints("camera"), "no camera role, no camera: %r" % (got,))
 got, r = p4_names(chip=False)
-check(got == ["castif"], "a cameraif that isn't for this chip, no camera: %r" % (got,))
+check(got == ["castio"], "a cameraio that isn't for this chip, no camera: %r" % (got,))
 got, r = p4_names(targets=False)
-check(got == ["cameraif"] and not heard, "an older castdisplay, no cast targets: %r" % (got,))
-del sys.modules["cameraif"]
-del sys.modules["castif"]
+check(got == ["cameraio"] and not heard, "an older castdisplay, no cast targets: %r" % (got,))
+del sys.modules["cameraio"]
+del sys.modules["castio"]
 got, r = p4_names()
-check(got == [] and not heard, "a firmware without cameraif or castif registers neither: %r" % (got,))
+check(got == [] and not heard, "a firmware without cameraio or castio registers neither: %r" % (got,))
 if hasattr(BoardPeripherals, "camera"):
     del BoardPeripherals.camera
 if hasattr(Rokus, "register_receivers"):
@@ -716,7 +716,7 @@ class _Hid:
 
 Usb.device = UsbDevice
 sys.modules["usb.device"] = UsbDevice
-sys.modules["usb.device.endpoints"] = UsbDeviceEndpoints
+sys.modules["usbdev.device.endpoints"] = UsbDeviceEndpoints
 Btclassic.HIDDevice = _Hid
 from appkit import places as _places  # noqa: E402
 
@@ -743,7 +743,7 @@ names = connections.register(endpointkit.Registry())
 check("usb.device" not in names and not heard, "firmware that can't be a USB device: left out without a word")
 _places.host = _host
 del Usb.device, Btclassic.HIDDevice
-del sys.modules["usb.device"], sys.modules["usb.device.endpoints"]
+del sys.modules["usb.device"], sys.modules["usbdev.device.endpoints"]
 del connections._done[:]
 del connections._usb[:]
 

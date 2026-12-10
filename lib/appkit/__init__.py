@@ -44,7 +44,8 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     _windows_app_id()
     if run_pending_script(data_root):
         return None  # a browser, reloading
-    from display_driver import app  # the one App every LVGL program shares
+    from appdev import lvgl
+    app = lvgl.start()  # the one App every LVGL program shares
 
     launcher = Launcher(app)
     launcher.scan(folder)

@@ -21,7 +21,7 @@ going Home or opening another app leaves it running. It has three modes:
   TV, and the keyboard when a text field there has the focus.
 
 Sending to a TV needs an ESP32-P4: its encoder makes the stream
-(``castif``). The receivers are castdisplay's ``cast.target`` endpoints: a
+(``castio``). The receivers are castdisplay's ``cast.target`` endpoints: a
 Roku, a Windows PC's Wireless Display app, a DLNA TV, or the board's own HLS
 and RTSP streams for VLC. The board finds them itself (`appkit.receivers`):
 Settings looks while its Second screen page is open, and the service looks
@@ -104,7 +104,7 @@ def _font(*sizes):
 
 def _has_camera():
     try:
-        import cameraif  # noqa: F401
+        import cameraio  # noqa: F401
     except ImportError:
         return False
     return True
@@ -122,7 +122,7 @@ def home_pages():
 
 def _can_stream():
     try:
-        import castif  # noqa: F401
+        import castio  # noqa: F401
     except ImportError:
         return False
     return True
@@ -172,14 +172,15 @@ def _wired_display(local_id):
     """The LVGL display for the wired endpoint *local_id*, made the first time."""
     if local_id in _wired:
         return _wired[local_id]
-    import display_driver
+    from appdev import lvgl
+    lvgl.start()
 
     panel = _second_panel()
     if panel is None:
         from displaydev.auto import AutoDisplay
 
         panel = AutoDisplay(width=WIDTH, height=HEIGHT, scale=1.0, title="Second screen", quiet=True)
-    drv = display_driver.attach(panel)
+    drv = lvgl.attach(panel)
     entry = {"disp": drv.lv_display, "home": None, "idle": None, "clock": None, "date": None}
     _wired[local_id] = entry
     return entry

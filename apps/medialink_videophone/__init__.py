@@ -13,7 +13,7 @@ The panel on the right says how many pictures went and came, how late they
 were, and how the sound went. The same lines go to the console.
 
 Needs: on each side, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
+ESP32-P4 with cameraio), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
 the Link page; a display in board_config with jpegio (built into the firmware,
 or Pillow on CPython); a microphone and a speaker boarddev reaches; and a
 network both are on. On a computer, hold the space bar or a mouse button in
@@ -61,7 +61,7 @@ def main(scope):
     # The libraries come in here, not at import time, so a missing one is
     # shown on screen rather than failing the launcher.
     try:
-        import events
+        from omnipython import events
         import medialink
         import multimer
         from audiodev import AudioFormat
@@ -84,7 +84,7 @@ def main(scope):
         else:
             try:
                 import board_peripherals
-                import cameraif
+                import cameraio
             except ImportError:
                 # A computer: the camera chosen in the picker, moving when it changes.
                 camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=status.set_text)
@@ -92,7 +92,7 @@ def main(scope):
                 camera = board_peripherals.camera()
                 # Have the chip scale each picture down and encode it, so it is
                 # quick to send and the other side decodes it in hardware.
-                camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                camera.reconfigure(pixel_format=cameraio.PixelFormat.JPEG, frame_size=getattr(cameraio.FrameSize, SIZE))
                 camera.quality = QUALITY
     except Exception as e:
         if camera is not None:

@@ -51,7 +51,8 @@ def run(*, hostname=None, apps=APPS, awake=(7, 18), weekends=False, idle_ms=60_0
     import lvgl as lv
     import wifi_manager
     from appkit import Launcher, serve
-    from display_driver import app
+    from appdev import lvgl
+    app = lvgl.start()
 
     from . import forecast, localtime
     from .shell import DeskShell

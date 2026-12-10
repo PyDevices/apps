@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The apps follow omnipython 0.9.1rc4's module names: `omnipython.events` and `omnipython.keys`, `appdev.lvgl` with `start()` in place of `display_driver`, `pixelops`, `castio`, `cameraio`, `_sdl2`, `endpointkit.providers` and the `usbdev` packages. Bit World's folder and package are now `bitworld`. This needs omnipython and omnipython-desktop 0.9.1rc4 or later.
+
 ## 0.2.1rc3
 
 - Watch, Clock and alarm times follow the 12/24-hour setting in Settings, Device.
@@ -287,7 +291,7 @@
 
 ## 0.1.2.dev12
 
-- Gamepad: a new app that makes the board a USB game controller, or tests a gamepad plugged into its USB host port. It needs pydevices 0.8.0.dev20 or later, and firmware that freezes `usb.host.hid_generic` for the host side.
+- Gamepad: a new app that makes the board a USB game controller, or tests a gamepad plugged into its USB host port. It needs pydevices 0.8.0.dev20 or later, and firmware that freezes `usbdev.host.hid_generic` for the host side.
 - MIDI Controller: a new app with pads, knobs, faders, a mixer, an XY pad and keys. It plays out as a USB MIDI device, to a synth on the USB host port, over BLE-MIDI, or to a computer's or a browser's MIDI outputs.
 - Vamp: a front panel for an 800x480 touch screen, and a take recorded from the box's MIDI keyboard.
 - touchkit, Desk Clock, Card: the board answers to `boarddev.name()`, the one name Wi-Fi, Bluetooth and mDNS use. It needs pydevices 0.8.0.dev20 or later.

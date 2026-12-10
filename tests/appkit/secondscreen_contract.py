@@ -66,7 +66,7 @@ SW, SH = 480, 320
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/secondscreen-data"
 
 
-# -- the board: a panel, castif, and a stand-in castdisplay ---------------------
+# -- the board: a panel, castio, and a stand-in castdisplay ---------------------
 
 
 class _Board:
@@ -85,7 +85,7 @@ class Panel:
 board_config = _Board()
 board_config.display_drv = Panel()
 sys.modules["board_config"] = board_config
-sys.modules["castif"] = _Board()  # only an ESP32-P4 has it: here it's there
+sys.modules["castio"] = _Board()  # only an ESP32-P4 has it: here it's there
 
 
 class Sink:
@@ -246,7 +246,7 @@ shell = Shell(la)
 la.shell = shell
 board = lv.display_get_default()
 check(same(SH_.board_display(), board), "the Shell knows the board's display")
-check("secondscreen" in services.known(), "a board with castif can run the second screen")
+check("secondscreen" in services.known(), "a board with castio can run the second screen")
 la.switch("home")
 
 # Off until it's turned on; then it waits for a receiver.

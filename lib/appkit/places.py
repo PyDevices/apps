@@ -356,7 +356,7 @@ def hold_card(scope, write=False):
 
 
 def mount_drive(write=False):
-    """Mount a USB flash drive at `DRIVE`, through ``usb.host.msc``.
+    """Mount a USB flash drive at `DRIVE`, through ``usbdev.host.msc``.
 
     Only where the board's USB host port is running already (appkit's Shell
     starts it on a board whose host port is its own), so this never takes
@@ -365,7 +365,7 @@ def mount_drive(write=False):
     Returns:
         The drive, to pass to `unmount_drive`; True when something else
         already has one mounted there; False when there's none: no USB host
-        in this firmware, the host isn't running, ``usb-host-msc`` isn't
+        in this firmware, the host isn't running, ``usbdev-host-msc`` isn't
         installed, nothing is plugged in, or it won't mount.
     """
     if host() != "board":
@@ -374,7 +374,7 @@ def mount_drive(write=False):
         return True
     try:
         import usb.core
-        from usb.host.msc import Drive
+        from usbdev.host.msc import Drive
     except ImportError:
         return False
     running = getattr(usb.core, "running", None)

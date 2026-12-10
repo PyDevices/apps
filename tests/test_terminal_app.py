@@ -124,7 +124,7 @@ class _Port:
 
 
 class _BoardPort:
-    """A board's own serial port, as boardserial and usb.host.cdc give one:
+    """A board's own serial port, as boardserial and usbdev.host.cdc give one:
     ``read(nbytes)``, and errors raised."""
 
     def __init__(self):
@@ -318,7 +318,7 @@ class TerminalScrollbackTest(unittest.TestCase):
         cdc = types.SimpleNamespace(Serial=serial)
         endpoints = types.SimpleNamespace(device=lambda e: dev if e is ep else None)
         host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
-        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usb.host.cdc": cdc, "usb.host.endpoints": endpoints}
+        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
         scope = self.board_port(ep, mods)
         self.assertEqual(made, [(dev, self.terminal.BAUDRATE)])
         scope.ticks()
@@ -329,7 +329,7 @@ class TerminalScrollbackTest(unittest.TestCase):
         cdc = types.SimpleNamespace(Serial=None)
         endpoints = types.SimpleNamespace(device=lambda e: None)
         host = types.SimpleNamespace(cdc=cdc, endpoints=endpoints)
-        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usb.host.cdc": cdc, "usb.host.endpoints": endpoints}
+        mods = {"usb": types.SimpleNamespace(host=host), "usb.host": host, "usbdev.host.cdc": cdc, "usbdev.host.endpoints": endpoints}
         self.board_port(ep, mods)
         self.assertEqual(self.said(), "USB serial (1a86:7523) was unplugged")
 

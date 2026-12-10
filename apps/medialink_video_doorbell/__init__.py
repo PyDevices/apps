@@ -15,7 +15,7 @@ The inside side says when the visitor starts talking, and every few
 seconds how many pictures it has shown and how late they were.
 
 Needs: at the door, a camera that board_peripherals.camera() opens (an
-ESP32-P4 with cameraif), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
+ESP32-P4 with cameraio), or on a computer a camera that ffmpeg can open (hostcamera), or a folder of JPEG files named on
 the Link page. Inside, a display and a JPEG decoder (jpegio, built into the
 firmware, or Pillow on CPython). On both, a microphone and a speaker
 boarddev reaches, and a network both are on. On a computer, hold the space
@@ -29,7 +29,7 @@ Open it from the appkit launcher: choose "Video doorbell" on its home
 screen.
 """
 
-import events
+from omnipython import events
 import lvgl as lv
 from appkit import connections, linkapps
 from touchkit import ui
@@ -119,7 +119,7 @@ def main(scope):
             else:
                 try:
                     import board_peripherals
-                    import cameraif
+                    import cameraio
                 except ImportError:
                     # A computer: the camera chosen in the picker, moving when it changes.
                     camera = connections.HostCamera(scope, size=SIZE, quality=QUALITY, on_error=say)
@@ -127,7 +127,7 @@ def main(scope):
                     # Have the chip scale each picture down and encode it, so it is
                     # quick to send and the other side decodes it in hardware.
                     camera = board_peripherals.camera()
-                    camera.reconfigure(pixel_format=cameraif.PixelFormat.JPEG, frame_size=getattr(cameraif.FrameSize, SIZE))
+                    camera.reconfigure(pixel_format=cameraio.PixelFormat.JPEG, frame_size=getattr(cameraio.FrameSize, SIZE))
                     camera.quality = QUALITY
         except Exception as e:
             print("video doorbell: camera:", e)

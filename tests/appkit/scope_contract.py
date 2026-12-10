@@ -32,7 +32,7 @@ _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
 sys.path.insert(0, _dir)
 sys.path.insert(0, _dir + _sep + ".." + _sep + "lib")
 
-import events
+from omnipython import events
 import multimer
 from appdev import App
 from appkit import foreground as F

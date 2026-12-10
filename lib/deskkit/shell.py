@@ -33,7 +33,7 @@ def is_awake(hour, weekday, awake, weekends):
 def tune_touch(indev):
     """Make a one-finger swipe easy on *indev*.
 
-    `display_driver` asks for 255 px, so that a two-finger swipe can't steal a
+    `appdev.lvgl` asks for 255 px, so that a two-finger swipe can't steal a
     pinch, and these apps have no pinch. A touch chip also repeats a position
     between reads, which LVGL takes for a stopped finger and restarts its count,
     so the minimum speed goes too. Otherwise a swipe has to cross over half of a
