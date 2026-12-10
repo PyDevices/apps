@@ -42,6 +42,8 @@ appkit.storage
 appkit.synth
 appkit.trackpad
 appkit.worker
+applibs.app
+applibs.ui
 chatclient
 chatclient.web
 controlkit

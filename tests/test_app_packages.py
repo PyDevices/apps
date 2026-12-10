@@ -85,6 +85,49 @@ class Minimums(unittest.TestCase):
         self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1.dev6")
 
 
+class Namespace(unittest.TestCase):
+    """applibs' subpackages each install on their own, and an app lists the ones it imports."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(prefix="app-packages-")
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+
+    def imports(self, text):
+        path = os.path.join(self.folder, "app.py")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return app_packages.imported([path])
+
+    def test_each_subpackage_of_applibs_is_a_library(self):
+        self.assertIn("applibs.ui", app_packages.LIBS)
+        self.assertIn("applibs.app", app_packages.LIBS)
+        self.assertNotIn("applibs", app_packages.LIBS)
+        self.assertEqual(app_packages.lib_folder("applibs.ui"), os.path.join(ROOT, "lib", "applibs", "ui"))
+
+    def test_applibs_has_no_init_for_two_packages_to_share(self):
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "lib", "applibs", "__init__.py")))
+
+    def test_every_way_of_importing_a_subpackage_names_it(self):
+        self.assertEqual(self.imports("from applibs.ui import busy\n"), {"applibs.ui"})
+        self.assertEqual(self.imports("from applibs import ui, app\n"), {"applibs.ui", "applibs.app"})
+        self.assertEqual(self.imports("import applibs.app.openwith\n"), {"applibs.app"})
+        self.assertEqual(self.imports("from touchkit.ui import Palette\n"), {"touchkit"})
+
+    def test_an_app_that_imports_a_subpackage_lists_only_that_one(self):
+        os.mkdir(os.path.join(self.folder, "demo"))
+        with open(os.path.join(self.folder, "demo", "app.py"), "w", encoding="utf-8") as f:
+            f.write("from applibs import ui\n")
+        deps, _, _, libraries = app_packages.needs_and_libraries(os.path.join(self.folder, "demo"))
+        self.assertEqual(libraries, ["applibs.ui"])
+        self.assertIn([app_packages.APPLIBS, "latest"], deps)
+
+    def test_the_index_is_told_what_each_subpackage_needs(self):
+        with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
+            libraries = json.load(f)["libraries"]
+        self.assertIn("applibs.ui", libraries)
+        self.assertIn("applibs.app", libraries)
+
+
 OWN = "github:PyDevices/apps/"
 
 
