@@ -18,7 +18,7 @@ license = { text = "MIT" }
 dependencies = [
     "numpy",
     "omnipython-audioeffects",
-    "omnipython-audioinstruments",
+    "omnipython-audioinstruments>=0.5.6rc2",
     "omnipython-desktop>=0.9.1rc4",
     "omnipython-lvgl",
     "omnipython-palettes",

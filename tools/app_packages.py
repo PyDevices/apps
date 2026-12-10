@@ -491,7 +491,8 @@ OMNIPYTHON = "omnipython>=0.9.1rc4"
 PIP = {
     APPLIBS: APPLIBS_PIP,
     "audioeffects": "omnipython-audioeffects",
-    "audioinstruments": "omnipython-audioinstruments",
+    # 0.5.6rc2 is the first whose panel takes its controls from applibs.ui.controls.
+    "audioinstruments": "omnipython-audioinstruments>=0.5.6rc2",
     "bledev": OMNIPYTHON,
     "palettes": "omnipython-palettes",
     "pygraphics": "omnipython-pygraphics",
