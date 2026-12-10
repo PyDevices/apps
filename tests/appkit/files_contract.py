@@ -69,6 +69,7 @@ _headless.pointer()
 import apps.files as files  # noqa: E402
 from apps.files import browse  # noqa: E402
 from appkit import fileactions, net, places  # noqa: E402
+from applibs.app import openwith  # noqa: E402
 
 SHOTS = None
 _n = [0]
@@ -111,10 +112,12 @@ class Launcher:
     def __init__(self):
         self.info = {
             "mp3": {"title": "MP3 player", "opens": [".mp3"]},
-            "files": {"title": "Files"},
+            "files": {"title": "Files", "opens": [".txt"]},  # never offered itself
+            "viewer": {"title": "Viewer", "opens": [".txt"]},
+            "editor": {"title": "Editor", "opens": [".TXT"]},
             "hidden": {"title": "Not here", "opens": [".wav"]},  # its info, but not registered
         }
-        self.names = ("mp3", "files")
+        self.names = ("mp3", "files", "viewer", "editor")
         self.shell = Shell()
 
 
@@ -158,6 +161,7 @@ class Board:
         _put(self.flash + "/music/A song.mp3", b"y" * 10)
         os.mkdir(self.flash + "/lib")
         _put(self.flash + "/boot.py", b"print(1)\n")
+        _put(self.flash + "/notes.txt", b"hello\n")
         os.mkdir(self.card + "/photos")
         _put(self.card + "/photos/cat.jpg", b"\xff\xd8" * 100)
         browse.roots = lambda: [browse.Place("Flash", self.flash), browse.Place("SD card", self.card, True)]
@@ -288,7 +292,7 @@ def a_folder_lists_folders_then_files_and_back_goes_up():
     board, scope, v = opened()
     try:
         tap(find(v.list, "Flash"))
-        expect(rows(v) == ["lib", "music", "boot.py"], "flash: %r" % (rows(v),))
+        expect(rows(v) == ["lib", "music", "boot.py", "notes.txt"], "flash: %r" % (rows(v),))
         tap(find(v.list, "music"))
         expect(rows(v) == ["A song.mp3", "b song.mp3"], "music: %r" % (rows(v),))
         expect("2.0 KB" in texts(v.list), "sizes: %r" % (texts(v.list),))
@@ -333,6 +337,25 @@ def open_switches_to_the_app_at_the_file():
         tap(find(v.list, "b song.mp3"))
         tap(find(v.asking, "Open"))
         expect(scope.switched == [("mp3", board.flash + "/music/b song.mp3")], "switched: %r" % (scope.switched,))
+    finally:
+        closed(board, scope)
+
+
+@check
+def open_asks_which_when_several_apps_take_it():
+    board, scope, v = opened()
+    path = board.flash + "/notes.txt"
+    try:
+        v.show(board.flash)
+        _settle()
+        tap(find(v.list, "notes.txt"))
+        tap(find(v.asking, "Open"))
+        expect(scope.switched == [], "opened without asking: %r" % (scope.switched,))
+        page = lv.layer_top()
+        got = [t for t in texts(page) if t in ("Viewer", "Editor", "Files")]
+        expect(got == ["Editor", "Viewer"], "the apps that open it, in order, and not Files: %r" % (texts(page),))
+        tap(find(page, "Viewer"))
+        expect(scope.switched == [("viewer", path)], "switched: %r" % (scope.switched,))
     finally:
         closed(board, scope)
 
@@ -557,7 +580,19 @@ def _plant_utc():
     browse.zone = lambda: 0
 
 
+def _plant_first_opener():
+    # Open goes straight to the first app that takes the file, with no list.
+    def first(scope, path, title=None):
+        found = openwith.scope_handlers(scope, path)
+        if found:
+            scope.switch(found[0][0], at=path)
+        return len(found)
+
+    openwith.open = first
+
+
 PLANTS = {
+    "first-opener": (_plant_first_opener, "open_asks_which_when_several_apps_take_it"),
     "utc": (_plant_utc, "info_says_the_size_and_where"),
     "under-home": (_plant_under_home, "a_corner_home_button_covers_nothing"),
     "no-ask": (_plant_no_ask, "delete_asks_first_and_cancel_keeps_it"),

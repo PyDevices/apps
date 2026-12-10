@@ -46,6 +46,7 @@ appkit.trackpad
 appkit.volume
 appkit.worker
 applibs.app
+applibs.app.openwith
 applibs.ui
 applibs.ui.busy
 applibs.ui.choice

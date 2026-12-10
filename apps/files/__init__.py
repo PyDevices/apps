@@ -9,8 +9,9 @@ in Documents, and the Music and Pictures folders apps use. Tap a place or a
 folder to go in, Back to come out, and New folder to make one where you are.
 
 Tap a file for what can be done with it. Open opens it in the app that takes
-its type (an ``.mp3`` in the MP3 player); an app says which types it takes
-with ``"opens"`` in its ``app.json``. Rename, Delete (asked first) and Info
+its type (an ``.mp3`` in the MP3 player), and asks which when several do; an
+app says which types it takes with ``"opens"`` in its ``app.json``
+(`applibs.app.openwith`). Rename, Delete (asked first) and Info
 (its size and when it changed) are always there, and whatever else the
 device offers through `appkit.fileactions` joins them: Cast to while a TV is
 there to cast to, Send over Bluetooth while Bluetooth is on. Hold a folder
@@ -25,6 +26,7 @@ read-only again when something else still has them.
 import lvgl as lv
 
 from appkit import fileactions, keys, places
+from applibs.app import openwith
 from appkit.shell import is_round
 from touchkit import ui
 
@@ -419,29 +421,13 @@ class View:
 
     def openers(self, path):
         """The apps on this device that open *path*: ``[(name, title), ...]``."""
-        launcher = self.launcher
-        if launcher is None:
-            return []
-        names = launcher.names
-        return [a for a in browse.openers(path, launcher.info) if a[0] in names and a[0] != self.scope.name]
+        return openwith.scope_handlers(self.scope, path)
 
     def open(self, path):
         """Open *path* in the app that takes it; ask which when several do."""
-        found = self.openers(path)
-        if not found:
-            self.status.set_text("nothing here opens it")
-            return
-        if len(found) == 1:
-            self.scope.switch(found[0][0], at=path)
-            return
         self.dismiss()
-        cover = self._cover()
-        card = self._card(cover)
-        self._heading(card, "Open in")
-        for name, title in found:
-            self._choice(card, title, lambda name=name: self.scope.switch(name, at=path))
-        self._choice(card, "Cancel", self.dismiss, ui.BG)
-        self.asking = cover
+        if not openwith.open(self.scope, path):
+            self.status.set_text("nothing here opens it")
 
     def is_place(self, path):
         """Whether *path* is one of the places, which can't be renamed or deleted."""

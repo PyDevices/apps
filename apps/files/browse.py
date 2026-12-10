@@ -291,22 +291,3 @@ def info(path):
         rows.append(("Changed", when))
     rows.append(("Where", places.shown(parent(path))))
     return rows
-
-
-def openers(path, info):
-    """The apps that open *path*'s type: ``[(name, title), ...]`` in title order.
-
-    Args:
-        path: the file.
-        info: each app's ``app.json``, by name (a launcher's ``info``). An app
-            opens the endings listed in its ``"opens"``, such as ``[".mp3"]``.
-    """
-    e = ext(path)
-    if not e:
-        return []
-    found = []
-    for name, app in info.items():
-        if e in [x.lower() for x in app.get("opens", ())]:
-            found.append((name, app.get("title", name)))
-    found.sort(key=lambda a: a[1].lower())
-    return found

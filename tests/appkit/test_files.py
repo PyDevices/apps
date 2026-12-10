@@ -15,7 +15,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "files_contract.py"
-PLANTS = ("no-ask", "in-order", "stays", "writable", "tap-on-hold", "under-home", "utc")
+PLANTS = ("first-opener", "no-ask", "in-order", "stays", "writable", "tap-on-hold", "under-home", "utc")
 
 
 def _run(case, interpreter, plant=None):
