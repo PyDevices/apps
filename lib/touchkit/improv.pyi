@@ -12,5 +12,7 @@ def running() -> bool:
     """True while the board offers Improv."""
 def start() -> bool:
     """Offer Improv now, unless it already is or something else holds Bluetooth LE."""
+def start_soon() -> bool:
+    """Offer Improv from appkit's loop at its next turn, for a caller in a timer."""
 def stop() -> None:
     """Stop offering Improv, and give Bluetooth LE back."""

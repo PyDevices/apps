@@ -10,6 +10,12 @@ password, the board joins, and it remembers the network for the next boot
 (``wifi_manager.remember``). Once the board is on a network it stops.
 `touchkit.net.boot` starts and stops it; nothing else needs to.
 
+It turns Bluetooth LE on as it starts, on the main thread: on boards whose
+Bluetooth runs from MicroPython's scheduler (a Pico W), turning it on from
+inside a timer's callback can't finish. A start asked for from a timer waits
+for appkit's loop (`start_soon`). If Bluetooth won't start, the board carries
+on without Improv until it restarts.
+
 A board with a screen and one without get the same: Improv needs no button,
 so anyone nearby can set up a board that is offline. The network name and
 password cross the air unencrypted, as Improv's standard says, which is why
@@ -31,8 +37,11 @@ _server = None
 _task = None
 _timer = None
 _stepping = False
+_queued = False  # a start waits for the loop's next turn
+_failed = False  # Bluetooth LE wouldn't start: no more tries until a restart
 #: The address the board joined through Improv, once it has.
 joined_ip = None
+_EBUSY = 16  # BLE().active(True) from inside a scheduled callback, where it can't finish
 
 
 def possible():
@@ -64,23 +73,65 @@ def running():
 def start():
     """Offer Improv now, unless it already is or something else holds Bluetooth LE.
 
+    Call it on the main thread, outside every timer callback: it turns
+    Bluetooth LE on. From a timer, call `start_soon`.
+
     Returns:
         bool: whether it's offered.
     """
-    global _server, _task, _timer
+    global _server, _task, _timer, _failed
     if _task is not None:
         return True
-    if not possible() or _radio_taken():
+    if _failed or not possible() or _radio_taken():
         return False
     import bledev.auto
     import bledev.improv
     import lvgl as lv
+    from aioble import core
 
-    _server = bledev.improv.Server(bledev.auto.adapter(), on_join=_remember)
+    adapter = bledev.auto.adapter()
+    try:
+        core.ensure_active()  # aioble's start, which loads saved bonds first
+    except OSError as e:
+        if e.args and e.args[0] == _EBUSY:
+            # Called from a callback after all: try again from the loop.
+            return start_soon()
+        _failed = True
+        print("touchkit: improv: Bluetooth didn't start, so no Wi-Fi setup over it:", e)
+        return False
+    _server = bledev.improv.Server(adapter, on_join=_remember)
     _task = asyncio.create_task(_serve(_server))
     _timer = lv.timer_create(_step, STEP_MS, None)
     print("touchkit: Wi-Fi setup over Bluetooth (Improv) as", _server.name)
     return True
+
+
+def start_soon():
+    """Offer Improv from appkit's loop at its next turn, for a caller in a timer.
+
+    Returns:
+        bool: whether it's offered or waiting for the loop; False when
+        nothing runs the loop, when Bluetooth LE is held, or when it
+        wouldn't start before.
+    """
+    global _queued
+    if _task is not None or _queued:
+        return True
+    if _failed or not possible() or _radio_taken():
+        return False
+    from appkit import foreground
+
+    if not foreground.next_turn(_start_turn, None):
+        return False
+    _queued = True
+    return True
+
+
+def _start_turn(_arg):
+    global _queued
+    if _queued:  # else stopped since
+        _queued = False
+        start()
 
 
 async def _serve(server):
@@ -117,7 +168,8 @@ def _step(_timer=None):
 
 def stop():
     """Stop offering Improv, and give Bluetooth LE back."""
-    global _server, _task, _timer
+    global _server, _task, _timer, _queued
+    _queued = False
     task, _task = _task, None
     timer, _timer = _timer, None
     _server = None

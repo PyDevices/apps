@@ -349,8 +349,9 @@ def boot():
             if not _needs_polling():
                 t.delete()
         else:
-            # Offered again once whatever held Bluetooth LE lets it go.
-            improv.start()
+            # Offered again once whatever held Bluetooth LE lets it go,
+            # from the loop: this is a timer's callback.
+            improv.start_soon()
 
     lv.timer_create(poll, 5000, None)
 
