@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1rc2
+
+- The status bar picks where sound goes, shows an armed alarm and when the board is listening, and its clock reads 12-hour unless Settings, Device turns on 24-hour.
+- Settings' USB page lists only USB; the Bluetooth page has the board as a keyboard, mouse or gamepad.
+- Spotify blanks the old cover as soon as the track changes and catches a track's end sooner.
+- Watch fills a screen that isn't square with the face's background.
+- Every app installs the apps folder's `__init__.py`, so apps copied from a computer start on CircuitPython.
+- Backline is no longer published as an app; it lives in `programs/backline` for copying onto a board.
+
 ## 0.2.1rc1
 
 - Update lists the newer releases of installed libraries and apps and installs them. A library the firmware can't run yet waits for a firmware update, and Home finishes an update a reset stopped partway.
