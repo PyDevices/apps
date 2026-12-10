@@ -547,7 +547,7 @@ class SecondScreen(services.Service):
         from . import net
 
         t = net.local_time()
-        self._clock.set_text("%02d:%02d" % (t[3], t[4]))
+        self._clock.set_text(net.clock_text(t[3], t[4]))
         days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
         months = ("January", "February", "March", "April", "May", "June", "July",
                   "August", "September", "October", "November", "December")  # fmt: skip

@@ -30,7 +30,7 @@ def stamp(t: tuple[int, ...]) -> int:
 def weekday(day: int) -> int:
     """The weekday of *day* (days since 1970), Monday 0."""
 def clock_text(hour: int, minute: int) -> str:
-    """"07:30", as the status bar shows the time."""
+    """An alarm's time as the status bar shows the time: `7:30 AM`, or `07:30` with the 24-hour clock on."""
 def days_text(days: list[int] | tuple[int, ...] | None) -> str:
     """What an alarm's repeat days read as: "Once", "Every day", "Weekdays", "Weekends", or the days."""
 def local_now(zone: int | None = None) -> int | None:

@@ -194,7 +194,7 @@ class Pages:
             lines.append("About %d frames a second" % stats["fps"])
         t = clock_net.local_time()  # the zone the clock on the TV's home uses
         lines.append("")
-        lines.append("%02d:%02d" % (t[3], t[4]))
+        lines.append(clock_net.clock_text(t[3], t[4]))
         self.about_text.set_text("\n".join(lines))
 
     # Camera: the picture goes straight into the frame the stream sends.

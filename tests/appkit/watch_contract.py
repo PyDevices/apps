@@ -110,6 +110,14 @@ from touchkit import shell as touch  # noqa: E402
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
+from appkit import net  # noqa: E402
+from deskkit import localtime  # noqa: E402
+
+# A Wednesday at 9:24:49 PM, and the clock on its 12-hour default.
+NOW = [(2026, 12, 9, 21, 24, 49, 2, 343, 0)]
+localtime.now = lambda: NOW[0]
+net._hour24 = None
+
 check(is_round(), "the screen is round")
 if W == 240:
     check(is_small(), "a 240 by 240 screen is small")
@@ -167,6 +175,11 @@ def _plant_glance_on_date():
     faces.clear_band = lambda size: (int(size * 0.72), int(size * 0.9))
 
 
+def _plant_always_24h():
+    # The faces read 24-hour time whatever the clock setting says.
+    net.hour24 = lambda: True
+
+
 def _plant_hidden_listed():
     # An app hidden from Home is on the wheel anyway.
     real = watch.in_order
@@ -183,6 +196,7 @@ PLANTS = {
     "classic_first": _plant_classic_first,
     "glance_in_browser": _plant_glance_in_browser,
     "glance_on_date": _plant_glance_on_date,
+    "always_24h": _plant_always_24h,
 }
 plant = os.getenv("WATCH_PLANT")
 if plant:
@@ -312,6 +326,7 @@ check(dial.get_child_count() > 0, "a face is drawn")
 _DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 check(any(t[:3] in _DAYS for t in texts(dial)),
       "it opens on the hybrid face, the day in its window: %r" % (texts(dial),))
+check("9:24:49 PM" in texts(dial), "its window reads 12-hour time, the default: %r" % (texts(dial),))
 
 # -- faces --------------------------------------------------------------------------
 
@@ -356,6 +371,7 @@ L.host = real_host
 
 tap_at(W // 2, W // 2)
 check(shown(wheel_view) and not shown(face_view), "a tap opens the wheel")
+check("9:24 PM" in texts(wheel_view), "the wheel's clock reads 12-hour time: %r" % (texts(wheel_view),))
 wh = None
 for c in walk(wheel_view, lv.obj_class):
     if c.get_child_count() > 3 and c.get_scroll_dir() == lv.DIR.VER:
@@ -422,6 +438,19 @@ settle(1000)
 time.sleep(0.4)
 settle(100)
 check(shown(root.get_child(0)) and not shown(root.get_child(1)), "left alone, it goes back to the face")
+
+# -- the 24-hour clock ----------------------------------------------------------------
+
+# Settings' switch turns it on; the next second the face and the wheel read it.
+net._hour24 = True
+NOW[0] = (2026, 12, 9, 21, 24, 50, 2, 343, 0)
+time.sleep(0.3)  # Watch ticks on a timer of real time
+settle(100)
+dial = root.get_child(0).get_child(0)
+check("21:24:50" in texts(dial), "with 24-hour time on, the window reads it: %r" % (texts(dial),))
+catch.send_event(lv.EVENT.CLICKED, None)
+settle(200)
+check("21:24" in texts(root.get_child(1)), "and so does the wheel's clock: %r" % (texts(root.get_child(1)),))
 
 # Watch's clock ticks on a timer, which would keep the program alive once
 # this script ends.

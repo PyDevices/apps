@@ -28,6 +28,7 @@ import sys
 import lvgl as lv
 from deskkit import localtime
 
+from appkit import net
 from appkit.bar import battery_percent, board_battery
 from appkit import launcher as running
 from appkit.shell import is_round
@@ -109,7 +110,7 @@ def steps_text(accel):
 
 
 def alarm_text():
-    """A bell and the next alarm's time (``"07:00"``) while one is set
+    """A bell and the next alarm's time (``"7:00 AM"``) while one is set
     (`appkit.alarms`), else None."""
     from appkit import alarms
 
@@ -299,7 +300,7 @@ def main(scope):
 
     def open_wheel():
         t = localtime.now()
-        clock.set_text("%d:%02d" % (t[3], t[4]))
+        clock.set_text(net.clock_text(t[3], t[4]))
         face_view.add_flag(lv.obj.FLAG.HIDDEN)
         wheel_view.remove_flag(lv.obj.FLAG.HIDDEN)
         state["opened"] = lv.tick_get()
@@ -362,7 +363,7 @@ def main(scope):
             glance()
             return
         t = localtime.now()
-        clock.set_text("%d:%02d" % (t[3], t[4]))
+        clock.set_text(net.clock_text(t[3], t[4]))
         disp = lv.display_get_default()
         # Untouched since it opened, however it was opened (a tap, a key,
         # or a script), for WHEEL_IDLE_MS.
