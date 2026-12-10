@@ -310,7 +310,8 @@ leave its button lit.
 
 `appkit.run()` puts a bar along the top of the screen: Home, the app's title
 and its status line at the left. At the right, from the edge in, are a
-button that opens the picker, the clock, the network, then Bluetooth, the
+chevron that drops down quick settings on a device with something for them
+to set, a button that opens the picker, the clock, the network, then Bluetooth, the
 audio output, a cast icon while the screen is being mirrored, and the
 battery where the board reports one; an app's own items go left of those.
 While an alarm rings, a bell shows with its label on every screen, and a tap
@@ -351,12 +352,33 @@ None to show nothing for now. Passing the scope takes the item off the bar
 when the app closes. `scope.bar.hide()` gives the app the whole screen for a
 while (a video, a game) and `show()` gives the strip back. On a round screen
 or one under 320x240 the bar is a small cap at the top with the clock, the
-network and the battery, and tapping it opens the picker; Home is the corner
+network and the battery, and tapping it opens quick settings (the picker, on
+a device with nothing for them to set); Home is the corner
 button there. touchkit's shell gives each app a short row under the cap for
 its title and status line, inside the circle on a round screen, with Home at
 its left. The bar checks its items once a second and redraws only those
 that changed. Its icons come from the `icons` package, which needs a firmware
 with `ttfio` on a board and freetype-py on a computer.
+
+## Quick settings
+
+The bar's chevron, or a tap on the cap, drops down a panel with a Brightness
+slider on a board that can dim its screen and a Volume slider on a board
+whose sound plays through its `audio_out`, with buttons for the picker and
+Settings. A slider works as you drag and saves when your finger lifts. A tap
+outside the panel puts it away.
+
+The volume is the device's (`appkit.volume`): every output opened through the
+board's `audio_out` plays at it, now and from every start after. An app's own
+`set_volume` still works, as a share of the device's: an output at 50% on a
+device at 60% plays at 30%. A computer keeps its own volume, so there's no
+Volume slider on one.
+
+```python
+from appkit import volume
+
+volume.set_level(40)   # every output playing now, and every start after
+```
 
 ## Choosing connections
 

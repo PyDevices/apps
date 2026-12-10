@@ -10,6 +10,7 @@ from . import data as data
 from .bar import Bar
 from .launcher import Launcher
 from .picker import Picker
+from .quick import QuickSettings
 from .scope import AppScope
 from .secondscreen import SecondScreen
 from .split import Control
@@ -49,6 +50,7 @@ class Shell:
     launcher: Launcher
     home_button: Any
     picker: Picker | None
+    quick: QuickSettings | None
     bar: Bar | None
     inputs: bool
     services: list[str]
@@ -75,6 +77,8 @@ class Shell:
         """The Home button, made once: an LVGL object, or None for no button."""
     def open_picker(self, kind: str | None = None, only: Collection[str] | None = None) -> Picker:
         """Open the picker over the running app, at `kind`'s page or the list of groups; `only` names the providers listed."""
+    def open_quick(self) -> QuickSettings:
+        """Drop quick settings down from the bar, or put them away when they're open."""
     def open_for(self, kind: str, endpoint: Any) -> bool:
         """Open the app that shows `endpoint`, just chosen under `kind`, unless an open app already uses it."""
     def prepare(self, scope: AppScope) -> None:

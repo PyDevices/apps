@@ -486,8 +486,11 @@ audio = [ep.id for ep in reg.endpoints("audio.out")]
 check(audio == ["board-out:main"], "the board's own output is listed, and no speaker before a scan: %r" % audio)
 from audiodev import endpoints as _audio_endpoints  # noqa: E402
 
-check(isinstance(BoardPeripherals.audio_out, _audio_endpoints.RoutedAudioOut),
-      "the board's audio_out now follows the audio.out choice")
+from appkit import volume as _volume  # noqa: E402
+
+check(isinstance(BoardPeripherals.audio_out, _volume._Master)
+      and isinstance(BoardPeripherals.audio_out.inner, _audio_endpoints.RoutedAudioOut),
+      "the board's audio_out now follows the audio.out choice, at the device's volume")
 check(not heard, "nothing is printed: %r" % heard)
 check("castdisplay" not in names and not Rokus.registered, "a board doesn't look for Rokus: %r" % (names,))
 check(reg.selection("net") == ["wifi:Home"], "the network the board is on is chosen: %r" % reg.selection("net"))
@@ -591,7 +594,8 @@ if hasattr(_audio_endpoints, "NOWHERE"):  # an audiodev that routes such a board
 
     Btclassic.AudioSource = type("AudioSource", (), {})
     board, reg, names = _headless_register()
-    check("audiodev" in names and isinstance(getattr(board, "audio_out", None), _audio_endpoints.RoutedAudioOut),
+    routed = getattr(getattr(board, "audio_out", None), "inner", None)
+    check("audiodev" in names and isinstance(routed, _audio_endpoints.RoutedAudioOut),
           "a headless board with Bluetooth gets an audio_out that plays where Audio out is chosen: %r" % (names,))
     check(not [ep.id for ep in reg.endpoints("audio.out") if ep.id.startswith("board-out")],
           "and no output of its own is listed: %r" % [ep.id for ep in reg.endpoints("audio.out")])
