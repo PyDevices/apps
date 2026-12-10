@@ -92,7 +92,7 @@ _wipe()
 
 def _plant_no_refresh():
     # The palette is read once, at import: a new look never reaches the apps.
-    ui.refresh = lambda: None
+    ui.refresh = lambda palette=None: None
 
 
 def _plant_no_redraw():
@@ -171,10 +171,10 @@ def rgb(color):
 # -- the defaults ---------------------------------------------------------------
 
 check(T.accent() == "Teal" and not T.light(), "a new device is teal and dark: %r %r" % (T.accent(), T.light()))
-check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == T.DARK["BG"] and rgb(ui.TEXT) == 0xFFFFFF,
+check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"] and rgb(ui.TEXT) == 0xFFFFFF,
       "touchkit.ui starts on the dark palette in teal")
 check(rgb(ui.WHITE) == rgb(ui.TEXT), "WHITE, what apps draw text in, is the palette's text colour")
-check(rgb(lv.screen_active().get_style_bg_color(0)) == T.DARK["BG"], "the Shell puts the dark screen colour behind the apps")
+check(rgb(lv.screen_active().get_style_bg_color(0)) == ui.DARK["BG"], "the Shell puts the dark screen colour behind the apps")
 refused = None
 try:
     T.set_accent("Mauve")
@@ -255,16 +255,16 @@ check(sw is not None and not sw.has_state(lv.STATE.CHECKED), "the light switch i
 if sw is not None:
     tap(sw)
 check(saved().get("light") is True and T.light(), "the switch saves light mode: %r" % (saved(),))
-check(rgb(ui.BG) == T.LIGHT["BG"] and rgb(ui.TEXT) == T.LIGHT["TEXT"] and rgb(ui.CARD) == T.LIGHT["CARD"],
+check(rgb(ui.BG) == ui.LIGHT["BG"] and rgb(ui.TEXT) == ui.LIGHT["TEXT"] and rgb(ui.CARD) == ui.LIGHT["CARD"],
       "touchkit.ui's palette is the light one")
-check(rgb(scope.root.get_style_bg_color(0)) == T.LIGHT["BG"], "Settings' screen is light")
+check(rgb(scope.root.get_style_bg_color(0)) == ui.LIGHT["BG"], "Settings' screen is light")
 card = look_card()
 title = None
 for lab in walk(card, lv.label_class) if card else []:
     if lab.get_text() == "Look":
         title = lab
-check(card is not None and rgb(card.get_style_bg_color(0)) == T.LIGHT["CARD"], "its cards are light")
-check(title is not None and rgb(title.get_style_text_color(0)) == T.LIGHT["TEXT"], "and their text is dark")
+check(card is not None and rgb(card.get_style_bg_color(0)) == ui.LIGHT["CARD"], "its cards are light")
+check(title is not None and rgb(title.get_style_text_color(0)) == ui.LIGHT["TEXT"], "and their text is dark")
 sw = walk(card, lv.switch_class)[0] if card else None
 check(sw is not None and sw.has_state(lv.STATE.CHECKED), "the switch shows light mode on")
 
@@ -277,7 +277,7 @@ swatches = walk(card, lv.button_class) if card else []
 if swatches:
     tap(swatches[0])
 check(saved() == {}, "teal and dark again leave nothing saved: %r" % (saved(),))
-check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == T.DARK["BG"], "and touchkit.ui is back on the dark palette")
+check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"], "and touchkit.ui is back on the dark palette")
 
 for fn in scope.closing:
     fn()

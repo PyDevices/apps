@@ -32,26 +32,6 @@ ACCENTS = (
     ("Green", 0x4CAF50),
 )
 
-#: The palette in each mode: what `touchkit.ui` names, as RGB integers.
-DARK = {
-    "BG": 0x0B0E14,     # the screen under every app
-    "CARD": 0x121826,   # a card on it: Home's, Settings'
-    "PANEL": 0x1A2030,  # a panel, a raised area
-    "KEY": 0x2A3550,    # a secondary button
-    "LINE": 0x2A3550,   # a card's border, a divider
-    "TEXT": 0xFFFFFF,
-    "MUTED": 0x9E9E9E,
-}
-LIGHT = {
-    "BG": 0xF2F4F8,
-    "CARD": 0xFFFFFF,
-    "PANEL": 0xE2E6EE,
-    "KEY": 0xC8CFDB,
-    "LINE": 0xC8CFDB,
-    "TEXT": 0x161A22,
-    "MUTED": 0x5E6573,
-}
-
 _ACCENT_KEY = "accent"
 _LIGHT_KEY = "light"
 _listeners = []
@@ -111,8 +91,11 @@ def light():
 
 
 def palette():
-    """The palette now: `DARK` or `LIGHT`, with ``"ACCENT"`` added."""
-    out = dict(LIGHT if light() else DARK)
+    """The palette now: `touchkit.ui`'s ``DARK`` or ``LIGHT``, with
+    ``"ACCENT"`` added."""
+    from touchkit import ui
+
+    out = dict(ui.LIGHT if light() else ui.DARK)
     out["ACCENT"] = accent_rgb()
     return out
 

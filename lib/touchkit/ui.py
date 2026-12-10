@@ -35,22 +35,50 @@ WARN = lv.palette_main(lv.PALETTE.AMBER)
 BAD = lv.palette_main(lv.PALETTE.RED)
 GOOD = lv.palette_main(lv.PALETTE.GREEN)
 
-# The rest follow the device's accent and light or dark (`appkit.theme`), and
-# `refresh` sets them again when either changes.
+#: The palette in each look, as RGB integers: what `refresh` sets the names
+#: below from. Settings picks one for the device (`appkit.theme`).
+DARK = {
+    "BG": 0x0B0E14,     # the screen under every app
+    "CARD": 0x121826,   # a card on it: Home's, Settings'
+    "PANEL": 0x1A2030,  # a panel, a raised area
+    "KEY": 0x2A3550,    # a secondary button
+    "LINE": 0x2A3550,   # a card's border, a divider
+    "TEXT": 0xFFFFFF,
+    "MUTED": 0x9E9E9E,
+}
+LIGHT = {
+    "BG": 0xF2F4F8,
+    "CARD": 0xFFFFFF,
+    "PANEL": 0xE2E6EE,
+    "KEY": 0xC8CFDB,
+    "LINE": 0xC8CFDB,
+    "TEXT": 0x161A22,
+    "MUTED": 0x5E6573,
+}
+#: The accent of a program that has no device look: teal.
+TEAL = 0x009688
+
+# The rest follow the look, and `refresh` sets them again when it changes.
 BG = PANEL = KEY = CARD = LINE = TEXT = MUTED = ACCENT = WHITE = None
 
 
-def refresh():
-    """Take the device's look again (`appkit.theme`): what Settings' change
-    of accent or mode does, so everything drawn after it has the new look.
+def refresh(palette=None):
+    """Draw from *palette* from now on: `DARK` or `LIGHT` with ``"ACCENT"``
+    added, as `appkit.theme.palette` gives. The Shell calls it with the
+    device's look when it starts and when Settings changes it.
+
+    None takes the device's look when a Shell has put one on (it has loaded
+    `appkit.theme`), else `DARK` in `TEAL`: a program that draws with
+    touchkit alone.
 
     `WHITE` is the text colour, named for the dark look it began with: it's
     dark ink in light mode, as `TEXT` is.
     """
-    from appkit import theme
-
+    if palette is None:
+        looks = sys.modules.get("appkit.theme")
+        palette = looks.palette() if looks is not None else dict(DARK, ACCENT=TEAL)
     g = globals()
-    for name, rgb in theme.palette().items():
+    for name, rgb in palette.items():
         g[name] = lv.color_hex(rgb)
     g["WHITE"] = g["TEXT"]
 
