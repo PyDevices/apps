@@ -336,7 +336,7 @@ class _Connections:
         links.sys = sys
         for kind in ("midi.in", "midi.out"):
             self.kit.select(kind, None)
-        for provider in self.kit.providers():
+        for provider in self.kit.registry.providers():
             self.kit.unregister(provider)
         self.endpoints._providers.clear()
         for k, v in self.saved.items():
