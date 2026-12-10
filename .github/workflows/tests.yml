@@ -34,15 +34,14 @@ env:
   # change upstream can't redden this repository with nothing here moved.
   # audioeffects names its own audiodsp in AUDIODSP_PIN, and audioinstruments
   # needs one that new (audiodsp 0.6.11 or later), so the pin stands for both.
-  # audioinstruments is v0.5.6rc2, the first whose panel takes its controls
-  # from applibs.ui.controls. audioeffects is v0.5.2, whose audiodsp (0.6.16.dev5) is new
-  # enough for it.
-  AUDIOINSTRUMENTS_REF: e3d41e67ae32566bd10db30ecb285d03de483741
-  AUDIOEFFECTS_REF: a5a65dd7976ea5ecda4653bbb16290679effaedd
-  # The catalogs the sound module's DAW names are built from aren't in a
-  # release of either package yet.
-  AUDIOINSTRUMENTS_CATALOG_REF: a6d394852f3957fc188cea9ba03e23c771677587
-  AUDIOEFFECTS_CATALOG_REF: 3a39612f4fc0057c7742e82f636188b6af47ce69
+  # audioinstruments is v0.5.6rc3 and audioeffects v0.5.4rc2, the first whose
+  # panels take their controls from applibs.ui.controls and say which import
+  # is missing.
+  AUDIOINSTRUMENTS_REF: b1f69712a1c70d0864bbb6a845c34392fda1767c
+  AUDIOEFFECTS_REF: a9d6279a8b1ad9d1e024848465069d2f0f6ace9d
+  # The catalogs the sound module's DAW names are built from, at the same releases.
+  AUDIOINSTRUMENTS_CATALOG_REF: b1f69712a1c70d0864bbb6a845c34392fda1767c
+  AUDIOEFFECTS_CATALOG_REF: a9d6279a8b1ad9d1e024848465069d2f0f6ace9d
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
