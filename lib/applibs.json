@@ -26,6 +26,16 @@
       "upstream": [],
       "circuitpython": []
     },
+    "castdisplay": {
+      "deps": [
+        "endpointkit"
+      ],
+      "upstream": [],
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1.dev6"
+      }
+    },
     "chatclient": {
       "deps": [],
       "upstream": [],

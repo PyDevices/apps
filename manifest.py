@@ -13,10 +13,15 @@ From a firmware's manifest::
     include("path/to/apps")
 
 Apps (``apps/``) are not frozen here: they are programs, not libraries.
-Examples, tests, docs and each folder's own ``manifest.py`` are left out.
+Examples, tests, docs and each folder's own ``manifest.py`` are left out. A
+port with no native code emitter (Windows and WebAssembly, when build_mp.py
+names the target) can't compile viper or inline assembler, so a module with
+either is left out there too: castdisplay's castfast, which castdisplay
+imports only where it's present.
 """
 
 import os
+import sys
 
 if 0:
 
@@ -25,6 +30,13 @@ if 0:
 
 
 _LEFT_OUT = ("__pycache__", "build", "docs", "examples", "tests")
+_NATIVE = os.environ.get("OMNIPYTHON_TARGET", "").split("/")[0] not in ("windows", "webassembly")
+
+
+def _emitter_only(path):
+    with open(path) as f:
+        text = f.read()
+    return "@micropython.viper" in text or "@micropython.asm_" in text
 
 
 def _sources(name):
@@ -35,6 +47,10 @@ def _sources(name):
         rel = os.path.relpath(path, root)
         for f in sorted(files):
             if f.endswith(".py") and f != "manifest.py":
+                if not _NATIVE and _emitter_only(os.path.join(path, f)):
+                    # stderr: make reads the C module list from a manifest's stdout.
+                    sys.stderr.write("applibs: %s goes in without %s (viper or assembler)\n" % (name, f))
+                    continue
                 found.append(f if rel == "." else os.path.join(rel, f))
     return found
 
