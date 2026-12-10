@@ -37,6 +37,12 @@ says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
 installs it by name. omnipython-apps carries every app, since a computer has
 the room.
 
+A board with less than 16 MB of flash installs ``apps/apps-small.json`` in
+place of the bundle (``omip.install("apps-small")``). It holds every app whose
+folder is under 100 KB, and Chess and Spotify, all listed in ``SMALL`` below.
+The list doesn't change by itself: when an app crosses the line, the tests say
+so, and ``SMALL`` is edited to follow.
+
 The OmniPython index publishes the same apps from each release, compiled to
 ``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
 them as ``apps``. It publishes each library in ``lib/`` as a package of its
@@ -511,6 +517,50 @@ def render_bundle():
     return json.dumps(body, indent=2) + "\n"
 
 
+#: The package for a board with less than 16 MB of flash: ``apps/apps-small.json``.
+SMALL_PACKAGE = "apps-small"
+#: An app whose folder holds less than this, in bytes, goes in apps-small.
+SMALL_LIMIT = 100 * 1024
+#: Apps in apps-small though their folders are bigger.
+SMALL_ANYWAY = ("chess", "spotify")
+#: The apps in apps-small: every app under SMALL_LIMIT, and SMALL_ANYWAY.
+SMALL = (
+    "alarms", "battery", "camera", "card", "chess", "clock", "detect", "files",
+    "gamepad", "home", "homeassistant", "info", "lora",
+    "medialink_baby_monitor", "medialink_doorbell", "medialink_hands_free",
+    "medialink_surveillance_camera", "medialink_video_doorbell",
+    "medialink_videophone", "medialink_walkie_talkie", "midicontroller", "mp3",
+    "photos", "roku", "rokucam", "security", "settings", "showapps", "snake",
+    "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
+    "watch", "weather",
+)
+
+
+def folder_size(name):
+    """The bytes in app *name*'s folder, compiled files left out."""
+    total = 0
+    for top, folders, files in os.walk(os.path.join(APPS, name)):
+        folders[:] = [f for f in folders if f != "__pycache__"]
+        total += sum(os.path.getsize(os.path.join(top, f)) for f in files)
+    return total
+
+
+def render_small():
+    """The text of ``apps/apps-small.json``: the apps in ``SMALL``, for a
+    board with less than 16 MB of flash."""
+    unknown = sorted(set(SMALL) - set(apps()))
+    if unknown:
+        sys.exit("SMALL names %s, which apps/ doesn't hold" % ", ".join(unknown))
+    body = {
+        "description": "The apps for a board with less than 16 MB of flash",
+        "target": "apps",
+        "urls": [["__init__.py", "__init__.py"]],
+        "deps": [["github:PyDevices/apps/apps/" + name, "main"] for name in sorted(SMALL) if in_bundle(name)],
+        "generated": "by tools/app_packages.py from the apps folder; edit the apps, not this",
+    }
+    return json.dumps(body, indent=2) + "\n"
+
+
 def pip_layout():
     """``(packages, package_data)`` for pip: each folder of an app that holds
     Python is a package, ``apps.<app>...``, and the app's other files are data
@@ -664,11 +714,12 @@ def in_bundle(name):
 
 
 def packages():
-    """``(path, text)`` for each app's package.json, the bundle and the pyproject."""
+    """``(path, text)`` for each app's package.json, the bundles and the pyproject."""
     out = []
     for name in apps():
         out.append((os.path.join(APPS, name, "package.json"), render(os.path.join(APPS, name))))
     out.append((os.path.join(APPS, "package.json"), render_bundle()))
+    out.append((os.path.join(APPS, SMALL_PACKAGE + ".json"), render_small()))
     out.append((os.path.join(APPS, APPS_INIT + ".json"), render_apps_init()))
     out.append((os.path.join(LIB, "applibs.json"), render_libraries()))
     out.append((os.path.join(APPS, "pyproject.toml"), render_pyproject()))
