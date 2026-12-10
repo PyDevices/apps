@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1rc3
+
+- Watch, Clock and alarm times follow the 12/24-hour setting in Settings, Device.
+- The status bar clock shows local time while the forecast library is still loading, instead of UTC.
+- Wi-Fi setup over Bluetooth (Improv) turns Bluetooth on from the main loop, so a board no longer hangs starting it from a timer.
+
 ## 0.2.1rc2
 
 - The status bar picks where sound goes, shows an armed alarm and when the board is listening, and its clock reads 12-hour unless Settings, Device turns on 24-hour.
