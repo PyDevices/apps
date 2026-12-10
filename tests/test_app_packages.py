@@ -118,7 +118,9 @@ class Namespace(unittest.TestCase):
         with open(os.path.join(self.folder, "demo", "app.py"), "w", encoding="utf-8") as f:
             f.write("from applibs import ui\n")
         deps, _, _, libraries = app_packages.needs_and_libraries(os.path.join(self.folder, "demo"))
-        self.assertEqual(libraries, ["applibs.ui"])
+        # applibs.ui, and what it imports in turn, but not applibs.app.
+        self.assertIn("applibs.ui", libraries)
+        self.assertNotIn("applibs.app", libraries)
         self.assertIn([app_packages.APPLIBS, "latest"], deps)
 
     def test_the_index_is_told_what_each_subpackage_needs(self):
