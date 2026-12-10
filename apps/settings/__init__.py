@@ -103,7 +103,9 @@ class View:
         for name, b in self.rows.items():
             bg = ui.ACCENT if (self.wide and name == title) else ui.CARD
             b.set_style_bg_color(bg, 0)
-            b.get_child(1).set_style_text_color(ui.ink(bg) if bg is ui.ACCENT else ui.TEXT, 0)
+            ink = ui.ink(bg) if bg is ui.ACCENT else ui.TEXT
+            b.get_child(0).set_style_image_recolor(ink, 0)  # the page's icon
+            b.get_child(1).set_style_text_color(ink, 0)
         if not self.wide:
             head = pages.row(self.body)
             if len(self.titles) > 1:

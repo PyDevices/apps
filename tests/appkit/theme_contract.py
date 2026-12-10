@@ -266,6 +266,9 @@ for lab in walk(card, lv.label_class) if card else []:
         title = lab
 check(card is not None and rgb(card.get_style_bg_color(0)) == ui.LIGHT["CARD"], "its cards are light")
 check(title is not None and rgb(title.get_style_text_color(0)) == ui.LIGHT["TEXT"], "and their text is dark")
+row = settings.view.rows["Device"]
+check(rgb(row.get_child(0).get_style_image_recolor(0)) == rgb(row.get_child(1).get_style_text_color(0)) == 0xFFFFFF,
+      "the marked page's icon and title both read white on the accent")
 sw = walk(card, lv.switch_class)[0] if card else None
 check(sw is not None and sw.has_state(lv.STATE.CHECKED), "the switch shows light mode on")
 
