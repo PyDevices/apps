@@ -11,8 +11,8 @@ other follows, and closing the app leaves it as it is. The app shows the
 choices, what the computer is doing with the one chosen, and what the board
 plays.
 
-The role comes from ``usb.device.endpoints`` (omnipython's
-``usb-device-endpoints``, with ``usb-device-audio``), which plays what the
+The role comes from ``usbdev.device.endpoints`` (omnipython's
+``usbdev-device-endpoints``, with ``usbdev-device-audio``), which plays what the
 computer sends through the board's own output, mixed with whatever else it
 plays. The meter is the audio pump's own tap, so it shows all of it, and
 gallery's spectrum analyzer draws it.
@@ -90,8 +90,8 @@ def main(scope):
         ui.missing(
             scope,
             "no USB sound card",
-            "Sound card needs a USB device port, and omnipython's usb-device-endpoints and "
-            "usb-device-audio in /lib, on a board with a speaker or a microphone.",
+            "Sound card needs a USB device port, and omnipython's usbdev-device-endpoints and "
+            "usbdev-device-audio in /lib, on a board with a speaker or a microphone.",
         )
         return
 

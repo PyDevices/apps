@@ -237,7 +237,7 @@ def board():
     wm = WifiManager()
     sys.modules["wifi_manager"] = wm
     hid = BtDevice()
-    sys.modules["btdevice"] = hid
+    sys.modules["endpointkit.providers.btdevice"] = hid
     ImprovServer.made[:] = []
     from touchkit import improv as tk_improv
 

@@ -4,7 +4,7 @@
 """Security cam's RTSP switch: H.264 with the microphone, beside MJPEG.
 
 The app runs on a 240 x 240 display with no window, against a stand-in
-camera, a stand-in encoder (``castif.Rtsp``) and a stand-in microphone.
+camera, a stand-in encoder (``castio.Rtsp``) and a stand-in microphone.
 Turning the switch on starts the stream and keeps the choice; frames go to
 the encoder only while it asks for one; the microphone's sound goes beside
 them; turning it off ends the stream and lets the microphone go. Needs LVGL
@@ -68,7 +68,7 @@ class Camera:
 
 
 class Rtsp:
-    """castif.Rtsp: a frame wanted while `wanting`, the sound kept."""
+    """castio.Rtsp: a frame wanted while `wanting`, the sound kept."""
 
     made = []
     refuse = None  # an OSError for start() to raise: the encoder in use
@@ -240,13 +240,13 @@ class RtspTest(unittest.TestCase):
         Sound.mics, Sound.refuse = [], None
         self.data = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.data, True)
-        castif = types.SimpleNamespace(Rtsp=Rtsp)
-        saved = (self.rtsp.castif, self.rtsp.connections.Sound)
-        self.rtsp.castif, self.rtsp.connections.Sound = castif, Sound
+        castio = types.SimpleNamespace(Rtsp=Rtsp)
+        saved = (self.rtsp.castio, self.rtsp.connections.Sound)
+        self.rtsp.castio, self.rtsp.connections.Sound = castio, Sound
         self.addCleanup(self._restore, saved)
 
     def _restore(self, saved):
-        self.rtsp.castif, self.rtsp.connections.Sound = saved
+        self.rtsp.castio, self.rtsp.connections.Sound = saved
 
     def open_app(self, ip="192.0.2.7"):
         """Open Security cam with Wi-Fi at *ip*; the app's module and scope."""
@@ -403,10 +403,10 @@ class RtspTest(unittest.TestCase):
         self.assertIn("RTSP can't start", "\n".join(self.texts(scope.root)))
 
     def test_no_switch_without_the_encoder_or_without_wifi(self):
-        self.rtsp.castif = None
+        self.rtsp.castio = None
         app, scope = self.open_app()
         self.assertNotIn("switch", app.state)
-        self.rtsp.castif = types.SimpleNamespace(Rtsp=Rtsp)
+        self.rtsp.castio = types.SimpleNamespace(Rtsp=Rtsp)
         app, scope = self.open_app(ip=None)
         self.assertNotIn("switch", app.state)
 

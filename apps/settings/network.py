@@ -36,7 +36,7 @@ except ImportError:
     wifi_manager = None  # no Wi-Fi here: no power saving card
 
 try:
-    import ssdp
+    from omnipython import ssdp
 except ImportError:
     ssdp = None  # firmware older than the module: no Network folder card
 

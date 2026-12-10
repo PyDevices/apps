@@ -127,7 +127,7 @@ class RoundTrip(ContractCase):
         if plant:
             env["APPKIT_PLANT"] = plant
         # board_config for the desktop, and the desktop helpers it imports
-        # (usdl2 and the rest, in utils/), after omnipython's lib.
+        # (_sdl2 and the rest, in utils/), after omnipython's lib.
         configs = os.pathsep.join((str(OMNIPYTHON_LIB.parent / "utils"), str(_board_configs())))
         # MicroPython takes icons frozen, with its font in flash: not from source.
         omni = str(OMNIPYTHON_LIB) if OMNIPYTHON_LIB is not None else None

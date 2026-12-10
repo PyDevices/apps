@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Camera: a live preview from the CSI camera, and a shutter.
 
-The preview is cameraif's ``capture_scaled``: the P4's pixel accelerator
+The preview is cameraio's ``capture_scaled``: the P4's pixel accelerator
 scales each frame straight into a box of the panel's framebuffer, beside
 the LVGL widgets, and only that box is presented. A panel on a bus (SPI or
 i80) has no framebuffer, so there the frame goes into a buffer an LVGL

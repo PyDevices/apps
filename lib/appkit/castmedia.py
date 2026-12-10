@@ -11,7 +11,7 @@ device by URL and plays it, and from then on the playing belongs to the
 device, not to an app or a browser page: going Home, opening another app or
 closing the tab that shows the device leaves it playing.
 
-It's the second screen of a board with no video encoder (``castif``), such
+It's the second screen of a board with no video encoder (``castio``), such
 as an ESP32-S3 or ESP32-S31: it doesn't draw a screen for the TV, it hands
 the TV what's already a file. The receivers are castdisplay's DLNA
 renderers (``castdisplay.endpoints.Renderers``), such as a smart TV, Kodi,
@@ -125,10 +125,10 @@ class CastMedia(services.Service):
 
     @classmethod
     def available(cls):
-        # A board with castif casts its own screen (the second screen); one
+        # A board with castio casts its own screen (the second screen); one
         # without hands a receiver its files. A browser page serves nothing.
         try:
-            import castif  # noqa: F401
+            import castio  # noqa: F401
         except ImportError:
             pass
         else:

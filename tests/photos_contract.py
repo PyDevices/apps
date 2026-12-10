@@ -6,7 +6,7 @@
     python tests/photos_contract.py   (from tests/, with lib/ and the root on the path)
 
 The app runs on a 480 x 320 display in memory against a stand-in phone that
-speaks `usb.host.mtp`'s calls: its DCIM folders hold JPEGs of one colour
+speaks `usbdev.host.mtp`'s calls: its DCIM folders hold JPEGs of one colour
 each, a HEIF photo and a JPEG taken on its side. Each check reads the
 screen: which picture shows, the line under it, what the app says. A
 phone that's locked, a picture too big for memory, a phone pulled out and

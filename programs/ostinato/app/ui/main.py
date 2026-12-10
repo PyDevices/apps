@@ -25,7 +25,8 @@ import board_config  # omnipython's board_configs/workerdisplay (desktop: board_
 import appdev
 
 app_host = appdev.App.current() or appdev.App(board_config)
-import display_driver  # noqa: F401  (LVGL on the worker's canvas)
+from appdev import lvgl
+lvgl.start()  # (LVGL on the worker's canvas)
 import lvgl as lv
 
 import catalog
@@ -776,7 +777,7 @@ class Ostinato:
 
     def tick(self):
         self.engines.flush()
-        loop = display_driver.event_loop.current_instance()
+        loop = lvgl.event_loop.current_instance()
         if loop is not None:
             self.pass_ms.append(loop.last_pass_ms)
             if len(self.pass_ms) > 3000:

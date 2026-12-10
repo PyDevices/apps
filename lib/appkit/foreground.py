@@ -344,11 +344,11 @@ def recover():
         multimer.pump()
     except (Exception, KeyboardInterrupt):
         pass  # a second Ctrl-C, kept by a timer: this one is on its way out already
-    display_driver = sys.modules.get("display_driver")
-    if display_driver is None:
+    driver = sys.modules.get("appdev.lvgl")
+    if driver is None:
         return  # no LVGL event loop to put back
     try:
-        loop = display_driver.event_loop.current_instance()
+        loop = driver.event_loop.current_instance()
         t = loop.timer
         if not (t.running and t.due_in > -1000):
             multimer.pump()

@@ -80,7 +80,7 @@ sys.modules["board_config"] = types.SimpleNamespace(display_drv=types.SimpleName
 
 
 def _read(indev, data):
-    # What display_driver does each frame: read, map, hand LVGL the point.
+    # What appdev.lvgl does each frame: read, map, hand LVGL the point.
     points = dev._read()
     if points:
         x, y = dev._map_point(points[0])

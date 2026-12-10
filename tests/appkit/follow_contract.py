@@ -39,7 +39,7 @@ _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
 # lib first: tests/appkit would hide the real appkit. The repository's root
 # holds the apps package, and Bit World's folder its modules by name.
-sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _join(_ROOT, "apps", "bit_world"), _HERE, _TESTS,
+sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _join(_ROOT, "apps", "bitworld"), _HERE, _TESTS,
                 _join(_OMNI, "packages", "endpointkit"),
                 _join(_OMNI, "packages", "midiports"),
                 _join(_OMNI, "packages", "icons"),

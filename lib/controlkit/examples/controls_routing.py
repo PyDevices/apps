@@ -21,7 +21,8 @@ Tested on: the unix port of MicroPython and CPython 3.12 on Linux, each in
 an SDL window.
 """
 
-from display_driver import app  # noqa: F401  (opens the display and LVGL)
+from appdev import lvgl
+app = lvgl.start()  # (opens the display and LVGL)
 
 import lvgl as lv
 

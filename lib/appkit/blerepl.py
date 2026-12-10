@@ -16,7 +16,7 @@ off: the setting is kept by `appkit.services`.
 
 It's ``bledev.repl`` and ``bledev.filetransfer``, which hold the board's
 Bluetooth LE services while they run: the board can't be a Bluetooth
-keyboard, mouse or gamepad (``btdevice``) or offer Wi-Fi setup over
+keyboard, mouse or gamepad (``endpointkit.providers.btdevice``) or offer Wi-Fi setup over
 Bluetooth at the same time. Turning this on while the board is one of those
 says so and stays off. Like WebREPL, the link isn't encrypted.
 """
@@ -28,7 +28,7 @@ from . import services
 
 def _hid_in_use():
     """True while the board is a Bluetooth LE keyboard, mouse or gamepad."""
-    btdevice = sys.modules.get("btdevice")
+    btdevice = sys.modules.get("endpointkit.providers.btdevice")
     in_use = getattr(btdevice, "ble_in_use", None)  # a btdevice without it is Classic only
     return in_use is not None and in_use()
 

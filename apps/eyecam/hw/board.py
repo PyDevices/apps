@@ -4,7 +4,7 @@
 
 """A board's side of the seams: the ESP32-P4X-EYE, and any other P4.
 
-Everything comes through the board package: ``board_config.camera`` (cameraif,
+Everything comes through the board package: ``board_config.camera`` (cameraio,
 the OV2710 on the Eye), ``sdcard``, ``led``, ``accelerometer``, ``pcm_in`` and
 ``sleep``. A board that lacks one steps down quietly: no camera of its own
 means a USB camera, and then the test card; no accelerometer keeps the screen
@@ -30,10 +30,10 @@ from appkit import places
 
 try:
     import machine
-    import ppa
+    import pixelops
     import uctypes
 except ImportError:  # CPython: these are the board's, and so is this module
-    machine = ppa = uctypes = None
+    machine = pixelops = uctypes = None
 
 from . import Hardware
 from .crop import preview_side, video_crop
@@ -111,13 +111,13 @@ class Preview:
                 f = self.src
                 if f is None:
                     return self.buf
-                ppa.srm(f, self.w, self.h, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation, hardware=True)
+                pixelops.srm(f, self.w, self.h, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation, hardware=True)
             return self.buf
         f = self.cam.frame(timeout=200)
         if f is None:
             return self.buf  # keep the last picture up
         self.src = f
-        ppa.srm(f, self.w, self.h, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation, hardware=True)
+        pixelops.srm(f, self.w, self.h, self.buf, OUT, OUT, src_rect=(x0, y0, side, side), rotate=self.rotation, hardware=True)
         return self.buf
 
     def source(self):
@@ -338,7 +338,7 @@ class Recorder:
         """Begin a recording. False when this board can't make one (no encoder,
         no ``mp4mux`` package), so the page doesn't claim it is recording."""
         try:
-            import mp4mux
+            from omnipython import mp4mux
         except ImportError:
             print("eyecam: no mp4mux: no video (it comes with OmniPython 0.8.1 and later)")
             self.why = "No video: this OmniPython has no mp4mux"
@@ -417,7 +417,7 @@ class Recorder:
                     # cut from another thread at the same moment is refused, not queued.
                     preview.holder = me
                     with lock:
-                        ppa.srm(f, sw, sh, self._scaled, w, h, src_rect=self._crop(sw, sh), hardware=True, approx=True)
+                        pixelops.srm(f, sw, sh, self._scaled, w, h, src_rect=self._crop(sw, sh), hardware=True, approx=True)
                     preview.holder = None
                     frame = self._scaled
                 t1 = time.ticks_us()
@@ -631,7 +631,7 @@ class UsbDisk:
             return
         bdev = self._bdev
         import usb.device
-        from usb.device.msc import MSCInterface
+        from usbdev.device.msc import MSCInterface
 
         disk = self
 
@@ -663,7 +663,7 @@ class Accel:
     hysteresis (two agreeing readings before it changes)."""
 
     def __init__(self, sensor):
-        from orientation import Orientation
+        from omnipython.orientation import Orientation
 
         self.sensor = sensor
         self._o = Orientation()

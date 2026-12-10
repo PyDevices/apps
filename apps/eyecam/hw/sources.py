@@ -66,7 +66,7 @@ def _aligned(n, align=64):
 
 
 class CsiSource:
-    """The board's own camera (cameraif), as ``board_config.camera`` makes it."""
+    """The board's own camera (cameraio), as ``board_config.camera`` makes it."""
 
     kind = CSI
 
@@ -82,7 +82,7 @@ class CsiSource:
         return self.cam.frame(timeout=timeout)
 
     def start(self):
-        pass  # cameraif streams from the first frame() call
+        pass  # cameraio streams from the first frame() call
 
     def stop(self):
         pass
@@ -98,7 +98,7 @@ class CsiSource:
 class UvcSource:
     """A USB camera on the host port, MJPEG decoded by the JPEG engine.
 
-    Built on ``usb.host.video.Camera`` the way usbhost's ``uvc_display.py``
+    Built on ``usbdev.host.video.Camera`` the way usbhost's ``uvc_display.py``
     does it: the camera negotiates a mode, its frames arrive as whole JPEGs,
     and ``jpegio.JpegDecoder(hardware=True)`` turns each into RGB565 in a
     buffer made once. A frame that doesn't decode is skipped, so the last
@@ -109,7 +109,7 @@ class UvcSource:
 
     def __init__(self, dev, max_size=(1280, 720), fps=25):
         import jpegio
-        from usb.host.video import Camera
+        from usbdev.host.video import Camera
 
         try:
             self._dec = jpegio.JpegDecoder(hardware=True)
@@ -195,7 +195,7 @@ class TestCardSource:
 
 
 def pick_mode(formats, cur):
-    """The sensor mode a preview wants from *formats* (cameraif's
+    """The sensor mode a preview wants from *formats* (cameraio's
     ``(name, width, height)`` list): the smallest landscape one whose short
     side is at least 480, since a bigger one only costs frame rate (the
     OV5647's default is 800x1280 at 16 fps, its 800x640 does 32). Returns the
@@ -266,7 +266,7 @@ def _usb_camera(wait_ms):
     """A UVC camera on the host port, or None (no host, or nothing plugged in)."""
     try:
         import usb.core
-        from usb.host.video import Camera
+        from usbdev.host.video import Camera
     except ImportError:
         return None
     usb.core.start(classes=("uvc",))

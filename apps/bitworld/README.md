@@ -1,4 +1,4 @@
-![Bit World's workshop: Bit, a robot with a screen for a face, hovers between a night window and three status panels, with the scene tabs and the exit X along the top](docs/images/bit_world.png)
+![Bit World's workshop: Bit, a robot with a screen for a face, hovers between a night window and three status panels, with the scene tabs and the exit X along the top](docs/images/bitworld.png)
 
 # Bit World
 
@@ -9,7 +9,7 @@ it.
 
 ## On a board
 
-Copy `apps/bit_world/` to `/apps/bit_world/` with mcuctl, mpremote or any
+Copy `apps/bitworld/` to `/apps/bitworld/` with mcuctl, mpremote or any
 file tool, leaving out `tests/` and `docs/`. Home shows it on the Desk page.
 It needs a display and the pygraphics, palettes, audiodsp and multimer libraries, and
 plays its music through the board's audio out when there is one.

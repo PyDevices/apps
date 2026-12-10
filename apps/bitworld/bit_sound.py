@@ -150,10 +150,10 @@ class SoundEngine:
         # carries the sound through a garbage collection, which a busy frame causes.
         if getattr(board_peripherals_mod, "audio_out", None) is None:
             self._warned = True
-            print("bit_world: no board_peripherals.audio_out on this board, running silent")
+            print("bitworld: no board_peripherals.audio_out on this board, running silent")
             return
         try:
-            # A computer's sound device by name (see bit_world.pick_audio_out),
+            # A computer's sound device by name (see bitworld.pick_audio_out),
             # or None for where the board's audio out plays.
             more = {} if device is None else {"device": device}
             self.audio_out = board_peripherals_mod.audio_out(latency="buffered", **more)
@@ -173,7 +173,7 @@ class SoundEngine:
         except Exception as exc:
             if not self._warned:
                 self._warned = True
-                print("bit_world: audio hardware unavailable, running silent:", exc)
+                print("bitworld: audio hardware unavailable, running silent:", exc)
 
     # Attempt to start or unlock the audio transport (needed after first browser gesture).
     def try_unlock(self):

@@ -20,7 +20,7 @@ and left alone. The card takes the resource ``"sd.0"``: the board can't hand
 the card to a computer as a USB drive while it has it mounted, and a picker
 asks first.
 
-The drive here is the filesystem at ``/usb``. ``usb.host.endpoints`` also
+The drive here is the filesystem at ``/usb``. ``usbdev.host.endpoints`` also
 lists the drive under ``storage``, by its own name, as a USB device a program
 opens itself.
 """
@@ -165,7 +165,7 @@ def _host_modules():
     if not _host:
         try:
             import usb.core
-            from usb.host.msc import Drive
+            from usbdev.host.msc import Drive
         except ImportError:
             _host.append(None)
         else:

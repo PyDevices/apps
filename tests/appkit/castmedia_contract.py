@@ -240,7 +240,7 @@ sys.modules["castdisplay.mediaserver"] = Mediaserver
 sys.modules["castdisplay.dlna"] = Dlna
 sys.modules["castdisplay.endpoints"] = Endpoints
 sys.modules["castdisplay.fileserve"] = Fileserve
-sys.modules.pop("castif", None)
+sys.modules.pop("castio", None)
 
 from appkit import data, places, services, worker  # noqa: E402
 
@@ -344,12 +344,12 @@ def playing(reg, app, path="/videos/clip.mp4"):
 @check
 def only_without_an_encoder():
     fresh()
-    expect("castmedia" in services.known(), "a board without castif can cast media")
-    sys.modules["castif"] = Castdisplay  # an ESP32-P4: the second screen is its way
+    expect("castmedia" in services.known(), "a board without castio can cast media")
+    sys.modules["castio"] = Castdisplay  # an ESP32-P4: the second screen is its way
     try:
-        expect("castmedia" not in services.known(), "a board with castif casts its screen instead")
+        expect("castmedia" not in services.known(), "a board with castio casts its screen instead")
     finally:
-        sys.modules.pop("castif", None)
+        sys.modules.pop("castio", None)
 
 
 @check
@@ -638,7 +638,7 @@ PLANTS = {
     "page-owns": (_plant_page_owns, "keeps_playing_when_the_page_goes"),
     "never-ends": (_plant_never_ends, "ends_when_the_receiver_does"),
     "finder-left": (_plant_finder_left, "off_stops_everything"),
-    "with-castif": (_plant_with_castif, "only_without_an_encoder"),
+    "with-castio": (_plant_with_castif, "only_without_an_encoder"),
     "old-receiver": (_plant_old_receiver, "moves_to_a_new_receiver"),
 }
 
