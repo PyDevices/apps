@@ -26,7 +26,11 @@ LOW = 0
 FULL = 100
 _KEY = "volume"
 
-_open = []   # [output, its app's own level, the set_volume it came with]
+# [output, its app's own level, the set_volume it came with], for every
+# output opened since the start. An output that isn't open yet, or is closed
+# between songs, still takes the level: audiodev's outputs keep it and play
+# at it when they open. A board opens only a handful, so none is forgotten.
+_open = []
 _wrapped = []
 _unsaved = None
 
@@ -58,13 +62,12 @@ def can_set():
     return bool(_wrapped)
 
 
-def _live():
-    _open[:] = [e for e in _open if getattr(e[0], "is_open", True)]
+def _outputs():
     return _open
 
 
 def set_level(pct, save=True):
-    """Put every open output at *pct* percent of its own level now and, with
+    """Put every output at *pct* percent of its own level now and, with
     *save*, every output after, from every start.
 
     Returns:
@@ -73,7 +76,7 @@ def set_level(pct, save=True):
     global _unsaved
     pct = min(max(int(pct), LOW), FULL)
     _unsaved = pct   # the level in use until it's saved, or the next start
-    for out, own, raw in _live():
+    for out, own, raw in _outputs():
         raw(own * pct // FULL)
     if not save:
         return None
@@ -121,7 +124,7 @@ def track(out):
     raw = getattr(out, "set_volume", None)
     if raw is None:
         return out
-    for e in _live():
+    for e in _outputs():
         if e[0] is out:
             return out   # through two wraps: scaled once
     entry = [out, int(getattr(out, "volume", FULL)), raw]
@@ -135,7 +138,7 @@ def track(out):
         out.set_volume = set_volume
     except AttributeError:
         pass   # a native output: the device's level, without its own
-    _live().append(entry)
+    _outputs().append(entry)
     if current() != FULL:   # at full it plays as opened: no call to its codec
         raw(entry[1] * current() // FULL)
     return out
