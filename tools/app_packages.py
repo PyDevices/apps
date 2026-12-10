@@ -126,9 +126,12 @@ OPTIONAL = {
 #: installed, which an app that uses the library doesn't install for it.
 #: appkit's connections lists a computer's MIDI ports where midiports is there,
 #: its synth plays through soundmodule where that is, and its alarms read
-#: Clock's zone from deskkit where that is.
+#: Clock's zone from deskkit where that is, and it casts and finds receivers
+#: through castdisplay where that is. castdisplay draws into pygraphics only on
+#: CPython, where the firmware's framebuf isn't.
 WHERE_INSTALLED = {
-    "appkit": {"deskkit", "midiports", "soundmodule"},
+    "appkit": {"castdisplay", "deskkit", "midiports", "soundmodule"},
+    "castdisplay": {"pygraphics"},
 }
 
 #: This repository's library -> index packages it imports only inside the
@@ -140,7 +143,6 @@ SOUND = {
 
 #: Import name -> a package.json in another repository, at its main branch.
 ELSEWHERE = {
-    "castdisplay": "github:PyDevices/omnipython/packages/castdisplay",
     "vtterm": "github:PyDevices/omnipython/packages/vtterm",
 }
 
@@ -474,7 +476,7 @@ LVGL = "omnipython-lvgl"
 #: The floor is 0.9.1rc1, the first whose omip finishes a set of packages
 #: that a reset stopped halfway, which Home's main.py relies on.
 DESKTOP = "omnipython-desktop>=0.9.1rc4"
-IN_DESKTOP = ("castdisplay", "endpointkit", "icons", "midiports", "vtterm")
+IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
 #: every app imports from; 0.9.1rc4 is the first with ``omnipython.events``,

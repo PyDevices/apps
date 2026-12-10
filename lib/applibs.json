@@ -21,10 +21,22 @@
     },
     "applibs.ui": {
       "deps": [
-        "icons"
+        "appkit",
+        "icons",
+        "touchkit"
       ],
       "upstream": [],
       "circuitpython": []
+    },
+    "castdisplay": {
+      "deps": [
+        "endpointkit"
+      ],
+      "upstream": [],
+      "circuitpython": [],
+      "minimums": {
+        "endpointkit": "0.9.1rc4"
+      }
     },
     "chatclient": {
       "deps": [],

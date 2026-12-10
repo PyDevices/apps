@@ -85,6 +85,7 @@ jobs:
       chess: ${{ steps.scope.outputs.chess }}
       photos: ${{ steps.scope.outputs.photos }}
       card: ${{ steps.scope.outputs.card }}
+      castdisplay: ${{ steps.scope.outputs.castdisplay }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,6 +118,7 @@ jobs:
             echo "chess=true" >> "$GITHUB_OUTPUT"
             echo "photos=true" >> "$GITHUB_OUTPUT"
             echo "card=true" >> "$GITHUB_OUTPUT"
+            echo "castdisplay=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE...$GITHUB_SHA")
@@ -141,6 +143,7 @@ jobs:
           echo "chess=$(has '^(apps/chess/|lib/(touchkit|appkit)/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "photos=$(has '^(apps/photos/|lib/(touchkit|appkit)/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "card=$(has '^(apps/card/|lib/(touchkit|appkit)/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "castdisplay=$(has '^(lib/castdisplay/|tests/castdisplay/|tools/castdisplay/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -386,6 +389,53 @@ jobs:
           SDL_AUDIODRIVER: dummy
           USBHOST_REQUIRE: "1"
         run: python -m unittest discover -s tests/appkit -p 'test_*.py' -v
+
+  # castdisplay's tests: the cast protocols, the receivers it finds and the
+  # endpoints it lists, on CPython and on omnipython's unix MicroPython.
+  castdisplay:
+    needs: scope
+    if: needs.scope.outputs.castdisplay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: studio
+
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython
+          ref: ${{ env.OMNIPYTHON_REF }}
+          path: omnipython
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - *ubuntu-sources
+
+      # The displays draw into pygraphics' FrameBuffer on CPython. The unix
+      # MicroPython links SDL2, which the runner image doesn't carry.
+      - name: Install SDL runtime and pygraphics
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+          python -m pip install omnipython-pygraphics
+
+      - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
+        id: mp
+        uses: ./studio/.github/actions/omnipython-micropython
+        with:
+          release: ${{ env.OMNIPYTHON_INTERPRETERS }}
+          imports: json
+          token: ${{ github.token }}
+
+      - name: castdisplay's tests
+        working-directory: studio/tests/castdisplay
+        env:
+          OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
+        run: python -m unittest discover -s . -p 'test_*.py' -v
 
   # Each app's package.json matches its folder and its imports, so
   # omip.install("github:PyDevices/apps/apps/<name>") installs what it needs.

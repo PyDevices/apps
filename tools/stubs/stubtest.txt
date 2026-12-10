@@ -44,6 +44,13 @@ appkit.trackpad
 appkit.worker
 applibs.app
 applibs.ui
+applibs.ui.busy
+applibs.ui.choice
+applibs.ui.level
+applibs.ui.notice
+applibs.ui.setting
+applibs.ui.textfield
+applibs.ui.wave
 applibs.ui.wheel
 chatclient
 chatclient.web
