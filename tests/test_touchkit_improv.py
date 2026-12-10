@@ -1,0 +1,235 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+"""Improv turns Bluetooth LE on outside every timer callback.
+
+On a board whose Bluetooth runs from MicroPython's scheduler (a Pico W),
+``BLE().active(True)`` from inside a scheduled callback never returns, and
+LVGL's timers are scheduled callbacks there. These fakes stand in for the
+radio, bledev and appkit's loop, and note where the radio was turned on.
+"""
+
+import importlib
+import os
+import sys
+import types
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+
+
+class _Board:
+    """The radio, the scheduler and appkit's loop, as Improv sees them."""
+
+    def __init__(self, fail=None):
+        self.in_callback = False
+        self.active = False
+        self.turned_on = []  # True for each start made inside a callback
+        self.fail = fail
+        self.turns = []
+        self.serving = True
+
+    def ensure_active(self):
+        if self.active:
+            return
+        self.turned_on.append(self.in_callback)
+        if self.fail is not None:
+            raise OSError(self.fail)
+        self.active = True
+
+    def next_turn(self, fn, arg):
+        if not self.serving:
+            return False
+        self.turns.append((fn, arg))
+        return True
+
+    def run_turns(self):
+        while self.turns:
+            fn, arg = self.turns.pop(0)
+            fn(arg)
+
+
+class _Radio:
+    """``bluetooth.BLE()``: the one radio, on or off."""
+
+    def __init__(self, board):
+        self.board = board
+
+    def active(self, on=None):
+        if on is None:
+            return self.board.active
+        if on:
+            self.board.ensure_active()
+        return self.board.active
+
+
+class _Server:
+    def __init__(self, board, ble, on_join=None):
+        self.board = board
+        self.name = "Pico-Plus-2-W"
+
+    async def serve(self):
+        # bledev registers the GATT table first, which turns the radio on
+        # through aioble when it's still off.
+        self.board.ensure_active()
+        while True:
+            await _Pause()
+
+
+class _Pause:
+    def __await__(self):
+        yield
+
+
+class _Task:
+    def __init__(self, coro):
+        self.coro = coro
+        self._done = False
+
+    def step(self):
+        try:
+            self.coro.send(None)
+        except StopIteration:
+            self._done = True
+
+    def done(self):
+        return self._done
+
+    def cancel(self):
+        self.coro.close()
+        self._done = True
+
+
+class ImprovTest(unittest.TestCase):
+    def setUp(self, fail=None):
+        self.board = board = _Board(fail)
+        self.tasks = []
+        self.timers = []
+
+        def step():
+            for task in self.tasks:
+                if not task.done():
+                    task.step()
+            return True
+
+        def create_task(coro):
+            task = _Task(coro)
+            self.tasks.append(task)
+            return task
+
+        def timer_create(fn, period, arg):
+            timer = mock.Mock()
+            timer.fn = fn
+            self.timers.append(timer)
+            return timer
+
+        bledev = types.ModuleType("bledev")
+        bledev.step = step
+        bledev.auto = types.SimpleNamespace(adapter=lambda: object())
+        bledev.improv = types.SimpleNamespace(Server=lambda ble, on_join=None: _Server(board, ble, on_join))
+        fakes = {
+            "bluetooth": types.SimpleNamespace(BLE=lambda: _Radio(board)),
+            "bledev": bledev,
+            "bledev.auto": bledev.auto,
+            "bledev.improv": bledev.improv,
+            "lvgl": types.SimpleNamespace(timer_create=timer_create),
+            "appkit": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
+        }
+        patcher = mock.patch.dict(sys.modules, fakes)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # A fresh module each time: another test's import leaves the old one
+        # on the touchkit package, where "from touchkit import improv" finds it.
+        sys.modules.pop("touchkit.improv", None)
+        improv = importlib.import_module("touchkit.improv")
+
+        self.improv = improv
+        possible = mock.patch.object(improv, "possible", return_value=True)
+        possible.start()
+        self.addCleanup(possible.stop)
+        create = mock.patch.object(improv.asyncio, "create_task", create_task)
+        create.start()
+        self.addCleanup(create.stop)
+
+    def tick(self):
+        """LVGL's timers, run as the board runs them: in a scheduled callback."""
+        self.board.in_callback = True
+        try:
+            for timer in list(self.timers):
+                if not timer.delete.called:
+                    timer.fn(timer)
+        finally:
+            self.board.in_callback = False
+
+
+class StartTest(ImprovTest):
+    def test_the_radio_turns_on_as_it_starts_not_in_a_timer(self):
+        self.assertTrue(self.improv.start())  # touchkit.net.boot, on the main thread
+        for _ in range(3):
+            self.tick()
+        self.assertEqual(self.board.turned_on, [False])
+        self.assertTrue(self.improv.running())
+
+    def test_a_start_from_a_timer_waits_for_the_loop(self):
+        self.board.in_callback = True
+        self.assertTrue(self.improv.start_soon())
+        self.board.in_callback = False
+        self.assertEqual(self.board.turned_on, [])
+        self.assertFalse(self.improv.running())
+        self.board.run_turns()
+        self.assertEqual(self.board.turned_on, [False])
+        self.assertTrue(self.improv.running())
+
+    def test_a_start_from_a_timer_asks_once(self):
+        self.assertTrue(self.improv.start_soon())
+        self.assertTrue(self.improv.start_soon())
+        self.assertEqual(len(self.board.turns), 1)
+
+    def test_with_no_loop_a_start_from_a_timer_waits_for_the_next(self):
+        self.board.serving = False
+        self.assertFalse(self.improv.start_soon())
+        self.assertEqual(self.board.turned_on, [])
+
+    def test_a_stop_cancels_a_start_still_waiting(self):
+        self.improv.start_soon()
+        self.improv.stop()
+        self.board.run_turns()
+        self.assertEqual(self.board.turned_on, [])
+        self.assertFalse(self.improv.running())
+
+
+class RadioFailsTest(ImprovTest):
+    def setUp(self):
+        super().setUp(fail=110)  # ETIMEDOUT: the controller never answered
+
+    def test_a_radio_that_wont_start_leaves_improv_off_for_good(self):
+        with mock.patch("builtins.print") as said:
+            self.assertFalse(self.improv.start())
+        self.assertIn("Bluetooth didn't start", " ".join(str(a) for a in said.call_args.args))
+        self.assertFalse(self.improv.running())
+        self.assertEqual(self.timers, [])
+        # touchkit.net's timer asks again every few seconds: no more tries.
+        self.assertFalse(self.improv.start_soon())
+        self.assertFalse(self.improv.start())
+        self.assertEqual(len(self.board.turned_on), 1)
+
+
+class RadioBusyTest(ImprovTest):
+    def setUp(self):
+        super().setUp(fail=16)  # EBUSY: firmware refusing inside a callback
+
+    def test_a_start_refused_in_a_callback_moves_to_the_loop(self):
+        self.board.in_callback = True
+        self.assertTrue(self.improv.start())
+        self.board.in_callback = False
+        self.assertFalse(self.improv.running())
+        self.board.fail = None
+        self.board.run_turns()
+        self.assertTrue(self.improv.running())
+        self.assertEqual(self.board.turned_on, [True, False])
+
+
+if __name__ == "__main__":
+    unittest.main()
