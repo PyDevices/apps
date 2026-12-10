@@ -204,6 +204,44 @@ class StatusBarClockTest(unittest.TestCase):
         self.assertEqual(text, "8:30 PM")
 
 
+# A module that reads the status bar's clock as it's imported: on a board the
+# bar draws from a timer or a thread, which can land in the middle of an import.
+_READS_THE_CLOCK = "import sys\nREAD = sys.modules['appkit.net'].local_time()\n"
+
+
+class ClockDuringImportTest(unittest.TestCase):
+    """The bar's clock can read local time while deskkit is still importing."""
+
+    def _import(self, first, reader):
+        tree = tempfile.TemporaryDirectory()
+        self.addCleanup(tree.cleanup)
+        Path(tree.name, reader + ".py").write_text(_READS_THE_CLOCK)
+        appkit = mock.MagicMock()
+        fakes = {name: mock.MagicMock() for name in ("lvgl", "requests", "appkit.data")}
+        if reader != "wifi_manager":
+            fakes["wifi_manager"] = mock.MagicMock()
+        fakes["appkit"] = appkit
+        names = ("deskkit", "deskkit.forecast", "deskkit.localtime", "appkit.net", reader)
+        with mock.patch.dict(sys.modules, fakes), mock.patch.object(sys, "path", [tree.name] + sys.path):
+            for name in names:
+                sys.modules.pop(name, None)
+            appkit.net = _load("appkit.net", ROOT / "lib" / "appkit" / "net.py")
+            appkit.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
+            appkit.data.app_dir.return_value = tree.name  # no zone.json, no place.json
+            appkit.data.join = os.path.join
+            importlib.import_module(first)
+            got = sys.modules["deskkit.localtime"].now()
+        self.assertEqual(len(got), len(time.localtime()))
+
+    def test_while_forecast_imports_after_localtime(self):
+        # localtime first: its last line imports forecast, which imports wifi_manager.
+        self._import("deskkit.localtime", "wifi_manager")
+
+    def test_while_forecast_imports_before_localtime(self):
+        # forecast first: it imports localtime, then network, before place() is made.
+        self._import("deskkit.forecast", "network")
+
+
 class SyncTest(unittest.TestCase):
     def _localtime(self):
         forecast, _ = _forecast()
