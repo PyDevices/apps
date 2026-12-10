@@ -90,14 +90,14 @@ def light():
     return bool(_saved().get(_LIGHT_KEY, False))
 
 
-def palette():
-    """The palette now: `touchkit.ui`'s ``DARK`` or ``LIGHT``, with
-    ``"ACCENT"`` added."""
-    from touchkit import ui
+#: The screen behind every app, dark and light: `touchkit.ui`'s ``BG`` in
+#: its ``DARK`` and ``LIGHT`` palettes, which carry the rest of the look.
+SCREENS = (0x0B0E14, 0xF2F4F8)
 
-    out = dict(ui.LIGHT if light() else ui.DARK)
-    out["ACCENT"] = accent_rgb()
-    return out
+
+def screen():
+    """The colour of the screen behind every app now, dark or light."""
+    return SCREENS[light()]
 
 
 def set_accent(name):

@@ -107,7 +107,7 @@ def theme(disp):
                                              not looks.light(), _theme_font()))
     except AttributeError:
         pass
-    disp.get_screen_active().set_style_bg_color(lv.color_hex(looks.palette()["BG"]), 0)
+    disp.get_screen_active().set_style_bg_color(lv.color_hex(looks.screen()), 0)
     # A pointer moves on a second screen too (Split's trackpad, a mouse).
     hover.apply(disp)
 
