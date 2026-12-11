@@ -41,10 +41,10 @@ try:
     from applibs.ui.controls.dotmatrix import DotMatrix
     from applibs.ui.controls.envelope_view import EnvelopeView
     from applibs.ui.controls.lamp_button import LampButton
-    from applibs.ui.controls.meter import LedMeter
     from applibs.ui.controls.pad_grid import PadGrid
     from applibs.ui.controls.routing_diagram import RoutingDiagram
     from applibs.ui.controls.theme import resolve
+    from applibs.ui.level import Segments
 except ImportError:  # the controls, or LVGL, aren't here: this file still loads
     lv = None
 
@@ -539,7 +539,9 @@ class Panel:
         strip_x = bezel_x - s(14) - strip_w
         if strip_x >= left + brand.get_width() + s(8):
             pad = s(6)
-            self.meter = LedMeter(header, strip_x, pad, meter_w, h - 2 * pad, theme, segments=METER_SEGMENTS)
+            colors = tuple(lv.color_hex(theme[k]) for k in ("status_ok", "amber", "status_bad", "display_bezel"))
+            self.meter = Segments(header, meter_w, h - 2 * pad, count=METER_SEGMENTS, colors=colors)
+            self.meter.base.set_pos(strip_x, pad)
             self.midi_button = LampButton(header, strip_x + meter_w + s(8), y, midi_w, cap_h, theme, legend="MIDI",
                                           on_press=self._on_midi_button, group=self.group)
             self.midi_button.set_lamp(None)
@@ -761,7 +763,7 @@ class Panel:
     def set_meter(self, level):
         """Show *level*, 0.0 to 1.0 of the meter's height."""
         if self.meter is not None:
-            self.meter.set_level(level)
+            self.meter.set(level)
 
     def set_midi_light(self, lit, played=True):
         """Light the MIDI button's lamp or put it out. *played* is False for a
