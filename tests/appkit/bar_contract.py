@@ -117,7 +117,7 @@ from applibs.ui import glass  # noqa: E402
 
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
-from applibs.app import shell as touch  # noqa: E402
+from applibs.app import boardshell as touch  # noqa: E402
 from applibs.ui import look as ui  # noqa: E402
 
 # The board's theme goes on once, before any shell; the shells made later
@@ -239,13 +239,13 @@ def _plant_home_untitled():
 
 def _plant_round_row_off():
     # The round title row runs edge to edge, out past the circle.
-    from applibs.app import shell as touch
+    from applibs.app import boardshell as touch
 
     touch.round_row = lambda size, y, margin=4: (0, size)
 
 
 def _plant_touch_header_behind_bar():
-    from applibs.app import shell as touch
+    from applibs.app import boardshell as touch
 
     touch.TouchShell.bar_area = lambda self, screen: screen
 

@@ -203,7 +203,7 @@ import applibs.app
 if not applibs.app.run_pending_script():
     from appdev import lvgl
     app = lvgl.start()
-    from applibs.app import shell as shell, wifi as net
+    from applibs.app import boardshell as shell, wifi as net
 
     shell.quiet_app_timers(app)
     launcher = shell.TouchLauncher(app, home="home")
