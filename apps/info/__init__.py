@@ -43,7 +43,7 @@ import time
 
 import lvgl as lv
 
-from applibs.app import wifi as net, shell
+from applibs.app import wifi as net, boardshell as shell
 from applibs.ui import look as ui
 
 try:

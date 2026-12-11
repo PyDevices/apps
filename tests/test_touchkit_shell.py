@@ -53,8 +53,8 @@ class HomeButtonTest(unittest.TestCase):
             "applibs.ui.look": mock.MagicMock(),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("applibs.app.shell", None)
-            from applibs.app import shell as shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
             shell.ui = fakes["applibs.ui.look"]
             calls = []
@@ -67,7 +67,7 @@ class HomeButtonTest(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             calls[0](types.SimpleNamespace())
             self.assertEqual(launcher.asked, ["home"])
-            sys.modules.pop("applibs.app.shell", None)
+            sys.modules.pop("applibs.app.boardshell", None)
 
 
 class BootButtonTest(unittest.TestCase):
@@ -82,13 +82,13 @@ class BootButtonTest(unittest.TestCase):
             "machine": mock.MagicMock(),
         }
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("applibs.app.shell", None)
-            from applibs.app import shell as shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
             s = types.SimpleNamespace(boot_pin="unset")
             with mock.patch("builtins.print") as printed:
                 shell.TouchShell._boot_button(s)
-            sys.modules.pop("applibs.app.shell", None)
+            sys.modules.pop("applibs.app.boardshell", None)
         return s.boot_pin, printed.call_count
 
     def test_a_board_without_the_role_says_nothing(self):
@@ -118,8 +118,8 @@ class LendBootTest(unittest.TestCase):
                  "icons": mock.MagicMock(), "icons.lvgl": mock.MagicMock(),
                  "applibs.ui.look": mock.MagicMock(), "machine": mock.MagicMock()}
         with mock.patch.dict(sys.modules, fakes):
-            sys.modules.pop("applibs.app.shell", None)
-            from applibs.app import shell as shell
+            sys.modules.pop("applibs.app.boardshell", None)
+            from applibs.app import boardshell as shell
 
             pin = mock.MagicMock()
             s = types.SimpleNamespace(boot_pin=pin)
@@ -129,7 +129,7 @@ class LendBootTest(unittest.TestCase):
             self.assertIs(pin.irq.call_args.kwargs["handler"], shell._boot_irq)
             none = types.SimpleNamespace(boot_pin=None)
             shell.TouchShell.lend_boot(none)()
-            sys.modules.pop("applibs.app.shell", None)
+            sys.modules.pop("applibs.app.boardshell", None)
 
 
 class ClockOnJoinTest(unittest.TestCase):

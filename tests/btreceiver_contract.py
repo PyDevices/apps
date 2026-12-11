@@ -26,7 +26,7 @@ _headless.display(SW, SH)
 _headless.pointer()
 
 from applibs.ui import look as ui  # noqa: E402
-from applibs.app.shell import TouchShell  # noqa: E402
+from applibs.app.boardshell import TouchShell  # noqa: E402
 
 ui.apply_theme()
 

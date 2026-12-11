@@ -3,6 +3,7 @@ applibs.app
 applibs.app.assets
 applibs.app.assistants
 applibs.app.backlight
+applibs.app.boardshell
 applibs.app.connections
 applibs.app.data
 applibs.app.fileactions

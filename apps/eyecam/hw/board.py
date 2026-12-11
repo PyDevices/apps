@@ -817,7 +817,7 @@ def _scaled(bc, scale, lock):
 
     def home():
         try:
-            from applibs.app import shell as shell
+            from applibs.app import boardshell as shell
 
             if shell.launcher is not None:
                 shell.go(shell.launcher.home)
