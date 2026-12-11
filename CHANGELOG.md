@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc6 (2026-12-11)
+
+- applibs.ui.controls: the instrument and effect panels move in from audioinstruments and audioeffects (#657)
+
 ## v0.2.1rc5 (2026-12-10)
 
 - applibs: the five kits move in, each part under what it does (#655)
