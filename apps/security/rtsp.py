@@ -15,8 +15,6 @@ The encoder is the board's only one: Cast, Roku camera and a second screen
 can't use it while this runs, and the other way round.
 """
 
-import _thread
-
 from multimer import ticks_diff, ticks_ms
 
 from applibs.app import connections
@@ -26,6 +24,11 @@ try:
     import castio
 except ImportError:  # only an ESP32-P4 has the encoder: `available` says so
     castio = None
+
+try:
+    import _thread
+except ImportError:  # a build without threads can't read the microphone beside the stream
+    _thread = None
 
 PORT = 8554
 #: The stream sizes tried, widest first: each side a multiple of 16, as the
@@ -40,7 +43,7 @@ CHUNK_MS = 20  # each piece of sound handed over, as castio packs it
 
 def available():
     """Whether this device can serve RTSP: an ESP32-P4's firmware, with castio."""
-    return castio is not None and hasattr(castio, "Rtsp")
+    return castio is not None and hasattr(castio, "Rtsp") and _thread is not None
 
 
 def encoder_room(width):

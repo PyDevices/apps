@@ -410,6 +410,19 @@ class RtspTest(unittest.TestCase):
         app, scope = self.open_app(ip=None)
         self.assertNotIn("switch", app.state)
 
+    def test_a_build_without_threads_imports_it_and_offers_no_stream(self):
+        name = "apps.security.rtsp"
+        saved = sys.modules.pop(name)
+        sys.modules["_thread"], had = None, sys.modules.get("_thread")
+        try:
+            import apps.security.rtsp as unthreaded  # raised ImportError before
+
+            unthreaded.castio = types.SimpleNamespace(Rtsp=Rtsp)
+            self.assertFalse(unthreaded.available())
+        finally:
+            sys.modules[name] = saved
+            sys.modules["_thread"] = had
+
     def test_a_smaller_camera_gives_its_middle_at_the_streams_shape(self):
         self.assertEqual(self.rtsp.source(1280, 960, 1280, 720), (0, 120, 1280, 720))
         self.assertEqual(self.rtsp.source(640, 480, 1280, 720), (0, 60, 640, 360))
