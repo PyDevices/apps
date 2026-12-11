@@ -4,7 +4,7 @@
 """Spotify: the screen and remote of the board's Spotify speaker, and of
 whatever device Spotify plays on (say-so, Spotify's Web API).
 
-Where the firmware has earful, the board can be a Spotify Connect speaker:
+Where the firmware has earful, the board can be a Spotify Connect receiver:
 the Spotify speaker service (`applibs.media.spotify`), turned on in Settings under
 Sound or with "Play here". The service keeps playing whatever app is open;
 this app is its screen while it's open, and closing it leaves the speaker

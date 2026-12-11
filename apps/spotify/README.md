@@ -4,7 +4,7 @@
 
 Spotify is a PyDevices app that shows what Spotify is playing and drives it:
 play and pause, skip, and the volume, on whichever device Spotify plays on.
-On a firmware with earful the board is a Spotify Connect speaker too: turn
+On a firmware with earful the board is a Spotify Connect receiver too: turn
 on "Spotify speaker" in Settings under Sound, or tap "Play here", which turns
 it on and moves playback to the board. The speaker keeps playing whatever app
 you open, and stays on, across restarts too, until you turn it off in
