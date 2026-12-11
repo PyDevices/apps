@@ -105,7 +105,7 @@ from applibs.app import connections  # noqa: E402
 from applibs.app import launcher as L  # noqa: E402
 from applibs.app.shell import is_round, is_small  # noqa: E402
 from appdev import App  # noqa: E402
-from applibs.app import boardshell as touch  # noqa: E402
+from applibs.app import shell as touch  # noqa: E402
 
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)

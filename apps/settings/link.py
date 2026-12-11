@@ -29,7 +29,7 @@ LISTENS = {"medialink_doorbell": "doorbell", "medialink_baby_monitor": "babymoni
 def _installed():
     """The Link apps the launcher has, in `linkapps.APPS` order."""
     try:
-        from applibs.app import boardshell as shell
+        from applibs.app import shell as shell
 
         names = shell.launcher.names
     except (ImportError, AttributeError):

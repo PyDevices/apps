@@ -55,7 +55,7 @@ def run(*, hostname=None, apps=APPS, awake=(7, 18), weekends=False, idle_ms=60_0
     app = lvgl.start()
 
     from . import forecast, localtime
-    from .deskshell import DeskShell
+    from applibs.app.shell import DeskShell
 
     global launcher
     label = _say(lv, "Joining Wi-Fi")

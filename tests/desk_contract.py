@@ -45,7 +45,7 @@ _headless.display(SIZE, SIZE)
 _headless.pointer()
 
 from applibs.time import localtime
-from applibs.time.deskshell import DeskShell, tune_touch
+from applibs.app.shell import DeskShell, tune_touch
 
 PLANT = os.getenv("DESK_PLANT")
 

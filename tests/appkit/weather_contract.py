@@ -212,7 +212,7 @@ def shot(name):
         _headless.save_raw(_join(SHOTS, "weather_%s_%s.raw" % (SIZE, name)), W, H)
 
 
-from applibs.app import boardshell as touch  # noqa: E402
+from applibs.app import shell as touch  # noqa: E402
 
 la.home = "watch" if ROUND else "home"
 la.shell = touch.TouchShell(la)

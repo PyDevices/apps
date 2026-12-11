@@ -62,7 +62,7 @@ def start(m, scope, above=()):
     connections picker, a message box), and paints itself again once it
     has gone.
     """
-    from applibs.app import boardshell as shell
+    from applibs.app import shell as shell
 
     d = m.display_drv
     d.fill_rect = None  # an instance attribute shadowing the method

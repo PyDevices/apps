@@ -119,7 +119,7 @@ from applibs.app import launcher as L  # noqa: E402
 import multimer  # noqa: E402
 from applibs.app.shell import Shell  # noqa: E402
 from appdev import App  # noqa: E402
-from applibs.app import boardshell as touch  # noqa: E402
+from applibs.app import shell as touch  # noqa: E402
 from applibs.ui import look as ui  # noqa: E402
 
 # The fakes are this device: the Shell registers no real provider beside them.

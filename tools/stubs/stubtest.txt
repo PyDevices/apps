@@ -3,7 +3,6 @@ applibs.app
 applibs.app.assets
 applibs.app.assistants
 applibs.app.backlight
-applibs.app.boardshell
 applibs.app.connections
 applibs.app.data
 applibs.app.fileactions
@@ -56,7 +55,6 @@ applibs.time.chimes
 applibs.time.clock
 applibs.time.clockface
 applibs.time.desk
-applibs.time.deskshell
 applibs.time.forecast
 applibs.time.hybridface
 applibs.time.localtime
