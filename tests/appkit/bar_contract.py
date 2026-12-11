@@ -474,6 +474,22 @@ check(icon_of(bar, "audio") == "volume_off" and icon_of(bar, "bluetooth") is Non
       "outputs but none chosen: sound off, to tap and pick one: %r" % (icon_of(bar, "audio"),))
 check(B.audio_item(endpointkit.Registry()).read() is None, "a device with no audio out shows no audio icon")
 
+
+class _BoardOut(endpointkit.Provider):
+    # The board's own speaker, as audiodev.endpoints.BoardAudio lists it.
+    def __init__(self):
+        endpointkit.Provider.__init__(self, "audio.out", "board-out", ())
+
+    def scan(self):
+        return [self.endpoint("main", "Built-in audio", endpointkit.AVAILABLE)]
+
+
+own = endpointkit.Registry()
+own.register(_BoardOut())
+own.poll()
+check(B.audio_item(own).read() == ("volume_up", None),
+      "none chosen on a board with its own speaker plays there: %r" % (B.audio_item(own).read(),))
+
 la.switch("framed")
 scope = seen["framed"]
 check(scope.bar is bar and bar.is_shown(), "an app gets the bar on its scope, showing")

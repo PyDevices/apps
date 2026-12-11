@@ -174,14 +174,19 @@ def bluetooth_item(registry):
 
 def audio_item(registry, on_click=None):
     """Where sound goes: headphones or a speaker once an output is chosen,
-    sound off while the device has outputs and none is chosen (a Bluetooth
-    speaker not picked yet, say), and nothing on a device with no output at
-    all. A tap opens the picker at audio out."""
+    and a speaker with none chosen while the board has one of its own, since
+    sound plays there then. Sound off while there are outputs but none is
+    chosen and the board has no speaker (a Bluetooth speaker not picked yet,
+    say), and nothing on a device with no output at all. A tap opens the
+    picker at audio out."""
 
     def read():
         out = registry.selected("audio.out")
         if not out:
-            return ("volume_off", None) if registry.providers("audio.out") else None
+            providers = registry.providers("audio.out")
+            if any(p.name == "board-out" for p in providers):
+                return "volume_up", None
+            return ("volume_off", None) if providers else None
         # Headphones for a jack or a headset, among them; "Phone calls over
         # Bluetooth", chosen beside a speaker, is no headphone.
         ears = any("headphone" in ep.label.lower() or "headset" in ep.label.lower() for ep in out)
