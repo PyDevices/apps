@@ -470,9 +470,9 @@ DESKTOP = "omnipython-desktop>=0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.9.1rc4 is the first with ``omnipython.events``,
-#: ``omnipython.keys`` and ``appdev.lvgl``.
-OMNIPYTHON = "omnipython>=0.9.1rc4"
+#: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
+#: which Spotify sign-in, Camera and Security cam serve their pages from.
+OMNIPYTHON = "omnipython>=0.9.1rc6"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the

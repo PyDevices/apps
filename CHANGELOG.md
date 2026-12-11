@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1rc7 (2026-12-11)
+
+- applibs.ui.level: the segment meter joins it as Segments (#659)
+- applibs.app.boardshell: one board shell module, with DeskShell beside TouchShell (#660)
+- applibs.app.clock: one clock reads, sets and keeps the time (#661)
+- applibs.ui: one palette; look draws from theme's DARK and LIGHT (#662)
+- Spotify sign-in, Camera and Security cam pages share the board's web server, under /setup/spotify, /camera and /security; needs omnipython 0.9.1rc6 (#663)
+
 ## v0.2.1rc6 (2026-12-11)
 
 - applibs.ui.controls: the instrument and effect panels move in from audioinstruments and audioeffects (#657)
