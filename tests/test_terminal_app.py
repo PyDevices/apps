@@ -220,6 +220,13 @@ class TerminalScrollbackTest(unittest.TestCase):
         self.assertEqual(bytes(console._rx), b"\x1b[5~", "a plain Page Up still goes to the program")
 
 
+    def test_a_panel_lvgl_turns_is_said_and_never_drawn_on(self):
+        self.display.lvgl_rotation = 90
+        scope = _Scope()
+        self.terminal.main(scope)              # drew straight into the panel and raised before
+        self.assertEqual(scope.timers, [], "nothing starts on a turned panel")
+        self.assertEqual(self.slots, {}, "the REPL stays where it was")
+
     def test_the_first_open_says_it_is_starting_and_keeps_the_keys_typed_meanwhile(self):
         scope = _Scope()
         self.terminal.main(scope)

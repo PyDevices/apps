@@ -123,6 +123,14 @@ def main(scope):
     def area():
         return _Area(display_drv, x, y, w, rows_h)
 
+    # The rows go straight into the framebuffer in the panel's own
+    # orientation; a board whose panel LVGL turns lays the app out turned, so
+    # its area isn't the panel's.
+    turned = int(getattr(display_drv, "lvgl_rotation", 0) or 0) % 360
+    if turned:
+        say("Terminal can't draw on this panel: LVGL turns it %d degrees" % turned)
+        return
+
     mode = [None]
     own = _own()
     if own is None and not _has_serial():
