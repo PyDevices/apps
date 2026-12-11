@@ -51,7 +51,7 @@ env:
   # the board's synth list their ports by, and endpointkit's poll(spread=n),
   # which the status bar polls a share of the providers with, and appdev's
   # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
-  OMNIPYTHON_REF: 8d5ffdf80aa324237322aa23f2f537818c0ff546  # v0.9.1rc4
+  OMNIPYTHON_REF: 3574d861495c12f534cbdbef6669c4686924f68d  # v0.9.1rc6
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with

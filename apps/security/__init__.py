@@ -4,7 +4,8 @@
 """Security cam: the camera streamed as MJPEG and RTSP, with a preview on the panel.
 
 Open the address on the screen in VLC (Media > Open Network Stream) or any
-browser: MJPEG is one HTTP response carrying JPEG after JPEG, which every
+browser. The stream is ``/security/`` on the board's web server
+(`omnipython.webserver`), listed on its front page with the other apps'. MJPEG is one HTTP response carrying JPEG after JPEG, which every
 player and browser understands. The P4's encoder makes each JPEG; the
 network is what limits the frame rate, so ``?q=`` on the address sets the
 quality (default ``QUALITY``): lower is smaller and faster.
@@ -15,11 +16,10 @@ microphone's sound, beside the MJPEG stream (`apps.security.rtsp`). The
 switch is kept in ``config.json`` in the app's data folder as ``"rtsp"``.
 
 The camera has one user. The foreground loop takes a preview frame for the
-panel and, while anyone is watching, a JPEG for the stream; a server thread
-hands each viewer the newest JPEG. Every thread ends when the app closes: a
-live thread's stack sits in internal RAM, and a few left behind split it
-too small for the video encoder. Flip, mirror, light and brightness are
-the Camera app's.
+panel and, while anyone is watching, a JPEG for the stream; each viewer gets
+the newest JPEG once it has taken the last one, so a slow viewer skips
+frames rather than falling behind. Nothing here runs in a thread. Flip,
+mirror, light and brightness are the Camera app's.
 
 On a computer running CPython the camera is the computer's, chosen under
 Camera in Connections (it needs ffmpeg and Pillow).
@@ -27,21 +27,21 @@ Camera in Connections (it needs ffmpeg and Pillow).
 Without a camera the app says so, and Home goes back as usual.
 """
 
-import errno
 import json
 
 import lvgl as lv
-from multimer import ticks_add, ticks_diff, ticks_ms
+from multimer import ticks_diff, ticks_ms
 
 from applibs.app import data
 from applibs.media import cam
 from applibs.app import wifi as net, settings
 from applibs.ui import look as ui
 from applibs.app.clock import sleep_ms
+from omnipython import webserver
 
 from . import rtsp
 
-PORT = 8081
+PATH = "/security"  # the stream's place on the board's web server
 QUALITY = 50
 PREVIEW = 400
 BOUNDARY = "touchkitframe"
@@ -67,16 +67,9 @@ def main(scope):
         ui.missing(scope, "no camera", cam.no_camera_text(e, "Security cam"))
         return
 
-    try:
-        import _thread
-        import socket
-    except ImportError as e:
-        c0.deinit()
-        ui.missing(scope, "missing: %s" % (e,), "Security cam serves its stream from a thread: %s." % (e,))
-        return
     st = state = {
-        "cam": None, "open": True, "jpeg": None, "seq": 0, "viewers": 0, "conns": [],
-        "sent": 0, "dropped": 0, "t0": ticks_ms(), "q": QUALITY, "lock": _thread.allocate_lock(),
+        "cam": None, "open": True, "jpeg": None, "seq": 0, "viewers": 0,
+        "sent": 0, "dropped": 0, "t0": ticks_ms(), "q": QUALITY,
         "rtsp": None, "rtsp_note": "", "rtsp_fed": 0, "rtsp_viewers": 0, "rtsp_stats": None, "reported": ticks_ms(),
     }  # fmt: skip
 
@@ -102,10 +95,14 @@ def main(scope):
 
     ip = net.ip()
     name = net.hostname()
+    route = None
     if ip:
-        where.set_text(
-            "In VLC or a browser:\n%shttp://%s:%d" % ("http://%s.local:%d\n" % (name, PORT) if name else "", ip, PORT)
-        )
+        try:
+            route = webserver.route(PATH, lambda req: watch(req), title="Security cam")
+        except Exception as e:
+            where.set_text("No stream: %s" % (e,))
+        else:
+            where.set_text("In VLC or a browser:\n%s%s" % ("http://%s.local%s/\n" % (name, PATH) if name else "", route.url))
     else:
         where.set_text("No Wi-Fi: nothing to stream to.")
 
@@ -187,115 +184,51 @@ def main(scope):
 
     # -- the stream ---------------------------------------------------------------
 
-    def send_all(c, data):
-        # A slow viewer keeps a trickle moving, so the socket's own timeout
-        # never fires; give each send a deadline, and stop as soon as the
-        # app closes.
-        view = memoryview(data)
-        end = ticks_add(ticks_ms(), FRAME_SECONDS * 1000)
-        while view:
-            if not st["open"] or ticks_diff(end, ticks_ms()) < 0:
-                raise OSError("too slow" if st["open"] else "closing")
-            try:
-                n = c.send(view)  # waits at most a second (the viewer's timeout)
-            except OSError as e:
-                if e.args and e.args[0] in (errno.ETIMEDOUT, errno.EAGAIN):
-                    continue
-                raise
-            if n <= 0:
-                raise OSError("closed")
-            view = view[n:]
+    viewers = []  # [connection, the frame it was sent, when that frame started]
+    head = (
+        b"HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary="
+        + BOUNDARY.encode()
+        + b"\r\nCache-Control: no-store\r\n\r\n"
+    )
 
-    alive = scope.store()  # threads still running, counted across opens
-    alive.setdefault("server", 0)
-    alive.setdefault("viewer", 0)
-
-    def viewer(c, q):
-        st["viewers"] += 1
-        alive["viewer"] += 1
-        c.settimeout(1)
-        try:
-            send_all(
-                c,
-                b"HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary="
-                + BOUNDARY.encode()
-                + b"\r\nCache-Control: no-store\r\n\r\n",
-            )
-            seen = -1
-            while st["open"]:
-                if st["seq"] == seen:
-                    sleep_ms(10)
-                    continue
-                with st["lock"]:
-                    img, seen = st["jpeg"], st["seq"]
-                if img is None:
-                    continue
-                send_all(
-                    c, ("--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % (BOUNDARY, len(img))).encode()
-                )
-                send_all(c, img)
-                send_all(c, b"\r\n")
-                st["sent"] += 1
-                st["taken"] = seen
-        except OSError as e:
-            if e.args and e.args[0] == "too slow":
-                st["dropped"] += 1
-                print("security cam: dropped a viewer that couldn't keep up")
-        finally:
-            st["viewers"] -= 1
-            alive["viewer"] -= 1
+    def watch(req):
+        q = req.args().get("q")
+        if q:
             try:
-                st["conns"].remove(c)
+                st["q"] = min(95, max(10, int(q)))
             except ValueError:
                 pass
-            c.close()
+        conn = req.take()
+        conn.send(head)
+        viewers.append([conn, -1, ticks_ms()])
+        st["viewers"] = len(viewers)
 
-    def serve():
-        alive["server"] += 1
-        try:
-            _serve()
-        finally:
-            alive["server"] -= 1
-
-    def _serve():
-        s = socket.socket()
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(("0.0.0.0", PORT))
-        s.listen(2)
-        s.settimeout(0.5)
-        while st["open"]:
-            try:
-                c, _ = s.accept()
-            except OSError:
-                continue
-            try:
-                c.settimeout(10)
-                req = c.recv(512)
-                path = req.split(b" ")[1] if b" " in req else b"/"
-                if b"q=" in path:
-                    try:
-                        st["q"] = min(95, max(10, int(path.split(b"q=")[1][:3])))
-                    except ValueError:
-                        pass
-                if path.startswith(b"/favicon"):
-                    c.close()
-                    continue
-                st["conns"].append(c)
-                _thread.start_new_thread(viewer, (c, st["q"]))
-            except Exception as e:
-                print("security cam:", e)
-                c.close()
-        s.close()
-
-    if ip:
-        try:
-            _thread.stack_size(16 * 1024)
-        except ValueError:
-            pass  # CPython: smaller than its least; its default does
-        try:
-            _thread.start_new_thread(serve, ())
-        finally:
-            _thread.stack_size(0)
+    def feed(t=None):
+        # Each viewer gets the newest JPEG once the last one has gone; one
+        # that can't take a whole frame in FRAME_SECONDS is dropped.
+        img, seq = st["jpeg"], st["seq"]
+        for v in viewers[:]:
+            conn = v[0]
+            if conn.out:
+                conn.flush()
+            if conn.closed:
+                viewers.remove(v)
+            elif conn.out:
+                if ticks_diff(ticks_ms(), v[2]) > FRAME_SECONDS * 1000:
+                    st["dropped"] += 1
+                    print("security cam: dropped a viewer that couldn't keep up")
+                    conn.close()
+                    viewers.remove(v)
+            elif img is not None and v[1] != seq:
+                conn.send(("--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % (BOUNDARY, len(img))).encode())
+                conn.send(img)
+                conn.send(b"\r\n")
+                conn.flush()
+                v[1], v[2] = seq, ticks_ms()
+                st["sent"] += 1
+        st["viewers"] = len(viewers)
+        # The next JPEG is wanted once every viewer has taken this one.
+        st["taken"] = seq if all(v[1] == seq and not v[0].out for v in viewers) else -1
 
     # -- the foreground loop: a preview frame, and a JPEG while anyone watches ----
 
@@ -321,9 +254,9 @@ def main(scope):
         if mjpeg and st.get("taken", -1) == st["seq"] or mjpeg and st["jpeg"] is None:
             img = c.capture_jpeg(st["q"])
             if img:
-                with st["lock"]:
-                    st["jpeg"] = img
-                    st["seq"] += 1
+                st["jpeg"] = img
+                st["seq"] += 1
+        feed()
         sleep_ms(2)
 
     def tick(t=None):
@@ -359,6 +292,12 @@ def main(scope):
 
     def close():
         st["open"] = False
+        if route is not None:
+            route.remove()
+        for v in viewers:
+            v[0].close()
+        del viewers[:]
+        st["viewers"] = 0
         s, st["rtsp"] = st["rtsp"], None
         if s is not None:
             s.close()  # before the camera: the encoder may be filling from it
@@ -369,6 +308,7 @@ def main(scope):
 
     scope.on_close(close)
     scope.every(2000, tick)
+    scope.every(20, feed)  # keeps slow viewers' frames moving between captures
     tick()
     status.set_text("%dx%d" % (cw, chh))
     c0 = None

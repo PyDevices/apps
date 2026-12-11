@@ -148,7 +148,7 @@ class CatcherTest(unittest.TestCase):
         status, page = self.ask("/start")
         self.assertEqual(status, 200)
         self.assertIn('href="https://accounts.spotify.com/authorize?a=1&amp;b=2"', page)
-        self.assertIn("action=/paste", page)
+        self.assertIn("action=paste", page)  # relative: /paste here, /setup/spotify/paste on a board
 
     def test_the_redirect_is_handed_on(self):
         status, _page = self.ask("/?code=abc&state=s")

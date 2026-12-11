@@ -20,7 +20,8 @@ or ``/sd/photos`` on the SD card, both mounted while the app is open.
 Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
 flash won't take it. The screen says which folder. The last shot shows on
 the right, and every shot in all those folders is on a small web page on
-the board: open the address on the screen from a phone or a PC. Share, on
+the board, at ``/camera/`` on its web server (`omnipython.webserver`): open
+the address on the screen from a phone or a PC. Share, on
 the last shot, casts it to a TV or sends it to a phone, when the device can
 (`applibs.app.fileactions`).
 
@@ -49,7 +50,7 @@ PREVIEW = 400  # the preview's longer side on the panel
 WIDE = 640  # the narrowest app area with the controls beside the picture
 SHUTTER_H = 44  # the shutter's height under the picture on a narrow screen
 QUALITY = 85
-PORT = 8080
+PATH = "/camera"  # the photos' page on the board's web server
 THUMB = 160
 
 state = None  # the open app's state, for the console
@@ -226,47 +227,32 @@ def main(scope):
 
     # -- the web page: every shot, newest first ----------------------------------
 
+    sends = []  # [connection, file]: photos on their way to a browser
+
+    def pump(t=None):
+        # A chunk at a time, only once the last one has gone: nothing blocks.
+        for job in sends[:]:
+            conn, f = job
+            if conn.out and conn.flush():
+                continue
+            chunk = None if conn.closed else f.read(16384)
+            if chunk:
+                conn.send(chunk)
+                continue
+            f.close()
+            conn.close()
+            sends.remove(job)
+
     def start_server():
-        import socket
-        import _thread
+        from omnipython import webserver
 
-        def serve():
-            s = socket.socket()
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            s.bind(("0.0.0.0", PORT))
-            s.listen(2)
-            s.settimeout(0.5)
-            st["server"] = s
-            while st["open"]:
-                try:
-                    c, _ = s.accept()
-                except OSError:
-                    continue
-                try:
-                    c.settimeout(5)
-                    _reply(c)
-                except Exception as e:
-                    print("camera web:", e)
-                finally:
-                    c.close()
-            s.close()
+        st["route"] = webserver.route(PATH, _reply, title="Camera")
+        st["pump"] = scope.every(10, pump)
+        return st["route"].url
 
-        try:
-            _thread.stack_size(16 * 1024)
-        except ValueError:
-            pass  # CPython: smaller than its least; its default does
-        try:
-            _thread.start_new_thread(serve, ())
-        finally:
-            _thread.stack_size(0)
-
-    def _reply(c):
-        line = c.readline()
-        while c.readline() not in (b"\r\n", b"\n", b""):
-            pass
-        parts = line.split()
-        path = parts[1].decode() if len(parts) > 1 else "/"
-        if parts and parts[0] == b"POST" and path.startswith("/delete/"):
+    def _reply(req):
+        path = req.subpath
+        if req.method == "POST" and path.startswith("/delete/"):
             # One photo, or "all" of them.
             key = path[8:]
             for k, p in cam.photos(scope):
@@ -275,36 +261,32 @@ def main(scope):
                         os.remove(p)
                     except OSError as e:
                         print("camera web: delete %s: %s" % (p, e))
-            c.write(b"HTTP/1.0 303 See Other\r\nLocation: /\r\n\r\n")
+            req.redirect(PATH + "/")
             return
         if path.startswith("/photo/"):
             key = path[7:]
             for k, p in cam.photos(scope):
                 if k == key:
-                    c.write(b"HTTP/1.0 200 OK\r\nContent-Type: image/jpeg\r\n\r\n")
-                    with open(p, "rb") as f:
-                        buf = bytearray(16384)
-                        while True:
-                            n = f.readinto(buf)
-                            if not n:
-                                break
-                            c.write(buf[:n])
+                    f = open(p, "rb")
+                    conn = req.take()
+                    conn.send(b"HTTP/1.0 200 OK\r\nContent-Type: image/jpeg\r\nConnection: close\r\n\r\n")
+                    sends.append([conn, f])
                     return
-            c.write(b"HTTP/1.0 404 Not Found\r\n\r\n")
+            req.reply("No such photo", 404, "text/plain")
             return
         photos = cam.photos(scope)
         rows = "".join(
-            '<div><a href="/photo/{0}"><img src="/photo/{0}" loading="lazy"></a><br>{1}{2}</div>'.format(
+            '<div><a href="photo/{0}"><img src="photo/{0}" loading="lazy"></a><br>{1}{2}</div>'.format(
                 k,
                 k.replace("/", ": "),
-                ' <form method=post action="/delete/{0}" onsubmit="return confirm(\'Delete {0}?\')">'
+                ' <form method=post action="delete/{0}" onsubmit="return confirm(\'Delete {0}?\')">'
                 "<button>Delete</button></form>".format(k),
             )
             for k, p in photos
         )
         if photos:
             rows = (
-                '<form method=post action="/delete/all" onsubmit="return confirm(\'Delete every photo?\')">'
+                '<form method=post action="delete/all" onsubmit="return confirm(\'Delete every photo?\')">'
                 "<button class=all>Delete all</button></form>"
             ) + rows
         html = (
@@ -316,8 +298,7 @@ def main(scope):
             "button.all{margin:0 6px 10px;padding:6px 12px}</style><h2>Camera</h2>"
             + (rows or "<p>No photos yet: press Shoot on the board.</p>")
         )
-        c.write(b"HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n")
-        c.write(html.encode())
+        req.reply(html)
 
     ip = net.ip()
     name = net.hostname()
@@ -326,19 +307,27 @@ def main(scope):
     except OSError as e:
         where = "Photos can't be saved: %s" % (e,)
     if ip:
-        info.set_text(
-            "%s\nOpen %shttp://%s:%d to see them."
-            % (where, "http://%s.local:%d or " % (name, PORT) if name else "", ip, PORT)
-        )
         try:
-            start_server()
+            url = start_server()
         except Exception as e:
             print("camera: web page:", e)
+            info.set_text(where + "\nNo web page: %s" % (e,))
+        else:
+            info.set_text(
+                "%s\nOpen %s%s to see them." % (where, "http://%s.local%s/ or " % (name, PATH) if name else "", url)
+            )
     else:
         info.set_text(where + "\nNo Wi-Fi: no web page.")
 
     def close():
-        st["open"] = False  # the web page's thread ends within half a second
+        st["open"] = False
+        route = st.pop("route", None)
+        if route is not None:
+            route.remove()
+        for conn, f in sends:
+            f.close()
+            conn.close()
+        del sends[:]
         c = st["cam"]
         st["cam"] = None
         if c is not None:
