@@ -527,7 +527,7 @@ def main(scope):
                 rssi = net.rssi()
                 status.set_text("Wi-Fi %s dBm" % rssi if rssi else "Wi-Fi up")
                 if not speaker:
-                    status.set_text("remote only: this firmware has no speaker")
+                    status.set_text("remote only: this firmware has no Spotify player")
                 connect_client()
             else:
                 status.set_text("joining Wi-Fi...")
