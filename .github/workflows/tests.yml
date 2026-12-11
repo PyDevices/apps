@@ -124,7 +124,7 @@ jobs:
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "engines=$(has '^(lib/|tests/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "appkit=$(has '^(lib/applibs/|apps/(home|watch|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/appkit/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"

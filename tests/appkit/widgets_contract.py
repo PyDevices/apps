@@ -271,6 +271,18 @@ lvl.set_db(-6)
 check(80 <= lvl.lit() <= 90, "-6 dB on a 48 dB scale is near the top: %r" % (lvl.lit(),))
 check(L.zone_color(0.5).to_int() == ui.GOOD.to_int(), "a quiet level is green")
 
+seg = L.Segments(col, 30, 200, count=16, legend="Out")
+seg.set(0.5)
+check(seg.lit() == 8, "half a level lights half the segments: %r" % (seg.lit(),))
+seg.set(1.0)
+check(seg.lit() == 16, "full scale lights every segment: %r" % (seg.lit(),))
+check(seg._segments[15][1].to_int() == ui.BAD.to_int(), "the top segment is red")
+check(seg._segments[0][1].to_int() == ui.GOOD.to_int(), "the bottom segment is green")
+check(seg._segments[15][0].get_style_bg_color(0).to_int() == ui.BAD.to_int(), "and lit, shows it")
+seg.set(-1)
+check(seg.lit() == 0 and seg.level == 0.0, "a level below zero is zero")
+check(seg._segments[15][0].get_style_bg_color(0).to_int() == ui.KEY.to_int(), "and every segment goes dark")
+
 # -- the waveform ------------------------------------------------------------
 
 wf = V.Waveform(col, 64, 41)

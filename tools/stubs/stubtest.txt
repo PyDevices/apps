@@ -80,7 +80,6 @@ applibs.ui.controls.fonts.latin1_40
 applibs.ui.controls.glyphs
 applibs.ui.controls.instrument_panel
 applibs.ui.controls.lamp_button
-applibs.ui.controls.meter
 applibs.ui.controls.mock
 applibs.ui.controls.multitouch
 applibs.ui.controls.pad_grid
