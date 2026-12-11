@@ -10,16 +10,15 @@ envelope view and the routing diagram. They are drawn in LVGL on
 MicroPython-compatible boards, CircuitPython-compatible boards and
 CPython, and they import nothing from any app.
 
-A panel is a layout of these controls. The layouts live with the code that
-edits through them:
+A panel is a layout of these controls:
 
-- `audioinstruments/lib/audioinstruments/panel_view.py` lays out the panel
-  for an instrument;
-- `audioeffects/lib/audioeffects/panel_view.py` does the same for an effect.
+- `instrument_panel.py` lays out the panel for an instrument from
+  audioinstruments;
+- `effect_panel.py` does the same for an effect from audioeffects.
 
-Each file imports `applibs.ui.controls` and LVGL inside a guard, so it loads on a host
-with neither, and `build()` raises ImportError there. A host with its own
-control surface never needs this package.
+Each imports LVGL inside a guard, so its adapter works on a host without it,
+and `build()` raises ImportError there. A host with its own control surface
+never needs this package.
 
 ## The controls
 

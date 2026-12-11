@@ -784,7 +784,7 @@ class Station:
     def _build_panel(self, adapter, title):
         import sys
 
-        import audioinstruments.panel_view as panel_view
+        from applibs.ui.controls import instrument_panel
 
         two_wheels = False
         if getattr(sys, "platform", "") in ("linux", "darwin", "win32"):
@@ -795,14 +795,14 @@ class Station:
                 driver.set_wheel_mapping(adjust_axis="v", adjust_sign=1, navigate=True, navigate_sign=1)
                 two_wheels = True
                 self._wheels = driver
-        from applibs.ui.controls.multitouch import MultiTouch  # beside the panel, which draws with applibs.ui.controls
+        from applibs.ui.controls.multitouch import MultiTouch
 
         if self.touch is None:
             # Where the screen reports every finger, the note pads play chords.
             app = getattr(self.scope, "app", None)
             self.touch = MultiTouch(app.devices, self.scope.subscribe) if app is not None else MultiTouch(())
         self.touch.clear()
-        panel = panel_view.build(
+        panel = instrument_panel.build(
             adapter, screen=self.root, title=title, subtitle=None if self.has_midi() else "No MIDI",
             two_wheels=two_wheels)
         if self.touch.active and isinstance(adapter, _pads.NotePads):

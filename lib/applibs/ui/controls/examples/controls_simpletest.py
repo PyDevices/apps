@@ -9,8 +9,7 @@ drag an encoder up or down, or click it and use the wheel, and the display
 shows the value. Each edit the panel makes is printed.
 
 Needs: LVGL and a board_config with a display, which an OmniPython board
-package or omnipython-desktop provides, and audioinstruments' panel_view.py
-on the path (it lays out the panel from these controls).
+package or omnipython-desktop provides.
 
 Run it:
 
@@ -27,7 +26,7 @@ firmware on a Waveshare ESP32-P4-WIFI6-DEV-KIT.
 from appdev import lvgl
 app = lvgl.start()  # (opens the display and LVGL)
 
-from audioinstruments import panel_view
+from applibs.ui.controls import instrument_panel
 from applibs.ui.controls.mock import MockAdapter
 
 
@@ -43,5 +42,5 @@ class PrintingAdapter(MockAdapter):
 
 
 # Build the panel on the active screen. It runs until you close the window.
-panel = panel_view.build(PrintingAdapter())
+panel = instrument_panel.build(PrintingAdapter())
 app.run()
