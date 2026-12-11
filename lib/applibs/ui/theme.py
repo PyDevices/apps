@@ -4,9 +4,10 @@
 """applibs.ui.theme: the device's accent colour, and light or dark.
 
 Both are saved in the data root's ``settings.json``, as ``"accent"`` (one of
-`ACCENTS`' names) and ``"light"``, and Settings sets them. The Shell's LVGL
-theme and `applibs.ui.look`'s palette are made from them, so every app drawn
-after a change has the new look::
+`ACCENTS`' names) and ``"light"``, and Settings sets them. The palettes
+they pick between, `DARK` and `LIGHT`, are here too. The Shell's LVGL theme
+and `applibs.ui.look`'s colours are made from them, so every app drawn after a
+change has the new look::
 
     from applibs.app import theme
 
@@ -20,7 +21,26 @@ a look of its own (Eye Camera, an instrument's face) keeps it.
 
 import json
 
-from applibs.app import data
+#: The palette in each look, as RGB integers: what `applibs.ui.look` draws
+#: from (`palette`).
+DARK = {
+    "BG": 0x0B0E14,     # the screen under every app
+    "CARD": 0x121826,   # a card on it: Home's, Settings'
+    "PANEL": 0x1A2030,  # a panel, a raised area
+    "KEY": 0x2A3550,    # a secondary button
+    "LINE": 0x2A3550,   # a card's border, a divider
+    "TEXT": 0xFFFFFF,
+    "MUTED": 0x9E9E9E,
+}
+LIGHT = {
+    "BG": 0xF2F4F8,
+    "CARD": 0xFFFFFF,
+    "PANEL": 0xE2E6EE,
+    "KEY": 0xC8CFDB,
+    "LINE": 0xC8CFDB,
+    "TEXT": 0x161A22,
+    "MUTED": 0x5E6573,
+}
 
 #: The accents Settings offers: a name and its colour. The first is the default.
 ACCENTS = (
@@ -38,6 +58,9 @@ _listeners = []
 
 
 def _path():
+    # Imported here, so a program that only takes the palettes doesn't load applibs.app.
+    from applibs.app import data
+
     return data.join(data.root(), "settings.json")
 
 
@@ -56,6 +79,8 @@ def _save(key, value, default):
         saved.pop(key, None)
     else:
         saved[key] = value
+    from applibs.app import data
+
     try:
         data.makedirs(data.root())
         with open(_path(), "wb") as f:
@@ -92,12 +117,22 @@ def light():
 
 #: The screen behind every app, dark and light: `applibs.ui.look`'s ``BG`` in
 #: its ``DARK`` and ``LIGHT`` palettes, which carry the rest of the look.
-SCREENS = (0x0B0E14, 0xF2F4F8)
+def palette():
+    """The device's palette now: `DARK` or `LIGHT`, with its accent as
+    ``"ACCENT"``."""
+    return dict(LIGHT if light() else DARK, ACCENT=accent_rgb())
 
 
 def screen():
     """The colour of the screen behind every app now, dark or light."""
-    return SCREENS[light()]
+    return (LIGHT if light() else DARK)["BG"]
+
+
+def in_use():
+    """Whether a Shell has put the device's look on, and follows it
+    (`on_change`). Without one, `applibs.ui.look` draws `DARK` in the first
+    accent."""
+    return bool(_listeners)
 
 
 def set_accent(name):

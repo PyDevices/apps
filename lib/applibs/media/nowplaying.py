@@ -23,8 +23,9 @@ from applibs.ui.controls import fonts, glyphs
 from applibs.ui.controls.bars import SpectrumBars
 from applibs.ui.controls.ring_button import RingButton
 from applibs.ui.controls.theme import BLACK
+from applibs.ui.theme import DARK
 
-BG = 0x0B0E14
+BG = DARK["BG"]
 TEXT = 0xFFFFFF
 SUB = 0xC6CDD8  # the artist: a step down from the title
 MUTED = 0x7D8799  # the album, the details and the times

@@ -30,10 +30,9 @@ WHITE: Any
 
 DARK: dict[str, int]
 LIGHT: dict[str, int]
-TEAL: int
 
 def refresh(palette: dict[str, int] | None = None) -> None:
-    """Draw from *palette* from now on; None takes the device's look, or `DARK` in `TEAL`."""
+    """Draw from *palette* from now on; None takes the device's look, or `DARK` in the first accent."""
 def ink(color: Any) -> Any:
     """The text colour that reads on *color*: white, or dark ink on a light colour."""
 def apply_theme() -> None:
