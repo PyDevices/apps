@@ -1277,9 +1277,17 @@ class Launcher:
             if not self._start(name):
                 return None
         except MemoryError as exc:
-            if self._restart(name, "%s starting %r" % (type(exc).__name__, name)):
+            # A restart gives the app a fresh heap. Where it had one already,
+            # another restart ends the same way: it doesn't fit, so go Home.
+            fresh = how == "start" and self._streak > 0
+            if not fresh and self._restart(name, "%s starting %r" % (type(exc).__name__, name)):
                 return "restart"
-            raise
+            if self.home is None or name == self.home:
+                raise
+            _say("%r doesn't fit in memory here; starting %r" % (name, self.home))
+            _print_exc(exc)
+            self._start(self.home)
+            name = self.home
         except Exception as exc:
             if self.home is None or name == self.home:
                 raise
