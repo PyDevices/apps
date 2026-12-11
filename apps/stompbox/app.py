@@ -26,6 +26,7 @@ import os
 from applibs.app import connections
 from applibs.app import data as appdata
 from applibs.app import places
+from applibs.ui import look
 from multimer import ticks_diff, ticks_ms
 
 from . import SAMPLE_RATE, effects, engine, footswitch, inputs, meter, outputs, presets, ui
@@ -668,6 +669,11 @@ def _clock(seconds):
 def start(scope):
     global current
     places.hold(scope)  # read-only, while the app is open
-    current = App(scope)
+    try:
+        current = App(scope)
+    except OSError as e:  # no speaker here: a remote display, or none chosen
+        current = None
+        look.missing(scope, "missing: speaker", "Stompbox needs a speaker: %s" % e)
+        return
     scope.on_close(current.close)
     current.begin()
