@@ -917,12 +917,6 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          repository: PyDevices/audioinstruments
-          ref: ${{ env.AUDIOINSTRUMENTS_REF }}
-          path: audioinstruments-panel
-
-      - uses: actions/checkout@v7
-        with:
           repository: PyDevices/audioeffects
           ref: ${{ env.AUDIOEFFECTS_REF }}
           path: audioeffects
@@ -1024,8 +1018,6 @@ jobs:
         env:
           OMNIPYTHON_MICROPYTHON: ${{ github.workspace }}/micropython/ports/unix/build-standard/micropython
           AUDIOINSTRUMENTS_DIR: ${{ github.workspace }}/audioinstruments
-          AUDIOINSTRUMENTS_PANEL_DIR: ${{ github.workspace }}/audioinstruments-panel
-          PANEL_REQUIRE: "1"
           AUDIOEFFECTS_DIR: ${{ github.workspace }}/audioeffects
           AUDIOINSTRUMENTS_CATALOG: ${{ github.workspace }}/catalogs/audioinstruments/lib/audioinstruments/catalog.json
           AUDIOEFFECTS_CATALOG: ${{ github.workspace }}/catalogs/audioeffects/lib/audioeffects/catalog.json

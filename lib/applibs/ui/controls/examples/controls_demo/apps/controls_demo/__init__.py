@@ -15,7 +15,7 @@ Tested on: CPython 3.12 and the unix port of MicroPython 1.30 preview on
 Linux, through main.py.
 """
 
-from audioinstruments import panel_view
+from applibs.ui.controls import instrument_panel
 from applibs.ui.controls.mock import MockAdapter
 
 
@@ -42,6 +42,6 @@ def main(scope):
             two_wheels = True
 
     adapter = MockAdapter()
-    panel = panel_view.build(adapter, screen=scope.root, two_wheels=two_wheels)
+    panel = instrument_panel.build(adapter, screen=scope.root, two_wheels=two_wheels)
     scope.adopt(panel)
     return panel

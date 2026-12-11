@@ -67,6 +67,7 @@ applibs.ui.choice
 applibs.ui.controls
 applibs.ui.controls.bars
 applibs.ui.controls.dotmatrix
+applibs.ui.controls.effect_panel
 applibs.ui.controls.encoder
 applibs.ui.controls.envelope_view
 applibs.ui.controls.font5x7
@@ -77,6 +78,7 @@ applibs.ui.controls.fonts.latin1_24
 applibs.ui.controls.fonts.latin1_32
 applibs.ui.controls.fonts.latin1_40
 applibs.ui.controls.glyphs
+applibs.ui.controls.instrument_panel
 applibs.ui.controls.lamp_button
 applibs.ui.controls.meter
 applibs.ui.controls.mock

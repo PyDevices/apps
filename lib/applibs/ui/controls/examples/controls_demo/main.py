@@ -9,7 +9,7 @@ applibs.app takes it down again, timer and all, when the app closes. On a deskto
 the window opens in landscape at WIDTH x HEIGHT, the plug-in editor's size;
 on a board the panel fills the board's own screen.
 
-Needs: applibs.app, controls, audioinstruments's panel_view, omnipython's appdev, and LVGL with a
+Needs: applibs.app, applibs.ui.controls, omnipython's appdev, and LVGL with a
 board_config that has a display.
 
 Run it:

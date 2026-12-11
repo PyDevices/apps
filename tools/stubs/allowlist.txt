@@ -8,3 +8,6 @@
 # the module itself defines.
 songmodel\.link
 songmodel\.link\.(Host|Model)
+# The instrument and effect panels take a few controls' helpers under short names
+# inside their LVGL guard; they aren't part of either panel's API.
+applibs\.ui\.controls\.(instrument|effect)_panel\.(DotMatrix|resolve|safe)

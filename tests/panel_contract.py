@@ -37,8 +37,8 @@ def _clock_us():
 
 
 from applibs.ui.controls.mock import MockAdapter  # noqa: E402
-from audioinstruments.panel_view import build  # noqa: E402
-from audioinstruments import panel_view as panel_module  # noqa: E402
+from applibs.ui.controls.instrument_panel import build  # noqa: E402
+from applibs.ui.controls import instrument_panel as panel_module  # noqa: E402
 
 if PLANT:
     # The old panel: a patch change moved the selector and nothing else.

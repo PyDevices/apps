@@ -114,14 +114,6 @@ INDEX = {
     "pygraphics": "pygraphics",
 }
 
-#: A module of an index package -> an index package it needs that the package
-#: itself leaves optional. The instrument and effect panels draw with applibs.ui.controls,
-#: and load without it until a panel is built.
-OPTIONAL = {
-    "audioeffects.panel_view": "applibs.ui",
-    "audioinstruments.panel_view": "applibs.ui",
-}
-
 #: This repository's library -> index packages it imports only where they're
 #: installed, which an app that uses the library doesn't install for it.
 #: applibs.app's connections lists a computer's MIDI ports where midiports is
@@ -129,10 +121,13 @@ OPTIONAL = {
 #: its Wi-Fi reads Clock's zone from applibs.time where that is. applibs.media's
 #: synth plays through soundmodule where that is, and its cast menu and MIDI
 #: screen use castdisplay and midiports the same way. castdisplay draws into
-#: pygraphics only on CPython, where the firmware's framebuf isn't.
+#: pygraphics only on CPython, where the firmware's framebuf isn't. applibs.ui's
+#: instrument and effect panels wrap an instrument or create an effect only for
+#: an app that has the instruments or effects already.
 WHERE_INSTALLED = {
     "applibs.app": {"castdisplay", "applibs.time", "midiports", "soundmodule"},
     "applibs.media": {"castdisplay", "midiports", "soundmodule"},
+    "applibs.ui": {"audioeffects", "audioinstruments"},
     "castdisplay": {"pygraphics"},
 }
 
@@ -317,9 +312,6 @@ def library_package(name):
             upstream.add(UPSTREAM[other])
         elif other in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[other])
-    for module in imported(python_files(lib_folder(name)), dotted=True):
-        if module in OPTIONAL and OPTIONAL[module] != name:
-            deps.add(OPTIONAL[module])
     body = {
         "deps": sorted(deps),
         "upstream": sorted(upstream),
@@ -368,9 +360,6 @@ def needs_and_libraries(folder):
             upstream.add(UPSTREAM[module])
         else:
             unknown.add(module)
-    for module in imported(python_files(folder), dotted=True):
-        if module in OPTIONAL:
-            index.add(OPTIONAL[module])
     if unknown:
         raise SystemExit(
             "%s imports %s, which tools/app_packages.py doesn't know: add each to INDEX, "

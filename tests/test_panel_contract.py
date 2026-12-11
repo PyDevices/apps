@@ -3,11 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Run panel_contract.py on CPython and on unix MicroPython.
 
-Each run builds the instrument panel (audioinstruments' panel_view.py) on a
-display with no window and drives it the way a host, a sequencer and a hand
-do. The panel file comes from ``AUDIOINSTRUMENTS_PANEL_DIR``, or else
-``AUDIOINSTRUMENTS_DIR`` (a checkout's root). With neither these tests skip,
-unless ``PANEL_REQUIRE=1`` makes that a failure. The planted run swaps in the
+Each run builds the instrument panel (applibs.ui.controls.instrument_panel) on
+a display with no window and drives it the way a host, a sequencer and a hand
+do. The planted run swaps in the
 old panel's patch handling and must fail, which proves the patch-follow checks
 can.
 
@@ -28,17 +26,6 @@ TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
 CONTRACT = TESTS / "panel_contract.py"
 DEMO = LIB / "applibs" / "ui" / "controls" / "examples" / "controls_demo" / "apps"
-_CHECKOUT = os.environ.get("AUDIOINSTRUMENTS_PANEL_DIR") or os.environ.get("AUDIOINSTRUMENTS_DIR")
-PANEL_LIB = Path(_CHECKOUT) / "lib" if _CHECKOUT else None
-
-
-def _need_the_panel(test):
-    if PANEL_LIB is None or not (PANEL_LIB / "audioinstruments" / "panel_view.py").is_file():
-        message = "no checkout with lib/audioinstruments/panel_view.py: the panel checks did NOT run"
-        if os.environ.get("PANEL_REQUIRE") == "1":
-            test.fail(message)
-        test.skipTest(message)
-
 
 def _has_lvgl(interpreter):
     try:
@@ -68,7 +55,7 @@ def _micropython():
 
 def _run(interpreter, *args):
     env = dict(os.environ)
-    paths = [str(LIB), str(TESTS), str(PANEL_LIB)]
+    paths = [str(LIB), str(TESTS)]
     env["PYTHONPATH"] = os.pathsep.join(paths + [env.get("PYTHONPATH", "")])
     env["MICROPYPATH"] = ":".join(paths + [".frozen"])
     return subprocess.run(
@@ -85,7 +72,6 @@ class _Contract:
     interpreter = None
 
     def setUp(self):
-        _need_the_panel(self)
         if self.interpreter is None:
             message = "no micropython binary with lvgl: the panel checks did NOT run on MicroPython"
             if os.environ.get("OMNIPYTHON_REQUIRE_MICROPYTHON") == "1":
@@ -137,8 +123,6 @@ class MicroPythonContract(_Contract, unittest.TestCase):
 
 
 class AppkitApp(unittest.TestCase):
-    def setUp(self):
-        _need_the_panel(self)
 
     def test_main_builds_on_the_scope_root_and_hands_back_its_close(self):
         code = (
@@ -163,7 +147,7 @@ class AppkitApp(unittest.TestCase):
             "print('APP OK')\n"
         )
         env = dict(os.environ)
-        env["PYTHONPATH"] = os.pathsep.join([str(LIB), str(TESTS), str(PANEL_LIB), str(DEMO), env.get("PYTHONPATH", "")])
+        env["PYTHONPATH"] = os.pathsep.join([str(LIB), str(TESTS), str(DEMO), env.get("PYTHONPATH", "")])
         result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
         self.assertIn("APP OK", result.stdout, result.stdout + result.stderr)
 
@@ -195,7 +179,7 @@ class AppkitApp(unittest.TestCase):
             "print('WHEELS OK')\n"
         )
         env = dict(os.environ)
-        env["PYTHONPATH"] = os.pathsep.join([str(LIB), str(TESTS), str(PANEL_LIB), str(DEMO), env.get("PYTHONPATH", "")])
+        env["PYTHONPATH"] = os.pathsep.join([str(LIB), str(TESTS), str(DEMO), env.get("PYTHONPATH", "")])
         result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
         self.assertIn("WHEELS OK", result.stdout, result.stdout + result.stderr)
 
