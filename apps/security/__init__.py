@@ -37,7 +37,7 @@ from applibs.app import data
 from applibs.media import cam
 from applibs.app import wifi as net, settings
 from applibs.ui import look as ui
-from applibs.time.clock import sleep_ms
+from applibs.app.clock import sleep_ms
 
 from . import rtsp
 

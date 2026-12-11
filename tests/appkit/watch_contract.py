@@ -110,13 +110,13 @@ from applibs.app import shell as touch  # noqa: E402
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
-from applibs.app import net  # noqa: E402
+from applibs.app import clock  # noqa: E402
 from applibs.time import localtime  # noqa: E402
 
 # A Wednesday at 9:24:49 PM, and the clock on its 12-hour default.
 NOW = [(2026, 12, 9, 21, 24, 49, 2, 343, 0)]
 localtime.now = lambda: NOW[0]
-net._hour24 = None
+clock._hour24 = None
 
 check(is_round(), "the screen is round")
 if W == 240:
@@ -177,7 +177,7 @@ def _plant_glance_on_date():
 
 def _plant_always_24h():
     # The faces read 24-hour time whatever the clock setting says.
-    net.hour24 = lambda: True
+    clock.hour24 = lambda: True
 
 
 def _plant_hidden_listed():
@@ -442,7 +442,7 @@ check(shown(root.get_child(0)) and not shown(root.get_child(1)), "left alone, it
 # -- the 24-hour clock ----------------------------------------------------------------
 
 # Settings' switch turns it on; the next second the face and the wheel read it.
-net._hour24 = True
+clock._hour24 = True
 NOW[0] = (2026, 12, 9, 21, 24, 50, 2, 343, 0)
 time.sleep(0.3)  # Watch ticks on a timer of real time
 settle(100)

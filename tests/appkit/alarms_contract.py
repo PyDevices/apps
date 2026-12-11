@@ -31,7 +31,7 @@ sys.path.insert(0, _dir + _sep + ".." + _sep + ".." + _sep + "lib")
 import os
 
 from applibs.time import alarms
-from applibs.app import data, net, services
+from applibs.app import clock, data, services
 
 TESTS = []
 ROOT = (os.getenv("APPKIT_TEST_DIR") or ".") + "/alarms-data"
@@ -440,13 +440,13 @@ def the_days_read_as_a_person_says_them():
 @check
 def an_alarm_reads_as_the_clock_does():
     try:
-        net._hour24 = False
+        clock._hour24 = False
         expect(alarms.clock_text(7, 0) == "7:00 AM", "12-hour, the default: %r" % (alarms.clock_text(7, 0),))
         expect(alarms.clock_text(19, 30) == "7:30 PM", "12-hour evening: %r" % (alarms.clock_text(19, 30),))
-        net._hour24 = True
+        clock._hour24 = True
         expect(alarms.clock_text(7, 0) == "07:00", "24-hour once it's on: %r" % (alarms.clock_text(7, 0),))
     finally:
-        net._hour24 = None
+        clock._hour24 = None
 
 
 # -- planted faults ---------------------------------------------------------------

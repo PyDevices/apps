@@ -153,7 +153,7 @@ def _plant_name_not_saved():
 
 def _plant_clock_unsaved():
     # The switch moves, and the clock stays 12-hour.
-    settings.device.net = type("net", (), {"hour24": staticmethod(lambda: False),
+    settings.device.clock = type("clock", (), {"hour24": staticmethod(lambda: False),
                                            "set_hour24": staticmethod(lambda on: None)})
 
 
@@ -606,26 +606,26 @@ if field is not None and save is not None:
     check(field.get_text() == before, "and the field shows it: %r" % (field.get_text(),))
 
 # The Clock card switches the bar between 12-hour, the default, and 24-hour.
-from applibs.app import net  # noqa: E402
+from applibs.app import clock  # noqa: E402
 
 clock_card = find(la.scope.root, "Clock")
 clock_switch = None
 if clock_card is not None:
     found = walk(clock_card.get_parent(), lv.switch_class)
     clock_switch = found[0] if found else None
-check(clock_switch is not None and not net.hour24(), "Device has a Clock card, 12-hour by default: %r" % (texts(la.scope.root),))
+check(clock_switch is not None and not clock.hour24(), "Device has a Clock card, 12-hour by default: %r" % (texts(la.scope.root),))
 if clock_switch is not None:
     # Below the Look card on a small screen: scroll to it, as a finger would.
     clock_switch.scroll_to_view_recursive(False)
     settle()
     tap(clock_switch)
     settle()
-    on = net.hour24()
-    net._hour24 = None  # read it back from settings.json, as the next start does
-    check(on and net.hour24(), "its switch makes the clock 24-hour, kept for the next start")
+    on = clock.hour24()
+    clock._hour24 = None  # read it back from settings.json, as the next start does
+    check(on and clock.hour24(), "its switch makes the clock 24-hour, kept for the next start")
     tap(clock_switch)
     settle()
-    check(not net.hour24(), "and back to 12-hour")
+    check(not clock.hour24(), "and back to 12-hour")
     # And back up to the page's top, where its back button is.
     up = clock_switch.get_parent()
     while up is not None:

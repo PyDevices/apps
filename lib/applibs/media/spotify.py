@@ -33,6 +33,7 @@ import sys
 from multimer import ticks_diff, ticks_ms
 
 from applibs.app import data as appdata
+from applibs.app import clock as appclock
 from applibs.app import net as appnet
 from applibs.app import services
 
@@ -120,7 +121,7 @@ def _online():
 def _clock_set():
     """True when the board's clock has been set: earful stamps what it tells
     Spotify with it, and a transfer starts at the wrong place without."""
-    if not appnet.sets_clock():
+    if not appclock.sets_clock():
         return True
     import time
 
@@ -417,7 +418,7 @@ class Speaker(services.Service):
                 self.say("setting the clock...")
                 from applibs.app.worker import shared
 
-                shared().submit(appnet.ntp, self._clock_done, key="spotify-ntp", owner=self)
+                shared().submit(appclock.ntp, self._clock_done, key="spotify-ntp", owner=self)
         if self._clock == "asking":
             return
         self._start_speaker()

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""applibs.app.net on CircuitPython, with its modules faked on CPython.
+"""applibs.app.net and applibs.app.clock on CircuitPython, with its modules faked on CPython.
 
 The socket pool, the HTTP session, the SNTP query and the clock each take
 CircuitPython's path here; on a real board they are checked by hand.
@@ -12,6 +12,7 @@ import os
 import struct
 import sys
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -20,6 +21,12 @@ _PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abs
 _spec = importlib.util.spec_from_file_location("appkit_net", _PATH)
 net = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(net)
+_spec = importlib.util.spec_from_file_location("appkit_clock", os.path.join(os.path.dirname(_PATH), "clock.py"))
+clock = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(clock)
+# clock.ntp reaches sockets through applibs.app.net: this net.
+_package = types.ModuleType("applibs.app")
+_package.net = net
 
 # 2026-11-14 12:34:56 UTC, as NTP counts it (from 1900).
 WHEN = (2026, 11, 14, 12, 34, 56)
@@ -80,10 +87,11 @@ class CircuitPythonTest(unittest.TestCase):
         reply[40:44] = struct.pack("!I", NTP_SECONDS)
         self.pool = _Pool(self.wifi.radio, bytes(reply))
         self.socketpool.SocketPool.return_value = self.pool
-        fakes = {"rtc": self.rtc, "wifi": self.wifi, "socketpool": self.socketpool, "ssl": mock.MagicMock()}
+        fakes = {"rtc": self.rtc, "wifi": self.wifi, "socketpool": self.socketpool, "ssl": mock.MagicMock(), "applibs.app": _package}
         patches = [
             mock.patch.dict(sys.modules, fakes),
             mock.patch.object(net, "CIRCUITPYTHON", True),
+            mock.patch.object(clock, "CIRCUITPYTHON", True),
             mock.patch.object(net, "_pool", None),
             mock.patch.object(net, "_session", None),
             # CircuitPython's struct_time is a tuple; CPython's won't take -1 days.
@@ -107,9 +115,9 @@ class CircuitPythonTest(unittest.TestCase):
         self.assertEqual(net.recv(s, 9), b"")
 
     def test_ntp_sets_the_rtc_from_one_sntp_query(self):
-        net.ntp(timeout=2)
+        clock.ntp(timeout=2)
         sock = self.pool.made[0]
-        self.assertEqual(sock.sent[0][1], (net.NTP_HOST, 123))
+        self.assertEqual(sock.sent[0][1], (clock.NTP_HOST, 123))
         self.assertEqual(sock.sent[0][0][0], 0x1B)
         self.assertTrue(sock.closed)
         self.assertEqual(tuple(self.rtc.RTC.return_value.datetime[:6]), WHEN)
@@ -117,7 +125,7 @@ class CircuitPythonTest(unittest.TestCase):
     def test_a_short_ntp_reply_is_refused(self):
         self.pool.reply = b"\x1c" * 12
         with self.assertRaisesRegex(OSError, "short"):
-            net.ntp()
+            clock.ntp()
 
     def test_http_without_adafruit_requests_says_what_to_install(self):
         with mock.patch.dict(sys.modules, {"adafruit_requests": None}):
@@ -133,17 +141,17 @@ class CircuitPythonTest(unittest.TestCase):
         self.assertIs(lib.Session.call_args[0][0], self.pool)
 
     def test_the_board_keeps_the_clock(self):
-        self.assertTrue(net.sets_clock())
+        self.assertTrue(clock.sets_clock())
 
 
 class DesktopTest(unittest.TestCase):
     def test_a_desktop_keeps_its_own_clock(self):
-        with mock.patch.object(net, "machine", None), mock.patch.object(net, "ntptime", None):
-            self.assertFalse(net.sets_clock())
+        with mock.patch.object(clock, "machine", None), mock.patch.object(clock, "ntptime", None):
+            self.assertFalse(clock.sets_clock())
             with self.assertRaises(OSError):
-                net.ntp()
+                clock.ntp()
             with self.assertRaises(OSError):
-                net.set_clock(*WHEN)
+                clock.set_clock(*WHEN)
 
     def test_sockets_are_the_socket_module(self):
         import socket

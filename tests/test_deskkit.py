@@ -131,7 +131,8 @@ class IpPlaceTest(unittest.TestCase):
         forecast.ip_place = None
         lt = forecast.localtime
         lt.net = mock.MagicMock()
-        lt.net.sets_clock.return_value = True  # as on a board
+        lt.clock = mock.MagicMock()
+        lt.clock.sets_clock.return_value = True  # as on a board
         lt._looked = False
         submitted = []
         scope = mock.MagicMock()
@@ -186,12 +187,13 @@ class StatusBarClockTest(unittest.TestCase):
                                                      "applibs.app.data")}
         fakes["applibs.app"] = appmod
         with mock.patch.dict(sys.modules, fakes):
-            for name in ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.ui.bar"):
+            for name in ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.app.clock", "applibs.ui.bar"):
                 sys.modules.pop(name, None)
-            # The real applibs.app.net and applibs.ui.bar, by their files: the package
+            # The real applibs.app.net, applibs.app.clock and applibs.ui.bar, by their files: the package
             # brings the Launcher and the Shell, which this needs neither of.
             appmod.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
-            appmod.net._read_settings = lambda: {}  # no settings.json: the 12-hour default
+            appmod.clock = _load("applibs.app.clock", ROOT / "lib" / "applibs" / "app" / "clock.py")
+            appmod.clock._read_settings = lambda: {}  # no settings.json: the 12-hour default
             appmod.__path__ = [str(ROOT / "lib" / "applibs" / "app")]
             bar = _load("applibs.ui.bar", ROOT / "lib" / "applibs" / "ui" / "bar.py")
             from applibs.time import localtime
@@ -206,7 +208,7 @@ class StatusBarClockTest(unittest.TestCase):
 
 # A module that reads the status bar's clock as it's imported: on a board the
 # bar draws from a timer or a thread, which can land in the middle of an import.
-_READS_THE_CLOCK = "import sys\nREAD = sys.modules['applibs.app.net'].local_time()\n"
+_READS_THE_CLOCK = "import sys\nREAD = sys.modules['applibs.app.clock'].local_time()\n"
 
 
 class ClockDuringImportTest(unittest.TestCase):
@@ -221,12 +223,13 @@ class ClockDuringImportTest(unittest.TestCase):
         if reader != "wifi_manager":
             fakes["wifi_manager"] = mock.MagicMock()
         fakes["applibs.app"] = appmod
-        names = ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", reader)
+        names = ("applibs.time", "applibs.time.forecast", "applibs.time.localtime", "applibs.app.net", "applibs.app.clock", reader)
         with mock.patch.dict(sys.modules, fakes), mock.patch.object(sys, "path", [tree.name] + sys.path):
             for name in names:
                 sys.modules.pop(name, None)
             appmod.net = _load("applibs.app.net", ROOT / "lib" / "applibs" / "app" / "net.py")
-            appmod.net.sets_clock = lambda: True  # a board: it keeps no zone of its own
+            appmod.clock = _load("applibs.app.clock", ROOT / "lib" / "applibs" / "app" / "clock.py")
+            appmod.clock.sets_clock = lambda: True  # a board: it keeps no zone of its own
             appmod.data.app_dir.return_value = tree.name  # no zone.json, no place.json
             appmod.data.join = os.path.join
             importlib.import_module(first)
@@ -247,33 +250,34 @@ class SyncTest(unittest.TestCase):
         forecast, _ = _forecast()
         lt = forecast.localtime
         lt.net = mock.MagicMock()
-        lt.net.sets_clock.return_value = True  # as on a board
+        lt.clock = mock.MagicMock()
+        lt.clock.sets_clock.return_value = True  # as on a board
         return lt
 
     def test_ntp_sets_the_clock(self):
         lt = self._localtime()
         self.assertTrue(lt.sync())
-        lt.net.ntp.assert_called_once()
+        lt.clock.ntp.assert_called_once()
         lt.net.requests.assert_not_called()
 
     def test_where_ntp_is_blocked_a_date_header_sets_it(self):
         lt = self._localtime()
-        lt.net.ntp.side_effect = OSError(110)
+        lt.clock.ntp.side_effect = OSError(110)
         resp = lt.net.requests.return_value.get.return_value
         resp.headers = {"date": "Wed, 04 Nov 2026 02:36:50 GMT"}
         with mock.patch("builtins.print"):
             self.assertTrue(lt.sync())
-        lt.net.set_clock.assert_called_once_with(2026, 11, 4, 2, 36, 50)
+        lt.clock.set_clock.assert_called_once_with(2026, 11, 4, 2, 36, 50)
         resp.close.assert_called_once()
 
     def test_a_missing_http_client_is_said_and_the_clock_stays_unset(self):
         lt = self._localtime()
-        lt.net.ntp.side_effect = OSError(110)
+        lt.clock.ntp.side_effect = OSError(110)
         lt.net.requests.side_effect = ImportError("HTTP on CircuitPython needs adafruit_requests")
         with mock.patch("builtins.print") as said:
             self.assertFalse(lt.sync())
         self.assertIn("adafruit_requests", said.call_args[0][0])
-        lt.net.set_clock.assert_not_called()
+        lt.clock.set_clock.assert_not_called()
 
 
 class IpZoneTest(unittest.TestCase):
@@ -290,7 +294,8 @@ class IpZoneTest(unittest.TestCase):
         sys.modules["applibs.time"].forecast = forecast
         lt.data = forecast.data = self._data_folder()
         lt.net = mock.MagicMock()
-        lt.net.sets_clock.return_value = True  # as on a board
+        lt.clock = mock.MagicMock()
+        lt.clock.sets_clock.return_value = True  # as on a board
         self.http = lt.net.requests.return_value
         if error is not None:
             self.http.get.side_effect = error
@@ -413,7 +418,7 @@ class IpZoneTest(unittest.TestCase):
 
     def test_a_desktop_keeps_its_own_timezone_and_takes_the_ips_place(self):
         lt = self._localtime(reply=self.CHICAGO)
-        lt.net.sets_clock.return_value = False
+        lt.clock.sets_clock.return_value = False
         patcher = mock.patch.object(lt, "sys", mock.Mock(platform="linux"))
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -425,7 +430,7 @@ class IpZoneTest(unittest.TestCase):
         self.assertEqual((lt.offset_s, lt.zone), (None, None), "the computer's own timezone stays")
 
     def _in_a_browser(self, lt):
-        lt.net.sets_clock.return_value = False  # the browser keeps the time
+        lt.clock.sets_clock.return_value = False  # the browser keeps the time
         patcher = mock.patch.object(lt, "sys", mock.Mock(platform="webassembly"))
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -503,7 +508,7 @@ class IpZoneTest(unittest.TestCase):
         lt = self._localtime(reply=self.CHICAGO)
         self.assertTrue(lt.follow_ip_zone())
         lt = self._restarted()
-        lt.net.sets_clock.return_value = False
+        lt.clock.sets_clock.return_value = False
         patcher = mock.patch.object(lt, "sys", mock.Mock(platform="linux"))
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -653,8 +658,9 @@ class BoardClockTest(unittest.TestCase):
     def _sync(self, board):
         forecast, fakes = _forecast()
         lt = forecast.localtime
-        fakes["applibs.app"].net.sets_clock.return_value = True
+        fakes["applibs.app"].clock.sets_clock.return_value = True
         lt.net = fakes["applibs.app"].net
+        lt.clock = fakes["applibs.app"].clock
         with mock.patch.dict(sys.modules, {"board_config": board}):
             self.assertTrue(lt.sync())
 

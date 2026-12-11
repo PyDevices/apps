@@ -52,7 +52,7 @@ import sys
 import lvgl as lv
 from icons import lvgl as lvicons
 
-from applibs.app import net
+from applibs.app import clock
 
 try:
     import endpointkit
@@ -108,14 +108,14 @@ class Item:
 
 
 def clock_item(ampm=True):
-    """The local time from `applibs.app.net.local_time` (the zone a library such
+    """The local time from `applibs.app.clock.local_time` (the zone a library such
     as applibs.time.desk found, or ``time.localtime`` until one has), as
-    `applibs.app.net.clock_text` reads it: ``2:05 PM``, ``2:05`` without *ampm*,
+    `applibs.app.clock.clock_text` reads it: ``2:05 PM``, ``2:05`` without *ampm*,
     or ``14:05`` with the 24-hour clock on in Settings."""
 
     def read():
-        t = net.local_time()
-        return None, net.clock_text(t[3], t[4], ampm)
+        t = clock.local_time()
+        return None, clock.clock_text(t[3], t[4], ampm)
 
     return Item("clock", read)
 

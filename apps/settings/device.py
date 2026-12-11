@@ -31,7 +31,7 @@ development releases too.
 
 import lvgl as lv
 
-from applibs.app import backlight, keys, net
+from applibs.app import backlight, clock, keys
 from applibs.ui import theme
 from applibs.ui import look as ui
 from applibs.app import updates
@@ -181,12 +181,12 @@ def clock_format(scope, parent):
     row = pages.row(card)
     sw = lv.switch(row)
     sw.set_ext_click_area(8)
-    if net.hour24():
+    if clock.hour24():
         sw.add_state(lv.STATE.CHECKED)
     why = ui.label(row, HOUR24_HINT, ui.small, ui.MUTED)
     why.set_flex_grow(1)
     why.set_long_mode(lv.label.LONG_MODE.WRAP)
-    sw.add_event_cb(lambda e: net.set_hour24(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
+    sw.add_event_cb(lambda e: clock.set_hour24(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
     return card
 
 

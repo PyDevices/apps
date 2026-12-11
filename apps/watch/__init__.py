@@ -28,7 +28,7 @@ import sys
 import lvgl as lv
 from applibs.time import localtime
 
-from applibs.app import net
+from applibs.app import clock as appclock
 from applibs.ui.bar import battery_percent, board_battery
 from applibs.app import launcher as running
 from applibs.app.shell import is_round
@@ -300,7 +300,7 @@ def main(scope):
 
     def open_wheel():
         t = localtime.now()
-        clock.set_text(net.clock_text(t[3], t[4]))
+        clock.set_text(appclock.clock_text(t[3], t[4]))
         face_view.add_flag(lv.obj.FLAG.HIDDEN)
         wheel_view.remove_flag(lv.obj.FLAG.HIDDEN)
         state["opened"] = lv.tick_get()
@@ -363,7 +363,7 @@ def main(scope):
             glance()
             return
         t = localtime.now()
-        clock.set_text(net.clock_text(t[3], t[4]))
+        clock.set_text(appclock.clock_text(t[3], t[4]))
         disp = lv.display_get_default()
         # Untouched since it opened, however it was opened (a tap, a key,
         # or a script), for WHEEL_IDLE_MS.
