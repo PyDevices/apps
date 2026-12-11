@@ -61,6 +61,7 @@ APPS = {
     "badclose": "sample_apps.badclose",
     "slowstart": "sample_apps.slowstart",
     "broken": "sample_apps.nonexistent",
+    "huge": "sample_apps.huge",
 }
 
 #: The most free heap and the largest free block may move over a switch run.
@@ -562,6 +563,29 @@ def restarts_in_a_row_are_bounded():
         la.switch("clock")
     expect(stub.calls == [], "restarted past max_restarts")
     expect(la.current == "clock", "did not carry on in-process")
+    la.stop()
+
+
+@check
+def an_app_too_big_for_a_fresh_heap_goes_home():
+    # The first MemoryError restarts into the app, for a fresh heap.
+    la = _launcher(home="clock")
+    la.boot()
+    with _Stub() as stub:
+        try:
+            la.switch("huge")
+        except _Restarted:
+            pass
+    expect(stub.calls == [("huge", 1)], "restart calls: %r" % (stub.calls,))
+    la.stop()
+    # Started from that restart, it fails the same way: Home, not another.
+    L.save_next("huge", 1)
+    la = _launcher(home="clock")
+    with _Stub() as stub:
+        name = la.boot()
+    expect(stub.calls == [], "restarted again on a fresh heap: %r" % (stub.calls,))
+    expect(la.current == "clock", "Home did not start: %r" % (la.current,))
+    expect("doesn't fit" in "".join(L._said[-2:]), "not said: %r" % (L._said[-2:],))
     la.stop()
 
 
