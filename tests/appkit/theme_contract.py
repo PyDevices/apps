@@ -175,7 +175,7 @@ check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"] and rgb(ui.TEXT
       "applibs.ui.look starts on the dark palette in teal")
 check(rgb(ui.WHITE) == rgb(ui.TEXT), "WHITE, what apps draw text in, is the palette's text colour")
 check(rgb(lv.screen_active().get_style_bg_color(0)) == ui.DARK["BG"], "the Shell puts the dark screen colour behind the apps")
-check(T.SCREENS == (ui.DARK["BG"], ui.LIGHT["BG"]), "applibs.app's screen colours are applibs.ui.look's BG, dark and light")
+check(ui.DARK is T.DARK and ui.LIGHT is T.LIGHT and T.screen() == T.DARK["BG"], "applibs.ui.look draws from applibs.ui.theme's palettes, and the screen is the dark one's BG")
 refused = None
 try:
     T.set_accent("Mauve")

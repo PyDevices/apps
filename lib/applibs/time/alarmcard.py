@@ -15,8 +15,9 @@ import lvgl as lv
 from icons import lvgl as lvicons
 
 from applibs.app import keys, scope, shell
+from applibs.ui.theme import DARK
 
-BG = 0x0B0E14  # the screen's colour under every app (`applibs.app.shell.BACKGROUND`)
+BG = DARK["BG"]  # the screen's colour under every app
 SNOOZE = lv.palette_main(lv.PALETTE.TEAL)
 STOP = lv.palette_main(lv.PALETTE.AMBER)
 

@@ -12,6 +12,8 @@ import sys
 
 import lvgl as lv
 
+from applibs.ui import theme
+
 HEADER = 64  # the header an app gets with no status bar; the corner Home button is sized from it
 HOME_W = 128  # the Home button, at the header's left
 CAP_BOTTOM = 24  # the bottom of the compact cap on a round screen, in pixels from the top
@@ -35,28 +37,9 @@ WARN = lv.palette_main(lv.PALETTE.AMBER)
 BAD = lv.palette_main(lv.PALETTE.RED)
 GOOD = lv.palette_main(lv.PALETTE.GREEN)
 
-#: The palette in each look, as RGB integers: what `refresh` sets the names
-#: below from. Settings picks one for the device (`applibs.ui.theme`).
-DARK = {
-    "BG": 0x0B0E14,     # the screen under every app
-    "CARD": 0x121826,   # a card on it: Home's, Settings'
-    "PANEL": 0x1A2030,  # a panel, a raised area
-    "KEY": 0x2A3550,    # a secondary button
-    "LINE": 0x2A3550,   # a card's border, a divider
-    "TEXT": 0xFFFFFF,
-    "MUTED": 0x9E9E9E,
-}
-LIGHT = {
-    "BG": 0xF2F4F8,
-    "CARD": 0xFFFFFF,
-    "PANEL": 0xE2E6EE,
-    "KEY": 0xC8CFDB,
-    "LINE": 0xC8CFDB,
-    "TEXT": 0x161A22,
-    "MUTED": 0x5E6573,
-}
-#: The accent of a program that has no device look: teal.
-TEAL = 0x009688
+#: The palettes, as RGB integers, are `applibs.ui.theme`'s: `refresh` sets the
+#: names below from one of them. Settings picks one for the device.
+DARK, LIGHT = theme.DARK, theme.LIGHT
 
 # The rest follow the look, and `refresh` sets them again when it changes.
 BG = PANEL = KEY = CARD = LINE = TEXT = MUTED = ACCENT = WHITE = None
@@ -67,19 +50,15 @@ def refresh(palette=None):
     added. The Shell calls it with the
     device's look when it starts and when Settings changes it.
 
-    None takes the device's look when a Shell has put one on (it has loaded
-    `applibs.ui.theme`), else `DARK` in `TEAL`: a program that draws with
-    applibs.ui.look alone.
+    None takes the device's look when a Shell has put one on
+    (`applibs.ui.theme.in_use`), else `DARK` in the first accent: a program
+    that draws with applibs.ui.look alone.
 
     `WHITE` is the text colour, named for the dark look it began with: it's
     dark ink in light mode, as `TEXT` is.
     """
     if palette is None:
-        looks = sys.modules.get("applibs.ui.theme")
-        if looks is None:
-            palette = dict(DARK, ACCENT=TEAL)
-        else:
-            palette = dict(LIGHT if looks.light() else DARK, ACCENT=looks.accent_rgb())
+        palette = theme.palette() if theme.in_use() else dict(DARK, ACCENT=theme.ACCENTS[0][1])
     g = globals()
     for name, rgb in palette.items():
         g[name] = lv.color_hex(rgb)
@@ -94,7 +73,7 @@ def ink(color):
     dark or saturated colour, dark ink on a light one, such as light mode's
     panels."""
     lum = (299 * color.red + 587 * color.green + 114 * color.blue) // 1000
-    return lv.color_hex(0x161A22) if lum > 170 else lv.color_hex(0xFFFFFF)
+    return lv.color_hex(LIGHT["TEXT"] if lum > 170 else DARK["TEXT"])
 
 
 def apply_theme():

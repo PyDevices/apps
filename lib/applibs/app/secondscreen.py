@@ -49,6 +49,7 @@ from endpointkit import Provider
 
 from . import services
 from .scope import mem_free
+from applibs.ui.theme import DARK
 
 #: The TV's picture in Cast only, in pixels.
 WIDTH, HEIGHT = 1280, 720
@@ -67,7 +68,7 @@ WIRED = "display"
 #: How often the TV's home screen reads the clock, and a still picture is
 #: sent again, in milliseconds.
 CLOCK_MS = 1000
-BACKGROUND = 0x0B0E14
+BACKGROUND = DARK["BG"]
 #: How long a display stopped under an app outlives the app, in milliseconds.
 LEFT_MS = 10
 #: What the TV can show while the board is Home, as kept in its settings.

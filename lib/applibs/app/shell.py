@@ -40,6 +40,7 @@ import lvgl as lv
 
 from . import backlight, data
 from applibs.ui import glass, hover
+from applibs.ui.theme import DARK
 
 #: How far a round screen's Home button keeps in from the circle's edge, in pixels.
 ROUND_MARGIN = 4
@@ -56,7 +57,7 @@ TV_WAIT_MS = 20000
 #: wait for, and a desktop has them in a moment.
 DEFER = sys.platform not in ("linux", "win32", "darwin", "webassembly", "emscripten")
 #: The screen's colour under every app (`apply_theme`).
-BACKGROUND = 0x0B0E14
+BACKGROUND = DARK["BG"]
 
 _themed = []  # [True] once the theme is on, so a second Shell keeps hover's layer over it
 _board = []  # the board's own display, once themed

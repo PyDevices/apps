@@ -50,6 +50,7 @@
     "applibs.time": {
       "deps": [
         "applibs.app",
+        "applibs.ui",
         "icons"
       ],
       "upstream": [

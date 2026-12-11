@@ -27,13 +27,14 @@ from applibs.app import places, services
 from applibs.media import cam
 from applibs.app import wifi as net
 from applibs.ui import look as ui
+from applibs.ui.theme import DARK
 from applibs.app.clock import sleep_ms
 
 #: How long each photo stays, in milliseconds.
 PHOTO_MS = 8000
 #: How often the pages look at the second screen, in milliseconds.
 LOOK_MS = 1000
-BACKGROUND = 0x0B0E14
+BACKGROUND = DARK["BG"]
 
 
 def _service():
