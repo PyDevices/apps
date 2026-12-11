@@ -76,7 +76,7 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(p.server._password, "hunter22")
         (e,) = p.scan()
         self.assertEqual(e.state, endpointkit.CONNECTED)
-        self.assertTrue(e.caps["url"].endswith(":18765/"))
+        self.assertTrue(e.caps["url"].endswith(":18765/display/"), e.caps["url"])  # the display page on the web server
         self.assertNotIn("hunter22", repr(e.caps))
         p.apply(e, False)
         self.assertIsNone(p.server)

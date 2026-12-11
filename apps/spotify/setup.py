@@ -11,7 +11,8 @@ two fields, saves them in the data folder, and signs in:
 * On a computer it opens the browser at Spotify's login page and catches
   the redirect itself, on ``http://127.0.0.1:8080``.
 * On a board that redirect can't come back to the board, so the screen
-  shows a code for the board's own page (``http://<board>:8080/start``).
+  shows a code for the board's own page, on its web server
+  (``http://<board>/setup/spotify/``).
   Open it on a phone: it links to Spotify's login, and after logging in
   the phone's address bar holds the address Spotify sent it to. Paste that
   address into the page and the board finishes the sign-in.
@@ -23,11 +24,13 @@ the same files say-so's own login writes.
 import lvgl as lv
 from applibs.app import data as appdata
 from applibs.app import keys
-from applibs.app import wifi as net
 from applibs.ui import look as ui
 
 REDIRECT = "http://127.0.0.1:8080"
+#: The port a computer catches Spotify's redirect on: the Redirect URI's.
 PORT = 8080
+#: The sign-in page's path on a board's web server (`omnipython.webserver`).
+PATH = "/setup/spotify"
 DIRECTIONS = "https://developer.spotify.com/dashboard"
 CONFIG = "sayso.local.json"
 TOKENS = "tokens.json"
@@ -128,7 +131,7 @@ def start_page(url):
         _PAGE + "<h2>Sign in to Spotify</h2><p><b>1.</b> <a href=\"" + _escape(url) + "\">Log in to Spotify</a>"
         " and allow access.<p><b>2.</b> The next page won't load, and that's expected. Copy the address "
         "from your browser's address bar (it starts with http://127.0.0.1) and paste it here:"
-        "<form method=post action=/paste><textarea name=url rows=5 style='width:100%'></textarea>"
+        "<form method=post action=paste><textarea name=url rows=5 style='width:100%'></textarea>"
         "<p><button style='font-size:18px'>Finish</button></form>"
     )
 
@@ -137,10 +140,51 @@ def done_page(ok, text=""):
     return _PAGE + ("<h2>Signed in</h2><p>You can close this page." if ok else "<h2>Not signed in</h2><p>" + _escape(text))
 
 
+def answer_page(method, path, body, login_url, on_answer):
+    """The status and page for one request to the sign-in page, *path*
+    being the part after the page's own address. Hands a sign-in answer
+    (the redirect, or an address pasted into the page) to ``on_answer(text)``."""
+    if method == "POST" and path == "/paste":
+        from sayso import auth as sa
+
+        on_answer(sa.parse_callback_url(body.decode()).get("url", ""))
+        return 200, done_page(True)
+    if "code=" in path or "error=" in path:
+        on_answer(path)
+        return 200, done_page(True)
+    if path == "/" or path.startswith("/start"):
+        return 200, start_page(login_url)
+    return 404, "Nothing here"
+
+
+class Board:
+    """The sign-in page on a board, under `PATH` on its web server."""
+
+    def __init__(self, login_url, on_answer):
+        from omnipython import webserver
+
+        def serve(req):
+            target = req.subpath + ("?" + req.query if req.query else "")
+            status, page = answer_page(req.method, target, req.body, login_url, on_answer)
+            req.reply(page, status)
+
+        self.route = webserver.route(PATH, serve, title="Spotify sign-in")
+        self.url = self.route.url
+
+    def poll(self):
+        pass  # the web server answers on its own timer
+
+    def close(self):
+        r, self.route = self.route, None
+        if r is not None:
+            r.remove()
+
+
 class Catcher:
-    """A tiny web server polled from a timer: no thread, and it never
-    blocks. Hands every sign-in answer it is given (the redirect, or an
-    address pasted into its page) to ``on_answer(text)``."""
+    """A computer's catcher for Spotify's redirect, on the Redirect URI's
+    own port: a tiny web server polled from a timer, with no thread, that
+    never blocks. Hands every sign-in answer it is given (the redirect, or
+    an address pasted into its page) to ``on_answer(text)``."""
 
     def __init__(self, login_url, on_answer, port=PORT, host=None):
         import socket
@@ -203,20 +247,8 @@ class Catcher:
             if not chunk:
                 break
             body += chunk
-        status, page = "200 OK", None
-        if method == "POST" and path == "/paste":
-            from sayso import auth as sa
-
-            text = sa.parse_callback_url(body.decode()).get("url", "")
-            self.on_answer(text)
-            page = done_page(True)
-        elif "code=" in path or "error=" in path:
-            self.on_answer(path)
-            page = done_page(True)
-        elif path.startswith("/start"):
-            page = start_page(self.login_url)
-        else:
-            status, page = "404 Not Found", "Nothing here"
+        code, page = answer_page(method, path, body, self.login_url, self.on_answer)
+        status = "200 OK" if code == 200 else "404 Not Found"
         data = page.encode()
         conn.send(("HTTP/1.0 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\n"
                    "Connection: close\r\n\r\n" % (status, len(data))).encode() + data)
@@ -346,7 +378,10 @@ class Setup:
             from sayso import auth as sa
 
             self.port = sa.redirect_uri_host_port(self.auth.redirect_uri)[1]
-            self.catcher = Catcher(url, self.answer, self.port)
+            if appdata.desktop():
+                self.catcher = Catcher(url, self.answer, self.port)
+            else:
+                self.catcher = Board(url, self.answer)
         except Exception as e:
             self.creds("Can't start the sign-in: %s" % (e,))
             return
@@ -360,7 +395,7 @@ class Setup:
             except Exception as e:
                 print("spotify: browser:", e)
         else:
-            page = "http://%s:%d/start" % (net.ip() or "?", self.port)
+            page = self.catcher.url
             self._text(col, "On your phone, scan this, log in to Spotify, then paste the address it ends on into the page.", ui.MUTED)
             _qr(col, page, 150 if small else 190)
             self._text(col, page, ui.MUTED)
