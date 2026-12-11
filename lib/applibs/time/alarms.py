@@ -36,7 +36,7 @@ import time
 
 from multimer import ticks_diff, ticks_ms
 
-from applibs.app import net, services
+from applibs.app import clock, services
 from .chimes import Chimes
 
 #: How long Snooze waits before ringing again, in seconds.
@@ -102,8 +102,8 @@ def weekday(day):
 
 def clock_text(hour, minute):
     """An alarm's time as the status bar shows the time: ``7:30 AM``, or
-    ``07:30`` with the 24-hour clock on (`applibs.app.net.hour24`)."""
-    return net.clock_text(hour, minute)
+    ``07:30`` with the 24-hour clock on (`applibs.app.clock.hour24`)."""
+    return clock.clock_text(hour, minute)
 
 
 def days_text(days):
@@ -138,9 +138,9 @@ def local_now(zone=None):
     """
     lt = _localtime()
     if lt is None:
-        from applibs.app import net
+        from applibs.app import clock
 
-        t = net.local_time()
+        t = clock.local_time()
         return stamp(t) if t[0] >= FIRST_YEAR else None
     if not lt.is_set():
         return None

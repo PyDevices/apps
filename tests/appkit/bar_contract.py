@@ -108,7 +108,7 @@ _headless.pointer()
 from applibs.ui import bar as B  # noqa: E402
 
 # No settings.json here: the clock reads as it does by default.
-B.net._read_settings = lambda: {}
+B.clock._read_settings = lambda: {}
 from applibs.app import keys  # noqa: E402
 from applibs.app import launcher as L  # noqa: E402
 from applibs.app.shell import Shell  # noqa: E402
@@ -288,7 +288,7 @@ def _plant_home_icon_corner():
 
 def _plant_clock_24h():
     # The clock as it was: 24-hour whatever Settings says.
-    B.net.clock_text = lambda hour, minute, ampm=True: "%02d:%02d" % (hour, minute)
+    B.clock.clock_text = lambda hour, minute, ampm=True: "%02d:%02d" % (hour, minute)
 
 
 def _plant_calls_are_headphones():
@@ -459,14 +459,14 @@ check([i.name for i in bar.items] == ["clock", "net", "bluetooth", "audio", "cas
       "the built-in items this device has: %r" % ([i.name for i in bar.items],))
 clock = text_of(bar, "clock")
 check(clock is not None and clock[-3:] in (" AM", " PM") and clock[-6] == ":", "the clock is 12-hour: %r" % (clock,))
-B.net._hour24 = True  # what Settings' 24-hour switch leaves
+B.clock._hour24 = True  # what Settings' 24-hour switch leaves
 bar.tick()
 clock = text_of(bar, "clock")
 check(clock is not None and len(clock) == 5 and clock[2] == ":", "and 24-hour once it's on: %r" % (clock,))
-B.net._hour24 = False
+B.clock._hour24 = False
 bar.tick()
-check(B.net.clock_text(0, 5) == "12:05 AM" and B.net.clock_text(12, 0) == "12:00 PM"
-      and B.net.clock_text(23, 59, ampm=False) == "11:59", "midnight, noon and the cap's short form")
+check(B.clock.clock_text(0, 5) == "12:05 AM" and B.clock.clock_text(12, 0) == "12:00 PM"
+      and B.clock.clock_text(23, 59, ampm=False) == "11:59", "midnight, noon and the cap's short form")
 check(icon_of(bar, "net") == "wifi", "connected over Wi-Fi: %r" % (icon_of(bar, "net"),))
 check(icon_of(bar, "battery") == "battery_3_bar" and text_of(bar, "battery") == "50%",
       "half a battery from its voltage: %r %r" % (icon_of(bar, "battery"), text_of(bar, "battery")))
@@ -857,7 +857,7 @@ scope.bar.show()
 # TITLE_MIN, and the two never overlap; both stay inside the header.
 # The 24-hour clock is as wide at any hour, so the header's room doesn't
 # hang on the time the test runs.
-B.net._hour24 = True
+B.clock._hour24 = True
 tb._redraw()
 la.info["framed"] = {"title": "A title far too long for any bar on any screen at all"}
 la.switch("whole")
@@ -877,7 +877,7 @@ check(hx <= tx and sx + sw <= hx + hw, "both inside the header: %r %r %r" % ((hx
 scope.status.set_text("ok")
 settle()
 check(coords(tb.title)[2] > tw, "a short status line gives the title its room back: %r" % (coords(tb.title)[2],))
-B.net._hour24 = False
+B.clock._hour24 = False
 la.switch("whole")
 settle()
 check(tb.header.get_child_count() == 2 and tb.status_line is None,

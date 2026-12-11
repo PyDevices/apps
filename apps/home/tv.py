@@ -22,12 +22,12 @@ import sys
 import lvgl as lv
 from multimer import ticks_add, ticks_diff, ticks_ms
 
-from applibs.app import net as clock_net
+from applibs.app import clock as appclock
 from applibs.app import places, services
 from applibs.media import cam
 from applibs.app import wifi as net
 from applibs.ui import look as ui
-from applibs.time.clock import sleep_ms
+from applibs.app.clock import sleep_ms
 
 #: How long each photo stays, in milliseconds.
 PHOTO_MS = 8000
@@ -194,9 +194,9 @@ class Pages:
             lines.append("Showing on %s, %d x %d" % (target.label, w, h))
         if "fps" in stats:
             lines.append("About %d frames a second" % stats["fps"])
-        t = clock_net.local_time()  # the zone the clock on the TV's home uses
+        t = appclock.local_time()  # the zone the clock on the TV's home uses
         lines.append("")
-        lines.append(clock_net.clock_text(t[3], t[4]))
+        lines.append(appclock.clock_text(t[3], t[4]))
         self.about_text.set_text("\n".join(lines))
 
     # Camera: the picture goes straight into the frame the stream sends.

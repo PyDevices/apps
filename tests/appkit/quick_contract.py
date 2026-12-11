@@ -127,7 +127,7 @@ from applibs.app import keys  # noqa: E402
 from applibs.ui import quick as Q  # noqa: E402
 from applibs.app import volume as V  # noqa: E402
 
-B.net._read_settings = lambda: {}
+B.clock._read_settings = lambda: {}
 _root = _join(os.getenv("TMPDIR") or "/tmp", "quick_contract_%d" % (os.getpid() if hasattr(os, "getpid") else 0))
 data.set_root(_root)
 

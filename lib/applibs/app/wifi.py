@@ -16,7 +16,7 @@ calls `up` from a timer until it says True. The hostname comes from
 
 Once the board is on a network its clock gets set (`keep_time`), and
 again each day, so no app has to ask for it. That works on CircuitPython
-too, through ``applibs.app.net``.
+too, through ``applibs.app.clock``.
 
 While the board has no network it can join, it offers Wi-Fi setup over
 Bluetooth (Improv, `applibs.bt.improv`), and stops once it's on a network.
@@ -42,7 +42,7 @@ _folder_entry = None
 _clock_timer = None
 _clock_asked = False
 _CLOCK_CHECK_MS = 60_000
-_CLOCK_JOB = "applibs.time.clock"
+_CLOCK_JOB = "applibs.app.clock"
 _CP_JOIN_S = 5
 # How long boot() may hold the launcher joining a known network.  A network
 # that keeps refusing the board would otherwise hold it for minutes with
@@ -440,9 +440,3 @@ def ip():
         pass
     return None
 
-
-def ntp(timeout=2):
-    """Set the clock from NTP (a blocking call: run it on the worker)."""
-    from . import net as appnet
-
-    appnet.ntp(timeout)

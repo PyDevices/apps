@@ -43,7 +43,7 @@ from applibs.app import fileactions
 from applibs.media import cam
 from applibs.app import wifi as net
 from applibs.ui import look as ui
-from applibs.time.clock import sleep_ms
+from applibs.app.clock import sleep_ms
 
 PREVIEW = 400  # the preview's longer side on the panel
 WIDE = 640  # the narrowest app area with the controls beside the picture

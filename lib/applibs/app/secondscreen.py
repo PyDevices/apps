@@ -545,10 +545,10 @@ class SecondScreen(services.Service):
                 print("applibs.app.secondscreen: show:", exc)
         if self._clock is None:
             return
-        from . import net
+        from . import clock
 
-        t = net.local_time()
-        self._clock.set_text(net.clock_text(t[3], t[4]))
+        t = clock.local_time()
+        self._clock.set_text(clock.clock_text(t[3], t[4]))
         days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
         months = ("January", "February", "March", "April", "May", "June", "July",
                   "August", "September", "October", "November", "December")  # fmt: skip

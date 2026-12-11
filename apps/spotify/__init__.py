@@ -48,7 +48,7 @@ import spectrum
 from applibs.ui.controls import glyphs
 from applibs.app import wifi as net
 from applibs.ui import look as ui
-from applibs.time.clock import sleep_ms
+from applibs.app.clock import sleep_ms
 
 from . import setup as signin
 from .screen import BANDS, Screen

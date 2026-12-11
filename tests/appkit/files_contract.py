@@ -68,7 +68,7 @@ _headless.pointer()
 
 import apps.files as files  # noqa: E402
 from apps.files import browse  # noqa: E402
-from applibs.app import fileactions, net, places  # noqa: E402
+from applibs.app import clock, fileactions, places  # noqa: E402
 from applibs.app import openwith  # noqa: E402
 
 SHOTS = None
@@ -472,7 +472,7 @@ def info_says_the_size_and_where():
         expect(any(t.startswith("Where: ") and t.endswith("/music") for t in got), "info: %r" % (got,))
         # In the zone the status bar shows: a board's clock is UTC until a library finds its zone.
         when = os.stat(board.flash + "/music/b song.mp3")[8]
-        net.set_local_time(lambda: time.localtime(time.time() + 5 * 3600))
+        clock.set_local_time(lambda: time.localtime(time.time() + 5 * 3600))
         v.dismiss()
         tap(find(v.list, "b song.mp3"))
         tap(find(v.asking, "Info"))
@@ -481,7 +481,7 @@ def info_says_the_size_and_where():
         changed = "Changed: %04d-%02d-%02d %02d:%02d" % lt[:5]
         expect(changed in got, "wanted %r in the zone: %r" % (changed, got))
     finally:
-        net.set_local_time(time.localtime)
+        clock.set_local_time(time.localtime)
         closed(board, scope)
 
 

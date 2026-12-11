@@ -40,7 +40,7 @@ import json
 import sys
 import time
 
-from applibs.app import data, net
+from applibs.app import clock, data, net
 
 # CircuitPython has no time.gmtime. It keeps no timezone, so its localtime()
 # is UTC and does the same job.
@@ -115,7 +115,7 @@ def _set_from_web():
             raise ValueError("no Date header")
     finally:
         resp.close()
-    net.set_clock(*parse_http_date(value))
+    clock.set_clock(*parse_http_date(value))
 
 
 def sync():
@@ -125,11 +125,11 @@ def sync():
         bool: True when the clock was set, or the host keeps its own time.
     """
     global _synced_at
-    if not net.sets_clock():
+    if not clock.sets_clock():
         _synced_at = time.time()  # so a browser looks its place up once a day
         return True
     try:
-        net.ntp(3)
+        clock.ntp(3)
     except Exception as exc:
         print("applibs.time.desk: NTP failed (%r), asking a web server" % (exc,))
         try:
@@ -167,7 +167,7 @@ def due():
 def keeps_zone():
     """Return True on a desktop, which keeps its own clock and timezone: the
     IP lookup gives it only Weather's place."""
-    return not net.sets_clock() and sys.platform not in _BROWSERS
+    return not clock.sets_clock() and sys.platform not in _BROWSERS
 
 
 def parse_ip_zone(reply):
@@ -389,7 +389,7 @@ def clock_time():
 
 
 # The status bar's clock (applibs.ui.bar) reads the same local time as Clock.
-net.set_local_time(now)
+clock.set_local_time(now)
 
 # Last, because forecast imports this module. Imported here, forecast is whole
 # before anything can call `restore` or `follow_ip_zone`. Imported inside them,

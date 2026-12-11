@@ -15,6 +15,7 @@ applibs.app.keys
 applibs.app.launcher
 applibs.app.linkapps
 applibs.app.linklisten
+applibs.app.clock
 applibs.app.net
 applibs.app.openwith
 applibs.app.places
@@ -53,7 +54,6 @@ applibs.time
 applibs.time.alarmcard
 applibs.time.alarms
 applibs.time.chimes
-applibs.time.clock
 applibs.time.clockface
 applibs.time.desk
 applibs.time.forecast

@@ -10,7 +10,7 @@ turns one into what a person on this device would type.
 import os
 import time
 
-from applibs.app import net, places, userfolders
+from applibs.app import clock, places, userfolders
 
 DIR_MODE = 0x4000  # S_IFDIR, in os.stat's mode on every interpreter
 #: Characters a file or folder name can't have, on any filesystem a board or a computer uses.
@@ -260,10 +260,10 @@ def size_text(n):
 
 
 def zone():
-    """Seconds the local clock (`applibs.app.net.local_time`, what the status bar
+    """Seconds the local clock (`applibs.app.clock.local_time`, what the status bar
     shows) is ahead of ``time.localtime``, to the minute: a board's zone once
     a library has found it, and 0 on a computer, whose clock is local already."""
-    return int(round((time.mktime(net.local_time()) - time.mktime(time.localtime())) / 60)) * 60
+    return int(round((time.mktime(clock.local_time()) - time.mktime(time.localtime())) / 60)) * 60
 
 
 def _when(t):

@@ -170,7 +170,7 @@ class ClockOnJoinTest(unittest.TestCase):
         fakes, worker, localtime = self._net(connected=True, due=True)
         net, result, timer = self._up(fakes)
         self.assertTrue(result)
-        worker.submit.assert_called_once_with(localtime.resync_if_due, key="applibs.time.clock")
+        worker.submit.assert_called_once_with(localtime.resync_if_due, key="applibs.app.clock")
         self.assertEqual(timer.args[1], net._CLOCK_CHECK_MS)  # and checks again each minute
 
     def test_a_join_asks_once_and_leaves_retries_to_the_timer(self):

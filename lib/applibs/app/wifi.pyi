@@ -25,5 +25,3 @@ def rssi() -> int | None:
     """The signal from the access point in dBm, or None off the network."""
 def ip() -> str | None:
     """This board's IPv4 address, or None off the network."""
-def ntp(timeout: int = 2) -> None:
-    """Set the clock from NTP (a blocking call: run it on the worker)."""
