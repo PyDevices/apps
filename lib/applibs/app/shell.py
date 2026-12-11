@@ -28,6 +28,9 @@ Every Shell puts the board's look on the display first (`apply_theme`):
 LVGL's theme in the device's accent, dark or light as Settings chose
 (`applibs.ui.theme`). The apps draw from `applibs.ui.look`'s palette, which follows
 it, so they read the same on a desktop as on a board.
+
+The board's subclasses, `TouchShell` and `DeskShell`, are in
+`applibs.app.boardshell`.
 """
 
 import gc

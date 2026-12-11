@@ -4,6 +4,7 @@
 """The board shell's Home button: the board's boot script only makes a TouchShell."""
 
 import contextlib
+import importlib
 import io
 import os
 import sys
@@ -54,7 +55,7 @@ class HomeButtonTest(unittest.TestCase):
         }
         with mock.patch.dict(sys.modules, fakes):
             sys.modules.pop("applibs.app.boardshell", None)
-            from applibs.app import boardshell as shell
+            shell = importlib.import_module("applibs.app.boardshell")  # not the package attribute an earlier import left
 
             shell.ui = fakes["applibs.ui.look"]
             calls = []
@@ -73,7 +74,6 @@ class HomeButtonTest(unittest.TestCase):
 class BootButtonTest(unittest.TestCase):
     def boot_pin(self, board):
         fakes = {
-            "applibs.app": _bare.package("applibs.app", Launcher=object, foreground=mock.MagicMock(), shell=mock.MagicMock()),
             "lvgl": mock.MagicMock(),
             "multimer": mock.MagicMock(),
             "icons": mock.MagicMock(),
@@ -82,10 +82,9 @@ class BootButtonTest(unittest.TestCase):
             "board_config": board,
             "machine": mock.MagicMock(),
         }
-        fakes["applibs.app"].Shell = object
         with mock.patch.dict(sys.modules, fakes):
             sys.modules.pop("applibs.app.boardshell", None)
-            from applibs.app import boardshell as shell
+            shell = importlib.import_module("applibs.app.boardshell")  # not the package attribute an earlier import left
 
             s = types.SimpleNamespace(boot_pin="unset")
             with mock.patch("builtins.print") as printed:
@@ -116,13 +115,12 @@ class LendBootTest(unittest.TestCase):
     """An app that reads BOOT itself borrows it, and BOOT goes home again after."""
 
     def test_lent_boot_stops_going_home_until_given_back(self):
-        fakes = {"applibs.app": _bare.package("applibs.app", Launcher=object, foreground=mock.MagicMock(), shell=mock.MagicMock()), "lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
+        fakes = {"lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
                  "icons": mock.MagicMock(), "icons.lvgl": mock.MagicMock(),
                  "applibs.ui.look": mock.MagicMock(), "machine": mock.MagicMock()}
-        fakes["applibs.app"].Shell = object
         with mock.patch.dict(sys.modules, fakes):
             sys.modules.pop("applibs.app.boardshell", None)
-            from applibs.app import boardshell as shell
+            shell = importlib.import_module("applibs.app.boardshell")  # not the package attribute an earlier import left
 
             pin = mock.MagicMock()
             s = types.SimpleNamespace(boot_pin=pin)

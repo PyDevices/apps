@@ -1,26 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""applibs.app.boardshell -- the board's chrome and launcher.
 
-* `TouchShell` shows applibs.app's status bar along the top: Home, the app's
-  title, its status line (``scope.status``, see ``applibs.ui.look.status``),
-  then the clock and the icons. ``scope.header`` is the bar's stretch that
-  holds the title, and ``scope.root`` is everything below the bar. Under
-  the compact cap, which has no room for a title, the app gets a short
-  row of its own below the cap instead, with Home at its left; on a round
-  screen the row starts and ends inside the circle (`round_row`). An app whose ``app.json`` says ``"bar": "none"``
-  gets the whole screen, with a square glass Home button (`applibs.ui.glass`)
-  on LVGL's system layer, where the app shows through it and it never
-  presses the app's own widgets. Without the bar (``bar=False``) every
-  app gets the header with that Home button at its left. The board's BOOT
-  button goes home too, through a pin interrupt.
-* `TouchLauncher` keeps a short history of switches for Info,
-  and takes the USB sound card off when the next app isn't one that plays
-  through it, so the PC goes back to its own speakers.
+"""applibs.app.boardshell -- the board's shells, and its launcher.
 
-Work too heavy for a timer runs through applibs.app's ``scope.foreground()``,
-and ``main.py`` ends in ``applibs.app.serve()``.
+`TouchShell` is the board's: the status bar
+with the app's title and status line on it (``scope.header`` and
+``scope.status``; under the compact cap, a row of their own below it), and
+the board's BOOT button going home through a pin interrupt. `TouchLauncher`
+keeps a short history of switches for Info. `DeskShell` is a desk clock's:
+each app gets the whole screen, a swipe moves between them, the first comes
+back when nobody touches it, and the screen sleeps outside its hours.
+
+`TouchLauncher` also takes the USB sound card off when the next app isn't
+one that plays through it, so the PC goes back to its own speakers.
+
+They're kept apart from `applibs.app.shell` so a program that only needs
+`Shell` doesn't load them.
 """
 
 import gc
@@ -30,11 +26,13 @@ import multimer
 from icons import lvgl as lvicons
 from multimer import ticks_diff, ticks_ms
 
-from applibs.app import Launcher, Shell, foreground
 from applibs.ui import glass
-from . import shell as appshell
-
 from applibs.ui import look as ui
+from . import backlight, foreground
+from .launcher import Launcher
+from .shell import ROUND_MARGIN, Shell, is_round
+
+# -- the board's shell ----------------------------------------------------------
 
 #: How often LVGL reads the touch panel, in ms, unless an app asks otherwise.
 TOUCH_MS = 33
@@ -69,7 +67,6 @@ class TouchLauncher(Launcher):
         return how
 
 
-# -- the shell ---------------------------------------------------------------------
 
 
 def _set_launcher(running):
@@ -87,7 +84,7 @@ def round_row(size, y, margin=None):
     pixels across starts and ends, *margin* pixels inside the circle
     (applibs.app's ``ROUND_MARGIN`` by default)."""
     if margin is None:
-        margin = appshell.ROUND_MARGIN
+        margin = ROUND_MARGIN
     r = size // 2
     dy = r - y
     half = int(max(0, (r - margin) * (r - margin) - dy * dy) ** 0.5)
@@ -107,6 +104,7 @@ class TouchShell(Shell):
     puts a Home button in the header."""
 
     def __init__(self, launcher, *, data_root=None, bar=True):
+
         _set_launcher(launcher)
         Shell.__init__(self, launcher, data_root=data_root, bar=bar)
         self.boot_pin = None
@@ -128,7 +126,7 @@ class TouchShell(Shell):
             # through it, the icon alone.
             b = glass.button(lv.layer_sys(), "home", CAP_HOME_W, 12)
             b.set_ext_click_area(4)
-            if appshell.is_round():
+            if is_round():
                 # The corners are outside the circle: at the left of the
                 # title row, inside it.
                 x0, _ = round_row(lv.display_get_default().get_horizontal_resolution(), CAP_ROW)
@@ -215,7 +213,7 @@ class TouchShell(Shell):
             parent.set_style_pad_row(0, 0)
             hdr_h = CAP_ROW + _cap_title_row()
             top, f = CAP_ROW, ui.small
-            if appshell.is_round():
+            if is_round():
                 # Inside the circle where the row starts: Home, then the
                 # title, then the status line, the whole row centred.
                 x0, x1 = round_row(w, CAP_ROW)
@@ -421,3 +419,109 @@ def audit():
     out["timers"] = len(scope.timers) if scope is not None else None
     out["free"] = gc.mem_free() if hasattr(gc, "mem_free") else None
     return out
+
+
+# -- the desk's shell -----------------------------------------------------------
+
+_DESK_CHECK_MS = 1000
+_DESK_SWIPE_PX = 60
+_DESK_HOLD_MS = 1000  # long enough that resting a finger isn't a hold
+
+
+def is_awake(hour, weekday, awake, weekends):
+    """Return True when the screen belongs on at this time.
+
+    Args:
+        hour (int): The local hour.
+        weekday (int): 0 for Monday through 6 for Sunday.
+        awake (tuple): ``(from, until)`` hours, or None for always.
+        weekends (bool): True to keep those hours on Saturday and Sunday.
+    """
+    if awake is None:
+        return True
+    if weekday >= 5 and not weekends:
+        return False
+    return awake[0] <= hour < awake[1]
+
+
+def tune_touch(indev):
+    """Make a one-finger swipe easy on *indev*.
+
+    `appdev.lvgl` asks for 255 px, so that a two-finger swipe can't steal a
+    pinch, and these apps have no pinch. A touch chip also repeats a position
+    between reads, which LVGL takes for a stopped finger and restarts its count,
+    so the minimum speed goes too. Otherwise a swipe has to cross over half of a
+    480 px screen with no repeat at all.
+    """
+    indev.set_gesture_min_distance(_DESK_SWIPE_PX)
+    indev.set_gesture_min_velocity(0)
+    indev.set_long_press_time(_DESK_HOLD_MS)
+
+
+class DeskShell(Shell):
+    """Give each app the whole screen, with no buttons around it.
+
+    Args:
+        launcher (Launcher): The launcher it serves.
+        apps (tuple): The apps to swipe between; the first is the home screen.
+        awake (tuple): The hours the screen is lit, or None for always.
+        weekends (bool): True to keep those hours on Saturday and Sunday.
+        idle_ms (int): How long a touch keeps the screen awake, and how long
+            an app other than the first stays up without one.
+    """
+
+    def __init__(self, launcher, apps, *, awake, weekends, idle_ms):
+        super().__init__(launcher)
+        import board_config
+        from applibs.time import localtime
+
+        self._clock = localtime  # imported here: applibs.time needs applibs.app
+        self.apps = apps
+        self.awake = awake
+        self.weekends = weekends
+        self.idle_ms = idle_ms
+        self._lit = True
+        device = getattr(getattr(board_config, "display_drv", None), "touch_device", None)
+        if device is not None:
+            tune_touch(device.user_data)
+        self._timer = lv.timer_create(self._check, _DESK_CHECK_MS, None)
+
+    def make_root(self, scope):
+        root = super().make_root(scope)
+        root.add_event_cb(self._gesture, lv.EVENT.GESTURE, None)
+        return root
+
+    def _gesture(self, _event):
+        direction = lv.indev_active().get_gesture_dir()
+        if direction == lv.DIR.LEFT:
+            step = 1
+        elif direction == lv.DIR.RIGHT:
+            step = -1
+        else:
+            return  # up and down are the app's
+        lv.indev_active().wait_release()
+        if self._clock.offset_s is None:
+            return  # still asking where it is: the clock has no timezone yet
+        apps = self.apps
+        current = self.launcher.current
+        if current in apps:
+            self.launcher.request(apps[(apps.index(current) + step) % len(apps)])
+
+    def _set_lit(self, lit):
+        if lit == self._lit:
+            return
+        self._lit = lit
+        backlight.lit(lit)  # back on at the level Settings saved, not full
+
+    def _check(self, _timer):
+        idle = lv.display_get_default().get_inactive_time()
+        current = self.launcher.current
+        if idle >= self.idle_ms and self._clock.offset_s is not None:
+            if current != self.apps[0] and current in self.apps:
+                self.launcher.request(self.apps[0])
+        # Without the real time and place, a dark screen could be dark for no reason.
+        if not self._clock.is_set() or self._clock.offset_s is None:
+            self._set_lit(True)
+            return
+        t = self._clock.now()
+        self._set_lit(is_awake(t[3], t[6], self.awake, self.weekends) or idle < self.idle_ms)

@@ -56,7 +56,6 @@ applibs.time.chimes
 applibs.time.clock
 applibs.time.clockface
 applibs.time.desk
-applibs.time.deskshell
 applibs.time.forecast
 applibs.time.hybridface
 applibs.time.localtime

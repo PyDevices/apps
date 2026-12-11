@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The board's chrome and launcher."""
+"""applibs.app.boardshell -- the board's shells, and its launcher."""
 
-from typing import Any, Callable, Literal
+from collections.abc import Callable
+from typing import Any, Literal
 
-from . import Launcher, Shell
+from .launcher import Launcher
 from .scope import AppScope
+from .shell import Shell
 
-from applibs.ui import look as ui
+# -- the board's shell
 
 TOUCH_MS: int
 launcher: Launcher | None
@@ -49,3 +51,28 @@ def touch_period(scope: AppScope, ms: int) -> None:
 def heap_text() -> str: ...
 def audit() -> dict[str, Any]:
     """What the apps share and must leave as they found it."""
+
+# -- the desk's shell
+
+def is_awake(hour: int, weekday: int, awake: tuple[int, int] | None, weekends: bool) -> bool:
+    """Return True when the screen belongs on at this time."""
+def tune_touch(indev: Any) -> None:
+    """Make a one-finger swipe easy on `indev`."""
+
+class DeskShell(Shell):
+    """Give each app the whole screen, with no buttons around it."""
+
+    apps: tuple[str, ...]
+    awake: tuple[int, int] | None
+    weekends: bool
+    idle_ms: int
+    def __init__(
+        self,
+        launcher: Launcher,
+        apps: tuple[str, ...],
+        *,
+        awake: tuple[int, int] | None,
+        weekends: bool,
+        idle_ms: int,
+    ) -> None: ...
+    def make_root(self, scope: Any) -> Any: ...
