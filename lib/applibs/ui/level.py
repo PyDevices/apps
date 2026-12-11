@@ -1,20 +1,25 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""How far along something is, or how loud: a progress bar and a level meter.
+"""How far along something is, or how loud: a progress bar and two level meters.
 
 `Progress` fills from the left as work gets done, with an optional line of
 text over it ("12 of 40", "3:05"). `Level` is a meter for sound: green, then
 amber, then red near the top, with a peak mark that holds and then falls,
-for a VU meter, a channel strip or a microphone check::
+for a VU meter, a channel strip or a microphone check. `Segments` is the same
+scale as a column (or row) of lit segments, the way a hardware output meter
+looks::
 
-    from applibs.ui.level import Level, Progress
+    from applibs.ui.level import Level, Progress, Segments
 
     bar = Progress(col, 200, 12)
     bar.set(0.4, "4 of 10")
 
     vu = Level(col, 16, 120, vertical=True)
     vu.set(peak / 32768)            # every block of audio
+
+    out = Segments(col, 12, 120, count=10)
+    out.set(peak / 32768)
 """
 
 import lvgl as lv
@@ -138,3 +143,67 @@ class Level:
     def lit(self):
         """How many pixels the bar fills now: for a check."""
         return self._drawn[0]
+
+
+class Segments:
+    """A meter of *count* lit segments on *parent*, *w* by *h*, filling up (*vertical*) or to the right.
+
+    The bottom segments light green, the top ones amber and red, on the same
+    scale as `Level`. ``set(level)`` takes 0.0 to 1.0 and repaints only the
+    segments that change, so a meter updated every tick costs a few small
+    rectangles. *colors* is (green, amber, red, unlit), look's own by default.
+    *legend* puts a caption over the segments.
+    """
+
+    GAP = 2  # between segments, in pixels
+    LEGEND_H = 16
+
+    def __init__(self, parent, w, h, count=16, vertical=True, colors=None, legend="", legend_color=None):
+        green, amber, red, off = colors if colors is not None else (ui.GOOD, ui.WARN, ui.BAD, ui.KEY)
+        self._off = off
+        self.count = count
+        self.level = 0.0
+        self._lit = 0
+        base = ui.plain(lv.obj(parent))
+        base.set_size(w, h)
+        self.base = base
+        top = 0
+        if legend:
+            top = self.LEGEND_H
+            text = ui.label(base, legend.upper(), ui.tiny, ui.MUTED if legend_color is None else legend_color)
+            text.set_width(w)
+            text.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+            text.set_pos(0, 0)
+        span = (h - top) if vertical else w
+        size = (span - self.GAP * (count - 1)) / count
+        self._segments = []
+        for i in range(count):
+            seg = ui.plain(lv.obj(base))
+            if vertical:
+                seg.set_pos(0, int(top + span - (i + 1) * size - i * self.GAP))
+                seg.set_size(w, int(size))
+            else:
+                seg.set_pos(int(i * (size + self.GAP)), top)
+                seg.set_size(int(size), h - top)
+            seg.set_style_radius(2, 0)
+            seg.set_style_bg_opa(lv.OPA.COVER, 0)
+            seg.set_style_bg_color(off, 0)
+            fraction = (i + 1) / count
+            self._segments.append((seg, red if fraction > RED else (amber if fraction > AMBER else green)))
+
+    def set(self, level):
+        """Light the segments that *level*, 0.0 to 1.0 of the full scale, covers."""
+        level = 0.0 if level < 0 else (1.0 if level > 1 else float(level))
+        self.level = level
+        lit = int(level * self.count + 0.5)
+        if lit == self._lit:
+            return
+        low, high = (self._lit, lit) if lit > self._lit else (lit, self._lit)
+        for i in range(low, high):
+            seg, color = self._segments[i]
+            seg.set_style_bg_color(color if i < lit else self._off, 0)
+        self._lit = lit
+
+    def lit(self):
+        """How many segments are lit now: for a check."""
+        return self._lit
