@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""How far along something is, or how loud: a progress bar and a level meter."""
+"""How far along something is, or how loud: a progress bar, a level meter and a segment meter."""
 
 from typing import Any
 
@@ -41,3 +41,26 @@ class Level:
     def set_db(self, db: float) -> None: ...
     def lit(self) -> int:
         """How many pixels the bar fills now."""
+
+class Segments:
+    """A meter of lit segments, green, amber and red, filling up or to the right."""
+
+    GAP: int
+    LEGEND_H: int
+    base: Any
+    count: int
+    level: float
+    def __init__(
+        self,
+        parent: Any,
+        w: int,
+        h: int,
+        count: int = 16,
+        vertical: bool = True,
+        colors: tuple[Any, Any, Any, Any] | None = None,
+        legend: str = "",
+        legend_color: Any = None,
+    ) -> None: ...
+    def set(self, level: float) -> None: ...
+    def lit(self) -> int:
+        """How many segments are lit now: for a check."""

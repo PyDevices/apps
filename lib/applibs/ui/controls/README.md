@@ -4,9 +4,10 @@
 
 The shared controls for every PyDevices app that draws a front panel: the
 encoder with its LED ring, the dot-matrix display, the sixteen patch pads,
-the slider with an optional lamp, the LED segment meter, the lamp button,
+the slider with an optional lamp, the lamp button,
 the illuminated pad grid, a thin-line ring button and spectrum bars, the
-envelope view and the routing diagram. They are drawn in LVGL on
+envelope view and the routing diagram. The segment meter is `Segments` in
+[`applibs.ui.level`](../level.py). They are drawn in LVGL on
 MicroPython-compatible boards, CircuitPython-compatible boards and
 CPython, and they import nothing from any app.
 
@@ -27,7 +28,6 @@ never needs this package.
 | `Encoder` | `encoder` | One endless encoder: a knurled cap, a pointer, and sixteen LEDs in a ring |
 | `DotMatrix` | `dotmatrix` | The dot-matrix display, one line of text per row |
 | `Slider` | `slider` | A fader, vertical or horizontal, with an optional lamp |
-| `LedMeter` | `meter` | A column or row of lit segments, green, amber and red |
 | `LampButton` | `lamp_button` | A labelled push button with a coloured lamp, momentary or toggle |
 | `PadGrid` | `pad_grid` | A grid of illuminated pads, each lit in any colour, with an optional legend; reports a tap, or each finger landing and lifting |
 | `RingButton` | `ring_button` | A round button drawn as a thin ring with an icon or text, unfilled; reports a tap, and a hold when asked |
@@ -38,7 +38,7 @@ never needs this package.
 | `Lamp` | `_draw` | An indicator LED, the lamp the encoder and the buttons use |
 
 Every control takes a theme, a parent and coordinates in its parent. The
-slider, the meter, the lamp button, the pad grid, the envelope view and the
+slider, the lamp button, the pad grid, the envelope view and the
 routing diagram each have a short docstring that says what the host calls.
 
 An encoder's ring shows its value in one of three ways. Pass `mode=` when you
@@ -49,15 +49,12 @@ LED at the value.
 ![Three rows of five encoders at 0, 32, 64, 96 and 127: the ring filled from its start, filled from the middle, and a single lit LED](docs/images/encoder-modes.png)
 
 ```python
-from applibs.ui.controls import LampButton, LedMeter, PadGrid, Slider
+from applibs.ui.controls import LampButton, PadGrid, Slider
 from applibs.ui.controls.theme import BLACK
 
 slider = Slider(screen, 20, 20, 60, 200, BLACK, legend="Cutoff", led=True,
                 on_change=lambda s, value: print("cutoff", value))
 slider.set_led(0xFF2814)
-
-meter = LedMeter(screen, 100, 20, 30, 200, BLACK, segments=16, legend="Out")
-meter.set_level(0.6)
 
 grid = PadGrid(screen, 20, 260, 320, 120, BLACK, cols=8, rows=2,
                on_press=lambda g, index: print("pad", index))

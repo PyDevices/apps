@@ -24,7 +24,7 @@ PLANT = "--plant" in sys.argv[1:]
 _headless.display(800, 480)
 _headless.pointer()
 
-from applibs.ui.controls import EnvelopeView, LampButton, LedMeter, PadGrid, RingButton, RoutingDiagram, Slider, SpectrumBars  # noqa: E402
+from applibs.ui.controls import EnvelopeView, LampButton, PadGrid, RingButton, RoutingDiagram, Slider, SpectrumBars  # noqa: E402
 from applibs.ui.controls import envelope_view as envelope_module  # noqa: E402
 from applibs.ui.controls import routing_diagram as routing_module  # noqa: E402
 from applibs.ui.controls.mock import ENVELOPES, ROUTINGS, MockEnvelope  # noqa: E402
@@ -123,21 +123,6 @@ horizontal = Slider(scr, 100, 20, 200, 40, BLACK, legend="Mix", vertical=False, 
 horizontal.set_led(0x010203)
 check("a slider without led=True has no lamp", horizontal.lamp is None)
 check("a horizontal slider opens at its value", horizontal.value == 127)
-scr.delete()
-
-# ---- LedMeter ----------------------------------------------------------------
-
-scr = screen()
-meter = LedMeter(scr, 20, 20, 30, 200, BLACK, segments=16, legend="Out")
-_headless.refresh()
-meter.set_level(0.5)
-check("half a level lights half the segments", meter._lit == 8, str(meter._lit))
-meter.set_level(1.0)
-check("full scale lights every segment", meter._lit == 16, str(meter._lit))
-check("the top segment is red", meter._segments[15][1] == "red", str(meter._segments[15][1]))
-check("the bottom segment is green", meter._segments[0][1] == "green", str(meter._segments[0][1]))
-meter.set_level(-1)
-check("a level below zero is zero", meter._lit == 0 and meter.level == 0.0)
 scr.delete()
 
 # ---- LampButton --------------------------------------------------------------
