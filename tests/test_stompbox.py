@@ -106,17 +106,21 @@ class StompboxNoSpeakerTest(unittest.TestCase):
 
         from apps.stompbox import app
 
-        said = []
+        # A routed audio_out with nowhere to play raises OSError; a board
+        # without any audio transport, ImportError from audiodev.auto.
+        for exc in (OSError("this board has no speaker of its own: choose one under Audio out"),
+                    ImportError("no usable audio transport")):
+            said = []
 
-        def no_speaker(scope):
-            raise OSError("this board has no speaker of its own: choose one under Audio out")
+            def no_speaker(scope, exc=exc):
+                raise exc
 
-        with mock.patch.object(app, "App", no_speaker), \
-                mock.patch.object(app.places, "hold", lambda scope: None), \
-                mock.patch.object(app.look, "missing", lambda scope, short, text: said.append(short)):
-            app.start(SimpleNamespace(on_close=lambda fn: None))  # raised OSError before
-        self.assertEqual(said, ["missing: speaker"])
-        self.assertIsNone(app.current)
+            with mock.patch.object(app, "App", no_speaker), \
+                    mock.patch.object(app.places, "hold", lambda scope: None), \
+                    mock.patch.object(app.look, "missing", lambda scope, short, text: said.append(short)):
+                app.start(SimpleNamespace(on_close=lambda fn: None))  # raised before
+            self.assertEqual(said, ["missing: speaker"], type(exc).__name__)
+            self.assertIsNone(app.current)
 
 
 if __name__ == "__main__":

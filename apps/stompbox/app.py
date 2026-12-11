@@ -671,7 +671,7 @@ def start(scope):
     places.hold(scope)  # read-only, while the app is open
     try:
         current = App(scope)
-    except OSError as e:  # no speaker here: a remote display, or none chosen
+    except (OSError, ImportError) as e:  # no speaker: a remote display, none chosen, or no audio transport
         current = None
         look.missing(scope, "missing: speaker", "Stompbox needs a speaker: %s" % e)
         return
