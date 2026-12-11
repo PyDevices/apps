@@ -89,5 +89,35 @@ class StompboxMeterTest(unittest.TestCase):
             self._run("micropython", plant)
 
 
+class StompboxNoSpeakerTest(unittest.TestCase):
+    """A board with no speaker gets a screen saying so, not a trip back Home."""
+
+    def test_no_speaker_is_said(self):
+        try:
+            import lvgl  # noqa: F401
+        except ImportError as e:
+            if os.environ.get("STOMPBOX_REQUIRE"):
+                self.fail("no LVGL: %s" % e)
+            self.skipTest("no LVGL for CPython: the no-speaker check did NOT run")
+        for p in (ROOT, os.path.join(ROOT, "lib")):
+            sys.path.insert(0, p)  # lib/ first: tests/appkit would hide the real one
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.stompbox import app
+
+        said = []
+
+        def no_speaker(scope):
+            raise OSError("this board has no speaker of its own: choose one under Audio out")
+
+        with mock.patch.object(app, "App", no_speaker), \
+                mock.patch.object(app.places, "hold", lambda scope: None), \
+                mock.patch.object(app.look, "missing", lambda scope, short, text: said.append(short)):
+            app.start(SimpleNamespace(on_close=lambda fn: None))  # raised OSError before
+        self.assertEqual(said, ["missing: speaker"])
+        self.assertIsNone(app.current)
+
+
 if __name__ == "__main__":
     unittest.main()
