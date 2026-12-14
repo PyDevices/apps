@@ -94,6 +94,7 @@ applibs.ui.look
 applibs.ui.notice
 applibs.ui.picker
 applibs.ui.quick
+applibs.ui.symbols
 applibs.ui.setting
 applibs.ui.split
 applibs.ui.textfield

@@ -19,7 +19,11 @@ files of [`lib/applibs/app`](.) to `/lib/applibs/app` on a board, with
 [mcuctl](https://github.com/PyDevices/mcuctl), `mpremote` or any file tool. On a
 CPython or CircuitPython desktop, put this repository's `lib` on `PYTHONPATH`.
 
-applibs.app's Home and its apps draw Material Symbols with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons), a package of the omnipython repository, which draws each icon at any size with the `ttfio` C module. On a computer, `pip install omnipython-desktop` brings both. On a board, the firmware needs `ttfio` and `icons` built in: omnipython-builds' `build_mp.py` does that with `--modules ttfio,icons`. Including applibs.app's `manifest.py` in a firmware build freezes applibs.app alone; with `apps=` it checks each app's icon against the `icons` it finds in `$OMNIPYTHON_LIBRARY` or on the build's import path, and stops when there is none.
+Home and the app shell draw Material Symbols with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons) when it is installed. On a computer, `pip install omnipython-desktop` supplies it. On a board, a build with `--modules ttfio,icons` supplies it. With neither module, `applibs.ui.symbols` draws LVGL's built-in symbols or small bitmaps.
+
+Use `symbols.image(parent, name, size, color)` to draw a named icon. `symbols.dsc(name, size)` gives you an image source you can pass to `lv.image.set_src`, and `symbols.tint(img, color)` changes the colour of an existing image. `symbols.has(name)` checks Material Symbol names when the package is installed. On firmware without it, any nonempty name can draw, with a neutral symbol for names that have no matching LVGL symbol.
+
+The root `manifest.py` freezes all shared libraries, including `applibs.ui.symbols`. The narrower `applibs.app` manifest freezes the app package. With `apps=` it checks app icon names against the host's `icons` package in `$OMNIPYTHON_LIBRARY` or on the build's import path.
 
 On a Wi-Fi board, `omip` installs applibs.app with the other libraries the apps
 share (the `applibs` package), or an app with everything it needs, into the
@@ -354,8 +358,8 @@ a device with nothing for them to set); Home is the corner
 button there. The board's shell gives each app a short row under the cap for
 its title and status line, inside the circle on a round screen, with Home at
 its left. The bar checks its items once a second and redraws only those
-that changed. Its icons come from the `icons` package, which needs a firmware
-with `ttfio` on a board and freetype-py on a computer.
+that changed. It draws through `applibs.ui.symbols`, so it can use LVGL's
+built-in symbols on a board without the `icons` package.
 
 ## Quick settings
 

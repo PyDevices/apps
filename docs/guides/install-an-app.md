@@ -122,10 +122,9 @@ For the same set from the main branch, name it on GitHub:
 `omip.install("github:PyDevices/apps/apps/apps-small.json")`. Any other app
 still installs by name.
 
-Home draws its icons with `ttfio`, which is part of the firmware, not a file
-omip can install. A firmware built before `ttfio` was added can't start Home
-once the apps are current (`ImportError: no module named 'ttfio'`): flash a
-current build first.
+Home draws its icons with `icons` and `ttfio`, which are part of the firmware,
+not files omip installs. On a firmware without them, Home and the apps draw
+LVGL's built-in symbols instead.
 
 Run the same line again to update every app. It fetches each app's files
 afresh, so a changed file is replaced. It never deletes, so a file an app no

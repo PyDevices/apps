@@ -10,10 +10,8 @@
 #                                                 applibs.app, every app in apps/,
 #                                                 and their index, _appkit_apps
 #
-# applibs.app's Home and apps draw with the icons package from the omnipython
-# repository (packages/icons), and icons draws with ttfio, a C module. This
-# manifest freezes neither: the firmware needs both built in, as
-# omnipython-builds' build_mp.py does with --modules ttfio,icons.
+# Home draws with LVGL symbols when the icons package is unavailable. The
+# root manifest also freezes applibs.ui, including its symbols module.
 #
 # With apps=, the index checks each app's icon against the icons package's
 # names, here on the host. It finds the package in $OMNIPYTHON_LIBRARY (the

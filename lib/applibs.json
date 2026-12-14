@@ -4,8 +4,7 @@
       "deps": [
         "applibs.bt",
         "applibs.ui",
-        "endpointkit",
-        "icons"
+        "endpointkit"
       ],
       "upstream": [
         "requests"
@@ -50,8 +49,7 @@
     "applibs.time": {
       "deps": [
         "applibs.app",
-        "applibs.ui",
-        "icons"
+        "applibs.ui"
       ],
       "upstream": [
         "requests"
@@ -63,8 +61,7 @@
     "applibs.ui": {
       "deps": [
         "applibs.app",
-        "endpointkit",
-        "icons"
+        "endpointkit"
       ],
       "upstream": [],
       "circuitpython": [],

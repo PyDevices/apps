@@ -49,8 +49,7 @@ class HomeButtonTest(unittest.TestCase):
         fakes = {
             "lvgl": mock.MagicMock(),
             "multimer": mock.MagicMock(),
-            "icons": mock.MagicMock(),
-            "icons.lvgl": mock.MagicMock(),
+            "applibs.ui.symbols": mock.MagicMock(),
             "applibs.ui.look": mock.MagicMock(),
         }
         with mock.patch.dict(sys.modules, fakes):
@@ -58,6 +57,7 @@ class HomeButtonTest(unittest.TestCase):
             shell = importlib.import_module("applibs.app.boardshell")  # not the package attribute an earlier import left
 
             shell.ui = fakes["applibs.ui.look"]
+            shell.symbols = fakes["applibs.ui.symbols"]  # an earlier test may have left the real one on the package
             calls = []
             fakes["lvgl"].button.return_value.add_event_cb.side_effect = (
                 lambda cb, *a: calls.append(cb)
@@ -76,8 +76,7 @@ class BootButtonTest(unittest.TestCase):
         fakes = {
             "lvgl": mock.MagicMock(),
             "multimer": mock.MagicMock(),
-            "icons": mock.MagicMock(),
-            "icons.lvgl": mock.MagicMock(),
+            "applibs.ui.symbols": mock.MagicMock(),
             "applibs.ui.look": mock.MagicMock(),
             "board_config": board,
             "machine": mock.MagicMock(),
@@ -116,7 +115,7 @@ class LendBootTest(unittest.TestCase):
 
     def test_lent_boot_stops_going_home_until_given_back(self):
         fakes = {"lvgl": mock.MagicMock(), "multimer": mock.MagicMock(),
-                 "icons": mock.MagicMock(), "icons.lvgl": mock.MagicMock(),
+                 "applibs.ui.symbols": mock.MagicMock(),
                  "applibs.ui.look": mock.MagicMock(), "machine": mock.MagicMock()}
         with mock.patch.dict(sys.modules, fakes):
             sys.modules.pop("applibs.app.boardshell", None)

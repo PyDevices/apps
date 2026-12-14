@@ -123,11 +123,12 @@ INDEX = {
 #: screen use castdisplay and midiports the same way. castdisplay draws into
 #: pygraphics only on CPython, where the firmware's framebuf isn't. applibs.ui's
 #: instrument and effect panels wrap an instrument or create an effect only for
-#: an app that has the instruments or effects already.
+#: an app that has the instruments or effects already. It draws with
+#: LVGL's own symbols when icons is unavailable.
 WHERE_INSTALLED = {
     "applibs.app": {"castdisplay", "applibs.time", "midiports", "soundmodule"},
     "applibs.media": {"castdisplay", "midiports", "soundmodule"},
-    "applibs.ui": {"audioeffects", "audioinstruments"},
+    "applibs.ui": {"audioeffects", "audioinstruments", "icons"},
     "castdisplay": {"pygraphics"},
 }
 
@@ -190,7 +191,7 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
     "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraio", "castio", "earful",
-    "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "icons", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
+    "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
     "usb", "usb_midi", "usbdev",

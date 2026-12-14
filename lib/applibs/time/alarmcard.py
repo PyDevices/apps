@@ -12,7 +12,7 @@ it back after something hid it.
 """
 
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 from applibs.app import keys, scope, shell
 from applibs.ui.theme import DARK
@@ -63,7 +63,7 @@ class Card:
         scope.keep(root)
         self.root = root
 
-        lvicons.image(root, "alarm", 40 if small else 64, STOP)
+        symbols.image(root, "alarm", 40 if small else 64, STOP)
         self.time = lv.label(root)
         self.time.set_style_text_font(_font(48, 40, 36, 32, 28), 0)
         self.time.set_style_text_color(lv.color_white(), 0)

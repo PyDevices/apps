@@ -21,7 +21,7 @@ from applibs.media.nowplaying import box as _box
 from applibs.media.nowplaying import label as _label
 from applibs.media.nowplaying import show as _show
 from applibs.ui.controls.theme import BLACK
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 AMBER = 0xFFB74D  # a warning about the sender: its battery, its signal
 GREEN = 0x66BB6A  # answer
@@ -202,7 +202,7 @@ class Screen(nowplaying.NowPlaying):
         root = self.src_root
         cx, sy, cw = self.lay.source or (0, 0, COLUMN)
         wx = self.src_room
-        self.battery = lvicons.image(root, "battery_full", 24, lv.color_hex(MUTED))
+        self.battery = symbols.image(root, "battery_full", 24, lv.color_hex(MUTED))
         self.battery.set_rotation(900)
         self.battery.set_pos(cx + cw - 22, sy - 3)
         self.battery_state = None
@@ -274,7 +274,7 @@ class Screen(nowplaying.NowPlaying):
         b = _box(self.root, x, y - MODE_HIT // 2, MODE_HIT, MODE_HIT)
         b.add_flag(lv.obj.FLAG.CLICKABLE)
         b.add_event_cb(lambda e: self.on[name](), lv.EVENT.CLICKED, None)
-        img = lvicons.image(b, name, MODE_ICON, lv.color_hex(MUTED))
+        img = symbols.image(b, name, MODE_ICON, lv.color_hex(MUTED))
         img.center()
         img.remove_flag(lv.obj.FLAG.CLICKABLE)
         _show(b, False)
@@ -415,8 +415,8 @@ class Screen(nowplaying.NowPlaying):
         else:
             level = max(0, min(5, state))
             icon, colour = BATTERY[level], AMBER if level <= LOW_BATTERY else MUTED
-        self.battery.set_src(lvicons.dsc(icon, 24))
-        self.battery.set_style_image_recolor(lv.color_hex(colour), 0)
+        self.battery.set_src(symbols.dsc(icon, 24))
+        symbols.tint(self.battery, lv.color_hex(colour))
         _show(self.battery, True)
 
     def show_modes(self, repeat, shuffle):
@@ -506,7 +506,7 @@ class Screen(nowplaying.NowPlaying):
         repeat, shuffle = self._modes
         for icon, mode in ((self.repeat_icon, repeat), (self.shuffle_icon, shuffle)):
             lit = mode not in (None, "off")
-            icon.set_style_image_recolor(lv.color_hex(self.accent if lit else MUTED), 0)
+            symbols.tint(icon, lv.color_hex(self.accent if lit else MUTED))
         _show(self.repeat_one, repeat == "single")
         self.repeat_one.set_style_text_color(lv.color_hex(self.accent), 0)
 

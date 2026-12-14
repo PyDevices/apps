@@ -32,6 +32,7 @@ and the Bluetooth page the same keyboard over Bluetooth::
 
 import lvgl as lv
 
+from applibs.ui import symbols
 from applibs.ui import look as ui
 
 #: Every page, in the order the list shows them: its title and its icon, a
@@ -145,7 +146,6 @@ def _kind_row(scope, parent, kind, only=None):
     """A row that opens the picker at *kind*, listing *only* those providers
     when it isn't None; returns its what's-chosen label."""
     from applibs.ui import picker
-    from icons import lvgl as lvicons
 
     b = lv.button(parent)
     b.set_size(lv.pct(100), lv.SIZE_CONTENT)
@@ -155,7 +155,7 @@ def _kind_row(scope, parent, kind, only=None):
     b.set_style_pad_column(GAP, 0)
     b.set_flex_flow(lv.FLEX_FLOW.ROW)
     b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    lvicons.image(b, picker.icon(kind), 24, ui.WHITE)
+    symbols.image(b, picker.icon(kind), 24, ui.WHITE)
     words = ui.plain(lv.obj(b))
     words.set_height(lv.SIZE_CONTENT)
     words.set_flex_grow(1)
@@ -166,7 +166,7 @@ def _kind_row(scope, parent, kind, only=None):
     chosen = ui.label(words, "", ui.small, ui.MUTED)
     chosen.set_width(lv.pct(100))
     chosen.set_long_mode(lv.label.LONG_MODE.WRAP)
-    lvicons.image(b, "chevron_right", 24, ui.MUTED)
+    symbols.image(b, "chevron_right", 24, ui.MUTED)
     b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind, only), lv.EVENT.CLICKED, None)
     return chosen
 

@@ -20,7 +20,7 @@ While it's open every keypad and encoder works it (`applibs.app.keys.focus`).
 """
 
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 from applibs.app import backlight, keys, scope, shell, volume
 
@@ -131,7 +131,7 @@ class QuickSettings:
         row.set_flex_flow(lv.FLEX_FLOW.ROW)
         row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         row.set_style_pad_column(12, 0)
-        lvicons.image(row, icon_name, 24, lv.color_hex(FOREGROUND))
+        symbols.image(row, icon_name, 24, lv.color_hex(FOREGROUND))
         s = lv.slider(row)
         s.set_range(lo, hi)
         s.set_flex_grow(1)
@@ -160,7 +160,7 @@ class QuickSettings:
         b.set_flex_align(lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         b.set_style_pad_column(4, 0)
         b.set_style_pad_hor(8, 0)
-        lvicons.image(b, icon_name, 20, lv.color_hex(FOREGROUND))
+        symbols.image(b, icon_name, 20, lv.color_hex(FOREGROUND))
         lv.label(b).set_text(text)
 
         def tapped(e):

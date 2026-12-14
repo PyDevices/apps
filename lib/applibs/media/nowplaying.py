@@ -12,9 +12,8 @@ audio to show. It builds every widget once and then only changes them. A
 player app subclasses it to add what's its own: Bluetooth Receiver's
 pairing and calls, Spotify's speaker.
 
-This module draws its icons with svgio (or the icons module, on a firmware
-without it), so it isn't imported by
-``applibs.ui.controls`` itself: import it as ``applibs.media.nowplaying``.
+Its controls draw with `applibs.ui.controls.glyphs`. Import this module as
+``applibs.media.nowplaying``.
 """
 
 import lvgl as lv
@@ -49,8 +48,8 @@ def _font(*sizes):
 # The built-in fonts, for measuring. A label made by `label` in one of them
 # also draws the accented letters of Latin-1 (`applibs.ui.controls.fonts`), at the same
 # line height.
-F_HUGE = _font(40, 32, 24)
-F_TITLE = _font(32, 24)
+F_HUGE = _font(40, 32, 24, 16, 14)
+F_TITLE = _font(32, 24, 16, 14)
 F_BIG = _font(24, 16)
 F_MID = _font(16, 14)
 F_BODY = _font(16, 14)
@@ -134,13 +133,17 @@ def box(parent, x, y, w, h):
 def label(parent, font, rgb, space=0):
     """An empty label in *font* and colour *rgb*, its letters *space* apart.
 
-    With one of the fonts above it draws accented letters too, as in Beyoncé.
+    With one of the fonts above and its Latin-1 font installed, it draws
+    accented letters too, as in Beyoncé.
     """
     lbl = lv.label(parent)
     lbl.set_text("")
     for f, s in _sizes:
         if f is font:
-            fonts.use(lbl, s)
+            try:
+                fonts.use(lbl, s)
+            except ImportError:
+                lbl.set_style_text_font(font, 0)
             break
     else:
         lbl.set_style_text_font(font, 0)

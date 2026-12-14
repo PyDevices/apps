@@ -6,7 +6,8 @@
 Bluetooth Receiver's screen on a display with no window, against the app's
 demo phone: pairing, connected, playing, paused and a track with no cover,
 with its buttons and volume slider driven by touch. Then btreceiver_layout.py:
-the screen at every display size, everything inside it.
+the screen at every display size, everything inside it. The symbols contract
+opens the receiver with only LVGL's built-in fonts and symbols.
 
 Each half needs LVGL, svgio, jpegio and multimer. A half whose interpreter
 lacks them skips, loudly; ``BTRECEIVER_REQUIRE=1`` makes that a failure.
@@ -28,6 +29,7 @@ TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
 CONTRACT = TESTS / "btreceiver_contract.py"
 LAYOUT = TESTS / "btreceiver_layout.py"
+SYMBOLS = TESTS / "btreceiver_symbols.py"
 
 
 def _can_run(interpreter):
@@ -89,8 +91,8 @@ class _Contract:
             sys.stderr.write("\n*** " + message + " ***\n")
             self.skipTest(message)
 
-    def contract(self, script=CONTRACT):
-        result = _run(self.interpreter, script)
+    def contract(self, script=CONTRACT, *args):
+        result = _run(self.interpreter, script, *args)
         return result, result.stdout + result.stderr
 
     def test_the_screen_follows_the_phone(self):
@@ -102,6 +104,13 @@ class _Contract:
         result, out = self.contract(LAYOUT)
         self.assertEqual(result.returncode, 0, out)
         self.assertIn("ALL PASSED", out)
+
+    def test_the_screen_draws_without_optional_fonts_or_renderers(self):
+        for size in ("320x240", "480x320"):
+            with self.subTest(size=size):
+                result, out = self.contract(SYMBOLS, size)
+                self.assertEqual(result.returncode, 0, out)
+                self.assertIn("ALL PASSED", out)
 
 
 class CPythonReceiver(_Contract, unittest.TestCase):

@@ -6,7 +6,9 @@ The app is a module with a `main(scope)` that builds its screen on
 the app opens and cancels everything it made when the app closes, so one
 app's memory goes back when it's closed.
 
-The apps share code in `lib/`, and draw their icons with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons), a package of the omnipython repository that draws Material Symbols at any size (its README shows them):
+The apps share code in `lib/`, and draw their icons with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons), a package of the omnipython repository that draws Material Symbols at any size (its README shows them). On firmware without `icons` they draw LVGL's built-in symbols.
+
+The shared code is:
 
 - `applibs.app`: running apps, and what they share: the launcher, the board's
   shell, settings, Wi-Fi, storage and services.

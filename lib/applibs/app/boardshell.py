@@ -23,7 +23,7 @@ import gc
 
 import lvgl as lv
 import multimer
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 from multimer import ticks_diff, ticks_ms
 
 from applibs.ui import glass
@@ -120,7 +120,7 @@ class TouchShell(Shell):
             b.set_style_bg_color(ui.KEY, 0)
             b.set_style_radius(12, 0)
             # The Home icon, as on the bar's Home button.
-            lvicons.image(b, "home", 24, ui.WHITE).center()
+            symbols.image(b, "home", 24, ui.WHITE).center()
         elif _under_cap(self):
             # In the cap's row: glass, so an app with the whole screen shows
             # through it, the icon alone.

@@ -21,9 +21,8 @@ What the device keeps running for every app, such as the Bluetooth speaker,
 has a card on its own page from `services`.
 """
 
-import icons
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 from applibs.ui import look as ui
 
@@ -42,7 +41,7 @@ view = None
 
 
 def _icon(name):
-    return name if icons.has(name) else "settings"
+    return name if symbols.has(name) else "settings"
 
 
 class View:
@@ -91,7 +90,7 @@ class View:
         b.set_flex_flow(lv.FLEX_FLOW.ROW)
         b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         b.set_style_pad_column(GAP, 0)
-        lvicons.image(b, _icon(pages.icon(title)), 24, ui.WHITE)
+        symbols.image(b, _icon(pages.icon(title)), 24, ui.WHITE)
         ui.label(b, title, ui.font, ui.WHITE)
         b.add_event_cb(lambda e: self.open(title), lv.EVENT.CLICKED, None)
         return b
@@ -104,7 +103,7 @@ class View:
             bg = ui.ACCENT if (self.wide and name == title) else ui.CARD
             b.set_style_bg_color(bg, 0)
             ink = ui.ink(bg) if bg is ui.ACCENT else ui.TEXT
-            b.get_child(0).set_style_image_recolor(ink, 0)  # the page's icon
+            symbols.tint(b.get_child(0), ink)  # the page's icon
             b.get_child(1).set_style_text_color(ink, 0)
         if not self.wide:
             head = pages.row(self.body)
@@ -112,7 +111,7 @@ class View:
                 back = lv.button(head)
                 back.set_size(48, 40)
                 back.set_style_bg_color(ui.KEY, 0)
-                lvicons.image(back, "arrow_back", 24, ui.WHITE).center()
+                symbols.image(back, "arrow_back", 24, ui.WHITE).center()
                 back.add_event_cb(lambda e: self.back(), lv.EVENT.CLICKED, None)
             ui.label(head, title, ui.font, ui.WHITE)
             self.list.add_flag(lv.obj.FLAG.HIDDEN)
