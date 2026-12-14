@@ -138,6 +138,12 @@ def label(parent, font, rgb, space=0):
     """
     lbl = lv.label(parent)
     lbl.set_text("")
+    style_label(lbl, font, rgb, space)
+    return lbl
+
+
+def style_label(lbl, font, rgb, space=0):
+    """Style a label with the player's font and its accented letters."""
     for f, s in _sizes:
         if f is font:
             try:
@@ -150,7 +156,6 @@ def label(parent, font, rgb, space=0):
     lbl.set_style_text_color(lv.color_hex(rgb), 0)
     if space:
         lbl.set_style_text_letter_space(space, 0)
-    return lbl
 
 
 def show(obj, on):

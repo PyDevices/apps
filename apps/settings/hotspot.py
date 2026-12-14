@@ -15,7 +15,9 @@ import lvgl as lv
 
 import applibs.app.services
 from applibs.app import hotspot, keys
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.textfield import TextField
 
 from . import pages, services
 
@@ -40,16 +42,16 @@ def hotspot_says(status):
     return said
 
 
-def _field(card, label, text, max_length):
-    r = pages.row(card)
-    ui.label(r, label, ui.small, ui.MUTED)
-    field = lv.textarea(r)
-    field.set_one_line(True)
-    field.set_max_length(max_length)
-    field.set_text(text)
-    field.set_flex_grow(1)
-    keys.attach(field)
-    return r, field
+def _field(card, label, text, max_length, password=False):
+    row = pages.row(card)
+    stacked = is_round()
+    if stacked:
+        row.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+    ui.label(row, label, ui.small, ui.MUTED)
+    field = TextField(row, text=text, max_length=max_length, password=password)
+    if not stacked:
+        field.row.set_flex_grow(1)
+    return field
 
 
 @services.card_for("hotspot")
@@ -60,23 +62,15 @@ def hotspot_card(scope, parent, name):
     import wifi_manager as wm
 
     info = hotspot.details()
-    _, name_field = _field(card, "Name", info["name"], wm.HOTSPOT_NAME_MAX)
-    r, password_field = _field(card, "Password", info["password"], wm.HOTSPOT_PASSWORD_MAX)
-    password_field.set_password_mode(True)
-
-    def show():
-        hidden = not password_field.get_password_mode()
-        password_field.set_password_mode(hidden)
-        shown.set_text("Show" if hidden else "Hide")
-
-    _, shown = ui.button(r, "Show", show, color=ui.PANEL)
+    name_field = _field(card, "Name", info["name"], wm.HOTSPOT_NAME_MAX)
+    password_field = _field(card, "Password", info["password"], wm.HOTSPOT_PASSWORD_MAX, password=True)
     saved = pages.row(card)
     said = pages.note(saved, "The name and password a phone or computer joins with.")
     said.set_flex_grow(1)
     said.set_width(lv.SIZE_CONTENT)
 
     def save():
-        said.set_text(hotspot.keep(name_field.get_text(), password_field.get_text()))
+        said.set_text(hotspot.keep(name_field.text(), password_field.text()))
         now = hotspot.details()
         name_field.set_text(now["name"])
         password_field.set_text(now["password"])
@@ -84,7 +78,7 @@ def hotspot_card(scope, parent, name):
 
     ui.button(saved, "Save", save, color=ui.PANEL)
     for field in (name_field, password_field):
-        field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
+        field.field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
     doing = pages.note(card, "")
 
     def look(t=None):

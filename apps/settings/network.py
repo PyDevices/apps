@@ -27,7 +27,9 @@ import sys
 import lvgl as lv
 
 from applibs.app import wifi as net, settings
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 from . import pages
 
@@ -82,31 +84,27 @@ def _has_network_folder():
 def power_saving(scope, parent):
     """The Wi-Fi power saving card: a switch, why it's on or off, and Default."""
     card = pages.box(parent, "Wi-Fi power saving")
-    row = pages.row(card)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    why = ui.label(row, "", ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-
     def show():
         on, said = power_save_state()
-        if on:
-            sw.add_state(lv.STATE.CHECKED)
-        else:
-            sw.remove_state(lv.STATE.CHECKED)
+        switch.set(on)
         why.set_text(said)
 
-    def flipped(e):
-        wifi_manager.set_power_save(sw.has_state(lv.STATE.CHECKED))
+    def flipped(on):
+        wifi_manager.set_power_save(on)
         show()
 
     def default():
         wifi_manager.set_power_save(None)
         show()
 
-    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
-    ui.button(row, "Default", default, color=ui.PANEL)
+    round_panel = is_round()
+    switch = SettingRow(card, "", "switch", on_change=flipped, subtitle=None if round_panel else "")
+    switch.row.set_height(lv.SIZE_CONTENT)
+    switch.control.move_to_index(0)
+    if round_panel:
+        switch.row.set_style_pad_column(8, 0)
+    ui.button(switch.row, "Default", default, color=ui.PANEL)
+    why = pages.note(card, "") if round_panel else switch.subtitle
     show()
     return card
 
@@ -115,17 +113,7 @@ def power_saving(scope, parent):
 def network_folder(scope, parent):
     """The Network folder card: a switch, and what it does."""
     card = pages.box(parent, "Network folder")
-    row = pages.row(card)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if settings.get("network_folder", True):
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(row, "Show this board in computers' Network folder, where a double click opens its WebREPL page.", ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-
-    def flipped(e):
-        net.network_folder(sw.has_state(lv.STATE.CHECKED))
-
-    sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+    switch = SettingRow(card, "", "switch", settings.get("network_folder", True), on_change=net.network_folder,
+                        subtitle="Show this board in computers' Network folder, where a double click opens its WebREPL page.")
+    switch.control.move_to_index(0)
     return card

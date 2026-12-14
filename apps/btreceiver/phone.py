@@ -5,11 +5,9 @@
 
 `Phone` is a panel over the whole app area with two pages: the keypad, which
 dials a number or calls the last one again, and the texts that came while
-the speaker ran, each opening to be read in full and answered. `TextCard`
-is the banner a new text shows along the bottom of the player; a tap on it
-opens that text in the panel.
+the speaker ran, each opening to be read in full and answered.
 
-Neither talks to Bluetooth. The app hands them *on*: ``"dial"`` (a number,
+The app hands the panel *on*: ``"dial"`` (a number,
 or None to call the last one again), ``"texts"`` (returns the speaker's
 list), ``"read"`` (takes a text, returns it whole) and ``"reply"`` (a text
 and the words). Each may raise OSError, and the panel shows why.
@@ -20,10 +18,13 @@ from multimer import ticks_diff, ticks_ms
 
 from applibs.app import keys
 from applibs.ui.controls import glyphs
+from applibs.ui.notice import Toast
+from applibs.ui.textfield import TextField
 from applibs.media.nowplaying import BG, F_BIG, F_BODY, F_SMALL, F_TITLE, LINE, MUTED, SUB, TEAL, TEXT
 from applibs.media.nowplaying import box as _box
 from applibs.media.nowplaying import label as _label
 from applibs.media.nowplaying import show as _show
+from applibs.media.nowplaying import style_label
 
 GREEN = 0x66BB6A  # call
 KEY_BG = 0x1C2230  # a key, or a text in the list
@@ -235,14 +236,15 @@ class Phone:
                 _show(quick.get_child(i), False)
         line = _plain(page)
         line.set_size(w, bh)
-        self.field = lv.textarea(line)
-        self.field.set_one_line(True)
-        self.field.set_placeholder_text("Write an answer")
-        self.field.set_size(w - bw - 6, bh)
-        self.field.set_pos(0, 0)
-        keys.attach(self.field)
-        send, _ = _button(line, "Send", lambda: self._send(self.field.get_text()), bw, bh, font, TEAL, BG)
-        send.set_pos(w - bw, 0)
+        narrow = w < 200
+        send_w = 44 if narrow else bw
+        gap = 3 if narrow else 6
+        self.field = TextField(line, width=w - send_w - gap, height=bh, font=font, placeholder="Write an answer").field
+        if narrow:
+            self.field.set_style_pad_hor(3, 0)
+            self.field.set_scrollbar_mode(lv.SCROLLBAR_MODE.OFF)
+        send, _ = _button(line, "Send", lambda: self._send(self.field.get_text()), send_w, bh, font, TEAL, BG)
+        send.set_pos(w - send_w, 0)
 
     # -- open and closed ------------------------------------------------------
 
@@ -403,52 +405,23 @@ class Phone:
         self.say("Sent to %s: %s" % (who(self.text), words))
 
 
-class TextCard:
-    """The banner a new text shows along the bottom of the app area, over
-    the player, for `CARD_MS`. *on_open* is called with the text when it's
-    tapped. *lay* is `Phone`'s."""
-
-    def __init__(self, root, size, on_open, lay=None):
-        x, y, w, h = inside(size[0], size[1], lay)[:4]
-        small = h < 260
-        ch = 64 if small else 96
-        pad = 6 if small else 12
-        card = self.card = lv.button(root)
-        card.set_size(w - 16, ch)
-        card.set_pos(x + 8, y + h - ch - 8)
-        card.set_style_bg_color(lv.color_hex(KEY_BG), 0)
-        card.set_style_border_color(lv.color_hex(TEAL), 0)
-        card.set_style_border_width(1, 0)
-        card.set_style_shadow_width(0, 0)
-        card.set_style_radius(12, 0)
-        card.set_style_pad_all(pad, 0)
-        card.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-        self.name = _label(card, F_SMALL if small else F_BODY, TEAL)
-        self.name.set_size(w - 16 - 2 * pad, (F_SMALL if small else F_BODY).get_line_height())
-        self.name.set_long_mode(lv.label.LONG_MODE.DOTS)
-        self.start = _label(card, F_SMALL, TEXT)
-        self.start.set_size(w - 16 - 2 * pad, F_SMALL.get_line_height() * (1 if small else 2))
-        self.start.set_long_mode(lv.label.LONG_MODE.DOTS)
-        self.text = None
-        self.since = None
-        card.add_event_cb(lambda e: self._tapped(on_open), lv.EVENT.CLICKED, None)
-        _show(card, False)
-
-    def show(self, text, now):
-        """Show *text*, from *now* (``ticks_ms``)."""
-        self.text = text
-        self.since = now
-        self.name.set_text("Text from %s" % who(text))
-        self.start.set_text(text.get("text", ""))
-        self.card.move_foreground()
-        _show(self.card, True)
-
-    def hide(self):
-        self.text = None
-        _show(self.card, False)
-
-    def _tapped(self, on_open):
-        text = self.text
-        self.hide()
-        if text is not None:
-            on_open(text)
+def text_banner(root, size, on_open, lay):
+    """The toast that opens a new text in the phone panel."""
+    x, y, w, h = inside(size[0], size[1], lay)[:4]
+    small = h < 260
+    height, pad = (64, 6) if small else (96, 12)
+    toast = Toast(root, on_open)
+    box = toast.box
+    box.set_size(w - 16, height)
+    box.align(lv.ALIGN.TOP_LEFT, x + 8, y + h - height - 8)
+    box.set_style_bg_color(lv.color_hex(KEY_BG), 0)
+    box.set_style_border_color(lv.color_hex(TEAL), 0)
+    box.set_style_border_width(1, 0)
+    box.set_style_pad_all(pad, 0)
+    box.set_style_pad_row(4, 0)
+    for label, font, color, lines in ((toast.label, F_SMALL if small else F_BODY, TEAL, 1),
+                                      (toast.detail, F_SMALL, TEXT, 1 if small else 2)):
+        label.set_size(w - 16 - 2 * pad, font.get_line_height() * lines)
+        style_label(label, font, color)
+        label.set_long_mode(lv.label.LONG_MODE.DOTS)
+    return toast

@@ -25,6 +25,7 @@ import lvgl as lv
 
 from applibs.app import services
 from applibs.ui import look as ui
+from applibs.ui.notice import confirm
 
 from . import pages
 
@@ -149,19 +150,10 @@ class PairedCard:
     def ask(self, stack, key, title):
         """Ask before forgetting *title*."""
         self.dismiss()
-        box = lv.msgbox(self.scope.root)
-        box.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
-        box.center()
-        box.add_title("Forget %s?" % title)
-        box.add_text("It has to pair again before it can connect." if stack == CLASSIC else
-                     "Each has to pair again before it can connect.")
-        go = box.add_footer_button("Forget")
-        no = box.add_footer_button("Cancel")
-        go.add_event_cb(lambda e: self.answer(stack, key), lv.EVENT.CLICKED, None)
-        no.add_event_cb(lambda e: self.dismiss(), lv.EVENT.CLICKED, None)
-        # Settings closing deletes it with the app, maybe before the card.
-        box.add_event_cb(self._asked, lv.EVENT.DELETE, None)
-        self.asking = box
+        text = ("It has to pair again before it can connect." if stack == CLASSIC else
+                "Each has to pair again before it can connect.")
+        self.asking = confirm("Forget %s?" % title, text, "Forget", lambda: self.answer(stack, key),
+                              on_no=self.dismiss, parent=self.scope.root)
 
     def answer(self, stack, key):
         """Forget, as asked, and show what's left."""
@@ -171,10 +163,8 @@ class PairedCard:
 
     def dismiss(self):
         if self.asking is not None:
-            self.asking.delete()
-
-    def _asked(self, e):
-        self.asking = None
+            self.asking.close()
+            self.asking = None
 
     def _gone(self, e):
         self.timer.deinit()

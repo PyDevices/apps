@@ -15,7 +15,12 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "widgets_contract.py"
-PLANTS = ("silent_switch", "choice_keeps_open", "cancel_says_yes", "level_drops", "wave_tops_only", "spins_forever")
+PLANTS = (
+    "silent_switch", "choice_keeps_open", "cancel_says_yes", "level_drops", "wave_tops_only", "spins_forever",
+    "no_release", "no_subtitle", "ignores_disabled", "no_icon", "stale_dropdown", "menu_marks_first",
+    "no_red_item", "menu_ignores_parent", "notice_ignores_parent", "always_cancel", "no_toast_detail", "toast_tap_does_nothing",
+    "ignores_height", "unipolar",
+)
 
 
 def _run(case, interpreter, plant=None):

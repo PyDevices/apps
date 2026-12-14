@@ -62,6 +62,7 @@ from multimer import ticks_diff, ticks_ms
 from applibs.app import connections, places
 from applibs.media import synth
 from applibs.ui import look as ui
+from applibs.ui.level import Progress
 
 try:
     from soundmodule import engine as gm  # the sound module's engine
@@ -385,13 +386,9 @@ def main(scope):
     title_lbl.set_pos(PAD, 28)
     meta_lbl = one_line(ui.label(now, "", ui.small, ui.MUTED), ui.small, TEXT_W)
     meta_lbl.set_pos(PAD, 60)
-    progress = lv.bar(now)
+    progress = Progress(now, CW - 2 * PAD, 4).bar
     progress.set_pos(PAD, NOW_H - 12)
-    progress.set_size(CW - 2 * PAD, 4)
-    progress.set_range(0, 1000)
-    progress.set_value(0, False)
     progress.set_style_bg_color(ui.BG, lv.PART.MAIN)
-    progress.set_style_bg_color(ui.ACCENT, lv.PART.INDICATOR)
 
     def set_loop():
         files.loop = bool(loop_btn.has_state(lv.STATE.CHECKED))
@@ -482,13 +479,10 @@ def main(scope):
         p.set_width(SW - 4)
         p.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         p.set_pos(0, 3)
-        m = lv.bar(s)
-        m.set_size(10, 50)
+        m = Progress(s, 10, 50).bar
         m.set_pos((SW - 4 - 10) // 2, 21)
         m.set_range(0, 127)
-        m.set_value(0, False)
         m.set_style_bg_color(ui.PANEL, lv.PART.MAIN)
-        m.set_style_bg_color(ui.ACCENT, lv.PART.INDICATOR)
         m.set_style_radius(3, lv.PART.MAIN)
         m.set_style_radius(3, lv.PART.INDICATOR)
         m.remove_flag(lv.obj.FLAG.CLICKABLE)

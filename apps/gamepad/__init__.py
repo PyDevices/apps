@@ -43,6 +43,7 @@ from applibs.app import keys
 from applibs.ui.controls.multitouch import MultiTouch
 from multimer import ticks_diff, ticks_ms
 from applibs.ui import look as ui
+from applibs.ui.level import Progress
 
 from .pad import A, B, L, R, SELECT, START, X, Y, Pad, Sender, hat_at, stick_at
 from .watch import (AXIS_NAMES, BUTTON_NAMES, CENTRED, COMPUTER_WAITING, EXTRA_NAMES, EXTRA_ORDER, PRESSURE_OF,  # noqa: F401
@@ -455,16 +456,14 @@ def _strip(parent, items, x, y, width, tall, numbers, centred=()):
             value.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
             value.set_pos(cx, y)
             by += CAPTION
-        bar = lv.bar(parent)
+        bar = Progress(parent, 12, tall, symmetric=middle is not None).bar
+        bar.set_style_bg_color(ui.ACCENT, lv.PART.MAIN)
         if middle is None:
             bar.set_range(lo, hi)
             bar.set_value(lo, False)
         else:
-            bar.set_mode(lv.bar.MODE.SYMMETRICAL)
             bar.set_range(-middle[1], middle[1])
-            bar.set_value(0, False)
         bar.set_pos(cx + cw // 2 - 6, by)
-        bar.set_size(12, tall)
         name = ui.label(parent, text, ui.tiny, ui.MUTED)
         name.set_width(cw)
         name.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
@@ -665,12 +664,10 @@ def test_gamepad(scope, watch=None):
             x, y = m + (i % cols) * cw, y0 + (i // cols) * bar_h
             name = ui.label(body, AXIS_NAMES.get(code, "%06x" % code), ui.small, ui.MUTED)
             name.set_pos(x, y + (bar_h - ui.small.line_height) // 2)
-            bar = lv.bar(body)
-            bar.set_mode(lv.bar.MODE.SYMMETRICAL)
+            bar = Progress(body, cw - m - 70 - 52, bar_h // 2, symmetric=True).bar
+            bar.set_style_bg_color(ui.ACCENT, lv.PART.MAIN)
             bar.set_range(-100, 100)
-            bar.set_value(0, False)
             bar.set_pos(x + 70, y + bar_h // 4)
-            bar.set_size(cw - m - 70 - 52, bar_h // 2)
             value = ui.label(body, "", ui.small, ui.WHITE)
             value.set_pos(x + cw - m - 46, y + (bar_h - ui.small.line_height) // 2)
             view["bars"][code] = bar

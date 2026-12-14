@@ -30,7 +30,9 @@ next note.
 import lvgl as lv
 
 from applibs.media import synth
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 from . import pages, services
 
@@ -93,30 +95,20 @@ def state_text(service):
     return "Ready. The SoundFont opens on the first note."
 
 
-def _switch(row, on, changed):
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if on:
-        sw.add_state(lv.STATE.CHECKED)
-    sw.add_event_cb(lambda e: changed(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
-    return sw
-
-
-def _labelled(card, text):
-    row = pages.row(card)
-    said = ui.label(row, text, ui.small, ui.WHITE)
-    said.set_flex_grow(1)
-    return row
-
-
-def _dropdown(row, choices, current, changed):
-    dd = lv.dropdown(row)
-    dd.set_width(lv.pct(60))
-    dd.set_options("\n".join(text for _, text in choices))
-    values = [value for value, _ in choices]
-    dd.set_selected(values.index(current) if current in values else 0)
-    dd.add_event_cb(lambda e: changed(values[dd.get_selected()]), lv.EVENT.VALUE_CHANGED, None)
-    return dd
+def _setting(card, text, kind, value, change, choices=()):
+    stack = choices and is_round()
+    parent = card
+    if stack:
+        parent = pages.row(card)
+        parent.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        pages.note(parent, text)
+    row = SettingRow(parent, "" if stack else text, kind, value, on_change=change, options=choices, font=ui.small)
+    row.row.set_height(lv.SIZE_CONTENT)
+    if stack:
+        row.control.set_style_text_font(ui.tiny, 0)
+    elif choices:
+        row.control.set_width(lv.pct(60))
+    return parent if stack else row.row
 
 
 @services.card_for(synth.KEY)
@@ -138,18 +130,13 @@ def synth_card(scope, parent, name=synth.KEY):
         synth.save(changes)
         show()
 
-    _switch(_labelled(card, "Board synth"), now["on"], lambda on: keep({"on": on}))
-    row = _labelled(card, "SoundFont")
-    _dropdown(row, soundfont_choices(), now["soundfont"], lambda v: keep({"soundfont": v}))
-    parts.append(row)
+    _setting(card, "Board synth", "switch", now["on"], lambda on: keep({"on": on}))
+    parts.append(_setting(card, "SoundFont", "dropdown", now["soundfont"], lambda v: keep({"soundfont": v}),
+                          soundfont_choices()))
     budgets = budget_choices()
     if budgets:
-        row = _labelled(card, "Memory")
-        _dropdown(row, budgets, now["budget"], lambda v: keep({"budget": v}))
-        parts.append(row)
-    row = _labelled(card, "MIDI in plays the synth")
-    _switch(row, now["midi_in"], lambda on: keep({"midi_in": on}))
-    parts.append(row)
+        parts.append(_setting(card, "Memory", "dropdown", now["budget"], lambda v: keep({"budget": v}), budgets))
+    parts.append(_setting(card, "MIDI in plays the synth", "switch", now["midi_in"], lambda on: keep({"midi_in": on})))
     said = pages.note(card, "")
     show()
     return card

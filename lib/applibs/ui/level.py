@@ -32,12 +32,19 @@ FALL = 0.04  # how far the level falls each update, as a share of the scale
 
 
 class Progress:
-    """A bar on *parent*, *w* by *h*, from 0.0 (empty) to 1.0 (full)."""
+    """A bar on *parent*, *w* by *h*, from 0.0 (empty) to 1.0 (full).
 
-    def __init__(self, parent, w, h=10, color=None):
+    With *symmetric*, negative and positive fractions fill from the center.
+    """
+
+    def __init__(self, parent, w, h=10, color=None, symmetric=False):
         bar = lv.bar(parent)
         bar.set_size(w, h)
-        bar.set_range(0, 1000)
+        self.symmetric = symmetric
+        if symmetric:
+            bar.set_mode(lv.bar.MODE.SYMMETRICAL)
+        bar.set_range(-1000 if symmetric else 0, 1000)
+        bar.set_value(0, False)
         bar.set_style_bg_color(ui.KEY, lv.PART.MAIN)
         bar.set_style_bg_color(ui.ACCENT if color is None else color, lv.PART.INDICATOR)
         bar.set_style_radius(h // 2, lv.PART.MAIN)
@@ -47,8 +54,8 @@ class Progress:
         self.value = 0.0
 
     def set(self, fraction, text=None):
-        """Fill to *fraction* (clamped to 0.0 to 1.0) and show *text* beside it when given."""
-        fraction = 0.0 if fraction < 0 else (1.0 if fraction > 1 else fraction)
+        """Fill to *fraction* and show optional *text* beside the bar."""
+        fraction = max(-1.0 if self.symmetric else 0.0, min(1.0, fraction))
         self.value = fraction
         self.bar.set_value(int(fraction * 1000), False)
         if text is not None:

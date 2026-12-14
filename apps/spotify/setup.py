@@ -25,6 +25,7 @@ import lvgl as lv
 from applibs.app import data as appdata
 from applibs.app import keys
 from applibs.ui import look as ui
+from applibs.ui.textfield import TextField
 
 REDIRECT = "http://127.0.0.1:8080"
 #: The port a computer catches Spotify's redirect on: the Redirect URI's.
@@ -325,24 +326,19 @@ class Setup:
         fields = []
         for name in ("Client ID", "Client secret"):
             ui.line(col, name, ui.small, ui.MUTED)
-            f = lv.textarea(col)
-            f.set_one_line(True)
-            f.set_width(lv.pct(100))
-            f.set_max_length(128)
-            keys.attach(f)
-            fields.append(f)
+            fields.append(TextField(col, max_length=128))
         said = self._text(col, note, ui.BAD)
 
         def save():
             try:
-                save_config(self.folder, fields[0].get_text(), fields[1].get_text())
+                save_config(self.folder, fields[0].text(), fields[1].text())
             except (ValueError, OSError) as e:
                 said.set_text(str(e))
                 return
             self.login()
 
         ui.button(col, "Save and sign in", save, color=ui.ACCENT)
-        fields[1].add_event_cb(lambda e: save(), lv.EVENT.READY, None)
+        fields[1].field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
 
     def _fit(self, t):
         # The on-screen keyboard covers the lower part of the screen: while it

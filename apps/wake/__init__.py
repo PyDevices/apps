@@ -29,6 +29,7 @@ import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 from applibs.app import places
 from applibs.ui import look as ui
+from applibs.ui.level import Progress
 
 from . import model
 
@@ -140,9 +141,8 @@ def main(scope):
     say = line(prompt, big, ui.WHITE)
     count = line("Detections: 0", big, ui.WHITE)
     last = line("", ui.font if big is ui.big else ui.tiny if cramped else ui.small, ui.MUTED)
-    bar = lv.bar(col)
-    bar.set_size(col_w, 24 if big is ui.big else 8 if cramped else 12)
-    bar.set_range(0, 100)
+    bar = Progress(col, col_w, 24 if big is ui.big else 8 if cramped else 12)
+    bar.bar.set_style_bg_color(ui.ACCENT, lv.PART.MAIN)
     caption = line("model score", ui.small if big is ui.big else ui.tiny, ui.MUTED)
     if cramped:
         # No room for the caption, and the last line only when it has something to say.
@@ -281,7 +281,7 @@ def main(scope):
         say.set_text("%s!" % PHRASE)
 
     def show(t):
-        bar.set_value(int(st["best"] * 100), 0)
+        bar.set(st["best"])
         st["best"] = 0.0
         f = st["flash"]
         if f is not None and ticks_diff(ticks_ms(), f) > FLASH_MS:

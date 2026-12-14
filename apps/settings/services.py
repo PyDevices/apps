@@ -15,7 +15,9 @@ SoundFont and memory lists.
 import lvgl as lv
 
 import applibs.app.services
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 from . import pages
 
@@ -47,16 +49,10 @@ def card_for(name):
     return register
 
 
-def _switch(parent, on, text):
-    r = pages.row(parent)
-    sw = lv.switch(r)
-    sw.set_ext_click_area(8)
-    if on:
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(r, text, ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-    return sw
+def _switch(parent, on, text, change):
+    row = SettingRow(parent, "", "switch", on, on_change=change, subtitle=text)
+    row.control.move_to_index(0)
+    return row
 
 
 def service_card(scope, parent, name):
@@ -66,70 +62,44 @@ def service_card(scope, parent, name):
     cls = svc.service_class(name)
     card = pages.box(parent, cls.title)
     now = svc.settings(name)
-    main = _switch(card, now.get("on"), cls.about)
-    said = pages.note(card, "")
-    said.add_flag(lv.obj.FLAG.HIDDEN)  # only when it couldn't start
-
-    def turned(e):
-        on = main.has_state(lv.STATE.CHECKED)
+    def turned(on):
         try:
             if on and not svc.ready():
                 launcher = getattr(scope, "launcher", None)
                 svc.boot(getattr(launcher, "app", None) or scope)
             svc.enable(name, on)
         except Exception as exc:  # noqa: BLE001 - say why; it stays off
-            main.remove_state(lv.STATE.CHECKED)
+            main.set(False)
             said.set_text(str(exc))
             said.remove_flag(lv.obj.FLAG.HIDDEN)
             return
         said.add_flag(lv.obj.FLAG.HIDDEN)
 
-    main.add_event_cb(turned, lv.EVENT.VALUE_CHANGED, None)
+    main = _switch(card, now.get("on"), cls.about, turned)
+    said = pages.note(card, "")
+    said.add_flag(lv.obj.FLAG.HIDDEN)
     shown = [("on", main)]
+
     for key, text in cls.options:
-        sw = _switch(card, now.get(key), text)
-        shown.append((key, sw))
+        row = _switch(card, now.get(key), text, lambda on, key=key: svc.set_setting(name, key, on))
+        shown.append((key, row))
 
-        def flipped(e, key=key, sw=sw):
-            svc.set_setting(name, key, sw.has_state(lv.STATE.CHECKED))
-
-        sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
-
-    picked = []
     for key, text, values in getattr(cls, "choices", ()):
-        r = pages.row(card)
-        what = ui.label(r, text, ui.small, ui.MUTED)
-        what.set_flex_grow(1)
-        dd = lv.dropdown(r)
-        dd.set_options("\n".join(label for _, label in values))
-        dd.set_width(lv.pct(45))
-        picked.append((key, dd, values))
-
-        def chose(e, key=key, dd=dd, values=values):
-            svc.set_setting(name, key, values[dd.get_selected()][0])
-
-        dd.add_event_cb(chose, lv.EVENT.VALUE_CHANGED, None)
-
-    def show_choices(now):
-        for key, dd, values in picked:
-            for i, (value, _) in enumerate(values):
-                if value == now.get(key):
-                    dd.set_selected(i)
-
-    show_choices(now)
+        if is_round():
+            pages.note(card, text)
+        row = SettingRow(card, "" if is_round() else text, "dropdown", now.get(key), options=values, font=ui.small,
+                         on_change=lambda value, key=key: svc.set_setting(name, key, value))
+        row.row.set_height(lv.SIZE_CONTENT)
+        if row.name is not None:
+            row.name.set_style_text_color(ui.MUTED, 0)
+        shown.append((key, row))
 
     def follow(changed):
-        # A service can change its own settings as it starts (the Bluetooth
-        # speaker takes calls and texts from the app it replaced).
-        if changed != name:
-            return
-        now = svc.settings(name)
-        for key, sw in shown:
-            if now.get(key):
-                sw.add_state(lv.STATE.CHECKED)
-            else:
-                sw.remove_state(lv.STATE.CHECKED)
-        show_choices(now)
+        # A service can change its own settings as it starts.
+        if changed == name:
+            current = svc.settings(name)
+            for key, row in shown:
+                row.set(current.get(key))
 
     svc.subscribe(follow)
     card.add_event_cb(lambda e: svc.unsubscribe(follow), lv.EVENT.DELETE, None)
