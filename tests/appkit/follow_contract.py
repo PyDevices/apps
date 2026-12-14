@@ -94,21 +94,21 @@ PLANTS = (
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
     "stompbox_deaf",  # Stompbox ignores a new audio.out
-    "medialink_walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
+    "walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
-    "medialink_baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
-    "medialink_doorbell_deaf",  # Doorbell ignores a new audio.out and audio.in
-    "medialink_hands_free_deaf",  # Hands free ignores a new audio.out and audio.in
-    "medialink_surveillance_camera_deaf",  # the surveillance camera ignores a new audio.out and audio.in
-    "medialink_video_doorbell_deaf",  # the video doorbell ignores a new audio.out and audio.in
-    "medialink_videophone_deaf",  # the videophone ignores a new audio.out and audio.in
+    "baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
+    "doorbell_deaf",  # Doorbell ignores a new audio.out and audio.in
+    "hands_free_deaf",  # Hands free ignores a new audio.out and audio.in
+    "surveillance_camera_deaf",  # the surveillance camera ignores a new audio.out and audio.in
+    "video_doorbell_deaf",  # the video doorbell ignores a new audio.out and audio.in
+    "videophone_deaf",  # the videophone ignores a new audio.out and audio.in
     "sound_cuts_turn",  # a talking app swaps its microphone without opening the new one
     "spotify_deaf",  # the Spotify speaker ignores a new audio.out
     "spotify_leaks",  # the Spotify speaker leaves the output it moved from open
     "hostcamera_deaf",  # HostCamera ignores a new camera
-    "medialink_surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
-    "medialink_video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
-    "medialink_videophone_camera_deaf",  # the videophone keeps its first camera
+    "surveillance_camera_camera_deaf",  # the surveillance camera keeps its first camera
+    "video_doorbell_camera_deaf",  # the video doorbell keeps its first camera
+    "videophone_camera_deaf",  # the videophone keeps its first camera
     "camera_keeps_old",  # HostCamera leaves the camera it moved from open
 )
 
@@ -1060,12 +1060,12 @@ if lv is not None:
 
             board_services.stop("synth")  # its timers would keep the program running
 
-    # The medialink apps hold a microphone and a speaker in an Intercom: the
+    # Link holds a microphone and a speaker in an Intercom: the
     # sound chosen in the picker is opened and swapped in while they run.
     try:
         import medialink
     except ImportError as e:
-        print("SKIPPED: the medialink apps, since medialink won't import here:", e)
+        print("SKIPPED: Link, since medialink won't import here:", e)
         medialink = None
     if medialink is not None:
         class Voice:
@@ -1152,7 +1152,10 @@ if lv is not None:
             del Intercoms[:]
             R.select("audio.out", "host-out:spk")
             R.select("audio.in", "host-in:desk")
-            scope = screen_scope(name)
+            scope = screen_scope("link")
+            scope.at = name[len("medialink_"):]
+            if PLANT == scope.at + "_deaf":
+                deaf(scope)
             scope.foreground = lambda fn, steps=True: True
             module.main(scope)
             if not Intercoms:
@@ -1169,7 +1172,10 @@ if lv is not None:
                       "%s plays on the output chosen while it runs: %r" % (label, talk.speaker.device))
                 check(first.closed, "%s closes the speaker it left" % label)
             else:
-                check(talk.speaker is None, "%s has no speaker to move" % label)
+                check(not hasattr(talk.speaker, "device"), "%s has no speaker to move" % label)
+                silent = talk.speaker
+                R.select("audio.out", "host-out:usb")
+                check(talk.speaker is silent, "%s stays on its silent output" % label)
             if mic:
                 check(talk.mic is not None and talk.mic.device == "Desk mic",
                       "%s opens the microphone chosen before it started: %r" % (label, talk.mic and talk.mic.device))
@@ -1199,9 +1205,12 @@ if lv is not None:
             R.register(cameras)
             R.select("camera", "host-cam:front")
             del Cam.made[:]
-            scope = screen_scope(name)
+            scope = screen_scope("link")
+            scope.at = name[len("medialink_"):]
+            if PLANT == scope.at + "_deaf":
+                deaf(scope)
             scope.foreground = lambda fn, steps=True: True
-            if PLANT == name + "_camera_deaf":
+            if PLANT == scope.at + "_camera_deaf":
                 follow = scope.follow
                 scope.follow = lambda kind, callback, registry=None: [] if kind == "camera" else follow(kind, callback, registry)
             module.main(scope)
@@ -1225,75 +1234,34 @@ if lv is not None:
             else:
                 sys.modules["hostcamera"] = real_hostcamera
 
-        from apps import medialink_walkie_talkie as walkie
-
-        talks("medialink_walkie_talkie", walkie, True, True)
-
-        from apps import medialink_baby_monitor as baby
-
-        talks("medialink_baby_monitor", baby, True, False, "the baby monitor (monitor)", side="monitor")
-        talks("medialink_baby_monitor", baby, False, True, "the baby monitor (listener)", side="listener")
-
-        from apps import medialink_doorbell as doorbell
-
-        talks("medialink_doorbell", doorbell, True, True)
-
-        from apps import medialink_hands_free as handsfree
-
-        talks("medialink_hands_free", handsfree, True, True)
-
-        from apps import medialink_surveillance_camera as surveillance
+        from apps import link
 
         pictures = _mkdir(_join(TEST_DIR, "pictures"))
         _touch(_join(pictures, "a.jpg"))
-        talks("medialink_surveillance_camera", surveillance, True, False, "the surveillance camera (camera side)",
-              side="camera", pictures=pictures)
 
-        class Config:  # board_config, whose display_drv the watching side draws pictures on
+        class Config:
             display_drv = object()
 
         real_config = sys.modules.get("board_config")
         sys.modules["board_config"] = Config
-        talks("medialink_surveillance_camera", surveillance, False, True, "the surveillance camera (watching side)",
-              side="watcher")
+        talks("medialink_walkie_talkie", link, True, True)
+        talks("medialink_hands_free", link, True, True)
+        talks("medialink_baby_monitor", link, True, False, "Baby monitor (monitor)", side="monitor")
+        talks("medialink_baby_monitor", link, False, True, "Baby monitor (listener)", side="listener")
+        talks("medialink_doorbell", link, True, True)
+        talks("medialink_surveillance_camera", link, True, False, "Surveillance camera (camera)",
+              side="camera", pictures=pictures)
+        talks("medialink_surveillance_camera", link, False, True, "Surveillance camera (watcher)", side="watcher")
+        talks("medialink_video_doorbell", link, True, True, "Video doorbell (door)", side="door", pictures=pictures)
+        talks("medialink_video_doorbell", link, True, True, "Video doorbell (inside)", side="inside")
+        talks("medialink_videophone", link, True, True, pictures=pictures)
+        looks("medialink_video_doorbell", link, "Video doorbell (door)", side="door")
+        looks("medialink_videophone", link, "Videophone")
+        looks("medialink_surveillance_camera", link, "Surveillance camera (camera)", side="camera")
         if real_config is None:
             del sys.modules["board_config"]
         else:
             sys.modules["board_config"] = real_config
-
-        from apps import medialink_video_doorbell as videodoorbell
-
-        pictures = _mkdir(_join(TEST_DIR, "pictures"))
-        _touch(_join(pictures, "a.jpg"))
-        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (door)",
-              side="door", pictures=pictures)
-        talks("medialink_video_doorbell", videodoorbell, True, True, "the video doorbell (inside)", side="inside")
-        looks("medialink_video_doorbell", videodoorbell, "the video doorbell (door)", side="door")
-
-        from apps import medialink_videophone as videophone
-
-        pictures = _mkdir(_join(TEST_DIR, "pictures"))
-        _touch(_join(pictures, "a.jpg"))
-
-        class PhoneConfig:  # board_config, whose display_drv the videophone draws the other side's pictures on
-            display_drv = object()
-
-        real_config = sys.modules.get("board_config")
-        sys.modules["board_config"] = PhoneConfig
-        talks("medialink_videophone", videophone, True, True, "the videophone", pictures=pictures)
-        if real_config is None:
-            del sys.modules["board_config"]
-        else:
-            sys.modules["board_config"] = real_config
-
-        sys.modules["board_config"] = PhoneConfig
-        looks("medialink_videophone", videophone, "the videophone")
-        if real_config is None:
-            del sys.modules["board_config"]
-        else:
-            sys.modules["board_config"] = real_config
-
-        looks("medialink_surveillance_camera", surveillance, "the surveillance camera (camera side)", side="camera")
         medialink.Intercom = real_intercom
         medialink.UDPTransport = real_udp
         medialink.MDNS, medialink.Network = real_finders

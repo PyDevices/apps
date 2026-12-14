@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The listening side of two Link apps, kept running whatever app is open.
+"""The listening side of two Link modes, kept running whatever app is open.
 
 **Doorbell chime** (``doorbell``) is the house side of Doorbell. Press the
 door's button and the house chimes, and what the visitor says plays after
 it, while the house shows Home, Clock or any other app. The bar shows that
-someone's at the door; open Doorbell to answer.
+someone's at the door; open Link in Doorbell mode to answer.
 
 **Baby monitor listener** (``babymonitor``) is the listener side of Baby
 monitor. It finds the monitor by name, and plays every sound the room makes,
@@ -18,8 +18,8 @@ across a restart: the setting is kept by `applibs.app.services`.
 
 Neither holds the speaker while it's quiet: it opens for a chime or a sound
 and closes once that has played, so other apps' sound goes on between. When
-its own app opens, the service steps aside and the app takes the network
-port, and it comes back when the app closes.
+its mode opens, the service steps aside and the app takes the network
+port, and it comes back when the mode closes.
 """
 
 import math
@@ -105,7 +105,7 @@ class _Listener(services.Service):
     intercom that only plays, and a tick that moves the sound along."""
 
     page = "Link"
-    #: The Link app whose listening side this is.
+    #: The Link mode whose listening side this is.
     app_name = ""
 
     @classmethod
@@ -118,7 +118,7 @@ class _Listener(services.Service):
         self.intercom = None
         self.finder = None
         self.setup = None
-        #: Why it isn't listening, while it isn't: its app has the port, or
+        #: Why it isn't listening, while it isn't: its mode has the port, or
         #: the port couldn't be opened.
         self.paused = None
         self._tick = None
@@ -302,8 +302,13 @@ class BabyListener(_Listener):
             from .worker import shared
 
             self._searching = True
-            finder, name = self.finder, self.setup["name"]
-            shared().submit(lambda: finder.find(name, timeout=1), self._found, key="babymonitor-find", owner=self)
+            finder, name, link = self.finder, self.setup["name"], self.link
+
+            def found(value, error):
+                if self.link is link:
+                    self._found(value, error)
+
+            shared().submit(lambda: finder.find(name, timeout=1), found, key="babymonitor-find", owner=self)
 
     def _close(self):
         if self._searching:

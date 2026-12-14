@@ -322,7 +322,8 @@ on it brings back the alarm's card. While a call rings on the Bluetooth speaker,
 name on every screen, and a tap on it opens the Receiver. While a file comes
 in over Bluetooth, and for a few seconds after it's saved, its name shows
 there too. A bell shows for half a minute after the doorbell rings, and a baby
-monitor's sound shows while it plays. The bar
+monitor's sound shows while it plays. Open Link in Doorbell or Baby monitor mode
+to take over from the corresponding listener. The bar
 is 32 px tall on a screen under 480 px tall and 40 px from there up. Each app
 gets the screen below it, `scope.root`, and should size itself from
 `scope.size` rather than the display.

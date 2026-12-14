@@ -362,10 +362,23 @@ def host():
 RENAMED = {
     "repl": "terminal", "hidden": "showapps", "watch": "clock",
     "security": "camera", "detect": "camera",
+    "medialink_walkie_talkie": "link", "medialink_hands_free": "link",
+    "medialink_baby_monitor": "link", "medialink_doorbell": "link",
+    "medialink_video_doorbell": "link", "medialink_videophone": "link",
+    "medialink_surveillance_camera": "link",
 }
 
 #: Where a renamed app opens its successor, as its scope's ``at``.
-_RENAMED_AT = {"security": "Security", "detect": "Detect"}
+_RENAMED_AT = {
+    "security": "Security", "detect": "Detect",
+    "medialink_walkie_talkie": "walkie_talkie",
+    "medialink_hands_free": "hands_free",
+    "medialink_baby_monitor": "baby_monitor",
+    "medialink_doorbell": "doorbell",
+    "medialink_video_doorbell": "video_doorbell",
+    "medialink_videophone": "videophone",
+    "medialink_surveillance_camera": "surveillance_camera",
+}
 
 #: Old names that are now one part of an app with more in it. Hiding one of
 #: these doesn't hide the app that took it in.

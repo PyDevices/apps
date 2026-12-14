@@ -18,22 +18,15 @@ import pathlib
 import sys
 import types
 import unittest
-from unittest import mock
 
 TESTS = pathlib.Path(__file__).resolve().parent
-APP = TESTS.parent / "apps" / "medialink_baby_monitor" / "__init__.py"
+APP = TESTS.parent / "apps" / "link" / "modes.py"
 
 
 def _load():
-    # The app's screen needs applibs.app and applibs.ui; choosing the voice doesn't.
-    stubs = {
-        "applibs.app": types.SimpleNamespace(connections=None, linkapps=None, services=None),
-        "applibs.ui": types.SimpleNamespace(look=None),
-    }
-    with mock.patch.dict(sys.modules, stubs):
-        spec = importlib.util.spec_from_file_location("baby_monitor_app", APP)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+    spec = importlib.util.spec_from_file_location("link_modes", APP)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
     return mod
 
 

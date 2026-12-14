@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""How each Link app is set up: which side it is, the names it goes by, and
+"""How each Link mode is set up: which side it is, the names it goes by, and
 where it finds the other side.
 
-The Link apps (Doorbell, Baby monitor, Walkie-talkie, Hands free, Video
+The Link modes (Doorbell, Baby monitor, Walkie-talkie, Hands free, Video
 doorbell, Videophone and Surveillance camera) each run on two devices that
 find each other on the network. You set each device up in Settings, on the
 Link page, and the app reads what you chose as it opens::
@@ -150,7 +150,7 @@ def fields(app):
 
 
 def title(app):
-    """What the launcher calls *app*."""
+    """The title of the Link mode configured under *app*."""
     return APPS[app]["title"]
 
 
