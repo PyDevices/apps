@@ -604,7 +604,8 @@ def data_dir_of_is_another_apps_folder():
 
 @check
 def camera_modes_release_their_services():
-    if _lvgl() is None:
+    lv = _lvgl()
+    if lv is None:
         print("    (no lvgl: skipped)")
         return
     for path in (_dir + _sep + "..", _dir + _sep + ".." + _sep + ".."):
@@ -612,7 +613,11 @@ def camera_modes_release_their_services():
             sys.path.append(path)
     import camera_contract
 
+    default = lv.display_get_default()
     camera_contract.run(_app(), _tmp("camera-modes"))
+    # It opened displays of its own, and the last one made is the default.
+    if default is not None:
+        default.set_default()
 
 
 # -- store() --------------------------------------------------------------------
@@ -1090,7 +1095,6 @@ def _plant_home_hook():
     Shell.__init__ = ignoring
 
 
-#: plant name -> (how to plant it, the check that must then fail)
 def _plant_camera_mode_save():
     sys.path.insert(0, _dir + _sep + ".." + _sep + "..")
     from apps import camera
@@ -1100,6 +1104,7 @@ def _plant_camera_mode_save():
     camera.json.dump = lambda config, file: None
 
 
+#: plant name -> (how to plant it, the check that must then fail)
 PLANTS = {
     "camera-mode-save": (_plant_camera_mode_save, "camera_modes_release_their_services"),
     "worker-thread": (_plant_worker_thread, "worker_delivers_on_the_main_thread"),
