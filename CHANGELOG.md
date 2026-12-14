@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc9 (2026-12-14)
+
+- Home and Bluetooth Receiver draw on firmware without icons (#674)
+
 ## v0.2.1rc8 (2026-12-13)
 
 - Security cam: opens on a build without threads, with no RTSP switch (#665)
