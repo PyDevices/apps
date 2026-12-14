@@ -399,6 +399,7 @@ class RtspTest(unittest.TestCase):
             self.assertFalse(unthreaded.available())
         finally:
             sys.modules[name] = saved
+            sys.modules["apps.camera"].rtsp = saved
             sys.modules["_thread"] = had
 
     def test_a_smaller_camera_gives_its_middle_at_the_streams_shape(self):
