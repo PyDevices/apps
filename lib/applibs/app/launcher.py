@@ -359,7 +359,7 @@ def host():
 #: next boot, a browser page's ``?app=``, the hidden apps list, and a
 #: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
 #: under its old name when the new one is installed beside it.
-RENAMED = {"repl": "terminal", "hidden": "showapps"}
+RENAMED = {"repl": "terminal", "hidden": "showapps", "watch": "clock"}
 
 #: Apps that are no longer part of the set. An install doesn't take an app's
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under
@@ -372,6 +372,40 @@ RETIRED = ("shell",)
 def current_name(name):
     """The name app *name* goes by now: its new one if it was renamed, else *name*."""
     return RENAMED.get(name, name)
+
+
+class _AppNames:
+    def __init__(self, order):
+        self._names = tuple(order)
+
+    def __contains__(self, name):
+        return name in self._names or (isinstance(name, str) and current_name(name) in self._names)
+
+    def __iter__(self):
+        return iter(self._names)
+
+    def __getitem__(self, index):
+        return self._names[index]
+
+    def __len__(self):
+        return len(self._names)
+
+    def __eq__(self, other):
+        if isinstance(other, _AppNames):
+            other = other._names
+        return self._names == other
+
+    def __hash__(self):
+        return hash(self._names)
+
+    def __repr__(self):
+        return repr(self._names)
+
+    def count(self, name):
+        return self._names.count(name)
+
+    def index(self, name, *bounds):
+        return self._names.index(name, *bounds)
 
 
 def _state_path():
@@ -972,8 +1006,19 @@ class Launcher:
 
     @property
     def names(self):
-        """Every app's and script's name, in the order they were added."""
-        return tuple(self._order)
+        """List registered names in order. Membership also accepts old names
+        whose replacements are registered, so an older main.py can find them.
+        """
+        return _AppNames(self._order)
+
+    @property
+    def home(self):
+        """The Home app's current name, even when configured by an old name."""
+        return self._known(self._home)
+
+    @home.setter
+    def home(self, name):
+        self._home = name
 
     # -- hidden apps ------------------------------------------------------
 

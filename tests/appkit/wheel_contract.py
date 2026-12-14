@@ -7,8 +7,8 @@ Camera's menu drawn on it.
 The plain wheel is turned by code, by keys and by taps, and each check reads
 which item is in the middle and what its host was told. Eye Camera's menu is
 stepped the way its buttons step it, and must still name the mode it stops
-on and grow that icon. Watch's wheel has its own checks in
-``watch_contract.py``.
+on and grow that icon. Clock's wheel has its own checks in
+``clock_contract.py``.
 
     python tests/appkit/wheel_contract.py
     micropython tests/appkit/wheel_contract.py

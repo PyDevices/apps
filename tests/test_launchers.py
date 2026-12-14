@@ -97,7 +97,7 @@ class AppIdTest(unittest.TestCase):
                 run_supervised=lambda *args: False,
             ),
             "applibs.app.scope": types.SimpleNamespace(AppScope=None),
-            "applibs.app.shell": types.SimpleNamespace(Shell=None),
+            "applibs.app.shell": types.SimpleNamespace(Shell=None, fits_home=None),
         }
         spec = importlib.util.spec_from_file_location(
             "applibs.app", ROOT / "lib" / "applibs" / "app" / "__init__.py", submodule_search_locations=[]

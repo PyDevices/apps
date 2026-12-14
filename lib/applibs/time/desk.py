@@ -9,9 +9,9 @@
     applibs.time.desk.run()
 
 It joins Wi-Fi with `wifi_manager`, sets the clock and starts the first app.
-A swipe left or right moves between the apps, and anything but the first goes
-back to it after a minute without a touch. The screen goes dark outside the
-hours you pass.
+Swipe left or right to switch between Clock and Weather. Swipe up or down
+on Clock to change faces. After a minute without a touch the first app
+returns. The screen goes dark outside the hours you pass.
 """
 
 APPS = ("clock", "weather")

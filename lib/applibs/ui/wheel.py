@@ -10,7 +10,7 @@ it, a tap on another brings it to the middle. Keys do the same: up and down
 (or left and right) turn the wheel, Enter opens.
 
 `Wheel` scrolls, snaps and picks, and leaves each item's look to `Wheel.place`.
-`AppWheel` is the look Watch uses: a disc in each app's colour with its icon,
+`AppWheel` is the look Clock uses: a disc in each app's colour with its icon,
 and the middle app's name and tab beside it.
 
 Example:
@@ -166,7 +166,7 @@ class Wheel:
 
 
 class AppWheel(Wheel):
-    """Watch's wheel of apps on *parent*, *w* by *h*.
+    """Clock's wheel of apps on *parent*, *w* by *h*.
 
     *apps* is ``[(name, title, category, icon, colour), ...]`` in order,
     where *icon* is a name from the icons package and *colour* a 0xRRGGBB

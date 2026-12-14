@@ -77,9 +77,10 @@ applibs.time.desk.run(awake=None)                     # always on
 
 ## Change the clock's face
 
-Set `FACE` in [`apps/clock/__init__.py`](../../apps/clock/__init__.py) to any
-name in `BUILTIN_SKINS` in [`lib/applibs/time/clockface.py`](../../lib/applibs/time/clockface.py), or
-add a new entry there.
+Swipe up or down on Clock to move through its nine faces. Clock remembers
+the face you choose after a restart. To add an analog face from source,
+add a skin to `BUILTIN_SKINS` and its name to `BUILTIN_SKIN_ORDER` in
+[`clockface.py`](../../lib/applibs/time/clockface.py).
 
 ## Weather data
 

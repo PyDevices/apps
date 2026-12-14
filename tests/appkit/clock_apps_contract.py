@@ -9,10 +9,10 @@ Steps shows the count and resets it, Battery shows the charge and switches
 the charger, LoRa sends a packet and listens, and the radio's power goes
 off when LoRa closes. On a board without the part, each says so.
 
-    python tests/appkit/watch_apps_contract.py
+    python tests/appkit/clock_apps_contract.py
 
-``WATCH_SHOTS=<folder>`` saves each screen as a raw RGB565 frame.
-``WATCH_PLANT=<name>`` breaks it one way from `PLANTS`, and the checks must
+``CLOCK_SHOTS=<folder>`` saves each screen as a raw RGB565 frame.
+``CLOCK_PLANT=<name>`` breaks it one way from `PLANTS`, and the checks must
 then fail. Exits 1 if a check fails, 2 if something it needs isn't there.
 """
 
@@ -34,7 +34,7 @@ _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
-if sys.implementation.name != "micropython":
+if sys.implementation.name == "cpython":
     _PATHS.insert(3, _join(_OMNI, "packages", "icons"))
     _PATHS.append(_join(_OMNI, "utils"))
 sys.path[:0] = _PATHS
@@ -62,7 +62,7 @@ def check(ok, what):
 
 
 W = 240
-SHOTS = os.getenv("WATCH_SHOTS")
+SHOTS = os.getenv("CLOCK_SHOTS")
 
 
 class _Accel:
@@ -151,7 +151,7 @@ fake.bench(endpointkit.registry, delay=1)
 
 la = L.Launcher(App.current() or App())
 la.scan(_join(_ROOT, "apps"))
-la.home = "watch"
+la.home = "clock"
 
 import apps.battery as battery_app  # noqa: E402
 import apps.lora as lora_app  # noqa: E402
@@ -188,7 +188,7 @@ PLANTS = {
     "radio_left_on": _plant_radio_left_on,
     "no_percent": _plant_no_percent,
 }
-plant = os.getenv("WATCH_PLANT")
+plant = os.getenv("CLOCK_PLANT")
 if plant:
     PLANTS[plant]()
 del battery_app, lora_app, steps_app
@@ -252,7 +252,7 @@ def open_app(name, shot=True):
 L.restart_into = lambda name, count=1: (_ for _ in ()).throw(OSError("no restarts in these checks"))
 shell = touch.TouchShell(la)
 la.shell = shell
-la.boot("watch")
+la.boot("clock")
 settle(400)
 
 for name in ("steps", "battery", "lora"):
@@ -296,7 +296,7 @@ b = button("Listen")
 if b is not None:
     tap(b)
 check(radio.listened == 1 and any("quiet" in t for t in texts()), "Listen says the channel is quiet")
-open_app("watch")
+open_app("clock")
 check("lora" in released, "leaving LoRa switches the radio's power off: %r" % (released,))
 
 # -- without the parts ------------------------------------------------------------

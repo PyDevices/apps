@@ -214,7 +214,7 @@ def shot(name):
 
 from applibs.app import boardshell as touch  # noqa: E402
 
-la.home = "watch" if ROUND else "home"
+la.home = "clock" if ROUND else "home"
 la.shell = touch.TouchShell(la)
 la.boot("weather")
 settle(600)

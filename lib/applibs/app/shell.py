@@ -171,7 +171,7 @@ def is_small():
 def fits_home():
     """Whether Home's grid of tiles suits the default display: at least 320
     pixels wide and 240 tall, and not round. A narrower or shorter screen, a
-    240 by 320 portrait one included, is for Watch instead. With no display
+    240 by 320 portrait one included, opens on Clock when installed. With no display
     it does."""
     disp = lv.display_get_default()
     if disp is None:

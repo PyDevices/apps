@@ -36,7 +36,8 @@ omip.install("github:PyDevices/apps/apps/home")
 ```
 
 [Install an app](../../docs/guides/install-an-app.md) has the rest, and the
-`main.py` that starts Home at boot.
+`main.py` that starts Home at boot. On a round or small screen it opens
+Clock when installed. Tap the face to open the app wheel.
 
 ## An app
 
