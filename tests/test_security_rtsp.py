@@ -153,42 +153,6 @@ class Sound:
         self.attached = obj
 
 
-class Socket:
-    """The MJPEG server's socket: no one ever connects."""
-
-    def __init__(self, *a):
-        pass
-
-    def setsockopt(self, *a):
-        pass
-
-    def bind(self, addr):
-        pass
-
-    def listen(self, n):
-        pass
-
-    def settimeout(self, t):
-        self.t = t
-
-    def accept(self):
-        time.sleep(0.02)
-        raise OSError("timed out")
-
-    def close(self):
-        pass
-
-
-def quiet_socket():
-    """The socket module, but no server listens on this computer."""
-    import socket
-
-    mod = types.ModuleType("socket")
-    mod.__dict__.update(socket.__dict__)
-    mod.socket = Socket
-    return mod
-
-
 class Scope:
     name = "camera"
     at = "security"
@@ -264,7 +228,6 @@ class RtspTest(unittest.TestCase):
             "board_config": types.SimpleNamespace(display_drv=types.SimpleNamespace(framebuffers=lambda: None)),
             "board_peripherals": types.SimpleNamespace(camera=lambda **kw: self.cam),
             "applibs.app.wifi": net,
-            "socket": quiet_socket(),
         }
         saved = {k: sys.modules.get(k) for k in mods}
         sys.modules.update(mods)
