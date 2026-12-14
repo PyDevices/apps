@@ -46,7 +46,7 @@
     ],
     [
       "audioinstruments",
-      ">=0.5.6rc3"
+      ">=0.5.6rc5"
     ],
     [
       "bledev",

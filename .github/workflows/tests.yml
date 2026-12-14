@@ -32,16 +32,14 @@ permissions:
 env:
   # What the sound module and the apps are checked against, each a commit so a
   # change upstream can't redden this repository with nothing here moved.
-  # audioeffects names its own audiodsp in AUDIODSP_PIN, and audioinstruments
-  # needs one that new (audiodsp 0.6.11 or later), so the pin stands for both.
-  # audioinstruments is v0.5.6rc3 and audioeffects v0.5.4rc2, the first whose
-  # panels take their controls from applibs.ui.controls and say which import
-  # is missing.
-  AUDIOINSTRUMENTS_REF: b1f69712a1c70d0864bbb6a845c34392fda1767c
-  AUDIOEFFECTS_REF: a9d6279a8b1ad9d1e024848465069d2f0f6ace9d
+  # audioinstruments v0.5.6rc5 and audioeffects v0.5.4rc4 use audiodsp's
+  # five consolidated modules. AUDIODSP_PIN in audioeffects selects the source
+  # for the unix MicroPython build in the engines job.
+  AUDIOINSTRUMENTS_REF: 1aae644a73fa686473c18022f42d379afadbf56d
+  AUDIOEFFECTS_REF: 0ad28cf5a9a79343fc8e820ff961127846364ec0
   # The catalogs the sound module's DAW names are built from, at the same releases.
-  AUDIOINSTRUMENTS_CATALOG_REF: b1f69712a1c70d0864bbb6a845c34392fda1767c
-  AUDIOEFFECTS_CATALOG_REF: a9d6279a8b1ad9d1e024848465069d2f0f6ace9d
+  AUDIOINSTRUMENTS_CATALOG_REF: 1aae644a73fa686473c18022f42d379afadbf56d
+  AUDIOEFFECTS_CATALOG_REF: 0ad28cf5a9a79343fc8e820ff961127846364ec0
   # omnipython after v0.8.2.dev9: sockets, which chatclient and sayso import,
   # multimer stopping its timer when a run under -m ends, and midiports opening
   # CircuitPython's usb_midi ports, which the MIDI Controller's USB link uses there,
@@ -170,10 +168,9 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   # Synth Station's tests on CPython, against applibs.ui.controls from lib/,
-  # audioinstruments at the last commit that imports audiodsp 0.6.20's module
-  # names, which that MicroPython has built in, and omnipython from its main branch,
-  # on a display with no window, then on omnipython's released unix
-  # MicroPython, which has LVGL and audiodsp.
+  # the pinned audioinstruments release and omnipython source on a display with
+  # no window, then on omnipython's released unix MicroPython with LVGL and
+  # audiodsp's five consolidated modules.
   synthstation:
     needs: scope
     if: needs.scope.outputs.synthstation == 'true'
@@ -187,7 +184,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/audioinstruments
-          ref: 94740ea0ae6d8007203c1690391a962c2a53b456
+          ref: ${{ env.AUDIOINSTRUMENTS_REF }}
           path: audioinstruments
 
       - uses: actions/checkout@v7
@@ -215,14 +212,14 @@ jobs:
       - name: Install LVGL and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-audiodsp>=0.6.13.dev4,<0.6.21rc2" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-audiodsp>=0.6.21rc3" numpy
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
         uses: ./studio/.github/actions/omnipython-micropython
         with:
           release: ${{ env.OMNIPYTHON_INTERPRETERS }}
-          imports: lvgl, audiocore, synthio
+          imports: lvgl, audiocore, synthio, audiotone, audiospace, audiovoices, audioutility, audioanalysis
           token: ${{ github.token }}
 
       - name: Synth Station's tests
@@ -257,7 +254,7 @@ jobs:
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.17" "omnipython-desktop>=0.9.1rc4"
+          python -m pip install "omnipython-lvgl>=9.6.1" "omnipython-audiodsp>=0.6.21rc3" "omnipython-desktop>=0.9.1rc4"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth
@@ -565,7 +562,7 @@ jobs:
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" omnipython-audiodsp numpy resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" "omnipython-audiodsp>=0.6.21rc3" numpy resvg_py pillow
 
       - name: Backline's tests
         env:
@@ -832,7 +829,7 @@ jobs:
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-desktop>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" "omnipython-palettes>=0.0.16.dev0" "omnipython-audiodsp>=0.6.16.dev6,<0.6.21rc2" "omnipython>=0.9.1rc4"
+          python -m pip install "omnipython-desktop>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" "omnipython-palettes>=0.0.16.dev0" "omnipython-audiodsp>=0.6.21rc3" "omnipython>=0.9.1rc4"
 
       - name: Bit World's tests
         working-directory: apps/bitworld

@@ -288,8 +288,8 @@ def lib_needs(name, seen):
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 MINIMUMS = {
-    "audioeffects": "0.5.4rc2",
-    "audioinstruments": "0.5.6rc3",
+    "audioeffects": "0.5.4rc4",
+    "audioinstruments": "0.5.6rc5",
     "bledev": "0.9.1rc6",
     "palettes": "0.0.16.dev0",
     "pygraphics": "0.1.7.dev0",
@@ -611,8 +611,9 @@ def pip_layout():
 def pip_requirements():
     """What ``omnipython-apps`` depends on: a pip requirement for each package
     any app needs on a board (see `PIP`), sorted, each once."""
-    # What a board has built in comes in the omnipython wheel.
-    wanted, unknown = {OMNIPYTHON}, set()
+    # What a board has built in comes in the omnipython wheel, except audiodsp:
+    # the apps import its five modules directly, so they name its floor.
+    wanted, unknown = {OMNIPYTHON, "omnipython-audiodsp>=0.6.21rc3"}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:

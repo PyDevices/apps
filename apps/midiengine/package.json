@@ -34,11 +34,11 @@
     ],
     [
       "audioeffects",
-      ">=0.5.4rc2"
+      ">=0.5.4rc4"
     ],
     [
       "audioinstruments",
-      ">=0.5.6rc3"
+      ">=0.5.6rc5"
     ],
     [
       "bledev",

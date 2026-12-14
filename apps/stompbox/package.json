@@ -70,7 +70,7 @@
     ],
     [
       "audioeffects",
-      ">=0.5.4rc2"
+      ">=0.5.4rc4"
     ],
     [
       "bledev",

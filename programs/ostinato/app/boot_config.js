@@ -41,9 +41,9 @@ export default {
   "packages": [
    "vendor/wheels/omnipython-0.8.2.dev15-py3-none-any.whl",
    "vendor/wheels/numpy-2.4.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "vendor/wheels/omnipython_audiodsp-0.6.18.dev3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "vendor/wheels/omnipython_audioeffects-0.5.2-py3-none-any.whl",
-   "vendor/wheels/omnipython_audioinstruments-0.5.4.dev2-py3-none-any.whl"
+   "vendor/wheels/omnipython_audiodsp-0.6.21rc3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+   "vendor/wheels/omnipython_audioeffects-0.5.4rc4-py3-none-any.whl",
+   "vendor/wheels/omnipython_audioinstruments-0.5.6rc5-py3-none-any.whl"
   ],
   "files": {
    "lib/songmodel/__init__.py": "songmodel/__init__.py",
@@ -82,9 +82,9 @@ export default {
   "pillow": "12.2.0",
   "omnipython": "0.8.2.dev15",
   "omnipython-desktop": "0.8.2.dev15",
-  "omnipython-audiodsp": "0.6.18.dev3",
+  "omnipython-audiodsp": "0.6.21rc3",
   "omnipython-lvgl": "9.6.3.dev1",
-  "omnipython-audioinstruments": "0.5.4.dev2",
-  "omnipython-audioeffects": "0.5.2"
+  "omnipython-audioinstruments": "0.5.6rc5",
+  "omnipython-audioeffects": "0.5.4rc4"
  }
 };

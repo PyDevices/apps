@@ -43,8 +43,9 @@ released OmniPython stack:
 ```bat
 py -3.14 -m venv %USERPROFILE%\ostinato-venv
 %USERPROFILE%\ostinato-venv\Scripts\python -m pip install --no-cache-dir ^
-  omnipython omnipython-desktop omnipython-audiodsp omnipython-lvgl ^
-  omnipython-audioinstruments omnipython-audioeffects numpy
+  omnipython omnipython-desktop omnipython-lvgl numpy ^
+  "omnipython-audiodsp>=0.6.21rc3" "omnipython-audioinstruments>=0.5.6rc5" ^
+  "omnipython-audioeffects>=0.5.4rc4"
 ```
 
 Then, from a checkout (after `scripts/fetch_midi.py`, which brings midiports):
