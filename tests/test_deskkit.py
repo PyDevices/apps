@@ -204,7 +204,7 @@ class StatusBarClockTest(unittest.TestCase):
 
     def test_the_bar_shows_the_same_local_time_as_clock(self):
         appmod = mock.MagicMock()
-        fakes = {name: mock.MagicMock() for name in ("lvgl", "icons", "icons.lvgl", "requests", "wifi_manager",
+        fakes = {name: mock.MagicMock() for name in ("lvgl", "applibs.ui.symbols", "requests", "wifi_manager",
                                                      "applibs.app.data")}
         fakes["applibs.app"] = appmod
         with mock.patch.dict(sys.modules, fakes):
