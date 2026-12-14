@@ -374,10 +374,15 @@ def finding():
 
 
 def now():
-    """Return the local time as a ``time.gmtime``-style tuple."""
+    """Return the local time as a ``time.gmtime``-style tuple.
+
+    Until the clock is set this is the bare clock, with no zone applied.
+    """
     if not _restored:
         restore()
-    if offset_s is None:
+    # An unset CircuitPython clock starts at 2000-01-01, the earliest date its
+    # localtime() takes, so a zone west of UTC would raise OverflowError.
+    if offset_s is None or not is_set():
         return time.localtime()
     return gmtime(time.time() + offset_s)
 

@@ -162,6 +162,27 @@ class LocalTimeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             forecast.localtime.parse_http_date("yesterday")
 
+    def test_an_unset_clock_is_not_shifted_before_2000(self):
+        # CircuitPython's localtime() refuses a date before 2000, which is
+        # where an unset clock plus a zone west of UTC lands.
+        from applibs.time import localtime
+
+        start = 946684800  # 2000-01-01 00:00:00 UTC
+        real = time.gmtime
+
+        def circuitpython(secs=None):
+            secs = start + 5 if secs is None else secs
+            if secs < start:
+                raise OverflowError("timestamp out of range for platform time_t")
+            return real(secs)
+
+        with mock.patch.object(localtime, "time", mock.Mock(time=lambda: start + 5, localtime=circuitpython)), \
+                mock.patch.object(localtime, "gmtime", circuitpython), \
+                mock.patch.object(localtime, "_restored", True), \
+                mock.patch.object(localtime, "offset_s", -21600):
+            self.assertEqual(tuple(localtime.now())[:6], (2000, 1, 1, 0, 0, 5))
+            self.assertEqual(localtime.clock_time(), (0, 0, 5))
+
     def test_local_time_follows_the_offset(self):
         forecast, _ = _forecast()
         lt = forecast.localtime
