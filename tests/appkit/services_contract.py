@@ -602,6 +602,24 @@ def data_dir_of_is_another_apps_folder():
         data.set_root(None)
 
 
+@check
+def camera_modes_release_their_services():
+    lv = _lvgl()
+    if lv is None:
+        print("    (no lvgl: skipped)")
+        return
+    for path in (_dir + _sep + "..", _dir + _sep + ".." + _sep + ".."):
+        if path not in sys.path:
+            sys.path.append(path)
+    import camera_contract
+
+    default = lv.display_get_default()
+    camera_contract.run(_app(), _tmp("camera-modes"))
+    # It opened displays of its own, and the last one made is the default.
+    if default is not None:
+        default.set_default()
+
+
 # -- store() --------------------------------------------------------------------
 
 
@@ -1077,8 +1095,18 @@ def _plant_home_hook():
     Shell.__init__ = ignoring
 
 
+def _plant_camera_mode_save():
+    sys.path.insert(0, _dir + _sep + ".." + _sep + "..")
+    from apps import camera
+
+    # Drop the mode write as if it were only a transient setting.
+    camera.json = _Namespace()
+    camera.json.dump = lambda config, file: None
+
+
 #: plant name -> (how to plant it, the check that must then fail)
 PLANTS = {
+    "camera-mode-save": (_plant_camera_mode_save, "camera_modes_release_their_services"),
     "worker-thread": (_plant_worker_thread, "worker_delivers_on_the_main_thread"),
     "worker-stays": (_plant_worker_stays, "worker_hands_done_on_from_its_own_thread"),
     "worker-keep": (_plant_worker_keep, "worker_drops_an_apps_jobs_at_close"),

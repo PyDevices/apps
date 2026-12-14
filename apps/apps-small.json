@@ -33,10 +33,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/detect",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/files",
       "main"
     ],
@@ -106,10 +102,6 @@
     ],
     [
       "github:PyDevices/apps/apps/rokucam",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/security",
       "main"
     ],
     [

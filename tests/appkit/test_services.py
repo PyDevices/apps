@@ -39,6 +39,7 @@ PLANTS = (
     "fg-no-resume",
     "fg-failing-kept",
     "home-hook",
+    "camera-mode-save",
 )
 
 

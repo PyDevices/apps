@@ -194,7 +194,7 @@ picture is up. A board with no `secrets.py` starts Eye Camera offline.
 
 A board can start in any app and still have Home and every other app one
 press away. Copy Home's `main.py` to the board and change the app that
-`launcher.boot` starts, here the Video Camera app (`apps/camera`):
+`launcher.boot` starts, here the Camera app (`apps/camera`):
 
 ```python
 import applibs.app

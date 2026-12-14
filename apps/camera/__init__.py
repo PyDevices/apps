@@ -1,339 +1,309 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Camera: a live preview from the CSI camera, and a shutter.
+"""Take photos, stream the camera, or identify objects in the preview."""
 
-The preview is cameraio's ``capture_scaled``: the P4's pixel accelerator
-scales each frame straight into a box of the panel's framebuffer, beside
-the LVGL widgets, and only that box is presented. A panel on a bus (SPI or
-i80) has no framebuffer, so there the frame goes into a buffer an LVGL
-image shows (`applibs.media.cam.Preview`). It runs as the set's foreground loop,
-one frame per call, so LVGL and the timers keep going between frames.
-
-On a screen too narrow for the controls beside the picture (240 x 240, say)
-the picture takes the width with the shutter under it, and the other
-controls are left off.
-
-The shutter takes a JPEG on the P4's encoder (``capture_jpeg``) and saves it
-where `applibs.app.places` keeps ``photos``: ``/usb/photos`` on a USB flash drive
-or ``/sd/photos`` on the SD card, both mounted while the app is open.
-Without either it goes to ``/photos`` on flash, or ``/data/photos`` when
-flash won't take it. The screen says which folder. The last shot shows on
-the right, and every shot in all those folders is on a small web page on
-the board, at ``/camera/`` on its web server (`omnipython.webserver`): open
-the address on the screen from a phone or a PC. Share, on
-the last shot, casts it to a TV or sends it to a phone, when the device can
-(`applibs.app.fileactions`).
-
-In a browser page the camera is the one the browser gives the page, chosen
-under Camera in Connections (from Home's bar). The shutter's photos stay
-in the page's memory and are gone when the page reloads, and Light and
-Brightness change nothing there. On a computer running CPython it's the
-computer's camera, chosen the same way (it needs ffmpeg and Pillow), and
-the photos go to Pictures/OmniPython.
-
-Without a camera the app says so, and Home goes back as usual.
-"""
-
-import errno
-import os
+import json
 
 import lvgl as lv
+from multimer import hold
 
-from applibs.app import fileactions
+from applibs.app import data, settings, shell
 from applibs.media import cam
-from applibs.app import wifi as net
-from applibs.ui import look as ui
-from applibs.app.clock import sleep_ms
+from applibs.ui import choice, look as ui, symbols
 
-PREVIEW = 400  # the preview's longer side on the panel
-WIDE = 640  # the narrowest app area with the controls beside the picture
-SHUTTER_H = 44  # the shutter's height under the picture on a narrow screen
-QUALITY = 85
-PATH = "/camera"  # the photos' page on the board's web server
-THUMB = 160
-
-state = None  # the open app's state, for the console
+MODES = ("Photo", "Security", "Detect")
+MODE_ENTRY = {mode.lower(): mode for mode in MODES}
+DEFAULTS = {"mode": "Photo"}
+state = None
 
 
-def _save(path, data):
-    """Write *data* to *path*: None when it's all there, else why it isn't."""
-    why = "the file came out short"
-    for attempt in range(3):
+def _panel(parent, x, y, w, h):
+    box = ui.plain(lv.obj(parent))
+    box.set_pos(x, y)
+    box.set_size(w, h)
+    return box
+
+
+def _mode(name):
+    # The streaming encoder and inference runtimes only enter on demand.
+    if name == "Security":
+        from .security import Security
+
+        return Security
+    if name == "Detect":
+        from .detect import Detect
+
+        return Detect
+    from .photo import Photo
+
+    return Photo
+
+
+class Camera:
+    """Keep the camera and capture loop while the active mode changes."""
+
+    def __init__(self, scope):
+        self.scope = scope
+        self.opts = cam.options(scope)
+        self.camera = self.preview = self.active = self.body = None
+        self.controls = self.picker = None
+        self.requested = None
+        self.reopen = True
+        self.last = None
+        self.round = shell.is_round()
+        w, h = scope.size
+        self.width = w
+        self.top = 87 if self.round else 69
+        self.bottom = h - (40 if self.round else ui.small.line_height + 10)
+        self.left = 31 if self.round else 8
+        self.span = w - 2 * self.left
+        self.side = w >= 320 and w >= h
+        x, y = (31, 50) if self.round else (8, 8)
+        mode_w = 96 if self.round else 116
+        b, self.mode_label = ui.button(scope.root, "", self.choose, w=mode_w, h=34,
+                                       font=ui.tiny if self.round else ui.small, color=ui.ACCENT)
+        b.set_pos(x, y)
+        self.mode_label.align(lv.ALIGN.LEFT_MID, -2, 0)
+        symbols.image(b, "expand_more", 13, ui.WHITE).align(lv.ALIGN.RIGHT_MID, 4, 0)
+        b, _ = ui.button(scope.root, "", self.tune, w=34 if self.round else 42, h=34)
+        b.set_pos(x + mode_w + 4, y)
+        symbols.image(b, "tune", 20, ui.WHITE).center()
+        self.note = ui.label(scope.root, "", ui.tiny if self.round else ui.small, ui.MUTED)
+        self.note.set_long_mode(lv.label.LONG_MODE.DOTS)
+        note_w = 136 if self.round else self.span
+        self.note.set_size(note_w, ui.small.line_height + 1)
+        self.note.set_pos((w - note_w) // 2, self.bottom + 2)
+        self.note.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+
+        self.config = settings.config(scope, DEFAULTS)
+        saved = self.config["mode"]
+        at = getattr(scope, "at", None)
+        at = MODE_ENTRY.get(at.lower()) if isinstance(at, str) else None
+        scope.on_close(self.close)
+        scope.follow("camera", lambda endpoints: self._reopen())
+        self.requested = at or (saved if saved in MODES else DEFAULTS["mode"])
+        self._change()
+        scope.foreground(self.step)
+
+    def choose(self):
+        if self.picker is not None and self.picker.is_open():
+            return
+        p = self.picker = choice.choose("Camera mode", MODES, self.name, self.select)
+        if self.round:
+            p.box.set_size(156, 172)
+            for row in p.rows:
+                row.set_height(32)
+            p.cancel.set_height(32)
+
+    def select(self, name):
+        """Queue a mode switch for the capture loop's next turn."""
+        if name in MODES:
+            self.requested = name
+
+    def _reopen(self):
+        self.reopen = True
+
+    def _open(self):
+        if self.camera is not None:
+            self.camera.deinit()
+            self.camera = None
         try:
-            with open(path, "wb") as f:
-                f.write(data)
-            if os.stat(path)[6] == len(data):
-                return None
+            self.camera = cam.open_camera(self.opts)
+        except Exception as e:
+            self.error = cam.no_camera_text(e, "Camera")
+        else:
+            cam.apply_controls(self.camera, self.opts)
+            self.error = None
+        self.reopen = False
+
+    def _unbuild(self):
+        try:
+            if self.active is not None:
+                self.active.close()
+        finally:
+            if self.body is not None:
+                self.body.delete()
+                self.body = None
+            # Image descriptors and their pixels live until LVGL drops the widgets.
+            self.active = self.preview = None
+
+    def _change(self):
+        with hold():
+            if self.camera is None and self.requested is None:
+                old_error = self.error
+                self._open()
+                if self.camera is None and old_error == self.error:
+                    return
+            name, self.requested = self.requested or self.name, None
+            self._unbuild()
+            if self.controls is not None and name != self.name:
+                self._close_controls()
+            self.name = name
+            self.mode_label.set_text(name)
+            if self.reopen:
+                self._open()
+            self.note.set_text("")
+            self._make_body()
+            if self.camera is None:
+                self.message(self.error + "\n\nTap here to try again.", hide=True, on_tap=self._reopen)
+                self._keep(name)
+                return
+            try:
+                self.active = _mode(name)(self)
+                self.active.open()
+            except Exception as e:
+                # The picker stays, so another mode can still be chosen.
+                print("camera: %s didn't open:" % name, repr(e))
+                try:
+                    self._unbuild()
+                except Exception as e2:  # it may have opened only in part
+                    print("camera: %s didn't close:" % name, repr(e2))
+                self._make_body()
+                self.message("%s didn't open: %s\n\nTap here to try again." % (name, str(e) or type(e).__name__), on_tap=self._reopen)
+            else:
+                self._keep(name)
+
+    def _make_body(self):
+        self.body = _panel(self.scope.root, 0, self.top, self.width, self.bottom - self.top)
+        if self.controls is not None:
+            self.body.add_flag(lv.obj.FLAG.HIDDEN)
+
+    def _keep(self, name):
+        """Save the mode to open in next time."""
+        if self.config["mode"] == name:
+            return
+        self.config["mode"] = name
+        try:
+            with open(data.join(self.scope.data_dir, "config.json"), "w") as f:
+                json.dump(self.config, f)
         except OSError as e:
-            print("camera: write", path, e)
-            why = _why(e, path)
-        sleep_ms(100)
-    try:
-        os.remove(path)  # don't leave an empty or short file behind
-    except OSError:
-        pass
-    return why
+            print("camera: couldn't keep the mode:", e)
 
+    def message(self, text, hide=False, on_tap=None):
+        """Explain an unavailable mode inside the space below the picker."""
+        box = _panel(self.body, self.left, 0, self.span, self.bottom - self.top)
+        box.add_flag(lv.obj.FLAG.SCROLLABLE)
+        msg = ui.label(box, text, ui.small, ui.WHITE)
+        msg.set_width(self.span - 8)
+        msg.set_pos(4, 0)
+        if on_tap is not None:
+            for obj in (box, msg):
+                obj.add_flag(lv.obj.FLAG.CLICKABLE)
+                obj.add_event_cb(lambda e: on_tap(), lv.EVENT.CLICKED, None)
+        if hide:
+            button = ui.hide_button(self.scope, "No camera", msg)
+            if button is not None:
+                button.set_parent(box)
+                button.align_to(msg, lv.ALIGN.OUT_BOTTOM_MID, 0, 8)
 
-def _why(err, path):
-    """A failed write, as a person reads it."""
-    if err.args and err.args[0] == errno.ENOSPC:
-        return "%s is full" % cam.places.shown(path.rsplit("/", 1)[0])
-    return str(err)
+    def layout(self, longest=400, details=40, own=False):
+        """Make the preview and return the panel beside or below it."""
+        w = self.span
+        h = self.bottom - self.top
+        if self.side:
+            dw = max(145, w * 3 // 8)
+            max_w, max_h = w - dw - 12, h
+        else:
+            max_w, max_h = w, h - details - 6
+        cw, ch = self.camera.size()[:2]
+        pw = min(longest, max_w, max_h * cw // ch) & ~1
+        ph = min(longest, max_h, pw * ch // cw) & ~1
+        pw = min(pw, (ph * cw // ch) & ~1)
+        x = self.left + (max_w - pw) // 2
+        y = (max_h - ph) // 2 if self.side else 0
+        rx, ry = (self.left + max_w + 12, 0) if self.side else (self.left, ph + 6)
+        rw = dw if self.side else w
+        self.preview = cam.Preview(self.body, x, y, pw, ph, (self.scope.rect[0], self.scope.rect[1] + self.top), own=own)
+        return _panel(self.body, rx, ry, rw, h - ry), rw, h - ry
+
+    def show(self):
+        if self.preview.capture(self.camera):
+            self.preview.show()
+
+    def step(self):
+        if self.requested == self.name and (self.active is not None or self.camera is None):
+            self.requested = None
+        if self.requested is not None or self.reopen:
+            self._change()
+        if self.active is not None:
+            self.active.step(self.controls is None)
+
+    def tune(self):
+        if self.controls is not None:
+            self._close_controls()
+            self.body.remove_flag(lv.obj.FLAG.HIDDEN)
+            return
+        self.body.add_flag(lv.obj.FLAG.HIDDEN)
+        w = min(340, self.span)
+        self.note.add_flag(lv.obj.FLAG.HIDDEN)
+        root = self.controls = _panel(self.scope.root, (self.width - w) // 2, self.top, w, self.bottom - self.top)
+        if self.round:
+            root.add_flag(lv.obj.FLAG.SCROLLABLE)
+
+        def apply():
+            if self.camera is not None:
+                cam.apply_controls(self.camera, self.opts)
+
+        def light_text():
+            level = cam.LIGHT[self.opts["light"] % len(cam.LIGHT)][0]
+            return ("Light\n%s" if self.round else "Light: %s") % level
+
+        def light():
+            self.opts["light"] = (self.opts["light"] + 1) % len(cam.LIGHT)
+            light_label.set_text(light_text())
+            apply()
+
+        room = (w - 12) // 3
+        b, light_label = ui.button(root, light_text(), light, w=room, h=38, font=ui.tiny if self.round else ui.small)
+        b.set_pos(0, 0)
+        light_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+
+        def toggle(key):
+            self.opts[key] = not self.opts[key]
+            buttons[key].set_style_bg_color(ui.ACCENT if self.opts[key] else ui.PANEL, 0)
+            self._reopen()
+
+        buttons = {}
+        for i, (key, title) in enumerate((("flip", "Flip"), ("mirror", "Mirror"))):
+            b, _ = ui.button(root, title, lambda key=key: toggle(key), w=room, h=38,
+                             font=ui.small, color=ui.ACCENT if self.opts[key] else ui.PANEL)
+            b.set_pos((i + 1) * (room + 6), 0)
+            buttons[key] = b
+        bright = ui.label(root, "Brightness %d%%" % self.opts["bright"], ui.small, ui.WHITE)
+        bright.set_pos(8, 43)
+        slider = lv.slider(root)
+        slider.set_range(0, 100)
+        slider.set_size(w - 28, 10)
+        slider.set_pos(14, 69)
+        slider.set_value(self.opts["bright"], False)
+
+        def moved(e):
+            level = slider.get_value()
+            self.opts["bright"] = level
+            apply()
+
+        slider.add_event_cb(lambda e: bright.set_text("Brightness %d%%" % slider.get_value()), lv.EVENT.VALUE_CHANGED, None)
+        slider.add_event_cb(moved, lv.EVENT.RELEASED, None)
+
+    def _close_controls(self):
+        if self.controls is not None:
+            self.controls.delete()
+            self.controls = None
+            self.note.remove_flag(lv.obj.FLAG.HIDDEN)
+
+    def close(self):
+        if self.picker is not None:
+            self.picker.close()
+        self._close_controls()
+        try:
+            self._unbuild()
+        finally:
+            if self.camera is not None:
+                self.camera.deinit()
+                self.camera = None
 
 
 def main(scope):
     global state
-    root = scope.root
-    status = ui.status(scope)
-    W, H = scope.size
-    RX, RY = scope.rect[:2]
-    st = state = {"cam": None, "shots": 0, "last": None, "server": None, "open": True}
-    keep = {}  # the thumbnail's pixels, while LVGL shows them
-    opts = cam.options(scope)
-
-    try:
-        st["cam"] = cam.open_camera(opts)
-    except Exception as e:
-        ui.missing(scope, "no camera", cam.no_camera_text(e, "Video Camera"))
-        return
-
-    c0 = st["cam"]
-    wide = W >= WIDE
-    if wide:
-        pw, ph = cam.preview_size(c0, PREVIEW)
-        x0, y0 = 24, 8 + (PREVIEW - ph) // 2  # in root
-    else:
-        # The picture as wide as the area, or as tall as the shutter leaves.
-        # Under the row the Home button and the status line share.
-        y0 = ui.small.line_height + 14
-        cw, ch = c0.size()[:2]
-        pw, tall = W - 8, H - y0 - SHUTTER_H - 10
-        ph = pw * ch // cw
-        if ph > tall:
-            pw, ph = tall * cw // ch, tall
-        x0 = (W - pw) // 2
-    pv = cam.Preview(root, x0, y0, pw, ph, (RX, RY))
-
-    top = 8
-    rx = 24 + PREVIEW + 24
-    rw = W - rx - 24
-    shutter, _ = ui.button(root, lv.SYMBOL.IMAGE + "  Shoot", lambda: shoot(), w=rw, h=72, font=ui.big, color=ui.ACCENT)
-    shutter.set_pos(rx, top)
-    if not wide:
-        shutter.set_size(W - 8, SHUTTER_H)
-        shutter.set_pos(4, y0 + ph + 6)
-    bw = (rw - 16) // 3
-    light_b, light_l = ui.button(root, "", lambda: cycle_light(), w=bw, h=52, font=ui.small)
-    light_b.set_pos(rx, top + 84)
-    flip_b, _ = ui.button(root, "Flip", lambda: toggle("flip"), w=bw, h=52, font=ui.small)
-    flip_b.set_pos(rx + bw + 8, top + 84)
-    mirror_b, _ = ui.button(root, "Mirror", lambda: toggle("mirror"), w=bw, h=52, font=ui.small)
-    mirror_b.set_pos(rx + 2 * (bw + 8), top + 84)
-    bright_l = ui.label(root, "", ui.small, ui.MUTED)
-    bright_l.set_pos(rx, top + 146)
-    slider = lv.slider(root)
-    slider.set_range(0, 100)
-    slider.set_size(rw - 16, 14)
-    slider.set_pos(rx + 8, top + 172)
-    slider.set_value(opts["bright"], False)
-    thumb = lv.image(root)
-    thumb.set_pos(rx + (rw - THUMB) // 2, top + 200)
-    thumb.set_size(THUMB, THUMB)
-    info = ui.label(root, "", ui.small, ui.MUTED)
-    info.set_pos(rx, top + 200 + THUMB + 4)
-    info.set_width(rw)
-    if not wide:
-        for o in (light_b, flip_b, mirror_b, bright_l, slider, thumb, info):
-            o.add_flag(lv.obj.FLAG.HIDDEN)
-    # What the device can do with the last shot: on its thumbnail, or over
-    # the picture's corner where there's no room for one.
-    share = fileactions.button(root, scope, lambda: st["last"], font=ui.small)
-    if wide:
-        share.align_to(thumb, lv.ALIGN.BOTTOM_RIGHT, 0, 0)
-    else:
-        share.align_to(shutter, lv.ALIGN.OUT_TOP_RIGHT, 0, -6)
-
-    mounted = cam.mount_sd(readonly=False)
-    scope.on_close(lambda: cam.unmount_sd(mounted))
-
-    def show_opts():
-        light_l.set_text("Light: " + cam.LIGHT[opts["light"] % len(cam.LIGHT)][0])
-        bright_l.set_text("Brightness %d%%" % opts["bright"])
-        for b, key in ((flip_b, "flip"), (mirror_b, "mirror")):
-            b.set_style_bg_color(ui.ACCENT if opts[key] else ui.PANEL, 0)
-
-    def apply():
-        if st["cam"] is not None:
-            cam.apply_controls(st["cam"], opts)
-        show_opts()
-
-    def cycle_light():
-        opts["light"] = (opts["light"] + 1) % len(cam.LIGHT)
-        apply()
-
-    def toggle(key):
-        # Flip or mirror: open the camera again, turned, so the colours follow.
-        opts[key] = not opts[key]
-        old = st["cam"]
-        st["cam"] = None
-        if old is not None:
-            old.deinit()
-        try:
-            st["cam"] = cam.open_camera(opts)
-        except Exception as e:
-            status.set_text("camera: %s" % (e,))
-            return
-        apply()
-
-    def bright_moved(e):
-        opts["bright"] = slider.get_value()
-        apply()
-
-    slider.add_event_cb(bright_moved, lv.EVENT.RELEASED, None)
-    slider.add_event_cb(
-        lambda e: bright_l.set_text("Brightness %d%%" % slider.get_value()), lv.EVENT.VALUE_CHANGED, None
-    )
-    apply()
-
-    def preview():
-        c = st["cam"]
-        if c is not None and pv.capture(c):
-            pv.show()
-
-    def shoot():
-        c = st["cam"]
-        img = c.capture_jpeg(QUALITY) if c is not None else None
-        if not img:
-            status.set_text("no frame")
-            return
-        try:
-            path = cam.next_name(scope)
-        except OSError as e:
-            status.set_text("nowhere to save: %s" % (e,))
-            return
-        why = _save(path, img)
-        if why is not None:
-            status.set_text("couldn't save the photo: %s" % why)
-            return
-        st["shots"] += 1
-        st["last"] = path
-        if wide:
-            px, tw, th = ui.decode_jpeg(img, THUMB)
-            ui.rgb565_image(thumb, px, tw, th, keep)
-        status.set_text("saved %s (%d KB)" % (path.rsplit("/", 1)[1], len(img) // 1024))
-        fileactions.refresh(share)
-
-    # -- the web page: every shot, newest first ----------------------------------
-
-    sends = []  # [connection, file]: photos on their way to a browser
-
-    def pump(t=None):
-        # A chunk at a time, only once the last one has gone: nothing blocks.
-        for job in sends[:]:
-            conn, f = job
-            if conn.out and conn.flush():
-                continue
-            chunk = None if conn.closed else f.read(16384)
-            if chunk:
-                conn.send(chunk)
-                continue
-            f.close()
-            conn.close()
-            sends.remove(job)
-
-    def start_server():
-        from omnipython import webserver
-
-        st["route"] = webserver.route(PATH, _reply, title="Camera")
-        st["pump"] = scope.every(10, pump)
-        return st["route"].url
-
-    def _reply(req):
-        path = req.subpath
-        if req.method == "POST" and path.startswith("/delete/"):
-            # One photo, or "all" of them.
-            key = path[8:]
-            for k, p in cam.photos(scope):
-                if key == "all" or k == key:
-                    try:
-                        os.remove(p)
-                    except OSError as e:
-                        print("camera web: delete %s: %s" % (p, e))
-            req.redirect(PATH + "/")
-            return
-        if path.startswith("/photo/"):
-            key = path[7:]
-            for k, p in cam.photos(scope):
-                if k == key:
-                    f = open(p, "rb")
-                    conn = req.take()
-                    conn.send(b"HTTP/1.0 200 OK\r\nContent-Type: image/jpeg\r\nConnection: close\r\n\r\n")
-                    sends.append([conn, f])
-                    return
-            req.reply("No such photo", 404, "text/plain")
-            return
-        photos = cam.photos(scope)
-        rows = "".join(
-            '<div><a href="photo/{0}"><img src="photo/{0}" loading="lazy"></a><br>{1}{2}</div>'.format(
-                k,
-                k.replace("/", ": "),
-                ' <form method=post action="delete/{0}" onsubmit="return confirm(\'Delete {0}?\')">'
-                "<button>Delete</button></form>".format(k),
-            )
-            for k, p in photos
-        )
-        if photos:
-            rows = (
-                '<form method=post action="delete/all" onsubmit="return confirm(\'Delete every photo?\')">'
-                "<button class=all>Delete all</button></form>"
-            ) + rows
-        html = (
-            "<!doctype html><meta name=viewport content='width=device-width'>"
-            "<title>Camera</title><style>body{font-family:sans-serif;background:#0b0e14;color:#ccc}"
-            "div{display:inline-block;margin:6px;font-size:13px;vertical-align:top}"
-            "img{width:220px;border-radius:8px}form{display:inline}"
-            "button{background:#3a2028;color:#f9b;border:1px solid #634;border-radius:6px;padding:2px 8px;cursor:pointer}"
-            "button.all{margin:0 6px 10px;padding:6px 12px}</style><h2>Camera</h2>"
-            + (rows or "<p>No photos yet: press Shoot on the board.</p>")
-        )
-        req.reply(html)
-
-    ip = net.ip()
-    name = net.hostname()
-    try:
-        where = "Photos go to %s." % (cam.save_folder(),)
-    except OSError as e:
-        where = "Photos can't be saved: %s" % (e,)
-    if ip:
-        try:
-            url = start_server()
-        except Exception as e:
-            print("camera: web page:", e)
-            info.set_text(where + "\nNo web page: %s" % (e,))
-        else:
-            info.set_text(
-                "%s\nOpen %s%s to see them." % (where, "http://%s.local%s/ or " % (name, PATH) if name else "", url)
-            )
-    else:
-        info.set_text(where + "\nNo Wi-Fi: no web page.")
-
-    def close():
-        st["open"] = False
-        route = st.pop("route", None)
-        if route is not None:
-            route.remove()
-        for conn, f in sends:
-            f.close()
-            conn.close()
-        del sends[:]
-        c = st["cam"]
-        st["cam"] = None
-        if c is not None:
-            c.deinit()
-
-    scope.on_close(close)
-    status.set_text("%s ready" % (c0.sensor()[0],) if hasattr(c0, "sensor") else "ready")
-    c0 = None
-    scope.foreground(preview)
+    state = Camera(scope)

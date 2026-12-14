@@ -53,7 +53,6 @@ packages = [
     "apps.card",
     "apps.chess",
     "apps.clock",
-    "apps.detect",
     "apps.eyecam",
     "apps.eyecam.hw",
     "apps.files",
@@ -78,7 +77,6 @@ packages = [
     "apps.photos",
     "apps.roku",
     "apps.rokucam",
-    "apps.security",
     "apps.settings",
     "apps.showapps",
     "apps.snake",
@@ -105,7 +103,6 @@ packages = [
 "apps.card" = ["app.json"]
 "apps.chess" = ["NOTICE", "app.json"]
 "apps.clock" = ["app.json"]
-"apps.detect" = ["app.json"]
 "apps.eyecam" = ["LICENSE-APACHE", "NOTICE", "app.json", "fonts/OFL.txt", "fonts/koho_bold_18.bin", "fonts/koho_bold_28.bin", "fonts/koho_semibold_14.bin", "fonts/koho_semibold_18.bin", "fonts/koho_semibold_22.bin", "fonts/koho_semibold_24.bin", "images/ai_detect.bin", "images/ai_detect_small.bin", "images/album_big.bin", "images/button_down.bin", "images/button_menu.bin", "images/button_select.bin", "images/camera_big.bin", "images/camera_small.bin", "images/interval_big.bin", "images/interval_small.bin", "images/reddot_recording.bin", "images/sdcard_no.bin", "images/sdcard_yes.bin", "images/settings_big.bin", "images/up_button.bin", "images/usb_big.bin", "images/usb_page1.bin", "images/usb_page2.bin", "images/usb_page_warning.bin", "images/video_big.bin", "images/video_small.bin"]
 "apps.eyecam.hw" = ["testcard.jpg"]
 "apps.files" = ["app.json"]
@@ -130,7 +127,6 @@ packages = [
 "apps.photos" = ["app.json"]
 "apps.roku" = ["app.json"]
 "apps.rokucam" = ["app.json"]
-"apps.security" = ["app.json"]
 "apps.settings" = ["app.json"]
 "apps.showapps" = ["app.json"]
 "apps.snake" = ["app.json"]

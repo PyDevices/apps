@@ -692,6 +692,13 @@ def an_old_name_finds_the_renamed_app():
     la = L.Launcher(_app(), apps, home="clock")
     expect(la.boot("repl") == "terminal", "a main.py's default of repl didn't start Terminal")
     la.stop()
+    camera_apps = dict(APPS, camera="sample_apps.counter")
+    L.save_next("detect", 1)
+    la = L.Launcher(_app(), camera_apps, home="clock")
+    expect(la.boot() == "camera" and la.scope.at == "Detect", "a pending Detect lost its mode")
+    la.switch("security")
+    expect(la.current == "camera" and la.scope.at == "Security", "the Security name lost its mode")
+    la.stop()
     # Where the old app is still installed and the new one isn't, it keeps its name.
     la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
     expect("repl" in la.names and "terminal" not in la.names, "an installed repl lost its own name")
@@ -715,6 +722,11 @@ def an_old_name_finds_the_renamed_app():
             f.write('{"repl": "no keyboard", "clock": ""}')
         hidden = L.Launcher(_app(), apps, home="clock").hidden()
         expect(hidden == {"terminal": "no keyboard", "clock": ""}, "hidden list naming repl read as %r" % (hidden,))
+        # Detect and Watch are parts of a bigger app now: hiding one mustn't hide all of it.
+        with open(path, "w") as f:
+            f.write('{"detect": "No vision modules", "watch": "", "camera": "No camera"}')
+        hidden = L.Launcher(_app(), apps, home="clock").hidden()
+        expect(hidden == {"camera": "No camera"}, "hidden list naming detect and watch read as %r" % (hidden,))
     finally:
         if kept is None:
             os.remove(path)

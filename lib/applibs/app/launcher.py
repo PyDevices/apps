@@ -356,10 +356,20 @@ def host():
 #: Apps that took a new name, by the old one. A `Launcher` given an old name
 #: with no app of that name opens the app under its new one, so what was
 #: saved before the rename still finds it: the app a restart left for the
-#: next boot, a browser page's ``?app=``, the hidden apps list, and a
-#: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
+#: next boot, a browser page's ``?app=``, the hidden apps list (but see
+#: ``_FOLDED``), and a ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
 #: under its old name when the new one is installed beside it.
-RENAMED = {"repl": "terminal", "hidden": "showapps", "watch": "clock"}
+RENAMED = {
+    "repl": "terminal", "hidden": "showapps", "watch": "clock",
+    "security": "camera", "detect": "camera",
+}
+
+#: Where a renamed app opens its successor, as its scope's ``at``.
+_RENAMED_AT = {"security": "Security", "detect": "Detect"}
+
+#: Old names that are now one part of an app with more in it. Hiding one of
+#: these doesn't hide the app that took it in.
+_FOLDED = ("watch",) + tuple(_RENAMED_AT)
 
 #: Apps that are no longer part of the set. An install doesn't take an app's
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under
@@ -1045,7 +1055,10 @@ class Launcher:
     def hidden(self):
         """The hidden apps, as a dict of name to the reason given; a copy."""
         if self._hidden is None:
-            self._hidden = {self._known(name): why for name, why in _load_hidden().items()}
+            self._hidden = {
+                self._known(name): why for name, why in _load_hidden().items()
+                if name not in _FOLDED or self._known(name) == name
+            }
         return dict(self._hidden)
 
     # -- heap -----------------------------------------------------------
@@ -1147,25 +1160,24 @@ class Launcher:
                 "first thing in main.py" % (pending[0][len(SCRIPT) :],)
             )
             pending = None
-        if pending is not None:
-            pending = (self._known(pending[0]), pending[1])
-        if pending is not None and pending[0] in self._apps:
+        if pending is not None and self._known(pending[0]) in self._apps:
             name, self.restarts = pending
             self._streak = self.restarts
             # A script app named by its app name (a page's ?app=bitworld)
             # runs as Home runs it: `switch` restarts into the script.
             _say("%s %r" % ("starting the script app" if name in self._scripts else "restarted into", name))
         else:
-            name = self._known(default) if default else self.home
+            name = default or self.home
             if name is None:
                 if not self._apps:
                     raise ValueError("no apps registered")
                 name = self.names[0]
         wait = getattr(self.shell, "wait_for", None)
-        if wait is not None and name not in self._scripts and wait(name, lambda: self._waited(name)):
-            return name  # the shell starts it once the second screen is reached
+        known = self._known(name)
+        if wait is not None and known not in self._scripts and wait(known, lambda: self._waited(name)):
+            return known  # the shell starts it once the second screen is reached
         self.switch(name)
-        return name
+        return known
 
     def _waited(self, name):
         # `boot` held *name* back for the second screen (`Shell.wait_for`):
@@ -1186,6 +1198,8 @@ class Launcher:
         scope's ``at`` (Settings opens that page). A restart into the app
         for a low heap doesn't carry it, and the app opens as it usually does.
         """
+        if at is None and name not in self._apps:
+            at = _RENAMED_AT.get(name)
         name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
@@ -1277,6 +1291,7 @@ class Launcher:
         (the last only where a restart returns at all: a browser), or None
         once the program has quit: nothing starts after that.
         """
+        at = _RENAMED_AT.get(name) if name not in self._apps else None
         name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
@@ -1319,6 +1334,8 @@ class Launcher:
             if self._restart(name, reason):
                 return "restart"
         try:
+            if at is not None:
+                self._at = at
             if not self._start(name):
                 return None
         except MemoryError as exc:

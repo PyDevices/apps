@@ -131,7 +131,12 @@ class Stream:
             self.mic = self.sound.open_mic()
             self.mic.open()
         except Exception as e:
-            self.mic = None
+            mic, self.mic = self.mic, None
+            if mic is not None:
+                try:
+                    mic.close()
+                except OSError:
+                    pass
             self.mic_error = str(e)
             self.on_error("No sound: %s" % (e,))
             return
@@ -141,8 +146,12 @@ class Stream:
             _thread.stack_size(8 * 1024)
         except ValueError:
             pass  # CPython: smaller than its least; its default does
+        self._readers = 1
         try:
             _thread.start_new_thread(self._read, ())
+        except BaseException:
+            self._readers = 0
+            raise
         finally:
             _thread.stack_size(0)
 
@@ -150,7 +159,6 @@ class Stream:
         # A read waits for its 20 ms of sound and lets the camera's loop run
         # meanwhile; castio stamps each piece by the samples, so a piece that
         # comes late behind a camera frame still plays in its place.
-        self._readers += 1
         try:
             buf = bytearray(RATE * CHUNK_MS // 1000 * 2)
             view = memoryview(buf)
@@ -166,7 +174,7 @@ class Stream:
                 if n and self._reading:
                     self.rtsp.offer_audio(view[:n])
         finally:
-            self._readers -= 1
+            self._readers = 0
 
     def step(self, camera, timeout=100):
         """The camera's next frame into the encoder, when it wants one: True
@@ -201,12 +209,17 @@ class Stream:
     def close(self):
         """End every viewer's stream, then give back the encoder and the microphone."""
         self._reading = False
+        if self.sound is not None:
+            self.sound.attach(None)
+            self.sound = None
         end = ticks_ms()
         while self._readers and ticks_diff(ticks_ms(), end) < 1000:
             sleep_ms(5)
-        if self.rtsp is not None:
-            self.rtsp.close()
+        try:
+            if self.rtsp is not None:
+                self.rtsp.close()
+        finally:
             self.rtsp = None
-        if self.mic is not None:
-            self.mic.close()
-            self.mic = None
+            if self.mic is not None:
+                mic, self.mic = self.mic, None
+                mic.close()

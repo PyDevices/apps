@@ -1,5 +1,5 @@
 {
-  "description": "Video Camera, an app for Home",
+  "description": "Camera, an app for Home",
   "target": "apps/camera",
   "urls": [
     [
@@ -9,6 +9,30 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "detect.py",
+      "detect.py"
+    ],
+    [
+      "model.py",
+      "model.py"
+    ],
+    [
+      "onnxdet.py",
+      "onnxdet.py"
+    ],
+    [
+      "photo.py",
+      "photo.py"
+    ],
+    [
+      "rtsp.py",
+      "rtsp.py"
+    ],
+    [
+      "security.py",
+      "security.py"
     ]
   ],
   "deps": [
@@ -22,6 +46,10 @@
     ],
     [
       "endpointkit",
+      "latest"
+    ],
+    [
+      "pygraphics",
       "latest"
     ],
     [
