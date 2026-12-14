@@ -7,10 +7,12 @@ anything smaller, round screens and 240 by 320 portrait ones included.
     python -m unittest discover -s tests/appkit -p test_home_choice.py
 """
 
+import os
+import shutil
 import sys
 import unittest
 
-from _harness import TESTS, run
+from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "home_choice_contract.py"
 CASES = (
@@ -36,6 +38,26 @@ class HomeChoice(unittest.TestCase):
                     self.skipTest(r.stdout.strip())
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertEqual(r.stdout.strip().splitlines()[-1], want)
+
+    def _check_old_main(self, interpreter):
+        for legacy in ("leftover", "removed"):
+            with self.subTest(watch=legacy):
+                extra = {"CHOICE_SIZE": "240x240", "CHOICE_ROUND": "1", "CHOICE_LEGACY": legacy}
+                r = run([*interpreter, CONTRACT], timeout=60, extra_env=extra)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.stdout.strip().splitlines()[-1], "clock", r.stdout)
+
+    def test_old_main_on_cpython(self):
+        self._check_old_main([sys.executable])
+
+    def test_old_main_on_micropython(self):
+        self._check_old_main([need_micropython(self), "-X", "heapsize=8M"])
+
+    def test_old_main_on_circuitpython(self):
+        interpreter = os.getenv("OMNIPYTHON_CIRCUITPYTHON") or shutil.which("circuitpython")
+        if interpreter is None:
+            self.skipTest("no CircuitPython binary")
+        self._check_old_main([interpreter, "-X", "heapsize=8M"])
 
 
 if __name__ == "__main__":

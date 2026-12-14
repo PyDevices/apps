@@ -682,6 +682,8 @@ def an_old_name_finds_the_renamed_app():
     apps = dict(APPS, terminal="sample_apps.counter")
     L.save_next("repl", 1)
     la = L.Launcher(_app(), apps, home="clock")
+    expect("repl" in la.names and "repl" not in tuple(la.names), "repl finds Terminal without being listed")
+    expect("hidden" not in la.names, "an old name without an installed replacement was accepted")
     expect(la.boot() == "terminal" and la.current == "terminal", "a pending repl started %r" % (la.current,))
     la.switch("clock")
     la.switch("repl")
@@ -692,6 +694,7 @@ def an_old_name_finds_the_renamed_app():
     la.stop()
     # Where the old app is still installed and the new one isn't, it keeps its name.
     la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
+    expect("repl" in la.names and "terminal" not in la.names, "an installed repl lost its own name")
     expect(la.boot("repl") == "repl", "an installed repl was sent to the missing terminal")
     la.stop()
     # Installing the new name leaves the old folder behind: Home lists only

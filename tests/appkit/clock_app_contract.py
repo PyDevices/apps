@@ -113,7 +113,7 @@ if MODE == "migrate":
             f.write('{"name": "%s"}' % name)
     scanned = Launcher(la.app, home="watch")
     scanned.scan(folder)
-    check("watch" not in scanned.names and scanned.home == "clock", "Clock supersedes a leftover Watch app")
+    check("watch" not in tuple(scanned.names) and scanned.home == "clock", "Clock supersedes a leftover Watch app")
 la.boot("clock")
 settle()
 scope = la.scope

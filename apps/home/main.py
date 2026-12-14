@@ -44,14 +44,17 @@ if not applibs.app.run_pending_script():
     from appdev import lvgl
     app = lvgl.start()
     from applibs.app import wifi as net, boardshell as shell
+    from applibs.app.shell import fits_home
 
     shell.quiet_app_timers(app)
     launcher = shell.TouchLauncher(app, home="home")
     launcher.scan("apps")
     if HOME is not None:
         launcher.home = HOME
-    else:
-        applibs.app._use_home(launcher)
+    elif "clock" in launcher.names and not fits_home():
+        launcher.home = "clock"
+    elif "home" not in launcher.names:
+        launcher.add("home", "applibs.app.home")
     launcher.shell = shell.TouchShell(launcher)
     launcher.boot(launcher.home)
     # Join a known network and start WebREPL, now the display is up.

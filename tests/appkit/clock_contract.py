@@ -65,7 +65,7 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-W = int(os.getenv("CLOCK_SIZE", "240"))  # 466 is the larger round's round screen
+W = int(os.getenv("CLOCK_SIZE", "240"))  # The larger round panel is 466 pixels across.
 K = W / 240  # the checks' coordinates are for 240
 SHOTS = os.getenv("CLOCK_SHOTS")
 

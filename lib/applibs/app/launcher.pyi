@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MIT
 """Launcher: start switchable apps by name, and switch between them."""
 
-from collections.abc import Mapping
-from typing import Any, Literal
+from collections.abc import Iterator, Mapping
+from typing import Any, Literal, overload
 
 from . import data as data, foreground as foreground
 from .data import DESKTOPS as DESKTOPS
@@ -46,6 +46,17 @@ def restart_into(name: str | None, count: int = 1, path: str | None = None) -> N
     """Restart the program straight into app `name`, the host's way."""
 def run_pending_script(data_root: str | None = None) -> bool:
     """Run the script a launcher restarted into, if there is one."""
+
+class _AppNames:
+    def __contains__(self, name: object) -> bool: ...
+    def __iter__(self) -> Iterator[str]: ...
+    @overload
+    def __getitem__(self, index: int) -> str: ...
+    @overload
+    def __getitem__(self, index: slice) -> tuple[str, ...]: ...
+    def __len__(self) -> int: ...
+    def count(self, name: str) -> int: ...
+    def index(self, name: str, *bounds: int) -> int: ...
 
 class Launcher:
     """Owns the long-lived App, starts apps by name and switches between them."""
@@ -92,8 +103,8 @@ class Launcher:
     def scan(self, folder: str = 'apps') -> dict[str, dict[str, Any]]:
         """Register every app in `folder` and every frozen app; returns the apps' `app.json` contents, by name."""
     @property
-    def names(self) -> tuple[str, ...]:
-        """Every app's and script's name, in the order they were added."""
+    def names(self) -> _AppNames:
+        """List registered names in order. Membership also accepts old names whose replacements are registered."""
     def hide(self, name: str, reason: str = "") -> None:
         """Keep app `name` off Home's pages, remembering why; saved for the whole device."""
     def unhide(self, name: str) -> None:
