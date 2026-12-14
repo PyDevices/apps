@@ -73,35 +73,11 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/link",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/lora",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_baby_monitor",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_doorbell",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_hands_free",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_surveillance_camera",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_video_doorbell",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_videophone",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/medialink_walkie_talkie",
       "main"
     ],
     [

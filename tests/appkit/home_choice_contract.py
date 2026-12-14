@@ -6,6 +6,7 @@ anything smaller or round, a 240 by 320 portrait screen included.
 
     CHOICE_SIZE=170x320 python tests/appkit/home_choice_contract.py
 
+``CHOICE_BOARD_LAUNCHER=1`` boots and switches the boards' own launcher instead.
 ``CHOICE_ROUND=1`` makes the display a round panel. It prints ``home`` or
 ``clock`` and exits 0, or 2 if something it needs isn't there.
 """
@@ -56,7 +57,7 @@ def old_main_choice(launcher):
 
 
 class _BootProbe(Launcher):
-    def switch(self, name):
+    def switch(self, name, *, at=None):
         self.current = name
 
 
@@ -74,6 +75,28 @@ if legacy:
     launcher.boot(launcher.home)
     assert "watch" not in tuple(launcher.names), "Watch was listed"
     print(launcher.current)
+elif os.getenv("CHOICE_BOARD_LAUNCHER"):
+    # The launcher a board's main.py makes: it boots, and an app's old name
+    # still opens the app that took it in at the right place.
+    import multimer  # noqa: E402
+    from appdev import App  # noqa: E402
+    from applibs.app import boardshell  # noqa: E402
+
+    launcher = boardshell.TouchLauncher(
+        App.current() or App(), {"home": "sample_apps.counter", "link": "sample_apps.clock"}, home="home"
+    )
+    launcher.boot()
+    assert launcher.current == "home" and launcher.scope.at is None
+    launcher.switch("medialink_doorbell")
+    assert (launcher.current, launcher.scope.at) == ("link", "doorbell"), launcher.scope.at
+    launcher.switch("link", at="baby_monitor")
+    assert launcher.scope.at == "baby_monitor", launcher.scope.at
+    assert [entry[0] for entry in launcher.history] == ["home", "medialink_doorbell", "link"], launcher.history
+    print(launcher.current)
+    launcher.stop()
+    App.current()._perform_teardown()
+    multimer.stop_all()
+    multimer.keepalive(False)
 else:
     launcher = Launcher(app=object(), apps={"clock": "apps.clock", "home": "apps.home"})
     _use_home(launcher)

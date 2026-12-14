@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The listening side of two Link apps, kept running whatever app is open.
+"""The listening side of two Link modes, kept running whatever app is open.
 
 **Doorbell chime** (``doorbell``) is the house side of Doorbell. Press the
 door's button and the house chimes, and what the visitor says plays after
 it, while the house shows Home, Clock or any other app. The bar shows that
-someone's at the door; open Doorbell to answer.
+someone's at the door; open Link in Doorbell mode to answer.
 
 **Baby monitor listener** (``babymonitor``) is the listener side of Baby
 monitor. It finds the monitor by name, and plays every sound the room makes,
@@ -18,8 +18,8 @@ across a restart: the setting is kept by `applibs.app.services`.
 
 Neither holds the speaker while it's quiet: it opens for a chime or a sound
 and closes once that has played, so other apps' sound goes on between. When
-its own app opens, the service steps aside and the app takes the network
-port, and it comes back when the app closes.
+its mode opens, the service steps aside and the app takes the network
+port, and it comes back when the mode closes.
 """
 
 import math
@@ -105,7 +105,7 @@ class _Listener(services.Service):
     intercom that only plays, and a tick that moves the sound along."""
 
     page = "Link"
-    #: The Link app whose listening side this is.
+    #: The Link mode whose listening side this is.
     app_name = ""
 
     @classmethod
@@ -117,8 +117,9 @@ class _Listener(services.Service):
         self.link = None
         self.intercom = None
         self.finder = None
+        self._finder_pending = False
         self.setup = None
-        #: Why it isn't listening, while it isn't: its app has the port, or
+        #: Why it isn't listening, while it isn't: its mode has the port, or
         #: the port couldn't be opened.
         self.paused = None
         self._tick = None
@@ -148,16 +149,23 @@ class _Listener(services.Service):
         speaker = boarddev.pcm_out(AudioFormat(RATE, 1, 16), latency="low",
                                    **({} if device is None else {"device": device}))
         self.intercom = medialink.Intercom(self.link, None, speaker)
+        self.paused = None
+        self._finder_pending = bool(linkapps._closing_finders)
+        if not self._finder_pending:
+            self._open_finder(medialink)
+        self._tick = self.every(TICK_MS, self._step)
+
+    def _open_finder(self, medialink):
+        self._finder_pending = False
         try:
             self.finder = _share_finder(medialink)
         except Exception as exc:  # noqa: BLE001 - an address in Settings still reaches it
             print("applibs.app.linklisten: no name search here: %s" % (exc,))
-            self.finder = None
-        self.paused = None
+            return
         self._opened()
-        self._tick = self.every(TICK_MS, self._step)
 
     def _close(self):
+        self._finder_pending = False
         if self._tick is not None:
             self._tick.deinit()
             self._tick = None
@@ -172,10 +180,12 @@ class _Listener(services.Service):
             _drop_finder()
 
     def _opened(self):
-        """The link is up: advertise, or start looking."""
+        """The finder is ready to use."""
 
     def _step(self, _timer=None):
         try:
+            if self._finder_pending and not linkapps._closing_finders:
+                self._open_finder(_medialink())
             self._heard()
             self.intercom.service()
         except Exception as exc:  # noqa: BLE001 - one bad packet can't stop it
@@ -250,8 +260,7 @@ class DoorbellChime(_Listener):
         self._chime = None
 
     def _opened(self):
-        if self.finder is not None:
-            self.finder.advertise(self.setup["house"], self.setup["port"])
+        self.finder.advertise(self.setup["house"], self.setup["port"])
 
     def _heard(self):
         for event in self.link.events():
@@ -294,16 +303,23 @@ class BabyListener(_Listener):
         now = ticks_ms()
         if self._looked is not None and ticks_diff(now, self._looked) < LOOK_MS:
             return
-        self._looked = now
         address = self.setup["peer_address"]
+        if self._finder_pending and not address:
+            return
+        self._looked = now
         if address:
             self._connect([(self.setup["name"], address)])
         elif self.finder is not None and not self._searching:
             from .worker import shared
 
             self._searching = True
-            finder, name = self.finder, self.setup["name"]
-            shared().submit(lambda: finder.find(name, timeout=1), self._found, key="babymonitor-find", owner=self)
+            finder, name, link = self.finder, self.setup["name"], self.link
+
+            def found(value, error):
+                if self.link is link:
+                    self._found(value, error)
+
+            shared().submit(lambda: finder.find(name, timeout=1), found, key="babymonitor-find", owner=self)
 
     def _close(self):
         if self._searching:

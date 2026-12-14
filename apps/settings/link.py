@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Settings' Link page: how each Link app on this device is set up.
+"""Settings' Link page: how each Link mode on this device is set up.
 
-A card for each Link app installed here (Doorbell, Baby monitor,
+A card for each Link mode (Doorbell, Baby monitor,
 Walkie-talkie and the rest, `applibs.app.linkapps`): which side this device is,
 the names the two sides go by, an address that skips the search, the port,
-and what else that app takes. Save keeps them, and the app reads them as it
+and what else that mode takes. Save keeps them, and the app reads them as it
 opens.
 
 Doorbell and Baby monitor have a listening side that keeps running with any
@@ -27,12 +27,14 @@ LISTENS = {"medialink_doorbell": "doorbell", "medialink_baby_monitor": "babymoni
 
 
 def _installed():
-    """The Link apps the launcher has, in `linkapps.APPS` order."""
+    """The configuration keys for the installed Link modes."""
     try:
         from applibs.app import boardshell as shell
 
         names = shell.launcher.names
     except (ImportError, AttributeError):
+        return list(linkapps.APPS)
+    if "link" in names:
         return list(linkapps.APPS)
     return [app for app in linkapps.APPS if app in names]
 
@@ -131,7 +133,7 @@ def fields(scope, card, app):
 
 
 def listening_card(scope, parent, name):
-    """A listening service's card: its switch, then its app's fields."""
+    """A listening service's card: its switch, then its mode's fields."""
     card = services.service_card(scope, parent, name)
     for app, service in LISTENS.items():
         if service == name:
@@ -145,7 +147,7 @@ for _name in LISTENS.values():
 
 
 def _plain():
-    """The installed Link apps whose card isn't a listening service's."""
+    """The installed Link modes whose card isn't a listening service's."""
     listening = services.on_page("Link")
     return [app for app in _installed() if LISTENS.get(app) not in listening]
 

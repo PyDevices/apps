@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The Link apps' setup (``applibs.app.linkapps``) and their listening services
+"""The Link modes' setup (``applibs.app.linkapps``) and their listening services
 (``applibs.app.linklisten``), on a pretend board.
 
 A plain script so it runs on CPython and MicroPython alike::
@@ -373,18 +373,19 @@ def a_ring_chimes_with_any_app_open():
 
 
 @check
-def its_app_takes_the_port_and_gives_it_back():
+def its_mode_takes_the_port_and_gives_it_back():
     board()
     svc = services.enable("doorbell", True)
     first = ML.links[-1]
     expect(svc.listening(), "on, it doesn't say it's listening")
-    svc.use("home")
-    expect(not first.closed and svc.paused is None, "another app took its port")
+    svc.use("link")
+    expect(not first.closed and svc.paused is None, "another Link mode took its port")
     svc.use("medialink_doorbell")
     expect(first.closed and svc.link is None, "Doorbell opened and the service kept its port")
     expect(svc.paused and not [t for t in svc._timers if t.running], "paused %r, timers left running" % (svc.paused,))
     expect(not svc.listening(), "stepped aside, it still says it's listening")
     svc.release("medialink_doorbell")
+    svc.release("link")
     expect(svc.link is not None and not svc.link.closed and svc.link is not first, "it didn't listen again")
     expect(svc.listening(), "back, it doesn't say it's listening")
     expect([t for t in svc._timers if t.running], "no tick after it came back")
@@ -531,9 +532,9 @@ def _plant_listening_always():
 
 
 PLANTS = {
-    "listening-always": (_plant_listening_always, "its_app_takes_the_port_and_gives_it_back"),
+    "listening-always": (_plant_listening_always, "its_mode_takes_the_port_and_gives_it_back"),
     "address-as-text": (_plant_address_as_text, "a_save_keeps_only_what_differs"),
-    "keeps-the-port": (_plant_keeps_the_port, "its_app_takes_the_port_and_gives_it_back"),
+    "keeps-the-port": (_plant_keeps_the_port, "its_mode_takes_the_port_and_gives_it_back"),
     "chime-only-in-app": (_plant_chime_only_in_app, "a_ring_chimes_with_any_app_open"),
     "off-leaves-it-open": (_plant_off_leaves_it_open, "off_gives_everything_back"),
     "speaker-held": (_plant_speaker_held, "the_chime_listens_on_the_saved_port"),

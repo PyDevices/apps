@@ -270,7 +270,7 @@ def received_item(text=True):
 
 
 def link_item(text=True):
-    """Someone at the door, or the baby monitor's sound, from the Link apps'
+    """Someone at the door, or the baby monitor's sound, from Link's
     listening services (`applibs.app.linklisten`), whatever app is open, with
     what happened when *text*; between those, an ear while either listens.
     Nothing otherwise."""

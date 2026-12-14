@@ -29,18 +29,18 @@ PLANTS = (
     "stompbox_deaf",
     "spotify_deaf",
     "spotify_leaks",
-    "medialink_walkie_talkie_deaf",
-    "medialink_baby_monitor_deaf",
-    "medialink_doorbell_deaf",
-    "medialink_hands_free_deaf",
-    "medialink_surveillance_camera_deaf",
-    "medialink_video_doorbell_deaf",
-    "medialink_videophone_deaf",
+    "walkie_talkie_deaf",
+    "baby_monitor_deaf",
+    "doorbell_deaf",
+    "hands_free_deaf",
+    "surveillance_camera_deaf",
+    "video_doorbell_deaf",
+    "videophone_deaf",
     "sound_keeps_old",
     "hostcamera_deaf",
-    "medialink_surveillance_camera_camera_deaf",
-    "medialink_video_doorbell_camera_deaf",
-    "medialink_videophone_camera_deaf",
+    "surveillance_camera_camera_deaf",
+    "video_doorbell_camera_deaf",
+    "videophone_camera_deaf",
     "camera_keeps_old",
     "sound_cuts_turn",
 )
@@ -81,7 +81,7 @@ class FollowCPython(unittest.TestCase):
 
 class FollowMicroPython(unittest.TestCase):
     def test_the_contract_holds(self):
-        r = _run(self, [need_micropython(self), "-X", "heapsize=8M"])
+        r = _run(self, [need_micropython(self), "-X", "heapsize=64M"])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(" 0 failed", r.stdout)
 

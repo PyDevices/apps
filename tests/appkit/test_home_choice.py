@@ -39,6 +39,19 @@ class HomeChoice(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertEqual(r.stdout.strip().splitlines()[-1], want)
 
+    def _check_board_launcher(self, interpreter):
+        r = run([*interpreter, CONTRACT], timeout=60, extra_env={"CHOICE_BOARD_LAUNCHER": "1"})
+        if r.returncode == 2:
+            self.skipTest(r.stdout.strip())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "link", r.stdout)
+
+    def test_board_launcher_on_cpython(self):
+        self._check_board_launcher([sys.executable])
+
+    def test_board_launcher_on_micropython(self):
+        self._check_board_launcher([need_micropython(self), "-X", "heapsize=8M"])
+
     def _check_old_main(self, interpreter):
         for legacy in ("leftover", "removed"):
             with self.subTest(watch=legacy):

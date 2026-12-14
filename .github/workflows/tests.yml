@@ -125,7 +125,7 @@ jobs:
           echo "engines=$(has '^(lib/|tests/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/applibs/|apps/(camera|home|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/(appkit/|(desk_contract|test_deskkit)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/applibs/|apps/(camera|home|clock|info|link|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/(appkit/|(desk_contract|test_deskkit|test_baby_monitor)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -363,7 +363,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0"
-          mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/ttfio.py "$RUNNER_TEMP/ttfio/"
+          mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/{ttfio,jpegio}.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
       # icons frozen in: the micropython file on the omnipython release that
@@ -389,7 +389,7 @@ jobs:
           USBHOST_REQUIRE: "1"
         run: |
           python -m unittest discover -s tests/appkit -p 'test_*.py' -v
-          PYTHONPATH="tests:$PYTHONPATH" python -m unittest test_deskkit.ContractTest -v
+          PYTHONPATH="tests:$PYTHONPATH" python -m unittest test_deskkit.ContractTest test_baby_monitor -v
 
   # castdisplay's tests: the cast protocols, the receivers it finds and the
   # endpoints it lists, on CPython and on omnipython's unix MicroPython.

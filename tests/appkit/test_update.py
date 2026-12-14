@@ -147,7 +147,7 @@ LONG = [
     ("omnipython", "0.9.1", "0.9.2", True),
     ("applibs.app", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
     ("touchkit", "0.2.1.dev3", "0.2.1.dev4", "needs endpointkit 0.9.1.dev6 or newer, and the firmware's is 0.8.2"),
-    ("app-medialink_surveillance_camera", "0.2.1.dev4", "0.2.2", False),
+    ("app-link", "0.2.1.dev4", "0.2.2", False),
 ] + [("lib%%d" %% i, "1.0", "1.1", False) for i in range(8)]
 
 def walk(obj):

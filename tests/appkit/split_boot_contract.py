@@ -243,7 +243,7 @@ reg.refresh("cast.target")
 tv = services.enable("secondscreen")
 check(tv.display is None and tv.coming, "the second screen is coming: chosen, not found yet")
 
-L.take_next = lambda: ("split", 1)  # what the restart left for this boot
+L._read_next = lambda clear=False: ("split", 1, None, None)  # what the restart left for this boot
 name = la.boot("home")
 settle()
 check(name == "split", "boot names the app the restart asked for: %r" % (name,))
@@ -274,7 +274,7 @@ reg.refresh("cast.target")
 la._close_running()
 tv = services.enable("secondscreen")
 SH_.TV_WAIT_MS = 300
-L.take_next = lambda: ("split", 1)
+L._read_next = lambda clear=False: ("split", 1, None, None)
 la.boot("home")
 settle()
 check(la.scope is None and tv.coming, "it waits again while the Roku is away")
@@ -290,13 +290,13 @@ check(not waiting_note(), "the note is gone: %r" % (waiting_note(),))
 la.switch("home")
 settle()
 la._close_running()
-L.take_next = lambda: None
+L._read_next = lambda clear=False: None
 check(la.boot("home") == "home" and la.current == "home", "Home starts at once, TV or not: %r" % (la.current,))
 la.switch("home")
 settle()
 services.enable("secondscreen", False)
 la._close_running()
-L.take_next = lambda: ("split", 1)
+L._read_next = lambda clear=False: ("split", 1, None, None)
 la.boot("home")
 check(la.current == "split", "with the second screen off, the app starts at once: %r" % (la.current,))
 

@@ -62,14 +62,8 @@ packages = [
     "apps.homeassistant",
     "apps.huey",
     "apps.info",
+    "apps.link",
     "apps.lora",
-    "apps.medialink_baby_monitor",
-    "apps.medialink_doorbell",
-    "apps.medialink_hands_free",
-    "apps.medialink_surveillance_camera",
-    "apps.medialink_video_doorbell",
-    "apps.medialink_videophone",
-    "apps.medialink_walkie_talkie",
     "apps.midicontroller",
     "apps.midiengine",
     "apps.mp3",
@@ -112,14 +106,8 @@ packages = [
 "apps.homeassistant" = ["app.json"]
 "apps.huey" = ["app.json", "assistants.example.json", "settings.example.json"]
 "apps.info" = ["app.json"]
+"apps.link" = ["app.json"]
 "apps.lora" = ["app.json"]
-"apps.medialink_baby_monitor" = ["app.json"]
-"apps.medialink_doorbell" = ["app.json"]
-"apps.medialink_hands_free" = ["app.json"]
-"apps.medialink_surveillance_camera" = ["app.json"]
-"apps.medialink_video_doorbell" = ["app.json"]
-"apps.medialink_videophone" = ["app.json"]
-"apps.medialink_walkie_talkie" = ["app.json"]
 "apps.midicontroller" = ["app.json"]
 "apps.midiengine" = ["app.json"]
 "apps.mp3" = ["app.json"]

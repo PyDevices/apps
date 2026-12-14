@@ -559,9 +559,7 @@ SMALL_ANYWAY = ("chess", "spotify")
 SMALL = (
     "alarms", "battery", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
-    "medialink_baby_monitor", "medialink_doorbell", "medialink_hands_free",
-    "medialink_surveillance_camera", "medialink_video_doorbell",
-    "medialink_videophone", "medialink_walkie_talkie", "midicontroller", "mp3",
+    "link", "midicontroller", "mp3",
     "photos", "roku", "rokucam", "settings", "showapps", "snake",
     "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
     "weather",
