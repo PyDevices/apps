@@ -261,11 +261,13 @@ main.py
 apps/
     __init__.py         empty: apps/ is a package
     hello/
-        app.json        {"name": "hello", "title": "Hello"}
+        app.json        {"name": "hello", "title": "Hello", "icon": "language"}
         __init__.py     def main(scope): ...
     ticker/
         ...
 ```
+
+[`apps/app.schema.json`](../../../apps/app.schema.json) defines every key `app.json` takes, and [What an applibs.app app must provide](../../../docs/reference/app-requirements.md) lists who reads each one.
 
 Then `main.py` is:
 
@@ -747,7 +749,7 @@ module to run:
 ```text
 apps/
     blocks/
-        app.json        {"name": "blocks", "title": "Blocks", "script": "blocks"}
+        app.json        {"name": "blocks", "title": "Blocks", "icon": "sports_esports", "script": "blocks"}
         blocks.py       app = App(board_config) ...
 ```
 

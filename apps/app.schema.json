@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OmniPython Home app manifest",
+  "description": "Metadata for an app folder run by applibs.app and listed on Home (app.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "title"],
+  "if": {
+    "properties": {
+      "tile": { "const": false }
+    },
+    "required": ["tile"]
+  },
+  "else": {
+    "description": "required unless \"tile\" is false",
+    "required": ["icon"]
+  },
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "App identifier matching its folder name under apps/, so it imports as apps.<name>."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Display name shown on Home's tile, Clock's app wheel and the status bar."
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Home tab for the app's tile (such as \"Audio\", \"Desk\", \"Games\", \"Link\", \"System\" or \"Video\"). Omitted apps appear on \"More\"."
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Material Symbols name from the icons package (icons.names()), required unless \"tile\" is false."
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "default": "#44505E",
+      "description": "Home tile background colour as \"#RRGGBB\" (defaults to \"#44505E\")."
+    },
+    "bar": {
+      "type": "string",
+      "enum": ["shell", "own", "none"],
+      "default": "shell",
+      "description": "Status bar mode: \"shell\" shows the device's status bar above the app, \"own\" gives the whole screen to an app that draws its own bar, and \"none\" gives the whole screen with a corner Home button."
+    },
+    "needs": {
+      "type": "array",
+      "description": "Interpreter modules or single-dot module attributes the app cannot start without; Home leaves the app out when any entry is missing.",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?(\\|[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?)*$",
+        "description": "module name, single-dot module.attr, or |-separated alternatives"
+      }
+    },
+    "screen": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Smallest display [width, height] in pixels that the app fits; smaller displays leave the app out.",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "positive pixel dimension"
+      }
+    },
+    "opens": {
+      "type": "array",
+      "description": "File extensions that Files offers to open in this app, passing the file path on scope.at.",
+      "items": {
+        "type": "string",
+        "pattern": "^\\.[A-Za-z0-9_-]+$",
+        "description": "file extension starting with a dot, such as \".mp3\""
+      }
+    },
+    "split": {
+      "type": "string",
+      "enum": ["gamepad", "midi", "own"],
+      "description": "Controller shown on the board's screen while the app runs on a second screen in Split mode: \"gamepad\", \"midi\", or \"own\" (calls split(scope, surface) in the app). Omit for the default trackpad."
+    },
+    "tile": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether Home and Clock's app wheel show a tile for this app. Set false for home screens or apps opened only from code."
+    },
+    "bundle": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the board bundles (apps and apps-small) install this app. Set false for large or board-specific apps installed by name; omnipython-apps on CPython still includes every app."
+    },
+    "second_screen": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the app opens on an active Cast only or Split second screen. Set false to keep the app on the board's own screen."
+    },
+    "script": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "Module name (without .py) inside the app folder for a plain script that builds its own App; the launcher restarts the program into it."
+    },
+    "downloads": {
+      "type": "object",
+      "description": "External files omip downloads into the app folder on install, mapping each relative path inside the app to its https:// URL.",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$",
+        "description": "relative file path inside the app folder"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^https://\\S+$",
+        "description": "https:// URL"
+      }
+    }
+  }
+}

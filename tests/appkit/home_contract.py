@@ -550,8 +550,8 @@ check("Terminal" not in desk and "System" not in desk, "Desk has none of them no
 # its app.json says where it goes.
 check(app_json("terminal").get("category") == "System", "Terminal is a System app")
 check(not any(e.get("gear") for e in la.info.values()), "no app asks for a gear button")
-check(la.info.get("system", {}).get("tile") is False and "Info" not in desk,
-      "the old System folder stands in for Info, off the pages: %r" % (la.info.get("system"),))
+check("system" not in la.info and L.current_name("system") == "info" and "Info" not in desk,
+      "System is renamed to Info and gone from the apps folder, off Desk: %r" % (la.info.get("system"),))
 
 # -- the bar on the home screen ---------------------------------------------------
 
@@ -740,10 +740,8 @@ check(restarts == [], "nothing restarted: %r" % (restarts,))
 la.stop()
 
 import apps.info  # noqa: E402
-import apps.system  # noqa: E402
 
 check(not hasattr(apps.info, "_power_save_switch"), "Info has no power saving switch: Settings has the one")
-check(apps.system.stats is apps.info.stats and apps.system.main is apps.info.main, "apps.system answers as apps.info")
 
 # -- a smaller screen's tiles ----------------------------------------------------------
 

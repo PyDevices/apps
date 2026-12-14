@@ -58,14 +58,18 @@ app's own modules. A new name stops the script until it's added to a table.
 
 import ast
 import hashlib
+import importlib.util
 import json
 import os
+import re
 import sys
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPS = os.path.join(ROOT, "apps")
+PROGRAMS = os.path.join(ROOT, "programs")
 LIB = os.path.join(ROOT, "lib")
+APP_SCHEMA_PATH = os.path.join(APPS, "app.schema.json")
 
 #: Folders in lib/ that hold libraries instead of being one: a namespace
 #: package with no __init__.py, whose subpackages each install on their own,
@@ -561,7 +565,7 @@ SMALL = (
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "midicontroller", "mp3",
     "photos", "roku", "rokucam", "settings", "showapps", "snake",
-    "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
+    "spotify", "steps", "terminal", "touchcal", "update", "wake",
     "weather",
 )
 
@@ -736,6 +740,225 @@ def apps():
     return sorted(e for e in os.listdir(APPS) if os.path.isfile(os.path.join(APPS, e, "app.json")))
 
 
+_LOOKUP = object()
+_KNOWN_SCHEMA_KEYS = frozenset({
+    "$schema", "$id", "title", "description", "default",
+    "type", "const", "enum", "minLength", "pattern", "minimum",
+    "minItems", "maxItems", "items", "required", "if", "then", "else",
+    "propertyNames", "properties", "additionalProperties",
+})
+
+
+def load_app_schema(path=APP_SCHEMA_PATH):
+    """Read and return the ``app.json`` JSON Schema dict from *path*."""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def icon_names(omnipython=None):
+    """The Material icon names from the ``icons`` package, or None when it isn't available.
+
+    Reads ``_material.py`` directly without importing ``icons``, as
+    ``applibs.app.index`` does, so neither ``ttfio`` nor FreeType is needed.
+    """
+    candidates = []
+    spec = importlib.util.find_spec("icons")
+    if spec is not None and spec.submodule_search_locations:
+        candidates.append(os.path.join(list(spec.submodule_search_locations)[0], "_material.py"))
+    if omnipython:
+        candidates.append(os.path.join(omnipython, "packages", "icons", "icons", "_material.py"))
+    if os.environ.get("ICONS_LIB"):
+        candidates.append(os.path.join(os.environ["ICONS_LIB"], "icons", "_material.py"))
+    if os.environ.get("OMNIPYTHON_LIBRARY"):
+        candidates.append(os.path.join(os.environ["OMNIPYTHON_LIBRARY"], "icons", "icons", "_material.py"))
+    candidates.append(os.path.join(ROOT, "..", "omnipython", "packages", "icons", "icons", "_material.py"))
+    for path in candidates:
+        if os.path.isfile(path):
+            font_spec = importlib.util.spec_from_file_location("_app_packages_icons", path)
+            font = importlib.util.module_from_spec(font_spec)
+            font_spec.loader.exec_module(font)
+            return frozenset(font.NAMES.decode().split("\n")[:-1])
+    return None
+
+
+def _is_json_type(value, kind):
+    if kind == "object":
+        return isinstance(value, dict)
+    if kind == "array":
+        return isinstance(value, list)
+    if kind == "string":
+        return isinstance(value, str)
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if kind == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    raise ValueError("unsupported schema type %r" % (kind,))
+
+
+def _where(label, key):
+    return "%s: %s" % (label, key) if key else label
+
+
+def _validate_schema(value, schema, label, key=None, errors=None):
+    """Validate *value* against JSON Schema *schema*, appending messages to *errors*."""
+    if errors is None:
+        errors = []
+    unknown_kw = set(schema) - _KNOWN_SCHEMA_KEYS
+    if unknown_kw:
+        raise ValueError("unsupported keyword(s) in app.schema.json: %s" % ", ".join(sorted(unknown_kw)))
+    if "type" in schema and not _is_json_type(value, schema["type"]):
+        errors.append(
+            "%s: got %s (%r); allowed: %s"
+            % (_where(label, key), type(value).__name__, value, schema["type"])
+        )
+        return errors
+    if "const" in schema:
+        const = schema["const"]
+        if not (type(value) is type(const) and value == const):
+            errors.append("%s: got %r; allowed: %s" % (_where(label, key), value, json.dumps(const)))
+    if "enum" in schema:
+        allowed = schema["enum"]
+        if not any(type(value) is type(opt) and value == opt for opt in allowed):
+            errors.append(
+                "%s: got %r; allowed: %s"
+                % (_where(label, key), value, ", ".join(json.dumps(opt) for opt in allowed))
+            )
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            errors.append(
+                "%s: got %r; allowed: non-empty string (minLength %d)"
+                % (_where(label, key), value, schema["minLength"])
+            )
+        if "pattern" in schema:
+            pat = schema["pattern"]
+            if "\n" in value or "\r" in value or not re.search(pat, value):
+                desc = schema.get("description", "").rstrip(".")
+                allowed = "%s (%s)" % (desc, pat) if desc else "pattern %s" % pat
+                errors.append("%s: got %r; allowed: %s" % (_where(label, key), value, allowed))
+    if isinstance(value, int) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append("%s: got %r; allowed: integer >= %d" % (_where(label, key), value, schema["minimum"]))
+    if isinstance(value, list):
+        lo, hi = schema.get("minItems"), schema.get("maxItems")
+        if lo is not None and lo == hi and len(value) != lo:
+            errors.append("%s: got %d item(s); allowed: %d items" % (_where(label, key), len(value), lo))
+        else:
+            if lo is not None and len(value) < lo:
+                errors.append("%s: got %d item(s); allowed: at least %d" % (_where(label, key), len(value), lo))
+            if hi is not None and len(value) > hi:
+                errors.append("%s: got %d item(s); allowed: at most %d" % (_where(label, key), len(value), hi))
+        if "items" in schema:
+            for i, item in enumerate(value):
+                _validate_schema(item, schema["items"], label, "%s[%d]" % (key or "root", i), errors)
+    if isinstance(value, dict):
+        if "required" in schema:
+            why = schema.get("description", "").rstrip(".")
+            props = schema.get("properties", {})
+            for req in schema["required"]:
+                if req not in value:
+                    req_key = "%s[%s]" % (key, json.dumps(req)) if key else json.dumps(req)
+                    hint = why or props.get(req, {}).get("description", "").rstrip(".")
+                    note = " (allowed: %s)" % hint if hint else ""
+                    errors.append("%s: missing required key%s" % (_where(label, req_key), note))
+        if "if" in schema:
+            if not _validate_schema(value, schema["if"], label, key, []):
+                if "then" in schema:
+                    _validate_schema(value, schema["then"], label, key, errors)
+            elif "else" in schema:
+                _validate_schema(value, schema["else"], label, key, errors)
+        if "propertyNames" in schema:
+            for k in value:
+                prop_key = "%s key %s" % (key, json.dumps(k)) if key else "key %s" % json.dumps(k)
+                _validate_schema(k, schema["propertyNames"], label, prop_key, errors)
+        props = schema.get("properties", {})
+        extra = schema.get("additionalProperties", True)
+        for k, v in value.items():
+            child_key = "%s[%s]" % (key, json.dumps(k)) if key else json.dumps(k)
+            if k in props:
+                _validate_schema(v, props[k], label, child_key, errors)
+            elif extra is False:
+                errors.append("%s: unknown key; allowed: %s" % (_where(label, child_key), ", ".join(sorted(props))))
+            elif isinstance(extra, dict):
+                _validate_schema(v, extra, label, child_key, errors)
+    return errors
+
+
+def validate_app_json(folder, schema=None, icons=_LOOKUP, root=ROOT):
+    """Validate ``<folder>/app.json`` against ``apps/app.schema.json`` and its folder.
+
+    Returns every problem found as a list of messages, each naming the file,
+    the key and what is allowed; empty when the manifest is valid.
+    """
+    if schema is None:
+        schema = load_app_schema()
+    if icons is _LOOKUP:
+        icons = icon_names()
+    folder = os.path.normpath(folder)
+    path = os.path.join(folder, "app.json")
+    abs_root = os.path.abspath(root) if root else ""
+    abs_path = os.path.abspath(path)
+    if abs_root and abs_path.startswith(abs_root + os.sep):
+        label = os.path.relpath(abs_path, abs_root).replace(os.sep, "/")
+    else:
+        label = path
+    try:
+        with open(path, encoding="utf-8") as f:
+            info = json.load(f)
+    except (OSError, ValueError) as exc:
+        return ["%s: invalid JSON (%s)" % (label, exc)]
+    errors = _validate_schema(info, schema, label)
+    if not isinstance(info, dict):
+        return errors
+    folder_name = os.path.basename(folder)
+    actual_name = info.get("name")
+    if isinstance(actual_name, str) and actual_name != folder_name:
+        errors.append('%s: "name": got %r; allowed: %r (must match the folder name)' % (label, actual_name, folder_name))
+    icon = info.get("icon")
+    if icons is not None and isinstance(icon, str) and icon and icon not in icons:
+        errors.append(
+            '%s: "icon": %r is not in the icons package; allowed: Material icon names from icons.names()'
+            % (label, icon)
+        )
+    if "script" in info:
+        script = info["script"]
+        if isinstance(script, str) and script:
+            script_file = script + ".py"
+            if not os.path.isfile(os.path.join(folder, script_file)):
+                errors.append(
+                    '%s: "script": %r names %s, which does not exist; allowed: an existing <module>.py file in %s'
+                    % (label, script, script_file, folder_name)
+                )
+    elif not os.path.isfile(os.path.join(folder, "__init__.py")):
+        errors.append(
+            '%s: "__init__.py": missing in %s; allowed: __init__.py for a module app, or "script" naming an existing <module>.py'
+            % (label, folder_name)
+        )
+    return errors
+
+
+def validate_all_app_jsons(root=ROOT, omnipython=None):
+    """Validate every ``apps/*/app.json`` and ``programs/*/app.json`` under *root*."""
+    schema = load_app_schema(os.path.join(root, "apps", "app.schema.json"))
+    icons = icon_names(omnipython)
+    errors = []
+    if icons is None:
+        if omnipython:
+            errors.append("%s has no packages/icons, so no app's icon can be checked" % omnipython)
+        else:
+            print("app icons not checked: the icons package isn't installed", file=sys.stderr)
+    for sub in ("apps", "programs"):
+        top = os.path.join(root, sub)
+        if not os.path.isdir(top):
+            continue
+        for entry in sorted(os.listdir(top)):
+            folder = os.path.join(top, entry)
+            if os.path.isfile(os.path.join(folder, "app.json")):
+                errors.extend(validate_app_json(folder, schema=schema, icons=icons, root=root))
+    return errors
+
+
 def in_bundle(name):
     """Whether app *name* goes in the board bundle: all do but one whose
     app.json says ``"bundle": false``. omnipython-apps takes every app."""
@@ -759,16 +982,21 @@ def packages():
 def main(argv):
     check = "--check" in argv
     stale = []
+    omnipython = None
     if "--omnipython" in argv:
         i = argv.index("--omnipython")
         if i + 1 >= len(argv):
             sys.exit("--omnipython needs the path of an omnipython checkout")
-        left_out = check_desktop_split(argv[i + 1])
+        omnipython = argv[i + 1]
+        left_out = check_desktop_split(omnipython)
         if left_out:
             sys.exit(
                 "the apps need %s from omnipython-desktop, which %s/mip-split.toml doesn't mark "
-                "pypi-desktop = true" % (", ".join(left_out), argv[i + 1])
+                "pypi-desktop = true" % (", ".join(left_out), omnipython)
             )
+    bad_manifests = validate_all_app_jsons(ROOT, omnipython)
+    if bad_manifests:
+        sys.exit("\n".join(bad_manifests))
     wanted = packages()
     for path, text in wanted:
         try:
@@ -785,7 +1013,7 @@ def main(argv):
                 f.write(text)
             print("wrote", os.path.relpath(path, ROOT))
     paths = [path for path, _ in wanted]
-    for top in (APPS, os.path.join(ROOT, "programs")):
+    for top in (APPS, PROGRAMS):
         for entry in os.listdir(top):
             orphan = os.path.join(top, entry, "package.json")
             if orphan not in paths and os.path.isfile(orphan):
