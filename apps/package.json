@@ -137,10 +137,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/system",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/terminal",
       "main"
     ],

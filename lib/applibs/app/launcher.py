@@ -362,7 +362,7 @@ def host():
 #: under its old name when the new one is installed beside it.
 RENAMED = {
     "repl": "terminal", "hidden": "showapps", "watch": "clock",
-    "security": "camera", "detect": "camera",
+    "security": "camera", "detect": "camera", "system": "info",
 }
 
 #: Where a renamed app opens its successor, as its scope's ``at``.
@@ -379,7 +379,7 @@ del _mode, _old
 
 #: Old names that are now one part of an app with more in it. Hiding one of
 #: these doesn't hide the app that took it in.
-_FOLDED = ("watch",) + tuple(_RENAMED_AT)
+_FOLDED = ("watch", "system") + tuple(_RENAMED_AT)
 
 #: Apps that are no longer part of the set. An install doesn't take an app's
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under

@@ -453,13 +453,16 @@ jobs:
           python-version: "3.12"
 
       # pip users get the omnipython packages the apps need inside
-      # omnipython-desktop; its mip-split.toml says which.
+      # omnipython-desktop; its mip-split.toml says which. An app.json's icon
+      # must be a name the icons package has.
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
           ref: ${{ env.OMNIPYTHON_REF }}
           path: omnipython
-          sparse-checkout: mip-split.toml
+          sparse-checkout: |
+            mip-split.toml
+            packages/icons/icons/_material.py
           sparse-checkout-cone-mode: false
 
       - name: The apps' package.json files are up to date
