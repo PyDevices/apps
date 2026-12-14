@@ -49,7 +49,7 @@ import endpointkit
 import lvgl as lv
 from applibs.ui import symbols
 
-from applibs.app import keys, scope, shell
+from applibs.app import connections, keys, scope, shell
 
 #: The icon a kind gets when icons hasn't the one endpointkit names.
 OTHER_ICON = "cable"
@@ -337,6 +337,8 @@ class Picker:
                 if look is not None:
                     look()
         self.registry.poll()
+        if self.kind is None and self.section is None:
+            self._connection_note()
         if self._dirty and self.asking is None:
             self.show(self.kind)
 
@@ -381,6 +383,7 @@ class Picker:
             self.note.add_flag(lv.obj.FLAG.HIDDEN)
             if self.section is None:
                 self.heading.set_text("Connections")
+                self._connection_note()
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
                 found = groups(self.registry)
                 for g in found:
@@ -424,6 +427,15 @@ class Picker:
             self.group.add_obj(self.back)
         if kind is not None:
             self.group.add_obj(self.scan)
+
+    def _connection_note(self):
+        status = connections.usb_host_status() if self.registry is endpointkit.registry else ""
+        if status:
+            if self.note.get_text() != status:
+                self.note.set_text(status)
+            self.note.remove_flag(lv.obj.FLAG.HIDDEN)
+        else:
+            self.note.add_flag(lv.obj.FLAG.HIDDEN)
 
     def _say(self, text):
         self.said = text

@@ -106,6 +106,7 @@ class FakeUsbHost:
         self.polls = 0
         self.starts = []    # full_speed of each start
         self.no_host = False
+        self.attached = False
 
     def plug(self, kb):
         dev_id = self._next
@@ -125,6 +126,9 @@ class FakeUsbHost:
         return self.devices[dev_id]
 
     # -- _usbhost's own calls
+
+    def computer_attached(self):
+        return self.attached
 
     def host_start(self, classes, full_speed=False):
         self.running = True
@@ -210,9 +214,14 @@ def _plant_registers_twice():
     connections._usb_registered = lambda registry, endpoints: False
 
 
+def _plant_takes_the_computers_port():
+    usb.core.computer_attached = lambda: False
+
+
 PLANTS = {
     "s3_takes_the_port": _plant_s3_takes_the_port,
     "registers_twice": _plant_registers_twice,
+    "takes_the_computers_port": _plant_takes_the_computers_port,
 }
 plant = os.getenv("USBHOST_PLANT")
 if plant:
@@ -245,6 +254,25 @@ fake.no_host = True
 check(usb_host_on("ESP32P4") == (False, []), "firmware without a USB host: nothing")
 fake.no_host = False
 check(connections.usb_host() is False and fake.starts == [], "asked again, it answers the same and starts nothing")
+
+fake.attached = True
+check(usb_host_on("ESP32P4") == (False, []), "a computer using the P4's host controller keeps its port")
+waiting = endpointkit.Registry()
+check(not connections.usb_host_ours(), "apps leave the computer's port alone too")
+check(not connections.usb_host(waiting) and not waiting.providers(), "a second look leaves the host off")
+check("computer is connected" in connections.usb_host_status(), "Connections explains why the host is off")
+fake.attached = False
+check(connections.usb_host(waiting) and fake.starts == [False], "the next look can start after unplugging")
+check(not connections.usb_host_status(), "the status clears after unplugging")
+
+attachment_reads = iter((False, True))
+fake.computer_attached = lambda: next(attachment_reads)
+check(usb_host_on("ESP32P4") == (False, []), "a computer that mounts during setup keeps the port")
+del fake.computer_attached
+
+fake.attached = True
+check(usb_host_on("ESP32P4", running=True) == (True, []), "an explicit start works and Home joins it")
+fake.attached = False
 
 # -- registered first by an appdev App ---------------------------------------------------
 # An App on the board follows the host port's mice and keyboards, and

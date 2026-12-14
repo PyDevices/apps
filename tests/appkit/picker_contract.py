@@ -688,6 +688,21 @@ _headless.advance(20)
 check(p.said == P.NOTHING and texts(p) == [], "with no Settings to open, it only says it's empty")
 p.close()
 
+# The device's Connections shows why the USB host is waiting and clears the
+# message on the next poll once the port is free.
+status = ["USB host is off while a computer is connected."]
+usb_host_status = P.connections.usb_host_status
+P.connections.usb_host_status = lambda: status[0]
+p = P.Picker()
+p.open()
+check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and p.note.get_text() == status[0],
+      "Connections shows why the USB host is off")
+status[0] = ""
+p.tick()
+check(p.note.has_flag(lv.obj.FLAG.HIDDEN), "Connections clears the USB host note when the port is free")
+p.close()
+P.connections.usb_host_status = usb_host_status
+
 # The Shell opens one over the running app.
 from applibs.app.shell import Shell
 

@@ -23,7 +23,7 @@ from pathlib import Path
 from _harness import OMNIPYTHON_LIB, TESTS, need_micropython, run
 
 CONTRACT = TESTS / "usbhost_contract.py"
-PLANTS = ("s3_takes_the_port", "registers_twice")
+PLANTS = ("s3_takes_the_port", "registers_twice", "takes_the_computers_port")
 
 
 def _omnipython():
@@ -50,6 +50,8 @@ def setUpModule():
         dst = Path(_tree.name) / path
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(usb / pkg / path, dst)
+    # Installed PyUSB must not shadow the staged usb.core on CPython.
+    (Path(_tree.name) / "usb" / "__init__.py").touch()
     _env = {"USBHOST_USB_TREE": _tree.name, "USBHOST_ENDPOINTKIT": str(omni / "packages" / "endpointkit"),
             "USBHOST_UTILS": str(omni / "utils")}
 

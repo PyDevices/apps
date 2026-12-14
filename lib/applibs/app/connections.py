@@ -43,12 +43,11 @@ RTSP streams, and the Miracast receivers it has found since it started.
 Settings' Second screen page adds each one it finds, and the second screen
 (`applibs.app.secondscreen`) asks again for the one chosen before.
 
-The USB host port's devices come from `usb_host`. On a board whose host
-port is its own, apart from the port the REPL uses (an ESP32-P4, an
-ESP32-S31, the GIGA), it starts the port, so a keyboard there types into
-text fields (``appdev.hid`` reads it) and a USB sound card is listed from
-boot. On an ESP32-S2 or S3 the host would take the REPL's port, so its
-devices are listed only once a program has started it.
+The USB host port's devices come from `usb_host`. Home starts the port
+automatically on supported boards, so a USB keyboard can type into text fields
+and a USB sound card appears in Connections. On firmware that reports a
+computer using the same controller, Home leaves the port with the computer.
+On an ESP32-S2 or S3, a program has to start the host explicitly.
 
 On a computer it's everything the computer's own libraries can list, each
 one only where it's installed: `hostnet` for the operating system's network
@@ -105,8 +104,8 @@ BROWSERS = ("webassembly", "emscripten")
 #: opens it when a tap chooses one (`opens`).
 OPENS = {"serial": "terminal"}
 
-#: Chips whose USB host has a controller of its own, so starting it leaves
-#: the REPL's USB port alone, and whether that host is full speed only.
+#: Chips eligible for automatic USB host startup and whether to use full speed.
+#: A computer using the same controller takes priority over automatic startup.
 #: On an ESP32-S2 or S3 the host and the REPL share the one port, so the
 #: host port is used there only once something else has started it.
 USB_HOST_APART = {"ESP32P4": False, "ESP32S31": False, "STM32H747": True}
@@ -203,7 +202,8 @@ def _speakers_elsewhere():
         btclassic = None
     if btclassic is not None and hasattr(btclassic, "AudioSource"):
         return True
-    return usb_host_ours()
+    # The USB sound card can become available after the computer is unplugged.
+    return _usb_host_start() is not None
 
 
 def _usb_host(registry):
@@ -687,8 +687,8 @@ def _board():
 
 def _usb_host_start():
     """How to start this board's USB host port: ``{"full_speed": ...}``,
-    ``{}`` when it's running already, or None to leave it alone (no host
-    in this firmware, a computer, or a host that shares the REPL's port)."""
+    ``{}`` when it's running already, False while a computer has the port,
+    or None where Home doesn't start the port automatically."""
     if not _board():
         return None
     try:
@@ -702,32 +702,51 @@ def _usb_host_start():
     machine = _machine()
     for chip, full_speed in USB_HOST_APART.items():
         if chip in machine:
+            attached = getattr(usb.core, "computer_attached", None)
+            if attached is not None and attached():
+                return False
             return {"full_speed": full_speed}
     return None
 
 
 def usb_host_ours():
-    """Whether a program may start this board's USB host port: True where the
-    host has a port of its own (`USB_HOST_APART`) or is running already.
-    False on a computer, on firmware without a USB host, and on an ESP32-S2
-    or S3, whose one port belongs to the computer and the REPL until a person
-    chooses the host there."""
-    return _usb_host_start() is not None
+    """Whether a program may start or join this board's USB host port.
+
+    Returns:
+        bool: True if the host is already running or can start automatically
+        without taking the port from a computer.
+    """
+    start = _usb_host_start()
+    return start is not None and start is not False
+
+
+def usb_host_status():
+    """Describe why the USB host is waiting, or return an empty string.
+
+    Returns:
+        str: A message for Connections while a computer is using the port.
+    """
+    if not _usb and _usb_host_start() is False:
+        return "USB host is off while a computer is connected."
+    return ""
 
 
 def usb_host(registry=None):
     """Register what's plugged into this board's USB host port
-    (`usbdev.host.endpoints`), once, starting the port when it has a
-    controller of its own; returns True when it's registered.
+    (`usbdev.host.endpoints`), once, starting the port when automatic
+    startup is allowed; returns True when it's registered.
 
     False on a computer, on firmware without a USB host, on a board whose
-    host shares the REPL's port and isn't running, and where endpointkit
-    or usbdev-host-endpoints isn't installed.
+    host is reserved for an explicit start, and where endpointkit or
+    usbdev-host-endpoints isn't installed. If a computer is using the
+    controller, a later call can try again.
     """
     if _usb:
         return _usb[0]
     ok = False
     start = _usb_host_start() if endpointkit is not None else None
+    if start is False:
+        return False
     if start is not None:
         try:
             from usbdev.host import endpoints
@@ -737,9 +756,14 @@ def usb_host(registry=None):
         if endpoints is not None:
             reg = registry if registry is not None else endpointkit.registry
             if start:
-                import usb.core
+                # The computer can finish enumerating while endpoints imports.
+                start = _usb_host_start()
+                if start is False or start is None:
+                    return False
+                if start:
+                    import usb.core
 
-                usb.core.start(**start)
+                    usb.core.start(**start)
             # An appdev App on the board may have registered it first, to
             # follow the mice and keyboards there.
             if not _usb_registered(reg, endpoints):
