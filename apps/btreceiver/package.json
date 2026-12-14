@@ -26,19 +26,19 @@
   "deps": [
     [
       "applibs",
-      "latest"
+      "0.2.1rc9"
     ],
     [
       "bledev",
-      "latest"
+      ">=0.9.1rc6"
     ],
     [
       "endpointkit",
-      "latest"
+      ">=0.9.1rc4"
     ],
     [
       "pygraphics",
-      "latest"
+      ">=0.1.7.dev0"
     ],
     [
       "github:PyDevices/apps/apps/apps-init.json",
