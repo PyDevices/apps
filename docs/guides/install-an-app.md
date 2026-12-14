@@ -106,8 +106,10 @@ What they need from the index takes up to 1.9 MB more, less whatever your
 firmware has frozen in: an `--modules all` build already has most of it. Give
 the board 4 MB free to be safe. On a smaller drive, an app that doesn't fit is
 skipped with a message, the apps after it still install, and the last line
-lists what was left out. It leaves alone any app in `/apps` that isn't
-from this repository.
+lists what was left out. If an app that doesn't fit is already on the board,
+or a shared library doesn't fit, omip stops before replacing anything, so the
+board never runs two releases at once. It leaves alone any app in `/apps` that
+isn't from this repository.
 
 A board with less than 16 MB of flash gets a smaller set instead: every app
 under 100 KB, and Chess and Spotify.
@@ -219,15 +221,32 @@ too: then Home is never started, and the Home button comes back to the app.
 
 ## Updating, and a particular version
 
-Running the same line again fetches the app's files afresh. Without
-`version=` you get the default branch; `version=` takes another branch or a
-tag of this repository, for the app's own files. What it needs from the index,
-the shared libraries (`applibs`) among them, is that index's latest release,
-which can be a pre-release. So the libraries on a board follow the latest
-pre-release, while the apps follow the default branch.
+Pass `version=` to install a specific release from the OmniPython index.
+The app, its shared libraries, and the apps folder's `__init__.py` all come
+from that release while the index still carries it. The index keeps
+the newest final, pre-release and development release of each package.
+Older index entries published before release pins can still select the
+latest shared libraries.
 
-A file an app no longer has stays on the board: `omip` replaces files, and
-never deletes one. Remove the app's folder first for a clean copy.
+With a `github:` address, pass the tag including its `v` prefix. The app and
+apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
+comes from the index at the version the tag requires. If that version has
+left the index, omip reports `Package not found: applibs` with the requested
+version before changing any files. Earlier tags without a pin still take
+the latest bundle. Leave out `version=` to follow the default branch, which
+uses the last release's bundle between releases. When the next release
+changes `VERSION`, its bundle must reach the index before you can install it
+from GitHub.
+
+Use `omip.update("app-clock")` for an app installed from the index. Its
+shared libraries update with it, along with installed apps whose new
+releases pin those same library versions. Installing a newer app directly
+leaves older apps running with the shared libraries it installs. Use
+`omip.update` to bring those apps up to the same release. If the firmware has
+a different version of a required library frozen in, a current omip reports
+which version the app needs before changing files. If the update needs a
+pre-release of an outside library, pass `pre=True` or wait for a suitable
+final release.
 
 What each app does, and what it needs from the board, is in
 [the apps](../reference/apps.md). How `omip` finds packages is in omnipython'

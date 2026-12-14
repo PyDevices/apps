@@ -24,6 +24,7 @@
       "upstream": [],
       "circuitpython": [],
       "minimums": {
+        "bledev": "0.9.1rc6",
         "endpointkit": "0.9.1rc4"
       }
     },
@@ -44,7 +45,10 @@
         "pygraphics"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "pygraphics": "0.1.7.dev0"
+      }
     },
     "applibs.time": {
       "deps": [
@@ -103,7 +107,10 @@
         "midiports"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "midiports": "0.9.1rc4"
+      }
     },
     "spectrum": {
       "deps": [
@@ -111,7 +118,10 @@
         "pygraphics"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "pygraphics": "0.1.7.dev0"
+      }
     }
   },
   "generated": "by tools/app_packages.py from lib/; edit the libraries, not this"

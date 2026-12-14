@@ -17,12 +17,12 @@ license = { text = "MIT" }
 # Everything the apps need, as on a board: tools/app_packages.py's PIP table.
 dependencies = [
     "numpy",
-    "omnipython-audioeffects",
+    "omnipython-audioeffects>=0.5.4rc2",
     "omnipython-audioinstruments>=0.5.6rc3",
     "omnipython-desktop>=0.9.1rc4",
     "omnipython-lvgl",
-    "omnipython-palettes",
-    "omnipython-pygraphics",
+    "omnipython-palettes>=0.0.16.dev0",
+    "omnipython-pygraphics>=0.1.7.dev0",
     "omnipython>=0.9.1rc6",
     "requests",
     "scipy",

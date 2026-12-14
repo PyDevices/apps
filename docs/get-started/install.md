@@ -58,6 +58,9 @@ cd ~/.micropython
 micropython -m mip install --target lib --index https://lib.omnipython.org applibs
 ```
 
+Use `omip` to install the apps themselves. It places them beside `lib` and
+checks the minimum versions of libraries supplied by other repositories.
+
 [OmniPython's install page](https://github.com/PyDevices/omnipython/blob/main/docs/get-started/install.md#desktop-with-micropython-mip)
 sets up that folder and the interpreters.
 

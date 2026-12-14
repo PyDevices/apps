@@ -43,12 +43,9 @@ folder is under 100 KB, and Chess and Spotify, all listed in ``SMALL`` below.
 The list doesn't change by itself: when an app crosses the line, the tests say
 so, and ``SMALL`` is edited to follow.
 
-The OmniPython index publishes the same apps from each release, compiled to
-``.mpy``, as ``app-<name>`` (``omip.install("app-clock")``), and every one of
-them as ``apps``. It publishes each library in ``lib/`` as a package of its
-own, too, so an app there installs only the libraries it uses: each app's
-package.json lists them under ``applibs``, and ``lib/applibs.json`` says what
-each library needs.
+The OmniPython index publishes each release's apps as ``app-<name>`` and
+``apps``, with the libraries they use at that release's version. A GitHub
+install takes the compiled ``applibs`` bundle at the version in ``VERSION``.
 
 What an app needs is read from its imports, and from the imports of this
 repository's libraries it uses. Every name an app imports has to be known
@@ -116,6 +113,7 @@ INDEX = {
     "midiports": "midiports",
     "palettes": "palettes",
     "pygraphics": "pygraphics",
+    "vtterm": "vtterm",
 }
 
 #: This repository's library -> index packages it imports only where they're
@@ -141,11 +139,6 @@ WHERE_INSTALLED = {
 #: install without the instruments; an app that uses the library gets them.
 SOUND = {
     "soundmodule": {"audioeffects", "audioinstruments"},
-}
-
-#: Import name -> a package.json in another repository, at its main branch.
-ELSEWHERE = {
-    "vtterm": "github:PyDevices/omnipython/packages/vtterm",
 }
 
 #: Import name -> package on micropython-lib. omip skips it where the firmware
@@ -291,13 +284,17 @@ def lib_needs(name, seen):
             seen.add(INDEX[other])
 
 
-#: The oldest release of an index package that this repository's libraries
-#: work with. A library that needs one lists it in ``lib/applibs.json`` under
-#: ``minimums``, and the index gives the dep as ``[name, ">=X"]``, so omip won't
-#: install the library on a firmware whose frozen copy is older, and the Update
-#: app says it comes with a firmware update. endpointkit 0.9.1rc4 is the first
-#: with the network providers under ``endpointkit.providers``.
-MINIMUMS = {"endpointkit": "0.9.1rc4"}
+#: The source pins and pip minimums used in tests.yml.
+DESKTOP_MINIMUM = "0.9.1rc4"
+IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
+MINIMUMS = {
+    "audioeffects": "0.5.4rc2",
+    "audioinstruments": "0.5.6rc3",
+    "bledev": "0.9.1rc6",
+    "palettes": "0.0.16.dev0",
+    "pygraphics": "0.1.7.dev0",
+    **dict.fromkeys(IN_DESKTOP, DESKTOP_MINIMUM),
+}
 
 
 def library_package(name):
@@ -348,7 +345,7 @@ def needs(folder):
 def needs_and_libraries(folder):
     """`needs`, and the libraries here that the app uses, theirs included, sorted."""
     local = {path.split("/")[0].rpartition(".py")[0] or path.split("/")[0] for path in app_files(folder)}
-    index, elsewhere, upstream, unknown = set(), set(), set(), set()
+    index, upstream, unknown = set(), set(), set()
     for module in imported(python_files(folder)):
         if module in BOARD_UPSTREAM:
             upstream.add(BOARD_UPSTREAM[module])
@@ -360,8 +357,6 @@ def needs_and_libraries(folder):
             index.add(module)
         elif module in INDEX:
             index.add(INDEX[module])
-        elif module in ELSEWHERE:
-            elsewhere.add(ELSEWHERE[module])
         elif module in UPSTREAM:
             upstream.add(UPSTREAM[module])
         else:
@@ -369,17 +364,17 @@ def needs_and_libraries(folder):
     if unknown:
         raise SystemExit(
             "%s imports %s, which tools/app_packages.py doesn't know: add each to INDEX, "
-            "ELSEWHERE, UPSTREAM, BOARD, COMPUTER or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
+            "UPSTREAM, BOARD, COMPUTER or FIRMWARE" % (os.path.relpath(folder, ROOT), ", ".join(sorted(unknown)))
         )
     closure = set()
     for package in sorted(index):
         closure.add(package)
     for package in sorted(index):
         lib_needs(package, closure)
-    # closure names this repository's libraries one by one; they install as applibs.
-    packages = {APPLIBS if package in LIBS else package for package in closure}
-    deps = [[package, "latest"] for package in sorted(packages)]
-    deps += [[url, "main"] for url in sorted(elsewhere)]
+    libraries = sorted(package for package in closure if package in LIBS)
+    deps = [[package, ">=" + MINIMUMS[package]] for package in sorted(closure - set(libraries))]
+    if libraries:
+        deps.insert(0, [APPLIBS, VERSION])
     # The apps folder's own __init__.py comes with every app, so nothing has
     # to write it on the board: CircuitPython can't while its drive is mounted.
     deps.append([APPS_INIT_URL, "main"])
@@ -392,7 +387,6 @@ def needs_and_libraries(folder):
     for package in closure:
         upstream.update(HTTP.get(package, ((), ()))[0])
     bundle = sorted({name for package in closure for name in HTTP.get(package, ((), ()))[1]})
-    libraries = sorted(package for package in closure if package in LIBS)
     return deps, [[package, "latest"] for package in sorted(upstream)], [[name, "latest"] for name in bundle], libraries
 
 
@@ -444,11 +438,8 @@ def render(folder):
     if downloads:
         body["url_hashes"] = download_hashes(folder, downloads)
     body["deps"] = deps
-    # Which of applibs' libraries the app uses. omip and mip read only deps,
-    # which name applibs whole; the index publishes each library on its own
-    # and gives the app these in place of applibs.
     if libraries:
-        body["applibs"] = libraries
+        body[APPLIBS] = libraries
     if upstream:
         body["upstream"] = upstream
     if circuitpython:
@@ -470,33 +461,24 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: The floor is 0.9.1rc1, the first whose omip finishes a set of packages
-#: that a reset stopped halfway, which Home's main.py relies on.
-DESKTOP = "omnipython-desktop>=0.9.1rc4"
-IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
+DESKTOP = "omnipython-desktop>=" + DESKTOP_MINIMUM
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
 #: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
 #: which Spotify sign-in, Camera and Security cam serve their pages from.
-OMNIPYTHON = "omnipython>=0.9.1rc6"
+OMNIPYTHON = "omnipython>=" + MINIMUMS["bledev"]
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
 #: board install does.
 PIP = {
     APPLIBS: APPLIBS_PIP,
-    "audioeffects": "omnipython-audioeffects",
-    # 0.5.6rc3 is the first whose panel takes its controls from applibs.ui.controls
-    # and says which import is missing.
-    "audioinstruments": "omnipython-audioinstruments>=0.5.6rc3",
+    **{name: "omnipython-" + name + ">=" + MINIMUMS[name]
+       for name in ("audioeffects", "audioinstruments", "palettes", "pygraphics")},
     "bledev": OMNIPYTHON,
-    "palettes": "omnipython-palettes",
-    "pygraphics": "omnipython-pygraphics",
     "requests": "requests",
+    **dict.fromkeys(IN_DESKTOP, DESKTOP),
 }
-for _name in IN_DESKTOP:
-    PIP[_name] = DESKTOP
-    PIP["github:PyDevices/omnipython/packages/" + _name] = DESKTOP
 
 #: A module a board's firmware has built in that pip installs on a computer:
 #: ulab's numpy and scipy are the real ones there.
@@ -859,7 +841,7 @@ def _validate_schema(value, schema, label, key=None, errors=None):
             for req in schema["required"]:
                 if req not in value:
                     req_key = "%s[%s]" % (key, json.dumps(req)) if key else json.dumps(req)
-                    hint = why or props.get(req, {}).get("description", "").rstrip(".")
+                    hint = props.get(req, {}).get("description", "").rstrip(".") or why
                     note = " (allowed: %s)" % hint if hint else ""
                     errors.append("%s: missing required key%s" % (_where(label, req_key), note))
         if "if" in schema:
