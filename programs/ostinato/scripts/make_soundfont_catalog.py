@@ -11,7 +11,7 @@ SoundFont instruments aren't in ALL: their patches are whatever bank is on
 the machine, which Pyodide can't see. This writes the same shape for
 ``soundfont`` and ``soundfont_drums`` from a real bank, naming the patches
 from it, and leaves every other entry alone. Run it after make_catalog.mjs,
-with a Python that has audiodsp (with audiosampler) and the audioinstruments
+with a Python that has audiodsp (with audiovoices) and the audioinstruments
 that carries soundfont.py.
 
 The bank is the one soundfont.find_bank() would use (``--bank``, else

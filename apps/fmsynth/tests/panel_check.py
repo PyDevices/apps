@@ -50,7 +50,7 @@ scope.run(10)
 panel = app.panel
 editor = app.editor
 engine = app.engine
-check(engine.name in ("audiofm", "silent"), "engine name")
+check(engine.name in ("audiovoices", "silent"), "engine name")
 print("engine:", engine.name, "bank:", editor.file)
 
 

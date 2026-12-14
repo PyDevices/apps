@@ -506,7 +506,7 @@ class TapLevelsTest(unittest.TestCase):
 
         pump = mock.MagicMock()
         pump.module.return_value = mod
-        with mock.patch.object(pump_levels, "audiometer"), mock.patch.dict(sys.modules, {"audiodev": mock.MagicMock(pump=pump)}):
+        with mock.patch.object(pump_levels, "audioanalysis"), mock.patch.dict(sys.modules, {"audiodev": mock.MagicMock(pump=pump)}):
             return pump_levels.TapLevels(8, 44100, **kwargs)
 
     def test_closing_takes_its_own_tap_off_the_pump(self):

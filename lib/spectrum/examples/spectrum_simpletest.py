@@ -10,7 +10,7 @@ rate every five seconds.
 
 Needs: a board_config with a display_drv, which an OmniPython board
 package or omnipython-desktop provides, and pygraphics. The same meter takes real
-sound on a board whose firmware has audiodsp's audio pump and audiometer.
+sound on a board whose firmware has audiodsp's audio pump and audioanalysis.
 
 Run it:
 

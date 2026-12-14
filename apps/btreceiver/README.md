@@ -22,7 +22,7 @@ Home shows it on the Audio page. It needs a firmware with `btclassic`. The
 speaker it shows is applibs.app's Bluetooth speaker service, which plays through
 the board config's `audio_out` on the audio pump, wherever Connections sends
 it. The spectrum
-needs audiodsp's `audiometer`; without it the app plays with no spectrum.
+needs audiodsp's `audioanalysis`; without it the app plays with no spectrum.
 While a stream plays, twelve spectrum bars move to it under a smaller cover;
 before there's a stream, the cover takes their room.
 The screen lays itself out for the display it's on. At 800 x 480 the cover

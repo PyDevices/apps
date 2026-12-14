@@ -8,7 +8,7 @@ under Audio in, or the board's own microphones when nothing is chosen. A
 USB mic chosen there is heard as soon as it's plugged in. The input is
 asked for the model's own 16 kHz, mono; one without 16 kHz is taken at 48,
 32 or 24 kHz and filtered down (``feed.py``). It needs firmware built with
-``tflite`` and audiodsp's ``audiofeatures``, and omnipython's
+``tflite`` and audiodsp's ``audioanalysis``, and omnipython's
 ``medialink``; a USB mic also needs ``usbdev-host-audio``. On a computer's
 CPython, ``tflite`` is omnipython-desktop's, over LiteRT
 (``pip install "omnipython-apps[wake]"``), and the input is the computer's microphone.
@@ -73,7 +73,7 @@ def _input_name(chosen):
 def main(scope):
     global state
     try:
-        import audiofeatures  # noqa: F401
+        import audioanalysis  # noqa: F401
         import tflite  # noqa: F401
         from medialink.wakeword import MicroWakeWord  # noqa: F401
 
@@ -84,8 +84,8 @@ def main(scope):
             text = ("%s.\n\nOn a computer, Wake word runs on LiteRT:\n"
                     'pip install "omnipython-apps[wake]", then open the app again.' % (e,))
         else:
-            text = "Wake word needs firmware with tflite and audiofeatures, and the medialink package: %s." % (e,)
-        ui.missing(scope, "missing: tflite, audiofeatures or medialink", text)
+            text = "Wake word needs firmware with tflite and audioanalysis, and the medialink package: %s." % (e,)
+        ui.missing(scope, "missing: tflite, audioanalysis or medialink", text)
         return
     scr = scope.root
     status = ui.status(scope)  # first: on a narrow screen it takes a row from scope.size

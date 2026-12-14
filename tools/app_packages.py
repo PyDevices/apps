@@ -190,8 +190,8 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
-    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
-    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraio", "castio", "earful",
+    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audioanalysis", "audiobusio", "audiocore",
+    "audiomixer", "audiomp3", "audiopump", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "bluetooth", "btclassic", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",

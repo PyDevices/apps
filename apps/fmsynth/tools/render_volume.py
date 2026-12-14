@@ -7,11 +7,11 @@
 
 Plays one note and the bank's loudest sixteen-note chords through
 `fmsynth.engine.Engine` with no audio device, at +12 and +18 dB, and pulls
-the sound twice: from a bare ``audiofm.Synth`` (before) and from
+the sound twice: from a bare ``audiovoices.Synth`` (before) and from
 ``Engine.output`` (after). Prints each one's peak, how many samples sit on
 the rail and how far the limiter's gain moved while the chord was held.
 Writes ``volume-<case>-before.wav`` and ``-after.wav`` for the +12 dB cases
-and ``volume-desktop.png``, which plots them. Needs ``audiofm`` (audiodsp),
+and ``volume-desktop.png``, which plots them. Needs ``audiovoices`` (audiodsp),
 numpy, soundfile and matplotlib.
 """
 
@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 
 import audiocore  # noqa: E402
-import audiofm  # noqa: E402
+import audiovoices  # noqa: E402
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 
@@ -59,7 +59,7 @@ def pull(node, synth, notes, velocity):
 
 
 def render(patch, notes, velocity, volume):
-    bare = audiofm.Synth(voices=16, sample_rate=RATE, channel_count=1)
+    bare = audiovoices.Synth(voices=16, sample_rate=RATE, channel_count=1)
     bare.patch = patch
     before = pull(bare, bare, notes, velocity)
     engine = Engine(sample_rate=RATE)
@@ -86,7 +86,7 @@ def gain(before, after, window=480):
 def main():
     out_dir = sys.argv[1]
     with open(BANK, "rb") as f:
-        patches = audiofm.Patch.bank(f.read())
+        patches = audiovoices.Patch.bank(f.read())
     import matplotlib
 
     matplotlib.use("Agg")

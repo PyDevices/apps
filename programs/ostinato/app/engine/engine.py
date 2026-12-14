@@ -27,10 +27,10 @@ wants one, and says what that cost (``preloaded``).
 """
 
 import _audiodsp
+import audioanalysis
 import audiocore
 import audioeffects
 import audioinstruments
-import audiometer
 
 import os
 
@@ -80,16 +80,16 @@ _RIGHT = (bytes(2) + (32767).to_bytes(2, "little")) * BLOCK
 
 
 class StereoMeter:
-    """Left and right peak levels of a stream, in audiometer's level bytes
+    """Left and right peak levels of a stream, in the level bytes from ``audioanalysis.Meter``
     (2 * (dB + 100)), held at their highest until read.
 
-    audiometer sums the channels, so each side is metered with the other
+    ``audioanalysis.Meter`` sums the channels, so each side is metered with the other
     zeroed (native multiply_s16): that reads 6 dB low, put back on reading.
     All of it is C; Python never touches a sample."""
 
     def __init__(self, rate):
         self.rate = rate
-        self.left, self.right = audiometer.Meter(1), audiometer.Meter(1)
+        self.left, self.right = audioanalysis.Meter(1), audioanalysis.Meter(1)
         self.peak = [0, 0]
 
     def feed(self, block):

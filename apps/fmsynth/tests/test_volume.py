@@ -6,7 +6,7 @@
     python -m unittest tests.test_volume
     micropython tests/test_volume.py
 
-The checks of the sound need ``audiofm`` and ``audiodynamics`` (audiodsp) and
+The checks of the sound need ``audiovoices`` and ``audiotone`` (audiodsp) and
 are skipped without them; the rest run on the silent engine too.
 """
 
@@ -26,7 +26,7 @@ from fmsynth.engine import CEILING_DB, VOLUME_DEFAULT, VOLUME_MAX, VOLUME_MIN, E
 
 try:
     import audiocore
-    import audiofm  # noqa: F401
+    import audiovoices  # noqa: F401
 except ImportError:
     audiocore = None
 
@@ -56,10 +56,10 @@ def playing(slot, notes, velocity, volume=VOLUME_DEFAULT):
     """An engine with *notes* held, and the same notes on a bare synth."""
     engine = Engine()
     with open(BANK, "rb") as f:
-        patch = audiofm.Patch.bank(f.read())[slot]
+        patch = audiovoices.Patch.bank(f.read())[slot]
     engine.synth.patch = patch
     engine.set_volume(volume)
-    bare = audiofm.Synth(voices=engine.voices, sample_rate=engine.sample_rate, channel_count=1)
+    bare = audiovoices.Synth(voices=engine.voices, sample_rate=engine.sample_rate, channel_count=1)
     bare.patch = patch
     for note in notes:
         engine.press(note, velocity)
@@ -163,7 +163,7 @@ class EngineVolumeTest(unittest.TestCase):
         self.assertTrue(calls[-1]["makeup_db"] <= -100)
 
 
-@unittest.skipIf(audiocore is None, "audiofm isn't installed")
+@unittest.skipIf(audiocore is None, "audiovoices isn't installed")
 class SoundTest(unittest.TestCase):
     def test_one_note_comes_out_12_db_louder(self):
         engine, bare = playing(0, (60,), 100)
