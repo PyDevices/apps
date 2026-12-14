@@ -256,7 +256,7 @@ class Camera:
             apply()
 
         room = (w - 12) // 3
-        b, light_label = ui.button(root, light_text(), light, w=room, h=38, font=ui.tiny)
+        b, light_label = ui.button(root, light_text(), light, w=room, h=38, font=ui.tiny if self.round else ui.small)
         b.set_pos(0, 0)
         light_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
 

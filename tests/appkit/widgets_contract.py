@@ -125,6 +125,17 @@ def _plant_no_subtitle():
     S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "subtitle")
 
 
+def _plant_text_takes_the_tap():
+    real = S.SettingRow.__init__
+
+    def covered(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        if self.subtitle is not None and self.name is not None:
+            self.name.get_parent().add_flag(lv.obj.FLAG.CLICKABLE)
+
+    S.SettingRow.__init__ = covered
+
+
 def _plant_ignores_disabled():
     S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "disabled")
 
@@ -193,6 +204,7 @@ PLANTS = {
     "spins_forever": _plant_spins_forever,
     "no_release": _plant_no_release,
     "no_subtitle": _plant_no_subtitle,
+    "text_takes_the_tap": _plant_text_takes_the_tap,
     "ignores_disabled": _plant_ignores_disabled,
     "no_icon": _plant_no_icon,
     "stale_dropdown": _plant_stale_dropdown,
@@ -309,6 +321,37 @@ check(locked.subtitle is not None and locked.subtitle.get_text() == hint
       and locked.subtitle.get_height() > ui.small.get_line_height(), "the full subtitle wraps under its name")
 locked.control.send_event(lv.EVENT.VALUE_CHANGED, None)
 check(locked.control.has_state(lv.STATE.DISABLED) and told[-1] == 50, "a locked switch cannot change its setting")
+
+# A finger on the name or the subtitle, not an event sent to the row: the text
+# mustn't sit over the row and keep the tap.
+front = lv.obj(scr)
+front.set_size(*SIZE)
+opens = S.SettingRow(front, "Alarm", "switch", True, subtitle="Every day")
+opens.row.add_flag(lv.obj.FLAG.CLICKABLE)
+opened = []
+opens.row.add_event_cb(lambda e: opened.append(1), lv.EVENT.CLICKED, None)
+picked = []
+picks = S.SettingRow(front, "Sound", "value", "Bell", on_change=picked.append, subtitle="Plays once")
+picks.row.set_y(90)
+settle()
+_headless.pointer()
+
+
+def tap(obj):
+    area = lv.area_t()
+    obj.get_coords(area)
+    x, y = area.x1 + 8, (area.y1 + area.y2) // 2
+    for down in (True, False):
+        _headless.touch(x, y, down)
+        settle(60)
+
+
+tap(opens.name)
+tap(opens.subtitle)
+check(len(opened) == 2, "tapping a row's name or its subtitle taps the row")
+tap(picks.subtitle)
+check(len(picked) == 1, "tapping a value row's subtitle changes it")
+front.delete()
 
 dd = S.SettingRow(col, "Mode", "dropdown", 2, options=((1, "Quiet"), (2, "Loud")), on_change=told.append)
 check(dd.control.get_selected() == 1, "a dropdown shows the label of its selected key")

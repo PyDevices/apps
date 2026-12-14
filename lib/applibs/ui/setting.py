@@ -63,6 +63,7 @@ class SettingRow:
             col = row
             if text:
                 col = ui.plain(lv.obj(row))
+                col.remove_flag(lv.obj.FLAG.CLICKABLE)  # a tap on the text is the row's
                 col.set_size(1, lv.SIZE_CONTENT)
                 col.set_flex_grow(1)
                 col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
