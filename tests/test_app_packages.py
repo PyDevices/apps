@@ -68,15 +68,13 @@ class Programs(unittest.TestCase):
 class Minimums(unittest.TestCase):
     """A library that calls something only a newer endpointkit has says so on the index."""
 
-    def test_every_library_that_imports_endpointkit_gives_its_oldest_release(self):
+    def test_libraries_give_the_minimums_for_the_index_packages_they_import(self):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
             libraries = json.load(f)["libraries"]
         self.assertEqual(libraries["applibs.app"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
         for name, body in libraries.items():
-            if "endpointkit" in body["deps"]:
-                self.assertEqual(body.get("minimums"), {"endpointkit": app_packages.MINIMUMS["endpointkit"]}, name)
-            else:
-                self.assertNotIn("minimums", body, name)
+            expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep not in app_packages.LIBS}
+            self.assertEqual(body.get("minimums", {}), expected, name)
 
     def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
         # endpointkit.providers came in endpointkit 0.9.1rc4.
@@ -120,7 +118,7 @@ class Namespace(unittest.TestCase):
         deps, _, _, libraries = app_packages.needs_and_libraries(os.path.join(self.folder, "demo"))
         # applibs.program imports none of the others, so it comes alone.
         self.assertEqual(libraries, ["applibs.program"])
-        self.assertIn([app_packages.APPLIBS, "latest"], deps)
+        self.assertIn([app_packages.APPLIBS, app_packages.VERSION], deps)
 
     def test_the_index_is_told_what_each_subpackage_needs(self):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
@@ -130,6 +128,34 @@ class Namespace(unittest.TestCase):
 
 
 OWN = "github:PyDevices/apps/"
+
+
+class ReleasePackages(unittest.TestCase):
+    def test_apps_pin_the_bundle_and_give_outside_deps_floors(self):
+        for name in app_packages.apps():
+            path = os.path.join(ROOT, "apps", name, "package.json")
+            with open(path, encoding="utf-8") as f:
+                body = json.load(f)
+            bundle = dict(body["deps"]).get("applibs")
+            self.assertEqual(bundle, app_packages.VERSION if body.get("applibs") else None, name)
+            for dep, ref in body["deps"]:
+                if dep.startswith(OWN):
+                    self.assertEqual(ref, "main", dep)
+                    self.assertTrue(_installed(dep), dep)
+                elif dep != "applibs":
+                    self.assertEqual(ref, ">=" + app_packages.MINIMUMS[dep], dep)
+
+    def test_check_rejects_an_app_planted_with_a_latest_applibs_dependency(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "package.json")
+            expected = app_packages.render(os.path.join(ROOT, "apps", "clock"))
+            wrong = json.loads(expected)
+            next(dep for dep in wrong["deps"] if dep[0] == "applibs")[1] = "latest"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(wrong, f)
+            with mock.patch.object(app_packages, "packages", return_value=[(path, expected)]):
+                with self.assertRaisesRegex(SystemExit, "out of date: .*package.json"):
+                    app_packages.main(["--check"])
 
 
 def _installed(spec, seen=None):
