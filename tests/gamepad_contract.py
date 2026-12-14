@@ -457,6 +457,20 @@ check(gamepad.test_gamepad(scope) is None and not _Host.started,
       "the tester leaves the USB host off while the port isn't its to take")
 shot("tester_port_not_ours")
 scope.close()
+from applibs.app import connections  # noqa: E402
+
+usb_host_status = connections.usb_host_status
+connections.usb_host_status = lambda kind=None: "USB host is off while a computer is connected."
+said = []
+missing = gamepad._missing
+gamepad._missing = lambda scope, short, text: said.append(text) or missing(scope, short, text)
+scope = Scope()
+check(gamepad.test_gamepad(scope) is None and "computer is connected" in said[0] and not _Host.started,
+      "with a computer on the host's controller, the tester says that instead")
+shot("tester_computer_attached")
+scope.close()
+connections.usb_host_status = usb_host_status
+gamepad._missing = missing
 gamepad._host_ours = lambda: True
 
 _Host.pad = None

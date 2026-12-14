@@ -110,6 +110,11 @@ OPENS = {"serial": "terminal"}
 #: host port is used there only once something else has started it.
 USB_HOST_APART = {"ESP32P4": False, "ESP32S31": False, "STM32H747": True}
 
+# The kinds usbdev.host.endpoints registers (its KINDS), which can't be
+# imported to ask while the host is off.
+_USB_HOST_KINDS = ("audio.out", "audio.in", "midi.in", "midi.out", "keys", "pointer", "gamepad",
+                   "camera", "storage", "serial", "net")
+
 _done = []
 _todo = []  # while `start` waits: [registry, keep choices in data?, names, providers left]
 _usb = []
@@ -720,12 +725,18 @@ def usb_host_ours():
     return start is not None and start is not False
 
 
-def usb_host_status():
+def usb_host_status(kind=None):
     """Describe why the USB host is waiting, or return an empty string.
+
+    Args:
+        kind (str): An endpoint kind, to ask only about what a USB device
+            could add to it; None asks about the host itself.
 
     Returns:
         str: A message for Connections while a computer is using the port.
     """
+    if kind is not None and kind not in _USB_HOST_KINDS:
+        return ""
     if not _usb and _usb_host_start() is False:
         return "USB host is off while a computer is connected."
     return ""

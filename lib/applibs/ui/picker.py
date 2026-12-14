@@ -337,8 +337,7 @@ class Picker:
                 if look is not None:
                     look()
         self.registry.poll()
-        if self.kind is None and self.section is None:
-            self._connection_note()
+        self._connection_note()
         if self._dirty and self.asking is None:
             self.show(self.kind)
 
@@ -380,10 +379,8 @@ class Picker:
         self.group.remove_all_objs()
         if kind is None:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
-            self.note.add_flag(lv.obj.FLAG.HIDDEN)
             if self.section is None:
                 self.heading.set_text("Connections")
-                self._connection_note()
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
                 found = groups(self.registry)
                 for g in found:
@@ -410,18 +407,13 @@ class Picker:
             self.heading.set_text(title(kind))
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
             self.scan.remove_flag(lv.obj.FLAG.HIDDEN)
-            pin = self.registry.pinned(kind)
-            if pin is not None:
-                self.note.set_text("%s is using its own choice while it runs. Yours is kept for after." % pin[0])
-                self.note.remove_flag(lv.obj.FLAG.HIDDEN)
-            else:
-                self.note.add_flag(lv.obj.FLAG.HIDDEN)
             found = rows(self.registry, kind, self.only)
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
                 self._say("Nothing found yet.")
+        self._connection_note()
         self.group.add_obj(self.close_button)
         if kind is not None or self.section is not None:
             self.group.add_obj(self.back)
@@ -429,7 +421,14 @@ class Picker:
             self.group.add_obj(self.scan)
 
     def _connection_note(self):
-        status = connections.usb_host_status() if self.registry is endpointkit.registry else ""
+        """Show the line over the list: an app's own choice for this kind, or
+        why a USB device wouldn't be listed here."""
+        status = ""
+        pin = self.registry.pinned(self.kind) if self.kind is not None else None
+        if pin is not None:
+            status = "%s is using its own choice while it runs. Yours is kept for after." % pin[0]
+        elif self.registry is endpointkit.registry and (self.kind is not None or self.section is None):
+            status = connections.usb_host_status(self.kind)
         if status:
             if self.note.get_text() != status:
                 self.note.set_text(status)

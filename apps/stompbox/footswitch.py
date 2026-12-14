@@ -299,7 +299,8 @@ def _host_ours():
     from applibs.app import connections
 
     if not connections.usb_host_ours():
-        raise OSError("the USB host isn't Stompbox's to start here: choose it in Connections")
+        raise OSError(connections.usb_host_status()
+                      or "the USB host isn't Stompbox's to start here: choose it in Connections")
 
 
 def _every():

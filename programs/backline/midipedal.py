@@ -347,7 +347,8 @@ def open_input(prefs=None, spec=None):
         from applibs.app import connections
 
         if not connections.usb_host_ours():
-            raise OSError("the USB host isn't Backline's to start here: choose it in Connections")
+            raise OSError(connections.usb_host_status()
+                          or "the USB host isn't Backline's to start here: choose it in Connections")
         from midiports import usb_host
 
         return usb_host.all_ports()[0]

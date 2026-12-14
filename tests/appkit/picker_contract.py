@@ -692,11 +692,17 @@ p.close()
 # message on the next poll once the port is free.
 status = ["USB host is off while a computer is connected."]
 usb_host_status = P.connections.usb_host_status
-P.connections.usb_host_status = lambda: status[0]
+P.connections.usb_host_status = lambda kind=None: status[0] if kind in (None, "keys") else ""
 p = P.Picker()
 p.open()
 check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and p.note.get_text() == status[0],
       "Connections shows why the USB host is off")
+p.show("keys")
+check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and p.note.get_text() == status[0],
+      "a page a USB device could fill says the same, as Settings opens it")
+p.show("assistant")
+check(p.note.has_flag(lv.obj.FLAG.HIDDEN), "a page it couldn't fill says nothing about USB")
+p.show("keys")
 status[0] = ""
 p.tick()
 check(p.note.has_flag(lv.obj.FLAG.HIDDEN), "Connections clears the USB host note when the port is free")

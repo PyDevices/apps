@@ -517,6 +517,13 @@ def test_gamepad(scope, watch=None):
             _missing(scope, "missing: usbdev-host-hid", 'The tester needs usbdev-host-hid:\nomip.install("usbdev-host-hid")')
             return None
     if watch is None and not _host_ours():
+        from applibs.app import connections
+
+        status = connections.usb_host_status()
+        if status:
+            print("gamepad:", status)
+            _missing(scope, "USB host is off", status + "\nUnplug it and restart the board to test a gamepad here.")
+            return None
         # An ESP32-S2's or S3's one USB port is the computer's and the REPL's:
         # starting the host would take it, so wait until it's chosen in Connections.
         print("gamepad: left the USB port alone: the host isn't chosen in Connections")

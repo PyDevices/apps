@@ -55,6 +55,7 @@ class Links:
         ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
         connections = types.ModuleType("applibs.app.connections")
         connections.usb_host_ours = lambda: ours
+        connections.usb_host_status = lambda: ""
         appmod = types.ModuleType("applibs.app")
         appmod.__path__ = []
         appmod.connections = connections

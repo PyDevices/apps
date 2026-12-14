@@ -62,7 +62,7 @@ def usb_host(registry: Any = None) -> bool:
 def usb_host_ours() -> bool:
     """Whether a program may start or join this board's USB host port."""
 
-def usb_host_status() -> str:
+def usb_host_status(kind: str | None = None) -> str:
     """Describe why the USB host is waiting, or return an empty string."""
 
 def device(endpoints: list[Any]) -> str | None:

@@ -359,8 +359,9 @@ def mount_drive(write=False):
     """Mount a USB flash drive at `DRIVE`, through ``usbdev.host.msc``.
 
     Only where the board's USB host port is running already (applibs.app's Shell
-    starts it on a board whose host port is its own), so this never takes
-    the port a REPL is on.
+    starts it on a board whose host port is its own, unless a computer is
+    connected to the same USB controller), so this never takes the port a
+    REPL is on.
 
     Returns:
         The drive, to pass to `unmount_drive`; True when something else

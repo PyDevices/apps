@@ -202,6 +202,9 @@ except ImportError as e:
 
 from applibs.app import connections  # noqa: E402
 
+if not hasattr(usb.core, "computer_attached"):  # an omnipython from before the call
+    usb.core.computer_attached = lambda: fake.computer_attached()
+
 
 # -- plants -------------------------------------------------------------------
 
@@ -261,6 +264,9 @@ waiting = endpointkit.Registry()
 check(not connections.usb_host_ours(), "apps leave the computer's port alone too")
 check(not connections.usb_host(waiting) and not waiting.providers(), "a second look leaves the host off")
 check("computer is connected" in connections.usb_host_status(), "Connections explains why the host is off")
+check(connections._USB_HOST_KINDS == endpoints.KINDS, "the kinds it speaks for are the ones a USB device can serve")
+check(connections.usb_host_status("keys") and not connections.usb_host_status("assistant"),
+      "it speaks only for the kinds a USB device can serve")
 fake.attached = False
 check(connections.usb_host(waiting) and fake.starts == [False], "the next look can start after unplugging")
 check(not connections.usb_host_status(), "the status clears after unplugging")

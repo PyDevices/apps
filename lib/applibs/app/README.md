@@ -181,8 +181,8 @@ saves to the first one that takes a file:
 `places.hold(scope)` mounts the card and a flash drive while the app is open
 (read-only unless you pass `write=True`). The drive is looked for only where
 the board's USB host port is already running, which the Shell does on a board
-whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
-`usbdev-host-msc`. In a browser page the files live in the page's own
+whose host port is its own (an ESP32-P4, an ESP32-S31), unless a computer is
+connected to the same USB controller; it needs `usbdev-host-msc`. In a browser page the files live in the page's own
 filesystem: `/music`, then `/data/music`.
 
 Holders share one mount, which stays until the last lets go. Something that
@@ -729,7 +729,10 @@ overlay of your own calls `keys.focus(group)` when it opens and
 buttons and then comes back.
 
 On a board whose USB host port is apart from the REPL's port (an ESP32-P4,
-an ESP32-S31, the Arduino GIGA), plug a keyboard into it and type. A mouse
+an ESP32-S31, the Arduino GIGA), plug a keyboard into it and type. On some
+ESP32-P4 boards a computer connects to the same USB controller, and then the
+host stays off so the computer keeps its connection. Connections says so.
+Unplug the computer and restart the board to use a keyboard there. A mouse
 there moves a pointer over the screen, and its left button taps. A receiver
 with both gives you both, and a Bluetooth keyboard or mouse chosen in the
 picker works the same way. The ones in use are those chosen under `keys`
