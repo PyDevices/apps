@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The first screen a board opens on: Home on 320 by 240 and up, Watch on
+"""The first screen a board opens on: Home on 320 by 240 and up, Clock on
 anything smaller, round screens and 240 by 320 portrait ones included.
 
     python -m unittest discover -s tests/appkit -p test_home_choice.py
@@ -17,12 +17,12 @@ CASES = (
     ("320x240", False, "home"),
     ("480x320", False, "home"),
     ("800x480", False, "home"),
-    ("170x320", False, "watch"),
-    ("240x320", False, "watch"),
-    ("320x170", False, "watch"),
-    ("160x128", False, "watch"),
-    ("240x240", True, "watch"),
-    ("480x480", True, "watch"),
+    ("170x320", False, "clock"),
+    ("240x320", False, "clock"),
+    ("320x170", False, "clock"),
+    ("160x128", False, "clock"),
+    ("240x240", True, "clock"),
+    ("466x466", True, "clock"),
 )
 
 

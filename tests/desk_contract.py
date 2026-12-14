@@ -12,7 +12,7 @@ import sys
 
 _HERE = __file__.rsplit("/", 1)[0]
 # lib first: tests/appkit would hide the real applibs.app.
-sys.path[:0] = [_HERE + "/../lib", _HERE]
+sys.path[:0] = [_HERE + "/../lib", _HERE + "/..", _HERE]
 _PYDEVICES = os.getenv("OMNIPYTHON_LIB") or _HERE + "/../../omnipython/lib"
 sys.path.append(_PYDEVICES)
 
@@ -225,4 +225,55 @@ try:
 except OSError:
     pass
 
+# Put the real Clock on the tab so a gesture on its face must reach the shell.
+from applibs.app import Launcher, connections
+from applibs.time import forecast
+from appdev import App
+import multimer
+
+data.set_root(os.getenv("APPKIT_DATA"))
+connections.register = lambda registry=None: []
+forecast.keep_fresh = lambda scope: None
+localtime.offset_s = 0
+shell._timer.delete()
+
+
+def main(scope):
+    pass
+
+
+launcher = Launcher(App.current() or App(), {"clock": "apps.clock", "weather": __name__},
+                    min_free=0, min_block=0)
+launcher.shell = DeskShell(launcher, ("clock", "weather"), awake=None, weekends=False, idle_ms=60_000)
+launcher.boot("clock")
+_headless.advance(50)
+def saved_face():
+    with open(data.join(launcher.scope.data_dir, "face.json")) as file:
+        return file.read()
+
+
+swipe(240, 380, 240, 80)
+check(launcher.current == "clock", "a vertical swipe stays on Clock's tab")
+check("Midnight Diver" in saved_face(), "a vertical swipe on Clock changes its face")
+
+import time
+
+
+def wait_for_tab(name):
+    for _ in range(30):
+        if launcher.current == name:
+            break
+        time.sleep(0.01)
+        _headless.advance(20)
+        multimer.pump()
+    check(launcher.current == name, "a horizontal swipe switches to " + name)
+
+
+swipe(380, 240, 80, 240)
+wait_for_tab("weather")
+swipe(80, 240, 380, 240)
+wait_for_tab("clock")
+check("Midnight Diver" in saved_face(), "switching tabs keeps Clock's face")
+launcher.stop()
+launcher.shell._timer.delete()
 print("desk contract: ok")

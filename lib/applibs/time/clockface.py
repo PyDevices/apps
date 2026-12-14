@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """An analog clock face in LVGL that fits any screen, in skins you can add to.
 
-Clock and Watch both show it. Add a skin with
+Clock shows it. Add a skin with
 ``AnalogClock.register_skin(name, mapping)``, or a new entry in
 `BUILTIN_SKINS`, then name it when you make the clock.
 """

@@ -166,7 +166,7 @@ class Wheel:
 
 
 class AppWheel(Wheel):
-    """Watch's wheel of apps on *parent*, *w* by *h*.
+    """Clock's wheel of apps on *parent*, *w* by *h*.
 
     *apps* is ``[(name, title, category, icon, colour), ...]`` in order,
     where *icon* is a name from the icons package and *colour* a 0xRRGGBB

@@ -1,20 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Watch's face fills the screen, whatever its shape, on real LVGL with no
+"""Clock's face fills the screen, whatever its shape, on real LVGL with no
 window.
 
-Each face draws on a square as wide as the screen's short side, centred. On
-a screen that isn't square, the face's background runs on past that square
-to every edge, so there are no black bands above and below it (or beside
-it), and the face itself stays the same size in the middle. Every face is
-checked, turning to each with a swipe as a person would.
+The hybrid face draws in a centred square, with its background reaching
+every edge. The analog faces use the entire display. Tap to check the app
+wheel and swipe through every face.
 
-    WATCH_W=320 WATCH_H=170 python tests/appkit/watch_fill_contract.py
+    CLOCK_W=320 CLOCK_H=170 python tests/appkit/clock_fill_contract.py
 
-``WATCH_ROUND=1`` makes the screen round (W and H then match).
-``WATCH_SHOTS=<folder>`` saves each face as a raw RGB565 frame.
-``WATCH_PLANT=square`` leaves the background on the square, and the checks
+``CLOCK_ROUND=1`` makes the screen round (W and H then match).
+``CLOCK_SHOTS=<folder>`` saves each face as a raw RGB565 frame.
+``CLOCK_PLANT=square`` leaves the background on the square, and the checks
 must then fail. Exits 1 if a check fails, 2 if something it needs isn't
 there.
 """
@@ -37,7 +35,7 @@ _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
-if sys.implementation.name != "micropython":
+if sys.implementation.name == "cpython":
     _PATHS.insert(3, _join(_OMNI, "packages", "icons"))
     _PATHS.append(_join(_OMNI, "utils"))
 sys.path[:0] = _PATHS
@@ -48,7 +46,7 @@ try:
     import lvgl as lv
     from endpointkit import fake
 except ImportError as e:
-    print("can't run the Watch fill checks:", e)
+    print("can't run the Clock fill checks:", e)
     sys.exit(2)
 
 import _headless  # noqa: E402
@@ -64,10 +62,10 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-W = int(os.getenv("WATCH_W", "320"))
-H = int(os.getenv("WATCH_H", "170"))
-ROUND = os.getenv("WATCH_ROUND") == "1"
-SHOTS = os.getenv("WATCH_SHOTS")
+W = int(os.getenv("CLOCK_W", "320"))
+H = int(os.getenv("CLOCK_H", "170"))
+ROUND = os.getenv("CLOCK_ROUND") == "1"
+SHOTS = os.getenv("CLOCK_SHOTS")
 SIDE = min(W, H)
 
 
@@ -89,19 +87,21 @@ from applibs.app import boardshell as touch  # noqa: E402
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
-check(not fits_home(), "a %d by %d screen opens on Watch" % (W, H))
+check(not fits_home(), "a %d by %d screen opens on Clock" % (W, H))
 
 la = L.Launcher(App.current() or App())
 la.scan(_join(_ROOT, "apps"))
-la.home = "watch"
+from applibs.app import _use_home
 
-import apps.watch as watch  # noqa: E402
-from apps.watch import faces  # noqa: E402
+_use_home(la)
 
-plant = os.getenv("WATCH_PLANT")
+import apps.clock as clock_app  # noqa: E402
+from apps.clock import faces, home  # noqa: E402
+
+plant = os.getenv("CLOCK_PLANT")
 if plant == "square":
     # The face's background stays on its square, with black beyond it.
-    watch.fill_behind = lambda view, dial: None
+    clock_app.fill_behind = lambda view, dial: None
 elif plant:
     print("no such plant:", plant)
     sys.exit(2)
@@ -138,9 +138,9 @@ L.restart_into = lambda name, count=1: (_ for _ in ()).throw(OSError("no restart
 
 shell = touch.TouchShell(la)
 la.shell = shell
-la.boot("watch")
+la.boot("clock")
 settle(600)
-check(la.current == "watch", "Watch is the home screen: %r" % (la.current,))
+check(la.current == "clock", "Clock is the home screen: %r" % (la.current,))
 
 face_view = la.scope.root.get_child(0)
 dial = face_view.get_child(0)
@@ -155,11 +155,31 @@ elif H > W:
 else:
     beyond = [(0, 0), (W - 1, H - 1)]
 
+_headless.touch(W // 2, H // 2, True, 50)
+_headless.touch(W // 2, H // 2, False, 50)
+settle()
+wheel_view = la.scope.root.get_child(1)
+check(not wheel_view.has_flag(lv.obj.FLAG.HIDDEN), "tap opens the app wheel")
+wheels = [wheel_view.get_child(i) for i in range(wheel_view.get_child_count())]
+wheel = next((obj for obj in wheels if obj.get_scroll_dir() == lv.DIR.VER), None)
+apps = home.in_order(la.info, ("clock",))
+check(wheel is not None and wheel.get_child_count() == len(apps),
+      "the wheel leaves out Clock itself")
+if SHOTS:
+    _headless.refresh()
+    _headless.save_raw(_join(SHOTS, "wheel.raw"), W, H)
+requested = []
+la.request = requested.append
+drag(W * 3 // 4, H // 2, W // 4, H // 2)
+check(wheel_view.has_flag(lv.obj.FLAG.HIDDEN) and not requested,
+      "a sideways swipe closes the wheel without opening an app")
+
 count = len(faces.names())
 for turn in range(count):
     _headless.refresh()
-    check(coords(dial) == (x0, y0, SIDE, SIDE),
-          "face %d is %d square in the middle: %r" % (turn, SIDE, coords(dial)))
+    expected = (x0, y0, SIDE, SIDE) if not turn or ROUND else (0, 0, W, H)
+    check(coords(dial) == expected,
+          "face %d uses %r: %r" % (turn, expected, coords(dial)))
     want = pixel(*inside)
     got = [pixel(x, y) for x, y in beyond]
     check(all(p == want for p in got),
@@ -171,7 +191,7 @@ for turn in range(count):
     drag(W * 3 // 4, H // 2, W // 4, H // 2)
 
 _headless.refresh()
-check(faces.names().index(watch._load_face(la.scope)) == 0,
+check(faces.names().index(faces.load(la.scope, faces.DEFAULT)) == 0,
       "%d swipes went round every face and back to the first" % count)
 
 if la.scope is not None:

@@ -18,7 +18,7 @@ play sound, and its clock has to be set, which it does over Wi-Fi.
 
 The list shows each alarm with a switch, and the next one to ring at the top.
 Tap an alarm to change it or delete it, and use its switch to skip it for a
-while without losing it. The Clock face and the Watch face show a bell with
+while without losing it. Clock shows a bell with
 the next alarm's time.
 
 ## When it rings

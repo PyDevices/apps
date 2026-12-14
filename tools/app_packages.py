@@ -563,7 +563,7 @@ SMALL = (
     "medialink_videophone", "medialink_walkie_talkie", "midicontroller", "mp3",
     "photos", "roku", "rokucam", "security", "settings", "showapps", "snake",
     "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
-    "watch", "weather",
+    "weather",
 )
 
 

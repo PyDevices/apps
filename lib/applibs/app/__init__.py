@@ -21,14 +21,14 @@ import multimer
 from .foreground import serve
 from .launcher import Launcher, host, run_pending_script, run_supervised
 from .scope import AppScope
-from .shell import Shell
+from .shell import Shell, fits_home as _fits_home
 
 
 def run(name=None, folder="apps", *, data_root=None, bar=True):
     """Run the apps in *folder*: a home screen listing them, or app *name* alone.
 
-    The home screen is the folder's own app named ``home`` when it has one,
-    and otherwise applibs.app's list of buttons, ``applibs.app.home``.
+    Clock is Home on a round or small display when installed. Otherwise
+    Home is the app named ``home``, or the list of buttons in ``applibs.app.home``.
 
     It ends in the main-thread loop, `serve`, and returns the
     ``Launcher`` when the program quits. In a browser, where the page has
@@ -84,8 +84,10 @@ def _windows_app_id():
 
 
 def _use_home(launcher):
-    """Make ``home`` the launcher's home screen: the folder's own app named
-    home when the scan found one, else applibs.app's list of buttons."""
+    """Choose the home screen for this display, after scanning the apps."""
+    if "clock" in launcher.names and not _fits_home():
+        launcher.home = "clock"
+        return
     if "home" not in launcher.names:
         launcher.add("home", "applibs.app.home")
     launcher.home = "home"

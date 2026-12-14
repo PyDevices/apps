@@ -51,7 +51,6 @@ class Launcher:
     """Owns the long-lived App, starts apps by name and switches between them."""
 
     app: Any
-    home: str | None
     shell: Shell | None
     info: dict[str, dict[str, Any]]
     left_out: dict[str, str]
@@ -77,6 +76,11 @@ class Launcher:
         min_block: int | None = None,
         max_restarts: int = 3,
     ) -> None: ...
+    @property
+    def home(self) -> str | None:
+        """The Home app's current name, even when configured by an old name."""
+    @home.setter
+    def home(self, name: str | None) -> None: ...
     def add(self, name: str, module: str | None = None) -> None:
         """Register app `name`, whose `main(scope)` is in `module` (default `name`)."""
     def add_script(self, name: str, module: str | None = None, path: str | None = None) -> None:

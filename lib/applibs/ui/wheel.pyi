@@ -44,7 +44,7 @@ class Wheel:
         """Open item *i*: call ``on_open``."""
 
 class AppWheel(Wheel):
-    """Watch's wheel of apps: a disc in each app's colour with its icon."""
+    """Clock's wheel of apps: a disc in each app's colour with its icon."""
 
     ICON: int
     apps: list[tuple[str, str, str, str, int]]

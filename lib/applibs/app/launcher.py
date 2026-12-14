@@ -359,7 +359,7 @@ def host():
 #: next boot, a browser page's ``?app=``, the hidden apps list, and a
 #: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
 #: under its old name when the new one is installed beside it.
-RENAMED = {"repl": "terminal", "hidden": "showapps"}
+RENAMED = {"repl": "terminal", "hidden": "showapps", "watch": "clock"}
 
 #: Apps that are no longer part of the set. An install doesn't take an app's
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under
@@ -974,6 +974,15 @@ class Launcher:
     def names(self):
         """Every app's and script's name, in the order they were added."""
         return tuple(self._order)
+
+    @property
+    def home(self):
+        """The Home app's current name, even when configured by an old name."""
+        return self._known(self._home)
+
+    @home.setter
+    def home(self, name):
+        self._home = name
 
     # -- hidden apps ------------------------------------------------------
 

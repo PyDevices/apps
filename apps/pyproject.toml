@@ -91,7 +91,6 @@ packages = [
     "apps.touchcal",
     "apps.update",
     "apps.wake",
-    "apps.watch",
     "apps.weather",
 ]
 
@@ -144,5 +143,4 @@ packages = [
 "apps.touchcal" = ["app.json"]
 "apps.update" = ["app.json"]
 "apps.wake" = ["app.json"]
-"apps.watch" = ["app.json"]
 "apps.weather" = ["app.json"]

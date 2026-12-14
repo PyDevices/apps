@@ -9,6 +9,14 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "faces.py",
+      "faces.py"
+    ],
+    [
+      "home.py",
+      "home.py"
     ]
   ],
   "deps": [

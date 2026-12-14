@@ -1,22 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Watch on a round 240 by 240 screen, on real LVGL with no window.
+"""Clock on a round 240 by 240 screen, on real LVGL with no window.
 
 The repository's own apps run through a real Launcher under the board's
-TouchShell, with Watch as the home screen, as Home's ``main.py`` makes it on
-a round or small screen. Watch opens on the hybrid face with the date, the
+TouchShell, with Clock as the home screen, as Home's ``main.py`` makes it on
+a round or small screen. Clock opens on the hybrid face with the date, the
 battery and the steps under it; a swipe turns to the next face and the
 choice is saved; a tap opens the wheel, which holds every app Home shows,
 in the order of Home's tabs, the middle one named beside its disc. A swipe
 up the wheel brings the next app to the middle, a tap on it opens it, and
-the Shell's Home button brings Watch back, on its face. In a browser page
+the Shell's Home button brings Clock back, on its face. In a browser page
 the line under the face is left out.
 
-    APPKIT_DATA=/tmp/watch python tests/appkit/watch_contract.py
+    APPKIT_DATA=/tmp/clock python tests/appkit/clock_contract.py
 
-``WATCH_SHOTS=<folder>`` saves each screen as a raw RGB565 frame.
-``WATCH_PLANT=<name>`` breaks it one way from `PLANTS`, and the checks must
+``CLOCK_SHOTS=<folder>`` saves each screen as a raw RGB565 frame.
+``CLOCK_PLANT=<name>`` breaks it one way from `PLANTS`, and the checks must
 then fail. Exits 1 if a check fails, 2 if something it needs isn't there.
 """
 
@@ -38,7 +38,7 @@ _ROOT = _up(_TESTS)
 _LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
 _OMNI = _up(_LIB)
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
-if sys.implementation.name != "micropython":
+if sys.implementation.name == "cpython":
     _PATHS.insert(3, _join(_OMNI, "packages", "icons"))
     _PATHS.append(_join(_OMNI, "utils"))
 sys.path[:0] = _PATHS
@@ -49,7 +49,7 @@ try:
     import lvgl as lv
     from endpointkit import fake
 except ImportError as e:
-    print("can't run the Watch checks:", e)
+    print("can't run the Clock checks:", e)
     sys.exit(2)
 
 import _headless  # noqa: E402
@@ -65,9 +65,9 @@ def check(ok, what):
         print("FAILED:", what)
 
 
-W = int(os.getenv("WATCH_SIZE", "240"))  # 480 is the T-RGB's round screen
+W = int(os.getenv("CLOCK_SIZE", "240"))  # 466 is the larger round's round screen
 K = W / 240  # the checks' coordinates are for 240
-SHOTS = os.getenv("WATCH_SHOTS")
+SHOTS = os.getenv("CLOCK_SHOTS")
 
 
 class _Battery:
@@ -99,6 +99,7 @@ sys.modules["board_peripherals"] = _Peripherals()
 _headless.display(W, W)
 _headless.pointer()
 
+import multimer  # noqa: E402
 import time  # noqa: E402
 
 from applibs.app import connections  # noqa: E402
@@ -111,11 +112,13 @@ connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
 
 from applibs.app import clock  # noqa: E402
-from applibs.time import localtime  # noqa: E402
+from applibs.time import forecast, localtime  # noqa: E402
 
 # A Wednesday at 9:24:49 PM, and the clock on its 12-hour default.
 NOW = [(2026, 12, 9, 21, 24, 49, 2, 343, 0)]
 localtime.now = lambda: NOW[0]
+localtime.is_set = lambda: True
+forecast.keep_fresh = lambda scope: None
 clock._hour24 = None
 
 check(is_round(), "the screen is round")
@@ -127,8 +130,8 @@ la.scan(_join(_ROOT, "apps"))
 la.home = "watch"
 
 import apps.home as home  # noqa: E402
-import apps.watch as watch  # noqa: E402
-from apps.watch import faces  # noqa: E402
+import apps.clock as clock_app  # noqa: E402
+from apps.clock import faces  # noqa: E402
 from applibs.ui import wheel as wheel_mod  # noqa: E402
 
 # -- plants: each must make a check fail -------------------------------------
@@ -136,13 +139,13 @@ from applibs.ui import wheel as wheel_mod  # noqa: E402
 
 def _plant_no_battery():
     # The line under the face leaves the battery out.
-    watch.battery_text = lambda battery: None
+    clock_app.home.battery_text = lambda battery: None
 
 
 def _plant_own_order():
     # The wheel lists the apps by name, not in Home's order.
-    real = watch.in_order
-    watch.in_order = lambda info, hidden=(): sorted(real(info, hidden))
+    real = clock_app.home.in_order
+    clock_app.home.in_order = lambda info, hidden=(): sorted(real(info, hidden))
 
 
 def _plant_tap_does_nothing():
@@ -152,7 +155,7 @@ def _plant_tap_does_nothing():
 
 def _plant_face_forgotten():
     # A new face is shown but not saved.
-    watch._save_face = lambda scope, name: None
+    faces.save = lambda scope, name: None
 
 
 def _plant_no_arc():
@@ -161,13 +164,13 @@ def _plant_no_arc():
 
 
 def _plant_classic_first():
-    # Watch opens on Grand Classic, not the hybrid face.
+    # Clock opens on Grand Classic, not the hybrid face.
     faces.DEFAULT = "Grand Classic"
 
 
 def _plant_glance_in_browser():
     # A browser page shows the line under the face anyway.
-    watch.shows_glances = lambda: True
+    clock_app.home.shows_glances = lambda: True
 
 
 def _plant_glance_on_date():
@@ -182,11 +185,17 @@ def _plant_always_24h():
 
 def _plant_hidden_listed():
     # An app hidden from Home is on the wheel anyway.
-    real = watch.in_order
-    watch.in_order = lambda info, hidden=(): real(info)
+    real = clock_app.home.in_order
+    clock_app.home.in_order = lambda info, hidden=(): real(info)
+
+
+def _plant_clock_on_wheel():
+    real = clock_app.home.in_order
+    clock_app.home.in_order = lambda info, hidden=(): real(info, [name for name in hidden if name != "clock"])
 
 
 PLANTS = {
+    "clock_on_wheel": _plant_clock_on_wheel,
     "no_battery": _plant_no_battery,
     "own_order": _plant_own_order,
     "tap_does_nothing": _plant_tap_does_nothing,
@@ -198,17 +207,18 @@ PLANTS = {
     "glance_on_date": _plant_glance_on_date,
     "always_24h": _plant_always_24h,
 }
-plant = os.getenv("WATCH_PLANT")
+plant = os.getenv("CLOCK_PLANT")
 if plant:
     PLANTS[plant]()
-home_order = [t[0] for _, tiles in home._pages(la.info, ("weather",)) for t in tiles]
-watch_order = [t[0] for t in watch.in_order(la.info, ("weather",))]
-del home, watch, faces, wheel_mod
+home_order = [t[0] for _, tiles in home._pages(la.info, ("weather", "clock")) for t in tiles]
+clock_order = [t[0] for t in clock_app.home.in_order(la.info, ("weather", "clock"))]
+del home, clock_app, faces, wheel_mod
 
 
 def settle(ms=200):
     for _ in range(ms // 20):
         _headless.advance(20)
+        multimer.pump()
 
 
 def coords(obj):
@@ -299,15 +309,15 @@ la.hide("weather", "no network here")
 
 shell = touch.TouchShell(la)
 la.shell = shell
-la.boot("watch")
+la.boot()
 settle(600)
 scope = la.scope
-check(la.current == "watch", "Watch is the home screen: %r" % (la.current,))
+check(la.current == "clock", "Clock is the home screen: %r" % (la.current,))
 shot("face")
 
 face_view = scope.root.get_child(0)
 wheel_view = scope.root.get_child(1)
-check(shown(face_view) and not shown(wheel_view), "Watch opens on its face")
+check(shown(face_view) and not shown(wheel_view), "Clock opens on its face")
 line = glance_lines(face_view)
 check(bool(line), "a line of glances under the face: %r" % (texts(face_view),))
 line = line[0] if line else ""
@@ -378,9 +388,11 @@ for c in walk(wheel_view, lv.obj_class):
         wh = c
         break
 check(wh is not None, "the wheel scrolls up and down")
-order = watch_order
+order = clock_order
 check(wh is not None and wh.get_child_count() == len(home_order),
       "every app Home shows is on the wheel: %d, Home %d" % (wh.get_child_count() if wh else 0, len(home_order)))
+check(la.home == "clock", "a saved Watch Home name resolves to Clock")
+check("clock" not in order, "Clock stays off its own app wheel")
 check(order == home_order, "in the order of Home's tabs: %r / %r" % (order[:6], home_order[:6]))
 check("weather" not in order, "a hidden app stays off the wheel")
 first_title = la.info[home_order[0]].get("title", home_order[0])
@@ -416,8 +428,8 @@ if wh is not None:
     check(b is not None and not b.has_flag(lv.obj.FLAG.HIDDEN), "the app has the Home button")
     if b is not None:
         tap(b)
-        wait_for("watch")
-    check(la.current == "watch", "Home brings Watch back: %r" % (la.current,))
+        wait_for("clock")
+    check(la.current == "clock", "Home brings Clock back: %r" % (la.current,))
     check(shown(la.scope.root.get_child(0)), "on its face")
 
 # -- the wheel goes back to the face when left alone ------------------------------
@@ -425,7 +437,7 @@ if wh is not None:
 # Opened after the screen sat untouched for longer than the wheel waits (by
 # a key, or a script, neither of which touches the screen), the wheel stays
 # until it has been left alone itself. The wait is cut short here.
-sys.modules["apps.watch"].WHEEL_IDLE_MS = 400
+sys.modules["apps.clock"].home.WHEEL_IDLE_MS = 400
 root = la.scope.root
 catch = root.get_child(0).get_child(root.get_child(0).get_child_count() - 1)
 settle(1000)
@@ -444,7 +456,7 @@ check(shown(root.get_child(0)) and not shown(root.get_child(1)), "left alone, it
 # Settings' switch turns it on; the next second the face and the wheel read it.
 clock._hour24 = True
 NOW[0] = (2026, 12, 9, 21, 24, 50, 2, 343, 0)
-time.sleep(0.3)  # Watch ticks on a timer of real time
+time.sleep(0.3)  # Clock ticks on a timer of real time
 settle(100)
 dial = root.get_child(0).get_child(0)
 check("21:24:50" in texts(dial), "with 24-hour time on, the window reads it: %r" % (texts(dial),))
@@ -452,7 +464,7 @@ catch.send_event(lv.EVENT.CLICKED, None)
 settle(200)
 check("21:24" in texts(root.get_child(1)), "and so does the wheel's clock: %r" % (texts(root.get_child(1)),))
 
-# Watch's clock ticks on a timer, which would keep the program alive once
+# Clock's clock ticks on a timer, which would keep the program alive once
 # this script ends.
 if la.scope is not None:
     la.scope.stop_timers()

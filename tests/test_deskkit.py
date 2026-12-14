@@ -654,13 +654,15 @@ class ContractTest(unittest.TestCase):
         env = dict(os.environ)
         if plant:
             env["DESK_PLANT"] = plant
-        return subprocess.run(
-            [interpreter, "-X", "heapsize=32M", str(TESTS / "desk_contract.py")],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            env=env,
-        )
+        with tempfile.TemporaryDirectory() as folder:
+            env["APPKIT_DATA"] = folder
+            return subprocess.run(
+                [interpreter, "-X", "heapsize=64M", str(TESTS / "desk_contract.py")],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
 
     def test_swipes_idle_and_night_on_real_lvgl(self):
         done = self._run()

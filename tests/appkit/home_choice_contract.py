@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Which first screen a display gets: Home on 320 by 240 or more, Watch on
+"""Which first screen a display gets: Home on 320 by 240 or more, Clock on
 anything smaller or round, a 240 by 320 portrait screen included.
 
     CHOICE_SIZE=170x320 python tests/appkit/home_choice_contract.py
 
 ``CHOICE_ROUND=1`` makes the display a round panel. It prints ``home`` or
-``watch`` and exits 0, or 2 if something it needs isn't there.
+``clock`` and exits 0, or 2 if something it needs isn't there.
 """
 
 import os
@@ -41,6 +41,8 @@ class _Board:
 sys.modules["board_config"] = _Board()
 _headless.display(W, H)
 
-from applibs.app.shell import fits_home  # noqa: E402
+from applibs.app import Launcher, _use_home  # noqa: E402
 
-print("home" if fits_home() else "watch")
+launcher = Launcher(app=object(), apps={"clock": "apps.clock", "home": "apps.home"})
+_use_home(launcher)
+print(launcher.home)
