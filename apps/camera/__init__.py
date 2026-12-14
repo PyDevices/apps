@@ -160,7 +160,7 @@ class Camera:
                 except Exception as e2:  # it may have opened only in part
                     print("camera: %s didn't close:" % name, repr(e2))
                 self._make_body()
-                self.message("%s didn't open: %s\n\nTap here to try again." % (name, e or type(e).__name__), on_tap=self._reopen)
+                self.message("%s didn't open: %s\n\nTap here to try again." % (name, str(e) or type(e).__name__), on_tap=self._reopen)
             else:
                 self._keep(name)
 

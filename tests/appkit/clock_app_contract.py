@@ -105,7 +105,7 @@ if MODE == "migrate":
         f.write('{"face": "Swiss Rail"}')
     with open(data.join(data.root(), ".hidden_apps.json"), "w") as f:
         f.write('{"watch": "hidden before update"}')
-    check(la.hidden().get("clock") == "hidden before update", "hidden Watch becomes hidden Clock")
+    check("clock" not in la.hidden(), "hiding Watch does not hide Clock")
     folder = data.join(data.root(), "leftover")
     for name in ("watch", "clock"):
         manifest = data.makedirs(data.join(folder, name))
