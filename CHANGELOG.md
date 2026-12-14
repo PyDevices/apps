@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.1rc8 (2026-12-13)
+
+- Security cam: opens on a build without threads, with no RTSP switch (#665)
+- Terminal: says so on a panel LVGL turns, instead of failing to draw (#666)
+- Stompbox: says it needs a speaker on a board without one (#667, #671)
+- Spotify: says the device is not a Spotify Connect receiver, not that it has no speaker (#668)
+- Launcher: an app too big for a fresh heap goes back to Home (#669)
+- Bar: a board's own speaker shows as a speaker, not sound off (#670)
+- Clock: opens on CircuitPython before the board's clock is set (#672)
+
 ## v0.2.1rc7 (2026-12-11)
 
 - applibs.ui.level: the segment meter joins it as Segments (#659)
