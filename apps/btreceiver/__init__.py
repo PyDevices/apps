@@ -52,6 +52,7 @@ from applibs.app import data as appdata
 from applibs.bt import btspeaker
 from applibs.app import keys, services
 from applibs.bt.btspeaker import MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, Speaker, _microphone, _speaker
+from applibs.app.boardshell import CAP_ROW
 from applibs.app.shell import is_round
 from applibs.ui.controls import glyphs
 from applibs.app import settings
@@ -341,7 +342,18 @@ def _view(scope, sp, config, set_calls, stopped):
     W, H = scope.size
     rect = getattr(scope, "rect", None) or (0, 0, W, H)
     round_ = W == H and tuple(rect[:2]) == (0, 0) and is_round()
-    scr = Screen(scope.root, scope.size, on, switch=switch_header(scope) is None, round_=round_)
+    root = scope.root
+    bar = getattr(scope, "bar", None)
+    if bar is not None and bar.compact and not round_ and W < 320 and rect[1] < CAP_ROW:
+        # The receiver's settings row already has 14 pixels above its controls.
+        # Give the compact cap the same clearance as the shell's title row.
+        top = max(0, CAP_ROW - rect[1] - 14)
+        root = ui.plain(lv.obj(root))
+        root.set_pos(0, top)
+        H -= top
+        root.set_size(W, H)
+        root.move_background()
+    scr = Screen(root, (W, H), on, switch=switch_header(scope) is None, round_=round_)
     st = state = sp.st
     st.update(screen=scr, levels=None, levels_for=None, answered=None, switch=None,
               config=config if config is not None else sp.settings, pad=None)
@@ -542,10 +554,10 @@ def _view(scope, sp, config, set_calls, stopped):
     show_phone()
     show_call()
     if set_calls is not None:
-        st["switch"] = calls_switch(scope, config["calls"], set_calls, scr.lay)
+        st["switch"] = calls_switch(scope, config["calls"], set_calls, scr.lay, root)
         control = ()  # the demo's switch goes with the app
     else:
-        control = settings_link(scope, open_settings, scr.lay)
+        control = settings_link(scope, open_settings, scr.lay, root)
     timers = [scope.every(UI_MS, follow), scope.every(BARS_MS, bars)]
     if not sink.connected:
         print("btreceiver: pair with %s and play" % name)

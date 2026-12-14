@@ -6,7 +6,7 @@
     python tests/btreceiver_layout.py   (from tests/, with lib/ and the root on the path)
 
 The screen is built in the app areas applibs.app's status bar leaves on a
-320 x 240, 480 x 320 and 800 x 480 display and on round 240 x 240 and
+240 x 320, 320 x 240, 320 x 480, 480 x 320 and 800 x 480 display and on round 240 x 240 and
 480 x 480 panels. In each, while pairing, playing a track, ringing, on a
 call, and with the phone's keypad, its texts, a text open and a new text's
 card, every widget that shows has to lie inside the area, inside the circle
@@ -33,6 +33,8 @@ AREAS = (
     (800, 440, False, False),  # 800 x 480 under the status bar
     (800, 416, False, True),   # 800 x 480 under a 64-pixel header, the setting in the app's area
     (480, 288, False, True),   # 480 x 320 under the status bar
+    (320, 418, False, True),   # 320 x 480 under the status bar and its status row
+    (240, 304, False, True),   # 240 x 320 with room above the settings row for the cap
     (320, 188, False, True),   # 320 x 240 under the status bar and its status row
     (240, 240, True, True),    # round, under the compact cap
     (480, 480, True, True),
