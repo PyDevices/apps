@@ -58,7 +58,7 @@ from applibs.ui.controls import glyphs
 from applibs.app import settings
 from applibs.ui import look as ui
 
-from .phone import CARD_MS, Phone, TextCard
+from .phone import CARD_MS, Phone, text_banner, who
 from .screen import BANDS, Screen, calls_switch, settings_link, switch_header
 
 BARS_MS = 66  # how often the spectrum moves
@@ -359,7 +359,7 @@ def _view(scope, sp, config, set_calls, stopped):
               config=config if config is not None else sp.settings, pad=None)
     texts_on = {"dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
     st["phone"] = Phone(scope.root, scope.size, texts_on, scr.lay)
-    st["card"] = TextCard(scope.root, scope.size, lambda text: st["phone"].open(text=text), scr.lay)
+    st["card"] = text_banner(scope.root, scope.size, lambda text: st["phone"].open(text=text), scr.lay)
     jpeg = bytearray(COVER_JPEG)
     # Covers decode into two buffers made once, taking turns, so LVGL never
     # shows the one being written and a new cover makes no garbage.
@@ -502,7 +502,7 @@ def _view(scope, sp, config, set_calls, stopped):
             if phone.page == "texts":
                 phone.list_texts()
             elif not phone.is_open:
-                st["card"].show(value, ticks_ms())
+                st["card"].show("Text from %s" % who(value), CARD_MS, value.get("text", ""), value)
         elif event == "out":
             levels()
         elif event == "status":
@@ -516,9 +516,6 @@ def _view(scope, sp, config, set_calls, stopped):
         if pad != st["pad"]:
             st["pad"] = pad
             scr.show_pad(pad)
-        card = st["card"]
-        if card.text is not None and ticks_diff(ticks_ms(), card.since) >= CARD_MS:
-            card.hide()
         st["phone"].tick(keys.is_shown())
         if st["hf"] is not None:
             if st["hf"].call not in ("active", "held"):

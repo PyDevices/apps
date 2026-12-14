@@ -11,6 +11,7 @@ from multimer import hold
 from applibs.app import data, settings, shell
 from applibs.media import cam
 from applibs.ui import choice, look as ui, symbols
+from applibs.ui.setting import SettingRow
 
 MODES = ("Photo", "Security", "Detect")
 MODE_ENTRY = {mode.lower(): mode for mode in MODES}
@@ -272,19 +273,15 @@ class Camera:
             buttons[key] = b
         bright = ui.label(root, "Brightness %d%%" % self.opts["bright"], ui.small, ui.WHITE)
         bright.set_pos(8, 43)
-        slider = lv.slider(root)
-        slider.set_range(0, 100)
-        slider.set_size(w - 28, 10)
-        slider.set_pos(14, 69)
-        slider.set_value(self.opts["bright"], False)
-
-        def moved(e):
-            level = slider.get_value()
+        def released(level):
             self.opts["bright"] = level
             apply()
 
-        slider.add_event_cb(lambda e: bright.set_text("Brightness %d%%" % slider.get_value()), lv.EVENT.VALUE_CHANGED, None)
-        slider.add_event_cb(moved, lv.EVENT.RELEASED, None)
+        slider = SettingRow(root, "", "slider", self.opts["bright"], on_release=released,
+                            on_change=lambda level: bright.set_text("Brightness %d%%" % level))
+        slider.row.set_size(w - 28, 22)
+        slider.row.set_pos(14, 63)
+        slider.control.set_height(10)
 
     def _close_controls(self):
         if self.controls is not None:

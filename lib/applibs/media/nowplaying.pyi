@@ -43,6 +43,7 @@ def box(parent: Any, x: int, y: int, w: int, h: int) -> Any:
     """A plain `lv.obj` at `x`, `y` in `parent`, `w` x `h`."""
 def label(parent: Any, font: Any, rgb: int, space: int = 0) -> Any:
     """An empty label in `font` and colour `rgb`."""
+def style_label(lbl: Any, font: Any, rgb: int, space: int = 0) -> None: ...
 def show(obj: Any, on: bool) -> None:
     """Show `obj`, or hide it."""
 

@@ -18,7 +18,10 @@ import lvgl as lv
 
 import applibs.app.services
 from applibs.app import keys, linkapps
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
+from applibs.ui.textfield import TextField
 
 from . import pages, services
 
@@ -53,27 +56,27 @@ def fields(scope, card, app):
     now = linkapps.saved(app)
     shown = []  # (field dict, widget, row)
     sides = {}
+    stacked = is_round()
     for f in linkapps.fields(app):
-        r = pages.row(card)
-        ui.label(r, f["label"], ui.small, ui.MUTED)
         if f["kind"] == "side":
-            dd = lv.dropdown(r)
-            choices = f["extra"]
-            dd.set_options("\n".join(label for _, label in choices))
-            for i, (value, _) in enumerate(choices):
-                if value == now[f["key"]]:
-                    dd.set_selected(i)
-            dd.set_flex_grow(1)
-            shown.append((f, dd, r))
-            sides[f["key"]] = (dd, choices)
+            if stacked:
+                pages.note(card, f["label"])
+            side_row = SettingRow(card, "" if stacked else f["label"], "dropdown", now[f["key"]], options=f["extra"], font=ui.small,
+                                  on_change=lambda v: show_side())
+            side_row.row.set_height(lv.SIZE_CONTENT)
+            if side_row.name is not None:
+                side_row.name.set_style_text_color(ui.MUTED, 0)
+            side_row.control.set_flex_grow(1)
+            sides[f["key"]] = side_row
+            shown.append((f, side_row, side_row.row))
             continue
-        field = lv.textarea(r)
-        field.set_one_line(True)
-        field.set_text(_text(now[f["key"]]))
-        field.set_flex_grow(1)
-        if f["kind"] == "password":
-            field.set_password_mode(True)
-        keys.attach(field)
+        r = pages.row(card)
+        if stacked:
+            r.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        ui.label(r, f["label"], ui.small, ui.MUTED)
+        field = TextField(r, text=_text(now[f["key"]]), password=f["kind"] == "password")
+        if not stacked:
+            field.row.set_flex_grow(1)
         shown.append((f, field, r))
         if isinstance(f["extra"], str) and f["kind"] != "address":
             pages.note(card, f["extra"])
@@ -81,8 +84,7 @@ def fields(scope, card, app):
     def side():
         if "side" not in sides:
             return None
-        dd, choices = sides["side"]
-        return choices[dd.get_selected()][0]
+        return sides["side"].value
 
     def show_side(e=None):
         # An address is only for the side that looks for the other.
@@ -93,8 +95,6 @@ def fields(scope, card, app):
                 else:
                     r.add_flag(lv.obj.FLAG.HIDDEN)
 
-    if "side" in sides:
-        sides["side"][0].add_event_cb(show_side, lv.EVENT.VALUE_CHANGED, None)
     show_side()
 
     saved = pages.row(card)
@@ -106,9 +106,9 @@ def fields(scope, card, app):
         changes = {}
         for f, w, _ in shown:
             if f["kind"] == "side":
-                changes[f["key"]] = f["extra"][w.get_selected()][0]
+                changes[f["key"]] = w.value
             else:
-                changes[f["key"]] = w.get_text()
+                changes[f["key"]] = w.text()
         try:
             linkapps.save(app, changes)
         except (ValueError, OSError) as exc:
@@ -128,7 +128,7 @@ def fields(scope, card, app):
     ui.button(saved, "Save", save, color=ui.PANEL)
     for f, w, _ in shown:
         if f["kind"] != "side":
-            w.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
+            w.field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
     return save
 
 

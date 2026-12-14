@@ -24,33 +24,50 @@ TOAST_MS = 2500  # how long a toast stays
 class Confirm:
     """The question over the app; `close` takes it away (answering closes it too)."""
 
-    def __init__(self, title, text, yes, on_yes, field=None, danger=False, on_no=None):
+    def __init__(self, title, text, yes, on_yes, field=None, danger=False, on_no=None, cancel=True, parent=None):
         self.on_yes = on_yes
         self.on_no = on_no
-        top = shell.layer_top()
+        top = shell.layer_top() if parent is None else parent
         back = lv.obj(top)
         ui.plain(back)
+        back.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
         back.set_size(lv.pct(100), lv.pct(100))
         back.set_style_bg_color(lv.color_hex(0x000000), 0)
         back.set_style_bg_opa(160, 0)
         back.add_flag(lv.obj.FLAG.CLICKABLE)  # the app underneath takes no taps meanwhile
         back.add_event_cb(lambda e: self._gone(), lv.EVENT.DELETE, None)
         self.back = back
-        w = top.get_width() or lv.screen_active().get_width()
+        if not cancel:
+            back.add_event_cb(lambda e: self.close() if e.get_target_obj() == back else None, lv.EVENT.CLICKED, None)
+        top.update_layout()
+        w = top.get_width()
+        compact = w <= 320
+        round_panel = shell.is_round()
         box = lv.obj(back)
         box.set_style_bg_color(ui.PANEL, 0)
         box.set_style_border_width(0, 0)
         box.set_style_radius(14, 0)
-        box.set_width(min(w - 16, 420) if not shell.is_round() else w * 7 // 10)
+        box.set_width(w * 7 // 10 if round_panel else min(w - 16, 420))
         box.set_height(lv.SIZE_CONTENT)
+        box.set_style_pad_all(6 if compact else 12, 0)
+        max_height = top.get_height() * 7 // 10 if round_panel else top.get_height() - 16
+        box.set_style_max_height(max_height, 0)
         box.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-        box.set_style_pad_row(10, 0)
+        box.set_style_pad_row(4 if compact else 10, 0)
         self.box = box
-        title_label = ui.label(box, title, ui.font, ui.WHITE)
+        font = ui.small if compact else ui.font
+        title_label = ui.label(box, title, font, ui.WHITE)
         title_label.set_width(lv.pct(100))
         title_label.set_long_mode(lv.label.LONG_MODE.WRAP)
         if text:
-            said = ui.label(box, text, ui.small, ui.MUTED)
+            body = box
+            if not cancel:
+                body = ui.plain(lv.obj(box))
+                body.set_size(lv.pct(100), lv.SIZE_CONTENT)
+                body.set_style_max_height(max(24, max_height - 72), 0)
+                body.add_flag(lv.obj.FLAG.SCROLLABLE)
+                body.set_scroll_dir(lv.DIR.VER)
+            said = ui.label(body, text, ui.small, ui.MUTED)
             said.set_width(lv.pct(100))
             said.set_long_mode(lv.label.LONG_MODE.WRAP)
         self.field = None
@@ -60,6 +77,9 @@ class Confirm:
             f = lv.textarea(box)
             f.set_one_line(True)
             f.set_width(lv.pct(100))
+            f.set_style_text_font(font, 0)
+            if compact:
+                f.set_style_pad_ver(3, 0)
             f.set_text(field)
             keys.attach(f)
             f.add_event_cb(lambda e: self._yes(), lv.EVENT.READY, None)
@@ -71,18 +91,25 @@ class Confirm:
         buttons.set_flex_flow(lv.FLEX_FLOW.ROW)
         buttons.set_flex_align(lv.FLEX_ALIGN.END, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         buttons.set_style_pad_column(8, 0)
-        self.no, _ = ui.button(buttons, "Cancel", self._no, color=ui.KEY)
-        self.yes, _ = ui.button(buttons, yes, self._yes, color=ui.BAD if danger else ui.ACCENT)
-        group.add_obj(self.no)
+        height = 30 if compact else None
+        self.no = None
+        if cancel:
+            self.no, _ = ui.button(buttons, "Cancel", self._no, h=height, font=font, color=ui.KEY)
+            group.add_obj(self.no)
+        self.yes, _ = ui.button(buttons, yes, self._yes, h=height, font=font, color=ui.BAD if danger else ui.ACCENT)
+        if compact:
+            self.yes.set_style_pad_hor(8, 0)
+            if self.no is not None:
+                self.no.set_style_pad_hor(8, 0)
         group.add_obj(self.yes)
         keys.focus(group)
         if field is not None:
             # Up top, clear of the on-screen keyboard.
-            box.align(lv.ALIGN.TOP_MID, 0, 8)
+            box.align(lv.ALIGN.TOP_MID, 0, top.get_height() // 8 if round_panel else 8)
             keys.show(self.field)
         else:
             box.center()
-            lv.group_focus_obj(self.no)  # a stray Enter cancels
+            lv.group_focus_obj(self.no if cancel else self.yes)
 
     def _yes(self):
         text = self.field.get_text() if self.field is not None else None
@@ -112,56 +139,89 @@ class Confirm:
         return self.back is not None
 
 
-def confirm(title, text, yes, on_yes, field=None, danger=False, on_no=None):
+def confirm(title, text, yes, on_yes, field=None, danger=False, on_no=None, cancel=True, parent=None):
     """Ask *title* (with *text* under it, when given) with *yes* and Cancel.
 
     ``on_yes()`` is called on yes, or ``on_yes(text)`` with the field's text
     when *field* (its first text) is given; ``on_no()`` on Cancel. *danger*
-    paints yes red, for what can't be undone. Returns the `Confirm`.
+    paints yes red. Use *cancel=False* for one button. *parent* confines the
+    question to that app area. Returns the `Confirm`.
     """
-    return Confirm(title, text, yes, on_yes, field, danger, on_no)
+    return Confirm(title, text, yes, on_yes, field, danger, on_no, cancel=cancel, parent=parent)
 
 
-_toast = {"label": None, "timer": None}
+class Toast:
+    """A toast in *parent*. *on_tap* takes the item passed to `show`."""
+
+    def __init__(self, parent, on_tap=None):
+        box = self.box = ui.plain(lv.obj(parent))
+        box.add_flag(lv.obj.FLAG.IGNORE_LAYOUT | lv.obj.FLAG.HIDDEN)
+        box.set_size(lv.SIZE_CONTENT, lv.SIZE_CONTENT)
+        box.set_style_bg_color(ui.KEY, 0)
+        box.set_style_bg_opa(lv.OPA.COVER, 0)
+        box.set_style_radius(12, 0)
+        box.set_style_pad_hor(14, 0)
+        box.set_style_pad_ver(8, 0)
+        box.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+        box.align(lv.ALIGN.BOTTOM_MID, 0, -24 if shell.is_round() else -12)
+        self.label = ui.label(box, "", ui.small, ui.WHITE)
+        self.detail = ui.label(box, "", ui.small, ui.WHITE)
+        self.detail.set_long_mode(lv.label.LONG_MODE.WRAP)
+        self.detail.add_flag(lv.obj.FLAG.HIDDEN)
+        self._timer = None
+        box.add_event_cb(lambda e: self._stop(), lv.EVENT.DELETE, None)
+        if on_tap is not None:
+            box.add_flag(lv.obj.FLAG.CLICKABLE)
+            box.add_event_cb(lambda e: self._tapped(on_tap), lv.EVENT.CLICKED, None)
+
+    def show(self, text, ms=TOAST_MS, detail=None, item=None):
+        """Show *text* and a second line *detail* for *ms* milliseconds."""
+        self.label.set_text(text)
+        if detail is not None:
+            self.detail.set_text(detail)
+            self.detail.remove_flag(lv.obj.FLAG.HIDDEN)
+        else:
+            self.detail.add_flag(lv.obj.FLAG.HIDDEN)
+        self._item = item
+        self.box.remove_flag(lv.obj.FLAG.HIDDEN)
+        self.box.move_foreground()
+        self._stop()
+        self._timer = lv.timer_create(lambda t: self.hide(), ms, None)
+
+    def _stop(self):
+        if self._timer is not None:
+            self._timer.delete()
+            self._timer = None
+
+    def hide(self):
+        """Dismiss the toast and cancel its timeout."""
+        self._stop()
+        self._item = None
+        self.box.add_flag(lv.obj.FLAG.HIDDEN)
+
+    def _tapped(self, on_tap):
+        if not self.box.has_flag(lv.obj.FLAG.HIDDEN):
+            item = self._item
+            self.hide()
+            on_tap(item)
+
+
+_toast = None
 
 
 def toast(text, ms=TOAST_MS):
     """Show *text* at the foot of the screen for *ms*; a new toast replaces the last."""
-    lbl = _toast["label"]
-    if lbl is None:
+    global _toast
+    if _toast is None:
         from applibs.app import scope
 
-        lbl = lv.label(shell.layer_top())
-        lbl.set_style_bg_color(ui.KEY, 0)
-        lbl.set_style_bg_opa(lv.OPA.COVER, 0)
-        lbl.set_style_text_color(ui.WHITE, 0)
-        lbl.set_style_text_font(ui.small, 0)
-        lbl.set_style_radius(12, 0)
-        lbl.set_style_pad_hor(14, 0)
-        lbl.set_style_pad_ver(8, 0)
-        lbl.align(lv.ALIGN.BOTTOM_MID, 0, -24 if shell.is_round() else -12)
-        scope.keep(lbl)  # one toast for the whole program, across apps
-        _toast["label"] = lbl
-    lbl.set_text(text)
-    lbl.remove_flag(lv.obj.FLAG.HIDDEN)
-    lbl.move_foreground()
-    t = _toast["timer"]
-    if t is not None:
-        t.delete()
-    t = lv.timer_create(lambda t: _hide(), ms, None)
-    t.set_repeat_count(1)
-    _toast["timer"] = t
-
-
-def _hide():
-    _toast["timer"] = None
-    if _toast["label"] is not None:
-        _toast["label"].add_flag(lv.obj.FLAG.HIDDEN)
+        _toast = Toast(shell.layer_top())
+        scope.keep(_toast.box)  # one toast for the whole program, across apps
+    _toast.show(text, ms)
 
 
 def toast_text():
     """The toast showing now, or None: for a check."""
-    lbl = _toast["label"]
-    if lbl is None or lbl.has_flag(lv.obj.FLAG.HIDDEN):
+    if _toast is None or _toast.box.has_flag(lv.obj.FLAG.HIDDEN):
         return None
-    return lbl.get_text()
+    return _toast.label.get_text()

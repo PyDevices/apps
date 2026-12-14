@@ -33,6 +33,8 @@ import lvgl as lv
 
 from applibs.app import backlight, clock, keys
 from applibs.ui import theme
+from applibs.ui.setting import SettingRow
+from applibs.ui.textfield import TextField
 from applibs.ui import look as ui
 from applibs.app import updates
 
@@ -64,23 +66,19 @@ def device_name(scope, parent):
     """The Device name card: the name in a field, and Save."""
     card = pages.box(parent, "Device name")
     row = pages.row(card)
-    field = lv.textarea(row)
-    field.set_one_line(True)
-    field.set_max_length(boarddev.NAME_MAX)
-    field.set_accepted_chars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
-    field.set_text(boarddev.name())
-    field.set_flex_grow(1)
-    keys.attach(field)
+    field = TextField(row, text=boarddev.name(), max_length=boarddev.NAME_MAX,
+                      accept="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
+    field.row.set_flex_grow(1)
     said = pages.note(card, NAME_HINT % boarddev.NAME_MAX)
 
     def save():
-        said.set_text(save_name(field.get_text()))
+        said.set_text(save_name(field.text()))
         field.set_text(boarddev.name())
         keys.hide()
 
     ui.button(row, "Save", save, color=ui.PANEL)
     # Enter on any keyboard saves too.
-    field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
+    field.field.add_event_cb(lambda e: save(), lv.EVENT.READY, None)
     return card
 
 
@@ -88,25 +86,17 @@ def device_name(scope, parent):
 def brightness(scope, parent):
     """The Brightness card: a slider, saved when the finger lifts."""
     card = pages.box(parent, "Brightness")
-    slider = lv.slider(card)
-    slider.set_width(lv.pct(100))
-    slider.set_range(backlight.LOW, backlight.FULL)
-    slider.set_value(backlight.level(), False)
-    slider.set_ext_click_area(12)
-    said = ui.label(card, "", ui.small, ui.MUTED)
-    said.add_flag(lv.obj.FLAG.HIDDEN)  # only for a level that couldn't be saved
-
-    def moved(e):
-        backlight.set_level(slider.get_value(), save=False)
-
-    def released(e):
-        failed = backlight.set_level(slider.get_value())
+    def released(value):
+        failed = backlight.set_level(value)
         if failed:
             said.set_text(failed)
             said.remove_flag(lv.obj.FLAG.HIDDEN)
 
-    slider.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
-    slider.add_event_cb(released, lv.EVENT.RELEASED, None)
+    slider = SettingRow(card, "", "slider", backlight.level(), lo=backlight.LOW, hi=backlight.FULL,
+                        on_change=lambda value: backlight.set_level(value, save=False), on_release=released)
+    slider.row.set_height(24)
+    said = pages.note(card, "")
+    said.add_flag(lv.obj.FLAG.HIDDEN)
     return card
 
 
@@ -150,24 +140,16 @@ def look(scope, parent):
             _restyle(scope)
 
         b.add_event_cb(picked, lv.EVENT.CLICKED, None)
-    row = pages.row(card)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if theme.light():
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(row, LIGHT_HINT, ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-
-    def switched(e):
-        failed = theme.set_light(sw.has_state(lv.STATE.CHECKED))
+    def switched(on):
+        failed = theme.set_light(on)
         if failed:
             said.set_text(failed)
             said.remove_flag(lv.obj.FLAG.HIDDEN)
             return
         _restyle(scope)
 
-    sw.add_event_cb(switched, lv.EVENT.VALUE_CHANGED, None)
+    switch = SettingRow(card, "", "switch", theme.light(), on_change=switched, subtitle=LIGHT_HINT)
+    switch.control.move_to_index(0)
     return card
 
 
@@ -178,15 +160,8 @@ HOUR24_HINT = "Show the time as 14:05 rather than 2:05 PM."
 def clock_format(scope, parent):
     """The Clock card: a switch for the 24-hour clock, and what it does."""
     card = pages.box(parent, "Clock")
-    row = pages.row(card)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if clock.hour24():
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(row, HOUR24_HINT, ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-    sw.add_event_cb(lambda e: clock.set_hour24(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
+    switch = SettingRow(card, "", "switch", clock.hour24(), on_change=clock.set_hour24, subtitle=HOUR24_HINT)
+    switch.control.move_to_index(0)
     return card
 
 
@@ -197,13 +172,6 @@ PRE_HINT = "Offer pre-releases in Update: release candidates and development rel
 def update_channel(scope, parent):
     """The Updates card: a switch for pre-releases, and what it does."""
     card = pages.box(parent, "Updates")
-    row = pages.row(card)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(8)
-    if updates.pre():
-        sw.add_state(lv.STATE.CHECKED)
-    why = ui.label(row, PRE_HINT, ui.small, ui.MUTED)
-    why.set_flex_grow(1)
-    why.set_long_mode(lv.label.LONG_MODE.WRAP)
-    sw.add_event_cb(lambda e: updates.set_pre(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
+    switch = SettingRow(card, "", "switch", updates.pre(), on_change=updates.set_pre, subtitle=PRE_HINT)
+    switch.control.move_to_index(0)
     return card

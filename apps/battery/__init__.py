@@ -15,6 +15,7 @@ from applibs.app import backlight
 from applibs.ui.bar import battery_percent, board_battery
 
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 
 def lines(battery):
@@ -54,33 +55,21 @@ def main(scope):
     text.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
 
     if hasattr(battery, "charger"):
-        row = lv.obj(root)
-        row.remove_style_all()
-        row.set_size(lv.SIZE_CONTENT, lv.SIZE_CONTENT)
-        row.set_flex_flow(lv.FLEX_FLOW.ROW)
-        row.set_flex_align(lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-        row.set_style_pad_column(10, 0)
-        ui.label(row, "Charge", ui.small, ui.MUTED)
-        sw = lv.switch(row)
         try:
-            if battery.charger():
-                sw.add_state(lv.STATE.CHECKED)
+            on = battery.charger()
         except Exception:
-            pass
-
-        def charge(e):
-            battery.charger(sw.has_state(lv.STATE.CHECKED))
-
-        sw.add_event_cb(charge, lv.EVENT.VALUE_CHANGED, None)
+            on = False
+        charge = SettingRow(root, "Charge", "switch", on, on_change=battery.charger, font=ui.small)
+        charge.row.set_size(128, lv.SIZE_CONTENT)
+        charge.row.set_style_pad_column(10, 0)
+        charge.name.set_style_text_color(ui.MUTED, 0)
 
     if backlight.can_dim():
         ui.label(root, "Brightness", ui.small, ui.MUTED)
-        slider = lv.slider(root)
-        slider.set_width(min(scope.size[0] * 2 // 3, 240))
-        slider.set_range(backlight.LOW, backlight.FULL)
-        slider.set_value(backlight.level(), False)
-        slider.add_event_cb(lambda e: backlight.set_level(slider.get_value(), save=False), lv.EVENT.VALUE_CHANGED, None)
-        slider.add_event_cb(lambda e: backlight.set_level(slider.get_value()), lv.EVENT.RELEASED, None)
+        slider = SettingRow(root, "", "slider", backlight.level(), lo=backlight.LOW, hi=backlight.FULL,
+                            on_change=lambda value: backlight.set_level(value, save=False),
+                            on_release=backlight.set_level)
+        slider.row.set_size(min(scope.size[0] * 2 // 3, 240), 24)
 
     def tick(_t=None):
         try:

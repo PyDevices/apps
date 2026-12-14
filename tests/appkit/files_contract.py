@@ -467,7 +467,7 @@ def info_says_the_size_and_where():
         _settle()
         tap(find(v.list, "b song.mp3"))
         tap(find(v.asking, "Info"))
-        got = sheet(v)
+        got = "\n".join(sheet(v)).split("\n")
         expect("Size: 2.0 KB" in got, "info: %r" % (got,))
         expect(any(t.startswith("Where: ") and t.endswith("/music") for t in got), "info: %r" % (got,))
         # In the zone the status bar shows: a board's clock is UTC until a library finds its zone.
@@ -476,7 +476,7 @@ def info_says_the_size_and_where():
         v.dismiss()
         tap(find(v.list, "b song.mp3"))
         tap(find(v.asking, "Info"))
-        got = sheet(v)
+        got = "\n".join(sheet(v)).split("\n")
         lt = time.localtime(when + 5 * 3600)
         changed = "Changed: %04d-%02d-%02d %02d:%02d" % lt[:5]
         expect(changed in got, "wanted %r in the zone: %r" % (changed, got))

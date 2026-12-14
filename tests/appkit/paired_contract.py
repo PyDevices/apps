@@ -234,8 +234,11 @@ def rows(card):
 
 
 def question(scope):
-    boxes = walk(scope.root, lv.msgbox_class)
-    return boxes[0] if boxes else None
+    for i in range(scope.root.get_child_count()):
+        child = scope.root.get_child(i)
+        if button(child, "Cancel") and button(child, "Forget"):
+            return child
+    return None
 
 
 # -- the checks ------------------------------------------------------------------

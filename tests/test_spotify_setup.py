@@ -29,6 +29,8 @@ def _load():
     stubs["applibs.app"].keys = stubs["applibs.app.keys"]
     stubs["applibs.app"].wifi = stubs["applibs.app.wifi"]
     stubs["applibs.ui"].look = stubs["applibs.ui.look"]
+    stubs["applibs.ui.textfield"] = types.ModuleType("applibs.ui.textfield")
+    stubs["applibs.ui.textfield"].TextField = object
     saved = {k: sys.modules.get(k) for k in stubs}
     sys.modules.update(stubs)
     try:
