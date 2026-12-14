@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-spec = importlib.util.spec_from_file_location("detect_model", os.path.join(ROOT, "apps", "detect", "model.py"))
+spec = importlib.util.spec_from_file_location("detect_model", os.path.join(ROOT, "apps", "camera", "model.py"))
 model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(model)
 

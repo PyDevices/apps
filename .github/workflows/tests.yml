@@ -125,10 +125,10 @@ jobs:
           echo "engines=$(has '^(lib/|tests/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/applibs/|apps/(home|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/(appkit/|(desk_contract|test_deskkit)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/applibs/|apps/(camera|home|clock|info|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation)/|tests/(appkit/|(desk_contract|test_deskkit)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/(camera|detect|security)/|lib/applibs/|tests/(test_camera_preview|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -362,7 +362,7 @@ jobs:
       - name: Install LVGL, FreeType and svgio's renderer for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0"
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/ttfio.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
@@ -374,7 +374,7 @@ jobs:
         uses: ./studio/.github/actions/omnipython-micropython
         with:
           release: ${{ env.OMNIPYTHON_INTERPRETERS }}
-          imports: lvgl, ttfio, icons
+          imports: lvgl, ttfio, icons, pygraphics
           token: ${{ github.token }}
 
       - name: applibs' tests
@@ -879,11 +879,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install "omnipython-lvgl>=9.6.1.dev1" "omnipython-desktop>=0.9.1rc4" "omnipython>=0.9.1rc4" "omnipython-pygraphics>=0.1.7.dev0" numpy
 
-      - name: Camera, Detect and Security cam's previews, and Security cam's RTSP switch
+      - name: Camera mode layouts, previews, model downloads and RTSP
         env:
           SDL_VIDEODRIVER: dummy
           CAMERA_PREVIEW_REQUIRE: "1"
-        run: python -m unittest tests.test_camera_preview tests.test_security_rtsp -v
+        run: python -m unittest tests.test_camera_preview tests.test_detect_layout tests.test_detect_model tests.test_security_rtsp -v
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp

@@ -190,12 +190,16 @@ def quiet_socket():
 
 
 class Scope:
-    name = "security"
+    name = "camera"
+    at = "security"
     header = None
     status = None
     launcher = None
 
     def __init__(self, root, data_dir):
+        from appdev import App
+
+        self.app = App.current() or App()
         self.root = root
         self.data_dir = data_dir
         self.size = (SIZE, SIZE)
@@ -203,6 +207,10 @@ class Scope:
         self.loop = None
         self.closers = []
         self._stores = {}
+
+    def data_dir_of(self, name):
+        assert name == "security"
+        return self.data_dir
 
     def store(self, name=None):
         return self._stores.setdefault(name or self.name, {})
@@ -231,7 +239,7 @@ class RtspTest(unittest.TestCase):
         cls.headless = _headless
         if not lv.is_initialized() or lv.display_get_default() is None:
             _headless.display(SIZE, SIZE)
-        from apps.security import rtsp
+        from apps.camera import rtsp
 
         cls.rtsp = rtsp
 
@@ -267,13 +275,22 @@ class RtspTest(unittest.TestCase):
         applibs.app.wifi = net
         tcam.mount_sd = lambda readonly=True: None
         tcam.unmount_sd = lambda card: None
-        sys.modules.pop("apps.security", None)
-        app = __import__("apps.security", None, None, ["main"])
-        app.net = net
+        import apps.camera as app
+        from apps.camera import security
+        from omnipython import webserver
+        from unittest.mock import patch
+
+        saved_mode = patch.object(security, "net", net)
+        saved_mode.start()
+        saved_route = patch.object(webserver, "route", lambda path, handler, title:
+                                   types.SimpleNamespace(url="http://" + ip + path + "/", remove=lambda: None))
+        saved_route.start()
+        self.addCleanup(saved_route.stop)
         screen = lv.obj(None)
         lv.screen_load(screen)
         scope = Scope(screen, self.data)
         app.main(scope)
+        camera = app.state
 
         def close():
             for fn in scope.closers:
@@ -284,17 +301,15 @@ class RtspTest(unittest.TestCase):
                 else:
                     sys.modules[k] = v
             applibs.app.wifi = saved_net
+            saved_mode.stop()
 
         self.addCleanup(close)
-        return app, scope
+        return camera.active, scope
 
-    def flip(self, app, on):
-        sw = app.state["switch"]
-        if on:
-            sw.add_state(lv.STATE.CHECKED)
-        else:
-            sw.remove_state(lv.STATE.CHECKED)
-        sw.send_event(lv.EVENT.VALUE_CHANGED, None)
+    def flip(self, mode, on):
+        self.assertNotEqual(mode.stream is not None, on)
+        mode.switch.send_event(lv.EVENT.CLICKED, None)
+        mode.app.step()
 
     def kept(self):
         with open(os.path.join(self.data, "config.json")) as f:
@@ -352,13 +367,13 @@ class RtspTest(unittest.TestCase):
         self.flip(app, True)
         (r,) = Rtsp.made
         (mic,) = Sound.mics
-        stream = app.state["rtsp"]
+        stream = app.stream
         self.flip(app, False)
         self.assertTrue(r.closed)
         self.assertTrue(mic.closed)
         self.assertEqual(stream._readers, 0, "the microphone's thread outlived the stream")
         self.assertFalse(self.kept())
-        self.assertIsNone(app.state["rtsp"])
+        self.assertIsNone(app.stream)
         r.wanting = True
         scope.loop()
         self.assertEqual(r.offers, 0)
@@ -369,7 +384,7 @@ class RtspTest(unittest.TestCase):
         app, scope = self.open_app()
         (r,) = Rtsp.made
         self.assertTrue(r.started)
-        self.assertTrue(app.state["switch"].has_state(lv.STATE.CHECKED))
+        self.assertTrue(app.switch.has_state(lv.STATE.CHECKED))
 
     def test_closing_the_app_ends_the_stream(self):
         app, scope = self.open_app()
@@ -397,7 +412,7 @@ class RtspTest(unittest.TestCase):
         Rtsp.refuse = OSError(16, "EBUSY")
         app, scope = self.open_app()
         self.flip(app, True)
-        self.assertFalse(app.state["switch"].has_state(lv.STATE.CHECKED))
+        self.assertFalse(app.switch.has_state(lv.STATE.CHECKED))
         self.assertFalse(self.kept())
         self.assertTrue(Rtsp.made[0].closed, "the half-made encoder wasn't given back")
         self.assertIn("RTSP can't start", "\n".join(self.texts(scope.root)))
@@ -405,17 +420,17 @@ class RtspTest(unittest.TestCase):
     def test_no_switch_without_the_encoder_or_without_wifi(self):
         self.rtsp.castio = None
         app, scope = self.open_app()
-        self.assertNotIn("switch", app.state)
+        self.assertFalse(hasattr(app, "switch"))
         self.rtsp.castio = types.SimpleNamespace(Rtsp=Rtsp)
         app, scope = self.open_app(ip=None)
-        self.assertNotIn("switch", app.state)
+        self.assertFalse(hasattr(app, "switch"))
 
     def test_a_build_without_threads_imports_it_and_offers_no_stream(self):
-        name = "apps.security.rtsp"
+        name = "apps.camera.rtsp"
         saved = sys.modules.pop(name)
         sys.modules["_thread"], had = None, sys.modules.get("_thread")
         try:
-            import apps.security.rtsp as unthreaded  # raised ImportError before
+            import apps.camera.rtsp as unthreaded  # raised ImportError before
 
             unthreaded.castio = types.SimpleNamespace(Rtsp=Rtsp)
             self.assertFalse(unthreaded.available())

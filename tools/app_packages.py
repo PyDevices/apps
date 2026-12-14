@@ -184,6 +184,7 @@ COMPUTER = {"hostcamera", "_sdl2", "webbrowser"}
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
 #: An app that imports one says so on the screen when it's missing, with
 #: the pip line.
+# Camera installs its ONNX runtime through the existing detect extra.
 EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-litert")}
 
 #: The interpreter's own modules and the firmware's C modules. An app that
@@ -556,12 +557,12 @@ SMALL_LIMIT = 100 * 1024
 SMALL_ANYWAY = ("chess", "spotify")
 #: The apps in apps-small: every app under SMALL_LIMIT, and SMALL_ANYWAY.
 SMALL = (
-    "alarms", "battery", "camera", "card", "chess", "clock", "detect", "files",
+    "alarms", "battery", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
     "medialink_baby_monitor", "medialink_doorbell", "medialink_hands_free",
     "medialink_surveillance_camera", "medialink_video_doorbell",
     "medialink_videophone", "medialink_walkie_talkie", "midicontroller", "mp3",
-    "photos", "roku", "rokucam", "security", "settings", "showapps", "snake",
+    "photos", "roku", "rokucam", "settings", "showapps", "snake",
     "spotify", "steps", "system", "terminal", "touchcal", "update", "wake",
     "weather",
 )
