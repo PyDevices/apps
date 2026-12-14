@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Launcher: start switchable apps by name, and switch between them."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, Literal, overload
 
 from . import data as data, foreground as foreground
@@ -48,6 +48,7 @@ def run_pending_script(data_root: str | None = None) -> bool:
     """Run the script a launcher restarted into, if there is one."""
 
 class _AppNames:
+    def __init__(self, order: Iterable[str]) -> None: ...
     def __contains__(self, name: object) -> bool: ...
     def __iter__(self) -> Iterator[str]: ...
     @overload
