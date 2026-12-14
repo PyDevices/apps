@@ -70,6 +70,7 @@ modules from `sys.modules`.
 | `scope.size`, `scope.rect` | `root`'s `(width, height)`, and its `(x, y, width, height)` on the panel, for drawing straight into the framebuffer |
 | `scope.worker` | A background thread shared by every app |
 | `scope.data_dir` | A folder for the app's own files; `scope.data_dir_of("camera")` is another app's |
+| `scope.at` | The opening place from `scope.switch(name, at=...)`, carried through a restart |
 | `scope.store()` | A dict that's still there the next time the app opens |
 | `scope.foreground(fn)` | The program's main loop calls `fn()` over and over, for work too heavy for a timer |
 | `scope.follow(kind, fn)` | `fn` hears when the sound output, MIDI inputs or network chosen for the device change ([Choosing connections](#choosing-connections)) |

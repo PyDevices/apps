@@ -879,6 +879,57 @@ def board_fallback_uses_rtc_memory():
 
 
 @check
+def low_heap_restart_opens_link_at_the_picker():
+    machine = _fake_machine()
+    del machine.RTC  # Boards without RTC memory use the same file as desktop.
+    with _FakeHost("board", "machine", machine):
+        la = _launcher(home="clock")
+        la.add("link", "sample_apps.counter")
+        la.boot()
+        heap, shed = L._HEAP, L._shed_services
+        try:
+            L._HEAP = False
+            L._shed_services = lambda: False
+            la._low = lambda free: "low heap"
+            with multimer.hold():
+                la.scope.switch("link", at="modes")
+                try:
+                    la._on_request(la._request_timers[0])
+                except _Restarted:
+                    pass
+        finally:
+            L._HEAP, L._shed_services = heap, shed
+            _drop_reset_timer()
+        expect(machine.resets == 1, "the switch didn't ask for a restart")
+        rebooted = _launcher(home="clock")
+        rebooted.add("link", "sample_apps.counter")
+        expect(rebooted.boot() == "link" and rebooted.scope.at == "modes",
+               "the restart lost the mode picker")
+        rebooted.switch("clock")
+        expect(rebooted.scope.at is None, "the next app inherited the opening place")
+        rebooted.stop()
+
+
+@check
+def memory_error_restart_opens_link_at_the_old_mode():
+    with _FakeHost("board", "machine", _fake_machine()) as machine:
+        la = _launcher(home="clock")
+        la.add("link", "sample_apps.huge")
+        la.boot()
+        try:
+            la.switch("medialink_hands_free")
+        except _Restarted:
+            pass
+        _drop_reset_timer()
+        expect(machine.resets == 1, "the app's MemoryError didn't ask for a restart")
+        rebooted = _launcher(home="clock")
+        rebooted.add("link", "sample_apps.counter")
+        expect(rebooted.boot() == "link" and rebooted.scope.at == "hands_free",
+               "the restart lost the old name's mode")
+        rebooted.stop()
+
+
+@check
 def board_fallback_from_a_callback_resets_the_chip():
     # An app asks to switch from a callback, where the SystemExit that
     # soft_reset() raises is caught by the scheduler and goes nowhere.
@@ -910,10 +961,12 @@ def board_fallback_from_a_callback_resets_the_chip():
 def browser_fallback_uses_the_query_string():
     # The browser path, against a stand-in js module.
     with _FakeHost("browser", "js", _fake_js("?theme=dark")) as js:
-        L.restart_into("counter", 1)
+        L.restart_into("counter", 1, at="modes")
         loc = js.window.location
-        expect(loc.search == "theme=dark&app=counter&app_restarts=1", "search %r" % (loc.search,))
-        expect(L.take_next() == ("counter", 1), "boot did not read the query")
+        expect(loc.search == "theme=dark&app=counter&app_restarts=1&app_at=modes", "search %r" % (loc.search,))
+        la = _launcher()
+        expect(la.boot() == "counter" and la.scope.at == "modes", "boot did not read the query")
+        la.stop()
         expect(js.replaced == ["/page.html?theme=dark"], "query not cleaned: %r" % (js.replaced,))
 
 

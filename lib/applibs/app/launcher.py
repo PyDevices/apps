@@ -48,6 +48,7 @@ CPython             ``<data root>/.next_app``   ``os.execv`` of the same command
 Browser (wasm)      the page URL's ``?app=``    reload the page
 ==================  ==========================  ===================================
 
+A restart carries the requested opening place with the app name.
 The file is in the data root (see ``applibs.app.data``), so it moves with
 ``data_root``. ``OMNIPYTHON_NEXT_APP`` overrides its path.
 
@@ -362,23 +363,19 @@ def host():
 RENAMED = {
     "repl": "terminal", "hidden": "showapps", "watch": "clock",
     "security": "camera", "detect": "camera",
-    "medialink_walkie_talkie": "link", "medialink_hands_free": "link",
-    "medialink_baby_monitor": "link", "medialink_doorbell": "link",
-    "medialink_video_doorbell": "link", "medialink_videophone": "link",
-    "medialink_surveillance_camera": "link",
 }
 
 #: Where a renamed app opens its successor, as its scope's ``at``.
 _RENAMED_AT = {
     "security": "Security", "detect": "Detect",
-    "medialink_walkie_talkie": "walkie_talkie",
-    "medialink_hands_free": "hands_free",
-    "medialink_baby_monitor": "baby_monitor",
-    "medialink_doorbell": "doorbell",
-    "medialink_video_doorbell": "video_doorbell",
-    "medialink_videophone": "videophone",
-    "medialink_surveillance_camera": "surveillance_camera",
 }
+
+for _mode in ("walkie_talkie", "hands_free", "baby_monitor", "doorbell",
+              "video_doorbell", "videophone", "surveillance_camera"):
+    _old = "medialink_" + _mode
+    RENAMED[_old] = "link"
+    _RENAMED_AT[_old] = _mode
+del _mode, _old
 
 #: Old names that are now one part of an app with more in it. Hiding one of
 #: these doesn't hide the app that took it in.
@@ -491,15 +488,17 @@ def _rtc():
 SCRIPT = "script:"
 
 
-def save_next(name, count=1, path=None):
+def save_next(name, count=1, path=None, *, at=None):
     """Keep *name* (and how many restarts in a row led here) for the next boot.
 
     *path* is a folder the next boot puts on ``sys.path`` first: a script's
-    own folder.
+    own folder. *at* is where the app opens.
     """
     text = "%s\n%d" % (name, count)
-    if path:
-        text += "\n" + path
+    if path or at is not None:
+        text += "\n" + (path or "")
+    if at is not None:
+        text += "\n" + at
     h = host()
     if h == "browser":
         return  # carried by the URL the restart navigates to
@@ -523,6 +522,11 @@ def read_next(clear=False):
 
     Cleared once read when *clear*; left for `Launcher.boot` otherwise.
     """
+    rec = _read_next(clear)
+    return None if rec is None else rec[:3]
+
+
+def _read_next(clear=False):
     h = host()
     text = None
     if h == "browser":
@@ -550,14 +554,16 @@ def read_next(clear=False):
                 os.remove(path)
             except OSError:
                 pass
-    parts = text.split("\n")
+    parts = text.split("\n", 3)
     if not parts[0]:
         return None
     try:
         count = int(parts[1]) if len(parts) > 1 else 1
     except ValueError:
         count = 1
-    return parts[0], count, (parts[2] if len(parts) > 2 and parts[2] else None)
+    path = (parts[2] or None) if len(parts) > 2 else None
+    at = parts[3] if len(parts) > 3 else None
+    return parts[0], count, path, at
 
 
 def _browser_params():
@@ -576,14 +582,16 @@ def _browser_take(clear=True):
     except ValueError:
         count = 1
     path = params.get("app_path") or None
+    at = params.get("app_at")
     if clear:
         params.delete("app")
         params.delete("app_restarts")
         params.delete("app_path")
+        params.delete("app_at")
         loc = js.window.location
         q = params.toString()
         js.window.history.replaceState(None, "", loc.pathname + ("?" + q if q else "") + loc.hash)
-    return str(name), count, (str(path) if path else None)
+    return str(name), count, (str(path) if path else None), (str(at) if at is not None else None)
 
 
 #: True while a launcher's scheduled start (`Launcher._resume`) runs.
@@ -596,28 +604,30 @@ def _in_callback():
     return _resuming or bool(getattr(multimer._dispatch, "_in_deliver", False))
 
 
-def restart_into(name, count=1, path=None):
+def restart_into(name, count=1, path=None, *, at=None):
     """Restart the program straight into app *name*, the host's way.
 
-    With *name* None the program restarts with nothing pending, so it starts
-    as it does from cold: on its home screen. Doesn't return where the host
+    *at* is handed to the next app's scope. With *name* None the program
+    restarts with nothing pending, so it starts on its home screen. Doesn't return where the host
     can restart (it exits, execs or resets). In a browser it returns after
     asking for the reload: stop work and let the page go.
     """
     h = host()
     if h == "browser":
         js, params = _browser_params()
-        for key in ("app", "app_restarts", "app_path"):
+        for key in ("app", "app_restarts", "app_path", "app_at"):
             params.delete(key)
         if name is not None:
             params.set("app", name)
             params.set("app_restarts", str(count))
             if path:
                 params.set("app_path", path)
+            if at is not None:
+                params.set("app_at", at)
         js.window.location.search = params.toString()
         return
     if name is not None:
-        save_next(name, count, path)
+        save_next(name, count, path, at=at)
     else:
         try:
             read_next(clear=True)
@@ -873,7 +883,7 @@ class Launcher:
         #: The app a `request` is waiting to switch to, or None.
         self._pending = None
         #: Where that request asks the app to open (its ``at``), or None.
-        self._at = None
+        self._pending_at = None
         # The request timers and their callback are made here, so a request
         # allocates nothing. Made while an app runs, they would land among its
         # objects and, still alive when the heap is checked after its close,
@@ -1162,9 +1172,9 @@ class Launcher:
         Returns the name of the app it started. An app that opens on a
         second screen not reached yet starts once it is (`Shell.wait_for`).
         """
-        pending = None
+        pending = at = None
         try:
-            pending = take_next()
+            pending = _read_next(clear=True)
         except Exception as exc:
             _say("could not read the pending app: %s" % (exc,))
         if pending is not None and pending[0].startswith(SCRIPT):
@@ -1174,7 +1184,7 @@ class Launcher:
             )
             pending = None
         if pending is not None and self._known(pending[0]) in self._apps:
-            name, self.restarts = pending
+            name, self.restarts, _, at = pending
             self._streak = self.restarts
             # A script app named by its app name (a page's ?app=bitworld)
             # runs as Home runs it: `switch` restarts into the script.
@@ -1187,16 +1197,16 @@ class Launcher:
                 name = self.names[0]
         wait = getattr(self.shell, "wait_for", None)
         known = self._known(name)
-        if wait is not None and known not in self._scripts and wait(known, lambda: self._waited(name)):
+        if wait is not None and known not in self._scripts and wait(known, lambda: self._waited(name, at)):
             return known  # the shell starts it once the second screen is reached
-        self.switch(name)
+        self.switch(name, at=at)
         return known
 
-    def _waited(self, name):
+    def _waited(self, name, at):
         # `boot` held *name* back for the second screen (`Shell.wait_for`):
         # start it now, unless something else has been started meanwhile.
         if self.scope is None and self._pending is None:
-            self.request(name)
+            self.request(name, at=at)
 
     def start(self, name):
         """Start app *name*; the same as `switch`."""
@@ -1208,8 +1218,8 @@ class Launcher:
         This is what an app calls (``scope.switch(name)``) from its own timer
         or event callback, so it isn't closed while it is still running.
         *at* says where in the app to open, for an app that reads its
-        scope's ``at`` (Settings opens that page). A restart into the app
-        for a low heap doesn't carry it, and the app opens as it usually does.
+        scope's ``at`` (Settings opens that page). The opening place
+        is also kept if the program has to restart.
         """
         if at is None and name not in self._apps:
             at = _RENAMED_AT.get(name)
@@ -1226,7 +1236,7 @@ class Launcher:
             with multimer.hold():
                 self._cancel_request()
                 self._pending = name
-                self._at = at
+                self._pending_at = at
                 a, b = self._request_timers
                 t = b if self._firing is a else a
                 t.init(mode=multimer.Timer.ONE_SHOT, period=1, callback=self._on_request_cb)
@@ -1269,9 +1279,9 @@ class Launcher:
                     try:
                         multimer.schedule(self._resume_cb, True)
                     except RuntimeError:  # the scheduler's queue is full
-                        self.request(name)
+                        self.request(name, at=self._pending_at)
                 return
-            self.switch(name)
+            self.switch(name, at=self._pending_at)
         finally:
             self._firing = None
 
@@ -1286,17 +1296,17 @@ class Launcher:
             return
         _resuming = scheduled
         try:
-            self.switch(name)
+            self.switch(name, at=self._pending_at)
         finally:
             _resuming = False
 
     def _cancel_request(self):
-        self._pending = None
+        self._pending = self._pending_at = None
         for t in self._request_timers:
             t.deinit()
 
-    def switch(self, name):
-        """Close the running app and start app *name*.
+    def switch(self, name, *, at=None):
+        """Close the running app and start app *name*, opening it *at* a place it knows.
 
         In-process unless the heap check or the old app's close() says
         otherwise; then the program restarts into *name* (see the module
@@ -1304,7 +1314,8 @@ class Launcher:
         (the last only where a restart returns at all: a browser), or None
         once the program has quit: nothing starts after that.
         """
-        at = _RENAMED_AT.get(name) if name not in self._apps else None
+        if at is None and name not in self._apps:
+            at = _RENAMED_AT.get(name)
         name = self._known(name)
         if name not in self._apps:
             raise ValueError(self._no_app(name))
@@ -1344,18 +1355,16 @@ class Launcher:
             free = mem_free()
             reason = self._low(free)
         if reason is not None:
-            if self._restart(name, reason):
+            if self._restart(name, reason, at):
                 return "restart"
         try:
-            if at is not None:
-                self._at = at
-            if not self._start(name):
+            if not self._start(name, at):
                 return None
         except MemoryError as exc:
             # A restart gives the app a fresh heap. Where it had one already,
             # another restart ends the same way: it doesn't fit, so go Home.
             fresh = how == "start" and self._streak > 0
-            if not fresh and self._restart(name, "%s starting %r" % (type(exc).__name__, name)):
+            if not fresh and self._restart(name, "%s starting %r" % (type(exc).__name__, name), at):
                 return "restart"
             if self.home is None or name == self.home:
                 raise
@@ -1420,7 +1429,7 @@ class Launcher:
         self.last = ("restart", None, None)
         return "restart"
 
-    def _restart(self, name, reason):
+    def _restart(self, name, reason, at):
         """Restart into *name*; False (and carry on in-process) when that isn't allowed."""
         if self._quit():
             return False  # and `_start` starts nothing
@@ -1430,7 +1439,10 @@ class Launcher:
         _say("%s; restarting into %r" % (reason, name))
         try:
             self._restarting = True
-            restart_into(name, self._streak + 1)
+            if at is None:
+                restart_into(name, self._streak + 1)
+            else:
+                restart_into(name, self._streak + 1, at=at)
         except Exception as exc:
             self._restarting = False
             _say("could not restart: %s" % (exc,))
@@ -1438,7 +1450,7 @@ class Launcher:
         self.last = ("restart", None, None)
         return True
 
-    def _start(self, name):
+    def _start(self, name, at=None):
         """Start app *name*; False when the program has quit and nothing starts."""
         modname = self._apps[name]
         # No timer runs until the app is built: not its own, and not the one
@@ -1451,7 +1463,7 @@ class Launcher:
                 return False
             scope = AppScope(self.app, name, modules=(modname,))
             scope.launcher = self
-            scope.at, self._at = self._at, None
+            scope.at = at
             self.scope = scope
             self.current = name
             try:
@@ -1480,7 +1492,6 @@ class Launcher:
     def stop(self):
         """Close the running app and cancel a pending switch."""
         self._cancel_request()
-        self._at = None
         self._closed = None
         old = self.scope
         self.scope = None
@@ -1493,31 +1504,6 @@ class Launcher:
 # -- the restart command --------------------------------------------------------
 
 
-_SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:,+@%"
-
-
-def _quote(arg):
-    if arg and all(c in _SAFE for c in arg):
-        return arg
-    return "'" + arg.replace("'", "'\"'\"'") + "'"
-
-
-def _take_flag(path):
-    import os
-
-    try:
-        os.remove(path)
-        return True
-    except OSError:
-        return False
-
-
-def _quote_windows(arg):
-    if arg and not any(c in arg for c in ' \t"&|<>^%'):
-        return arg
-    return '"' + arg.replace('"', '\\"') + '"'
-
-
 def supervise(cmd):
     """Run *cmd*, and again each time it exits asking for a restart.
 
@@ -1526,36 +1512,9 @@ def supervise(cmd):
     restart comes from inside a callback). Returns the exit code it finally
     ends with. The child sees ``OMNIPYTHON_SUPERVISED=1``.
     """
-    if not cmd:
-        raise ValueError("no command to run")
-    flag = _state_path() + ".restart"
-    while True:
-        _take_flag(flag)  # a stale one from a run that died
-        if MICROPYTHON:
-            import os
+    from ._supervisor import supervise
 
-            # The child inherits these; they would be shell syntax otherwise,
-            # which cmd.exe doesn't have.
-            os.putenv("OMNIPYTHON_SUPERVISED", "1")
-            os.putenv("APPKIT_RESTART_FILE", flag)
-            if sys.platform == "win32":
-                # cmd.exe /c drops the first and last quote of the line, so
-                # give it a pair of its own. Its status is the exit code.
-                code = os.system('"' + " ".join(_quote_windows(a) for a in cmd) + '"')
-            else:
-                status = os.system(" ".join(_quote(a) for a in cmd))
-                code = (status >> 8) & 0xFF if status & 0x7F == 0 else 128 + (status & 0x7F)
-        else:
-            import os
-            import subprocess
-
-            env = dict(os.environ)
-            env["OMNIPYTHON_SUPERVISED"] = "1"
-            env["APPKIT_RESTART_FILE"] = flag
-            code = subprocess.call(cmd, env=env)
-        asked = _take_flag(flag)
-        if code != RESTART_EXIT_CODE and not asked:
-            return code
+    return supervise(cmd, _state_path() + ".restart", RESTART_EXIT_CODE, MICROPYTHON)
 
 
 def rerun_command(name=None, folder="apps", data_root=None, bar=True):
@@ -1568,19 +1527,9 @@ def rerun_command(name=None, folder="apps", data_root=None, bar=True):
     ``sys.executable``, or where the port doesn't say (Windows) its name,
     found on ``PATH`` as the install guide puts it there.
     """
-    import gc
+    from ._supervisor import rerun_command
 
-    exe = getattr(sys, "executable", None) or (sys.implementation.name + (".exe" if sys.platform == "win32" else ""))
-    # What gc reports leaves out the heap's own tables, about 1.2%: add them
-    # back and round up, so the child's heap is never the smaller.
-    heap = (gc.mem_free() + gc.mem_alloc()) * 259 // 256
-    cmd = [exe, "-X", "heapsize=%d" % ((heap + 0xFFFF) & ~0xFFFF)]
-    argv = list(sys.argv)
-    if not argv or argv[0] in ("", "-c"):
-        return cmd + ["-c", "import applibs.app; applibs.app.run(%r, %r, data_root=%r, bar=%r)" % (name, folder, data_root, bar)]
-    if argv[0].endswith(".py") or argv[0].endswith(".mpy"):
-        return cmd + argv
-    return cmd + ["-m"] + argv
+    return rerun_command(name, folder, data_root, bar)
 
 
 def run_supervised(name=None, folder="apps", data_root=None, bar=True):

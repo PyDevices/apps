@@ -36,13 +36,13 @@ RETIRED: tuple[str, ...]
 def current_name(name: str) -> str:
     """The name app `name` goes by now: its new one if it was renamed, else `name`."""
 
-def save_next(name: str, count: int = 1, path: str | None = None) -> None:
+def save_next(name: str, count: int = 1, path: str | None = None, *, at: str | None = None) -> None:
     """Keep `name` (and how many restarts in a row led here) for the next boot."""
 def take_next() -> tuple[str, int] | None:
     """The `(name, count)` a restart left for this boot, cleared once read, or None."""
 def read_next(clear: bool = False) -> tuple[str, int, str | None] | None:
     """The `(name, count, path)` a restart left for this boot, or None."""
-def restart_into(name: str | None, count: int = 1, path: str | None = None) -> None:
+def restart_into(name: str | None, count: int = 1, path: str | None = None, *, at: str | None = None) -> None:
     """Restart the program straight into app `name`, the host's way."""
 def run_pending_script(data_root: str | None = None) -> bool:
     """Run the script a launcher restarted into, if there is one."""
@@ -122,7 +122,7 @@ class Launcher:
         """Start app `name`; the same as `switch`."""
     def request(self, name: str, at: str | None = None) -> None:
         """Switch to `name` at the next safe point, after the current callback."""
-    def switch(self, name: str) -> Literal['start', 'switch', 'restart'] | None:
+    def switch(self, name: str, *, at: str | None = None) -> Literal['start', 'switch', 'restart'] | None:
         """Close the running app and start app `name`."""
     def stop(self) -> list[str]:
         """Close the running app and cancel a pending switch."""

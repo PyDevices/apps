@@ -19,12 +19,14 @@ from appdev import App
 import _headless
 from applibs.app import AppScope, Launcher, connections, data, foreground, linkapps, services
 from applibs.app.boardshell import TouchShell
+from applibs.app.worker import threads
 
 W, H = (int(n) for n in (os.getenv("LINK_SIZE") or "800x480").split("x"))
 SHOTS = os.getenv("LINK_SHOTS")
 LEGACY = os.getenv("LINK_LEGACY")
 WIRE = os.getenv("LINK_WIRE") == "1"
 PLANT = os.getenv("LINK_PLANT")
+CHECK = os.getenv("LINK_CHECK")
 SIDES = {
     "walkie_talkie": (None, None),
     "hands_free": (None, None),
@@ -310,6 +312,8 @@ def switch_modes():
     la.switch("link")
     require(not any(name.startswith("apps.link.video") for name in sys.modules), "picker imported video")
     require(find_label(la.scope.root, "Walkie-talkie") is not None, "first launch didn't offer modes")
+    if sys.implementation.name == "cpython":
+        glyphs(la.scope.root)
     shot("picker")
     for cycle in range(2):
         for mode, sides in SIDES.items():
@@ -332,12 +336,18 @@ def switch_modes():
                     or "apps.link.video" not in sys.modules, "a voice mode loaded Link's video code")
             pending = None
             old = getattr(scope.step, "__self__", None)
-            if cycle == 0 and old is not None and old.peer:
+            if cycle == 0 and old is not None and old.peer and threads():
                 pending = DeferredSearch()
+                from _thread import allocate_lock
+
                 old.worker = pending
+                old.search_lock = allocate_lock()
                 old.searching = True
                 pending.submit(old._find, old._found, release=old._search_ended)
             if cycle == 0:
+                if sys.implementation.name == "cpython":
+                    glyphs(scope.root)
+                    glyphs(scope.status)
                 shot(mode)
             if mode in ("doorbell", "baby_monitor"):
                 require(handover[-1] == ("use", key), "the listener didn't hand over")
@@ -477,7 +487,231 @@ def wire_mode(mode, sides, legacy=False):
         require(alink.transport._sock is None and blink.transport._sock is None, "a loopback socket stayed open")
 
 
-if WIRE:
+def finder_handoff():
+    import threading
+    import time
+
+    started = threading.Event()
+    closing = threading.Event()
+    finish_close = threading.Event()
+    events = []
+
+    class SlowFinder(Finder):
+        def __init__(self, password=None):
+            super().__init__(password)
+            self.searched = False
+            events.append("opened")
+
+        def find(self, name, timeout=1):
+            self.searched = True
+            events.append("finding")
+            started.set()
+            time.sleep(1.1)
+            events.append("found")
+            return []
+
+        def deinit(self):
+            if self.searched:
+                closing.set()
+                finish_close.wait(2)
+            events.append("closed")
+            super().deinit()
+
+    medialink.Hotspot = medialink.Network = SlowFinder
+    setup("walkie_talkie", None, pin=True)
+    la.request("link", at="walkie_talkie")
+    multimer.sleep_ms(10)
+    old = la.scope
+    old.step()
+    require(started.wait(2), "finder didn't start in the worker")
+    before = time.monotonic()
+    la.request("link", at="hands_free")
+    multimer.sleep_ms(10)
+    require(old.closed and la.scope is not old, "the mode didn't switch during the search")
+    require(time.monotonic() - before < 0.5, "switch waited for peer search")
+    require(not old.problems, "the old scope reported a leak")
+    following = la.scope
+    following.step()
+    require(events == ["opened", "finding"], "a finder changed Wi-Fi during the search")
+    require(closing.wait(3), "finder cleanup didn't begin after the search")
+    following.step()
+    require(events == ["opened", "finding", "found"], "a finder opened during old finder cleanup")
+    finish_close.set()
+    deadline = time.monotonic() + 3
+    while linkapps.closing_finders and time.monotonic() < deadline:
+        time.sleep(0.01)
+    following.step()
+    require(events[:5] == ["opened", "finding", "found", "closed", "opened"],
+            "the next finder opened before the old one closed: %r" % events)
+    la.stop()
+    require(events.count("closed") == 2, "each finder must close once")
+    print("PASS finder cleanup follows the find")
+
+    events[:] = []
+    la.request("link", at="walkie_talkie")
+    multimer.sleep_ms(10)
+    la.stop()
+    require(events == ["opened", "closed"], "an idle finder wasn't closed once")
+    print("PASS finder cleanup without a search")
+
+
+def keyboard_order():
+    from appdev.devices import HostEvents
+    from appdev.lvgl import create_devices
+    from omnipython import events, keys
+
+    queue = []
+
+    def read():
+        batch = queue[:]
+        del queue[:]
+        return batch
+
+    host = HostEvents(read)
+    devices = create_devices([host], lv.display_get_default())
+    from apps.link.session import Session
+
+    sessions = []
+    start = Session.start
+
+    def capture(session):
+        sessions.append(session)
+        start(session)
+
+    Session.start = capture
+    setup("doorbell", "door")
+    la.request("link", at="doorbell")
+    multimer.sleep_ms(10)
+    session = sessions[0]
+    sent = []
+    session.link.send_event = sent.append
+    session.link._heard = multimer.ticks_ms()
+    now = multimer.ticks_ms()
+
+    def key(code, down, raw=True):
+        event = events.Key(events.KEYDOWN if down else events.KEYUP, keys.keyname(code), code, 0, 0, None)
+        if raw:
+            # Raw subscribers can run before LVGL drains the window input.
+            (session.down if down else session.up)(event)
+        queue.append(event)
+        _headless.advance(35)
+        session.button(now)
+
+    require(session.group.get_focused() == session.talk, "talk didn't have initial focus")
+    key(keys.K_TAB, True)
+    require(session.group.get_focused() == session.change, "Tab didn't move focus to Change mode")
+    require(not sent, "Tab rang the door")
+    key(keys.K_TAB, False)
+    key(keys.K_SPACE, True)
+    key(keys.K_SPACE, False)
+    require(not sent, "Space on Change mode rang the door")
+    key(keys.K_LSHIFT, True)
+    key(keys.K_TAB, True)
+    key(keys.K_TAB, False)
+    key(keys.K_LSHIFT, False)
+    require(not sent, "Shift-Tab rang the door")
+    for code, raw in ((keys.K_RETURN, True), (keys.K_SPACE, True),
+                      (keys.K_RETURN, False), (keys.K_SPACE, False)):
+        n = len(sent)
+        key(code, True, raw=raw)
+        require(session.pressed and len(sent) == n + 1, "the focused talk button didn't ring")
+        session.button(now)
+        require(len(sent) == n + 1, "the focused talk button rang twice")
+        key(code, False, raw=raw)
+        require(not session.pressed, "the focused talk button stayed held")
+    la.stop()
+    for device in devices[0].devices:
+        device.user_data.delete()
+    print("PASS window and LVGL keyboard order")
+
+
+def glyphs(obj):
+    if obj.check_type(lv.label_class):
+        font = obj.get_style_text_font(lv.PART.MAIN)
+        dsc = lv.font_glyph_dsc_t()
+        for char in obj.get_text():
+            if char != "\n":
+                require(font.get_glyph_dsc_fmt_txt(dsc, ord(char), 0),
+                        "font has no glyph for %r in %r" % (char, obj.get_text()))
+    for i in range(obj.get_child_count()):
+        glyphs(obj.get_child(i))
+
+
+def mode_glyphs():
+    setup("walkie_talkie", None)
+    la.request("link", at="walkie_talkie")
+    multimer.sleep_ms(10)
+    scope = la.scope
+    session = scope.step.__self__
+    session.link._heard = multimer.ticks_ms()
+    session.intercom.press = lambda: True
+    session.push_to_talk(True)
+    glyphs(scope.root)
+    session.intercom.stats["spurts"] += 1
+    session.show_sound(multimer.ticks_ms())
+    glyphs(scope.root)
+    la.stop()
+    setup("videophone", None)
+    la.request("link", at="videophone")
+    multimer.sleep_ms(10)
+    scope = la.scope
+    scope.step.__self__.video.report(5000)
+    glyphs(scope.root)
+    la.stop()
+    print("PASS talk and video label glyphs")
+
+
+def visible_notice():
+    from io import BytesIO
+
+    from PIL import Image
+
+    def no_device(*args, **kwargs):
+        raise OSError("Device unavailable")
+
+    boarddev.pcm_in = no_device
+    medialink.FileCamera = no_device
+    setup("videophone", None)
+    la.request("link", at="videophone")
+    multimer.sleep_ms(10)
+    scope = la.scope
+    session = scope.step.__self__
+    scope.root.update_layout()
+    notice = session.notice
+    label = lv.area_t()
+    parent = lv.area_t()
+    notice.get_coords(label)
+    notice.get_parent().get_coords(parent)
+    require("No microphone" in notice.get_text() and "No camera" in notice.get_text(),
+            "the device errors didn't reach the notice")
+    require(parent.y1 <= label.y1 <= label.y2 <= parent.y2,
+            "the notice is clipped without scrolling")
+    if W == H:
+        require(all((x - W // 2) ** 2 + (y - H // 2) ** 2 < (W // 2) ** 2
+                    for x in (label.x1, label.x2) for y in (label.y1, label.y2)),
+                "the notice runs off the round screen")
+    shot("videophone-note")
+    _headless.refresh()
+    screen = session.video.screen
+    if screen is not None:
+        x, y, w, h = screen.rect
+        require(y + h <= label.y1 or x + w <= label.x1 or x > label.x2,
+                "direct video can draw over the notice")
+        before = bytes(framebuffer[label.y1 * W * 2:(label.y2 + 1) * W * 2])
+        picture = Image.open(BytesIO(JPEG))
+        picture.thumbnail((w, h))
+        jpeg = BytesIO()
+        picture.save(jpeg, format="JPEG")
+        require(screen.show(jpeg.getvalue()) is not None, "the direct display did not draw a picture")
+        require(before == framebuffer[label.y1 * W * 2:(label.y2 + 1) * W * 2],
+                "a picture overwrote the notice")
+    la.stop()
+    print("PASS device notice at %dx%d" % (W, H))
+
+
+if CHECK:
+    globals()[CHECK]()
+elif WIRE:
     if LEGACY:
         sys.path.insert(0, LEGACY)
         for name in SIDES:

@@ -33,6 +33,24 @@ class LinkContract(ContractCase):
             second = run([sys.executable, CONTRACT], state_dir=kept, extra_env={"LINK_RESUME": "1"})
             self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
 
+    def check(self, name, **env):
+        result = run([sys.executable, CONTRACT], timeout=15, extra_env={"LINK_CHECK": name, **env})
+        self.assertPasses(result, "PASS ")
+
+    def test_finder_handoff(self):
+        self.check("finder_handoff")
+
+    def test_keyboard_order(self):
+        self.check("keyboard_order")
+
+    def test_mode_glyphs(self):
+        self.check("mode_glyphs")
+
+    def test_video_notice(self):
+        for size in ("240x240", "240x320", "320x240", "320x480"):
+            with self.subTest(size=size):
+                self.check("visible_notice", LINK_SIZE=size)
+
     def test_udp(self):
         result = run([sys.executable, CONTRACT], extra_env={"LINK_WIRE": "1"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

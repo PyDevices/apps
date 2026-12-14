@@ -19,13 +19,16 @@ class Image:
     """Show received JPEGs in the LVGL app surface."""
 
     def __init__(self, parent, rect):
-        x, y, self.w, self.h = rect
-        box = ui.plain(lv.obj(parent))
-        box.set_pos(x, y)
-        box.set_size(self.w, self.h)
-        self.image = lv.image(box)
+        self.box = ui.plain(lv.obj(parent))
+        self.place(rect)
+        self.image = lv.image(self.box)
         self.image.center()
         self.keep = {}
+
+    def place(self, rect):
+        x, y, self.w, self.h = rect
+        self.box.set_pos(x, y)
+        self.box.set_size(self.w, self.h)
 
     def show(self, jpeg):
         pixels, w, h = ui.decode_jpeg(jpeg, self.w, self.h)
@@ -37,7 +40,7 @@ class Image:
 class Pictures:
     """The camera and picture sink for one side of a video call."""
 
-    def __init__(self, session, rect, receives):
+    def __init__(self, session, receives):
         self.session = session
         self.link = session.link
         self.video = medialink.Video(self.link)
@@ -51,8 +54,9 @@ class Pictures:
         self.sends = session.control in ("door_video", "stream") or session.mode == "videophone"
         if self.sends:
             self.open_camera()
+        self.rect = None
         if receives:
-            self.open_screen(rect)
+            self.place_screen()
 
     def open_camera(self):
         session = self.session
@@ -79,19 +83,30 @@ class Pictures:
             self.close()
             session.note("No camera. %s" % exc)
 
-    def open_screen(self, rect):
+    def place_screen(self):
         scope = self.session.scope
-        if self.session.mode == "video_doorbell" or getattr(scope, "control", None) is not None:
-            self.screen = Image(scope.root, rect)
+        rect = self.session.picture_area()
+        if rect == self.rect:
             return
-        try:
-            from board_config import display_drv
+        self.rect = rect
+        x, y, w, h = rect
+        if isinstance(self.screen, Image):
+            self.screen.place((x, y, w, max(0, h)))
+        elif h <= 0:
+            self.screen = None
+        elif self.session.mode == "video_doorbell" or getattr(scope, "control", None) is not None:
+            self.screen = Image(scope.root, rect)
+            self.session.notice.move_foreground()
+        else:
+            # The driver draws over LVGL, so give it only the space above the notice.
+            try:
+                from board_config import display_drv
 
-            x, y, w, h = rect
-            left, top = (scope.rect or (0, 0))[:2]
-            self.screen = medialink.Screen(display_drv, rect=(left + x, top + y, w, h))
-        except Exception as exc:
-            self.session.note("No picture display. %s" % exc)
+                left, top = (scope.rect or (0, 0))[:2]
+                self.screen = medialink.Screen(display_drv, rect=(left + x, top + y, w, h))
+            except Exception as exc:
+                self.screen = None
+                self.session.note("No picture display. %s" % exc)
 
     def step(self, now):
         video, session = self.video, self.session
@@ -109,8 +124,9 @@ class Pictures:
             return
         video.service()
         if self.receives:
+            self.place_screen()
             frame = video.receive()
-            if frame is not None and self.screen is not None:
+            if frame is not None and self.screen is not None and self.rect[3] > 0:
                 try:
                     result = self.screen.show(frame.payload)
                     if isinstance(self.screen, Image) or result is not None:
@@ -135,8 +151,8 @@ class Pictures:
         if self.sends:
             lines.append("%d pictures sent" % video["sent"])
         if self.receives:
-            lines.append("%d shown · %s ms late" % (self.shown, video["max_latency_ms"] or 0))
-            lines.append("Sound %s ms · %d underruns" % (sound.get("latency_ms") or 0, sound.get("underruns", 0)))
+            lines.append("%d shown, %s ms late" % (self.shown, video["max_latency_ms"] or 0))
+            lines.append("Sound %s ms, %d underruns" % (sound.get("latency_ms") or 0, sound.get("underruns", 0)))
         if session.mode == "surveillance_camera":
             total = video["sent"] if self.sends else self.shown
             lines.append("%.1f pictures/s" % ((total - self.counted) * 1000 / elapsed))

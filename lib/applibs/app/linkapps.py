@@ -26,6 +26,10 @@ import json
 
 from . import data
 
+# Finders still restoring Wi-Fi after their mode closed. Link's modules
+# are unloaded between modes, so keep these here until cleanup finishes.
+closing_finders = []
+
 #: What a field holds, by kind: "side" is one of a few ``(value, label)``
 #: pairs, "name" a name on the network, "address" an address to skip the
 #: search, "port" a network port, "pin" a button's GPIO or blank, "number" a
