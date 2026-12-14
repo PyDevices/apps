@@ -117,6 +117,7 @@ class _Listener(services.Service):
         self.link = None
         self.intercom = None
         self.finder = None
+        self._finder_pending = False
         self.setup = None
         #: Why it isn't listening, while it isn't: its mode has the port, or
         #: the port couldn't be opened.
@@ -148,16 +149,23 @@ class _Listener(services.Service):
         speaker = boarddev.pcm_out(AudioFormat(RATE, 1, 16), latency="low",
                                    **({} if device is None else {"device": device}))
         self.intercom = medialink.Intercom(self.link, None, speaker)
+        self.paused = None
+        self._finder_pending = bool(linkapps._closing_finders)
+        if not self._finder_pending:
+            self._open_finder(medialink)
+        self._tick = self.every(TICK_MS, self._step)
+
+    def _open_finder(self, medialink):
+        self._finder_pending = False
         try:
             self.finder = _share_finder(medialink)
         except Exception as exc:  # noqa: BLE001 - an address in Settings still reaches it
             print("applibs.app.linklisten: no name search here: %s" % (exc,))
-            self.finder = None
-        self.paused = None
+            return
         self._opened()
-        self._tick = self.every(TICK_MS, self._step)
 
     def _close(self):
+        self._finder_pending = False
         if self._tick is not None:
             self._tick.deinit()
             self._tick = None
@@ -172,10 +180,12 @@ class _Listener(services.Service):
             _drop_finder()
 
     def _opened(self):
-        """The link is up: advertise, or start looking."""
+        """The finder is ready to use."""
 
     def _step(self, _timer=None):
         try:
+            if self._finder_pending and not linkapps._closing_finders:
+                self._open_finder(_medialink())
             self._heard()
             self.intercom.service()
         except Exception as exc:  # noqa: BLE001 - one bad packet can't stop it
@@ -250,8 +260,7 @@ class DoorbellChime(_Listener):
         self._chime = None
 
     def _opened(self):
-        if self.finder is not None:
-            self.finder.advertise(self.setup["house"], self.setup["port"])
+        self.finder.advertise(self.setup["house"], self.setup["port"])
 
     def _heard(self):
         for event in self.link.events():
@@ -294,8 +303,10 @@ class BabyListener(_Listener):
         now = ticks_ms()
         if self._looked is not None and ticks_diff(now, self._looked) < LOOK_MS:
             return
-        self._looked = now
         address = self.setup["peer_address"]
+        if self._finder_pending and not address:
+            return
+        self._looked = now
         if address:
             self._connect([(self.setup["name"], address)])
         elif self.finder is not None and not self._searching:

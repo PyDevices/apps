@@ -538,7 +538,7 @@ def finder_handoff():
     require(events == ["opened", "finding", "found"], "a finder opened during old finder cleanup")
     finish_close.set()
     deadline = time.monotonic() + 3
-    while linkapps.closing_finders and time.monotonic() < deadline:
+    while linkapps._closing_finders and time.monotonic() < deadline:
         time.sleep(0.01)
     following.step()
     require(events[:5] == ["opened", "finding", "found", "closed", "opened"],
@@ -553,6 +553,94 @@ def finder_handoff():
     la.stop()
     require(events == ["opened", "closed"], "an idle finder wasn't closed once")
     print("PASS finder cleanup without a search")
+
+
+def listener_handoff():
+    import threading
+    import time
+
+    from applibs.app.linklisten import BabyListener, DoorbellChime
+
+    started = threading.Event()
+    mode_finder = None
+
+    class OneFinder(Finder):
+        live = None
+
+        def __init__(self):
+            if OneFinder.live is not None:
+                raise RuntimeError("mDNS already initialized")
+            super().__init__()
+            self.searches = []
+            OneFinder.live = self
+
+        def find(self, name, timeout=1):
+            self.searches.append(name)
+            if self is mode_finder:
+                started.set()
+                time.sleep(timeout)
+            return []
+
+        def deinit(self):
+            super().deinit()
+            if OneFinder.live is self:
+                OneFinder.live = None
+
+    mode = os.getenv("LINK_MODE")
+    searching = os.getenv("LINK_SEARCH") == "1"
+    cls, side = {"baby_monitor": (BabyListener, "listener"),
+                 "doorbell": (DoorbellChime, "door")}[mode]
+    _, cfg = setup(mode, side)
+    service = cls(app, {})
+    services.get = lambda name: service if name == service.name else None
+    medialink.Network = OneFinder
+
+    try:
+        service.start()
+        initial = service.finder
+        require(initial is not None, "the listener didn't start with a finder")
+        la.switch("link", at=mode)
+        old = la.scope
+        mode_finder = OneFinder.live
+        require(initial.closed and not service.listening() and mode_finder is not None,
+                "the mode didn't take over from the listener")
+        if searching:
+            old.step()
+            require(started.wait(2), "the mode didn't start searching")
+
+        la.switch("home")
+        require(old.closed and not old.problems, "the mode didn't close cleanly")
+        require(service.listening(), "the listener didn't get its port back")
+        if searching:
+            require(mode_finder in linkapps._closing_finders, "the search ended before leaving the mode")
+        else:
+            require(mode_finder.closed, "the idle mode finder stayed open")
+
+        deadline = time.monotonic() + 2
+        while linkapps._closing_finders and time.monotonic() < deadline:
+            multimer.sleep_ms(10)
+            multimer.pump()
+        require(mode_finder.closed and not linkapps._closing_finders, "the mode finder didn't close")
+
+        deadline = time.monotonic() + 0.75
+        while time.monotonic() < deadline:
+            finder = service.finder
+            if finder is not None and (mode == "doorbell" or finder.searches):
+                break
+            multimer.sleep_ms(10)
+            multimer.pump()
+        finder = service.finder
+        require(finder is not None and finder is OneFinder.live and finder is not mode_finder,
+                "the listener didn't open a live finder after the mode closed")
+        if mode == "doorbell":
+            require(finder.names == [(cfg["house"], cfg["port"])], "the chime didn't advertise once")
+        else:
+            require(finder.searches == [cfg["name"]], "the listener didn't search for the monitor")
+    finally:
+        la.stop()
+        service.stop()
+    require(OneFinder.live is None, "the listener finder stayed open")
+    print("PASS %s listener handoff with %s mode search" % (mode, "a running" if searching else "no"))
 
 
 def keyboard_order():

@@ -43,7 +43,7 @@ def _close_finder(finder):
     try:
         close_device(finder)
     finally:
-        linkapps.closing_finders.remove(finder)
+        linkapps._closing_finders.remove(finder)
 
 
 class SilentSpeaker:
@@ -273,7 +273,7 @@ class Session:
         return True
 
     def open_finder(self):
-        if linkapps.closing_finders:
+        if linkapps._closing_finders:
             return
         self.finder_pending = False
         # A video door advertises once it can send pictures.
@@ -566,12 +566,12 @@ class Session:
             with self.search_lock:
                 self.closed = True
                 if self.searching:
-                    linkapps.closing_finders.append(self.finder)
+                    linkapps._closing_finders.append(self.finder)
                 else:
                     finder, self.finder = self.finder, None
             self.worker.cancel()
             if finder is not None and self.setup.get("hotspot_password"):
-                linkapps.closing_finders.append(finder)
+                linkapps._closing_finders.append(finder)
                 self._retire_finder(finder)
                 finder = None
         if self.sound is not None:

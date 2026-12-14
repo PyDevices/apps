@@ -58,8 +58,8 @@ class TouchLauncher(Launcher):
         #: ``(app, how, ms, free bytes after the old app closed)``, newest last.
         self.history = []
 
-    def switch(self, name):
-        how = Launcher.switch(self, name)
+    def switch(self, name, *, at=None):
+        how = Launcher.switch(self, name, at=at)
         last = self.last or (how, None, None)
         self.history.append((name, how, last[1], last[2]))
         if len(self.history) > 50:
