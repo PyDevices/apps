@@ -158,43 +158,46 @@ class PreviewTest(unittest.TestCase):
         }
         mods.update(extra or {})
         saved = {k: sys.modules.get(k) for k in mods}
-        sys.modules.update(mods)
-        try:
-            from applibs.app import places
-            from apps.camera import photo, security
-            from unittest.mock import patch
-            import apps.camera as app
 
-            temp = tempfile.TemporaryDirectory()
-            self.addCleanup(temp.cleanup)
-            for mock in (
-                patch.object(photo, "net", net),
-                patch.object(security, "net", net),
-                patch.object(places, "find", lambda kind, name: "/models/" + name),
-                patch.object(places, "write_folder", lambda kind: temp.name),
-            ):
-                mock.start()
-                self.addCleanup(mock.stop)
-            screen = self.screen = lv.obj(None)
-            lv.screen_load(screen)
-            scope = Scope(screen, "photo" if name == "camera" else name, temp.name)
-            app.main(scope)
-            self.addCleanup(app.state.close)
-            self.preview = app.state.preview
-            if not loop:
-                self.headless.refresh()
-                return cam
-            self.assertIsNotNone(scope.loop, "%s stopped before its preview started" % name)
-            for _ in range(3):
-                scope.loop()
-            self.headless.refresh()
-            return cam
-        finally:
+        def restore():
             for k, v in saved.items():
                 if v is None:
                     sys.modules.pop(k, None)
                 else:
                     sys.modules[k] = v
+
+        # Until the test ends: a mode opened after this still needs its board.
+        self.addCleanup(restore)
+        sys.modules.update(mods)
+        from applibs.app import places
+        from apps.camera import photo, security
+        from unittest.mock import patch
+        import apps.camera as app
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        for mock in (
+            patch.object(photo, "net", net),
+            patch.object(security, "net", net),
+            patch.object(places, "find", lambda kind, name: "/models/" + name),
+            patch.object(places, "write_folder", lambda kind: temp.name),
+        ):
+            mock.start()
+            self.addCleanup(mock.stop)
+        screen = self.screen = lv.obj(None)
+        lv.screen_load(screen)
+        scope = Scope(screen, "photo" if name == "camera" else name, temp.name)
+        app.main(scope)
+        self.addCleanup(app.state.close)
+        self.preview = app.state.preview
+        if not loop:
+            self.headless.refresh()
+            return cam
+        self.assertIsNotNone(scope.loop, "%s stopped before its preview started" % name)
+        for _ in range(3):
+            scope.loop()
+        self.headless.refresh()
+        return cam
 
     def red_on_screen(self):
         px = RED.to_bytes(2, "little")
