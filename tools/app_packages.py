@@ -841,7 +841,7 @@ def _validate_schema(value, schema, label, key=None, errors=None):
             for req in schema["required"]:
                 if req not in value:
                     req_key = "%s[%s]" % (key, json.dumps(req)) if key else json.dumps(req)
-                    hint = why or props.get(req, {}).get("description", "").rstrip(".")
+                    hint = props.get(req, {}).get("description", "").rstrip(".") or why
                     note = " (allowed: %s)" % hint if hint else ""
                     errors.append("%s: missing required key%s" % (_where(label, req_key), note))
         if "if" in schema:

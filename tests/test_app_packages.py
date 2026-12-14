@@ -334,6 +334,12 @@ class AppJsonValidation(unittest.TestCase):
         self.assertIn('"icon"', errors[0])
         self.assertIn("icons.names()", errors[0])
 
+    def test_a_missing_key_is_explained_by_its_own_description(self):
+        folder = self.make_app("demo", {"name": "demo", "tile": False})
+        errors = self.validate(folder)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn('"title": missing required key (allowed: Display name', errors[0])
+
     def test_missing_script_file_and_missing_init_are_refused(self):
         bad_script = self.make_app(
             "game",
