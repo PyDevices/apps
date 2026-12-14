@@ -32,10 +32,10 @@ LAYOUT = TESTS / "btreceiver_layout.py"
 SYMBOLS = TESTS / "btreceiver_symbols.py"
 
 
-def _can_run(interpreter):
+def _can_run(interpreter, modules="lvgl, svgio, jpegio, multimer"):
     """Whether *interpreter* has what the app's screen needs."""
     try:
-        cmd = [interpreter, "-c", "import lvgl, svgio, jpegio, multimer"]
+        cmd = [interpreter, "-c", "import " + modules]
         return subprocess.run(cmd, capture_output=True, timeout=60, env=_env()).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -106,9 +106,17 @@ class _Contract:
         self.assertIn("ALL PASSED", out)
 
     def test_the_screen_draws_without_optional_fonts_or_renderers(self):
-        for size in ("320x240", "480x320"):
+        self.draws("symbols", ("240x320", "320x240", "480x320"))
+
+    def test_small_calls_fit_with_icons(self):
+        if not _can_run(self.interpreter, "icons, ttfio"):
+            self.skipTest("icons and ttfio are unavailable on this interpreter")
+        self.draws("icons", ("240x320", "320x240"))
+
+    def draws(self, mode, sizes):
+        for size in sizes:
             with self.subTest(size=size):
-                result, out = self.contract(SYMBOLS, size)
+                result, out = self.contract(SYMBOLS, size, mode)
                 self.assertEqual(result.returncode, 0, out)
                 self.assertIn("ALL PASSED", out)
 

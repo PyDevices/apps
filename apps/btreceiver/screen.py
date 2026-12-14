@@ -72,7 +72,8 @@ class Layout(nowplaying.Layout):
     def __init__(self, w, h, switch=False, round_=False):
         nowplaying.Layout.__init__(self, w, h, switch, round_)
         size = self.size
-        self.call_rings = CALL_RINGS[size]
+        self.compact_call = not round_ and w <= 320 and (w < 320 or h <= 240)
+        self.call_rings = (36, 44, 30) if self.compact_call else CALL_RINGS[size]
         if size == "large":
             self.caller_font = F_HUGE
             self.step_font, self.step_pitch, self.step_ring = F_BODY, 52, 32
@@ -452,18 +453,20 @@ class Screen(nowplaying.NowPlaying):
         self.caller.set_text(caller or "Unknown number")
         self.call_phone.set_text("on %s" % phone if phone else "")
         _show(self.call_phone, bool(phone))
+        compact = self.lay.compact_call
         if not takes:
-            note = "The call's audio stays on the phone"
+            note = "Audio stays on the phone" if compact else "The call's audio stays on the phone"
         elif ringing:
-            note = "Answer here to talk through this speaker"
+            note = "Answer to use this speaker" if compact else "Answer here to talk through this speaker"
         elif not here:
             note = "Talking on the phone"
         elif not mic:
-            note = "This board can't send its microphones: the caller can't hear you"
+            note = ("No mic. Caller can't hear you" if compact
+                    else "This board can't send its microphones: the caller can't hear you")
         elif muted:
             note = "Microphones off"
         else:
-            note = "Talking through this speaker and its microphones"
+            note = "Using speaker and mics" if compact else "Talking through this speaker and its microphones"
         self.call_note.set_text(note)
         _show(self.call_time, state == "active")
         colour = GREEN if ringing else self.accent
@@ -484,7 +487,10 @@ class Screen(nowplaying.NowPlaying):
         self.mute.set_enabled(here and mic)
         self.call_labels[0].set_text("Unmute" if muted else "Mute")
         self.route.set_icon(glyphs.image("phone" if here else "volume", self._icon_small))
-        self.call_labels[1].set_text("Use phone" if here else "Use speaker")
+        if self.lay.compact_call:
+            self.call_labels[1].set_text("Phone" if here else "Speaker")
+        else:
+            self.call_labels[1].set_text("Use phone" if here else "Use speaker")
 
     def show_call_time(self, ms):
         """How long the call has been answered."""
@@ -535,7 +541,8 @@ class Screen(nowplaying.NowPlaying):
         cx, cy, cw, ch = lay.call_text
         col = _box(card, cx, cy, cw, ch)
         col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-        col.set_style_pad_row(8 if lay.size == "large" else 4, 0)
+        beside = lay.compact_call and lay.kind == "side"
+        col.set_style_pad_row(2 if beside else 8 if lay.size == "large" else 4, 0)
         if lay.center:
             col.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         small_font = lay.size == "small"
@@ -545,9 +552,17 @@ class Screen(nowplaying.NowPlaying):
         self.caller.set_long_mode(lv.label.LONG_MODE.DOTS)
         self.call_phone = _label(col, F_SMALL if small_font else F_BODY, SUB)
         self.call_time = _label(col, F_BODY if small_font else F_BIG, MUTED, 1)
+        if lay.compact_call:
+            # Keep the timer's box fixed as its digits change. On the short
+            # landscape card it shares the first row with the call state.
+            self.call_time.set_size(cw // 2 if beside else cw, F_BODY.get_line_height())
+            if beside:
+                self.call_time.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
+                self.call_time.align(lv.ALIGN.TOP_RIGHT, 0, 0)
+            self.call_time.set_style_text_align(lv.TEXT_ALIGN.RIGHT if beside else lv.TEXT_ALIGN.CENTER, 0)
         self.call_note = _label(col, F_TINY if small_font else F_SMALL, MUTED)
         self.call_note.set_width(cw)
-        if lay.size != "large":
+        if lay.size != "large" and not lay.compact_call:
             self.call_note.set_height((F_TINY if small_font else F_SMALL).get_line_height())
             self.call_note.set_long_mode(lv.label.LONG_MODE.DOTS)
         if lay.center:
@@ -562,9 +577,12 @@ class Screen(nowplaying.NowPlaying):
             return RingButton(card, x, y, d, BLACK, icon=glyphs.image(icon, d * 3 // 8), on_press=lambda b: fn(),
                               color=colour, ring=1 if d == small else 2, hit=d + 20)
 
-        def caption(x, d, text):
+        def caption(x, d, text, width=None):
             lbl = _label(card, F_TINY if small_font else F_SMALL, MUTED)
             lbl.set_text(text)
+            if width is not None:
+                lbl.set_width(width)
+                lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
             lbl.update_layout()  # one line, centred under its button
             lbl.set_pos(x + d // 2 - lbl.get_width() // 2, by + big + (4 if small_font else 10))
             return lbl
@@ -578,8 +596,10 @@ class Screen(nowplaying.NowPlaying):
         self.route = button(ax + small + gap, by + dy, small, "phone", 0xDCE3EC, lambda: on["route"]())
         hx = ax + 2 * (small + gap)
         self.hang = button(hx, by, big, "hangup", RED, lambda: on["hangup"]())
-        self.call_labels = [caption(ax, small, "Mute"), caption(ax + small + gap, small, "Use phone"),
-                            caption(hx, big, "Hang up")]
+        width = small + gap - 2 if lay.compact_call else None
+        route = "Phone" if lay.compact_call else "Use phone"
+        self.call_labels = [caption(ax, small, "Mute", width), caption(ax + small + gap, small, route, width),
+                            caption(hx, big, "Hang up", width)]
         _show(card, False)
 
     def _pairing(self, on):
@@ -611,13 +631,14 @@ def switch_header(scope):
     return header
 
 
-def calls_switch(scope, on, changed, lay=None):
+def calls_switch(scope, on, changed, lay=None, root=None):
     """The calls setting, a labelled switch at the right of the shell's
     header, or where *lay* (the screen's `Layout`) keeps room for it in the
     app's area, *on* or off. *changed* gets the new setting each time it's
-    flipped. The status line moves to its left."""
+    flipped. The status line moves to its left. Pass `root` when the app
+    area starts inside `scope.root`."""
     header = switch_header(scope)
-    parent = header or scope.root
+    parent = header or root or scope.root
     small = lay is not None and lay.size == "small" and header is None
     sw = lv.switch(parent)
     sw.set_size(40, 22) if small else sw.set_size(48, 26)
@@ -636,12 +657,13 @@ def calls_switch(scope, on, changed, lay=None):
     return sw
 
 
-def settings_link(scope, go, lay=None):
+def settings_link(scope, go, lay=None, root=None):
     """A button that opens Settings, where the speaker's calls and texts
     are set, in the calls switch's place. *go* is called when it's tapped.
+    Pass `root` when the app area starts inside `scope.root`.
     Returns ``(button, label)``: the label beside it."""
     header = switch_header(scope)
-    parent = header or scope.root
+    parent = header or root or scope.root
     small = lay is not None and lay.size == "small" and header is None
     btn = lv.button(parent)
     btn.set_size(72 if small else 88, 22 if small else 26)
@@ -667,7 +689,8 @@ def _place(scope, header, parent, sw, label, lay, small):
     centred = header is None and where is not None and where[0] == "center"
     if small and not centred:
         # Two short lines beside the switch.
-        lbl.set_width(SWITCH_ROOM[1] - sw.get_width() - 10 - 16)
+        inset = 8 if lay.compact_call else 16
+        lbl.set_width(SWITCH_ROOM[1] - sw.get_width() - 10 - inset)
     if centred:
         # A row of its own in the band *where* gives, the label on two
         # lines when one is too wide for it, or a handset in its place.
