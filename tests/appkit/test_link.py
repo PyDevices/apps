@@ -50,6 +50,17 @@ class LinkContract(ContractCase):
             with self.subTest(mode=mode):
                 self.check("listener_handoff", LINK_MODE=mode, LINK_SEARCH="1")
 
+    def test_listener_handoff_to_different_mode(self):
+        for mode, discovery, searching in (
+            ("doorbell", "network", "0"),
+            ("baby_monitor", "network", "0"),
+            ("baby_monitor", "network", "1"),
+            ("baby_monitor", "hotspot", "1"),
+        ):
+            with self.subTest(mode=mode, discovery=discovery, searching=searching):
+                self.check("listener_handoff", LINK_MODE=mode, LINK_OTHER=discovery,
+                           LINK_LISTENER_SEARCH=searching)
+
     def test_keyboard_order(self):
         self.check("keyboard_order")
 

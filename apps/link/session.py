@@ -9,7 +9,7 @@ import multimer
 from audiodev import AudioFormat
 from omnipython import events, keys
 
-from applibs.app import connections, linkapps, services
+from applibs.app import connections, linkapps, linklisten, services
 from applibs.app.shell import is_round
 from applibs.app.worker import shared, threads
 from applibs.ui import look as ui
@@ -83,6 +83,7 @@ class Session:
         self.sound = self.voice = self.chime = self.pin = None
         self.worker = self.found = self.search_lock = None
         self.finder_pending = True
+        self.discovery_claimed = False
         self.searching = self.closed = False
         self.window_key = self.keypad = None
         self.pressed = self.window_held = self.touch_held = self.refused = False
@@ -273,12 +274,16 @@ class Session:
         return True
 
     def open_finder(self):
+        # A video door advertises once it can send pictures.
+        if self.control == "door_video" and (self.video is None or self.video.camera is None):
+            self.finder_pending = False
+            return
+        if not self.discovery_claimed:
+            self.discovery_claimed = True
+            linklisten._suspend_discovery()
         if linkapps._closing_finders:
             return
         self.finder_pending = False
-        # A video door advertises once it can send pictures.
-        if self.control == "door_video" and (self.video is None or self.video.camera is None):
-            return
         password = self.setup.get("hotspot_password")
         try:
             self.finder = medialink.Hotspot(password) if password else medialink.Network()
@@ -329,8 +334,10 @@ class Session:
         if self.peer is None or self.link.alive:
             return
         if multimer.ticks_diff(now, self.looked) >= LOOK_MS:
-            self.looked = now
             address = self.setup.get("peer_address")
+            if self.finder_pending and not address:
+                return
+            self.looked = now
             if address:
                 found = ((self.peer, address),)
             elif self.finder is not None and not self.searching:
@@ -579,6 +586,8 @@ class Session:
         close_device(self.intercom)
         close_device(self.link)
         close_device(finder)
+        if self.discovery_claimed:
+            linklisten._resume_discovery()
         if self.video is not None:
             self.video.close()
         if self.pin is not None:
