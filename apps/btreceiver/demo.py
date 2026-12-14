@@ -25,6 +25,10 @@ text arrives a few seconds in. `DemoMessages` answers like
 
 import os
 import time
+try:
+    import svgio
+except ImportError:
+    svgio = None
 
 CONNECTION = 1
 STREAM = 2
@@ -75,9 +79,10 @@ _SHAPES = {
 
 
 def cover_jpeg(spec):
-    """A 200 by 200 JPEG of *spec*, ``(light, dark, shape)``."""
+    """A 200 by 200 JPEG of *spec* when svgio is available."""
+    if svgio is None:
+        return None
     import jpegio
-    import svgio
 
     light, dark, shape = spec
     svg = (

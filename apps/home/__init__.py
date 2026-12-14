@@ -35,8 +35,7 @@ outside the circle. They turn in pages the same way.
 
 import lvgl as lv
 
-import icons
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 from applibs.ui.bar import height_for
 from applibs.app.shell import ROUND_MARGIN, is_round
 from applibs.ui import look as ui
@@ -115,7 +114,7 @@ def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False):
         if small:
             b.set_style_radius(10, 0)
             b.set_style_pad_all(SMALL_PAD, 0)
-            icon = lvicons.image(b, icon_name, size, ui.WHITE)
+            icon = symbols.image(b, icon_name, size, ui.WHITE)
             text = wrap(title, ui.tiny, w - 2 * SMALL_PAD) if lines == 2 else title
             lbl = ui.label(b, text, ui.tiny, ui.WHITE)
             lbl.set_long_mode(lv.label.LONG_MODE.DOTS)
@@ -130,7 +129,7 @@ def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False):
                 lbl.align(lv.ALIGN.TOP_MID, 0, top + size + LARGE_PAD)
         else:
             b.set_style_radius(18, 0)
-            icon = lvicons.image(b, icon_name, BIG_ICON, ui.WHITE)
+            icon = symbols.image(b, icon_name, BIG_ICON, ui.WHITE)
             icon.align(lv.ALIGN.CENTER, 0, -22)
             width = w - 2 * LARGE_PAD
             text = wrap(title, ui.font, width) if lines == 2 else title
@@ -268,7 +267,7 @@ def _tile(name, entry):
             'app %r has no "icon" in its app.json. Every app with a tile needs one: add "icon": '
             '"<Material icon name>", taken from icons.names(), or set "tile": false.' % (name,)
         )
-    if not icons.has(icon):
+    if not symbols.has(icon):
         raise ValueError(
             "app %r names icon %r in its app.json, which the icons package hasn't. "
             "icons.names() lists the ones it has." % (name, icon)
@@ -359,7 +358,7 @@ def main(scope):
     header = None if round_ else getattr(scope, "header", None)
     top = 0 if header is not None else TOP
     if not round_ and header is None:
-        title = lvicons.image(scr, "home", 32, ui.ACCENT)
+        title = symbols.image(scr, "home", 32, ui.ACCENT)
         title.set_pos(GAP + 4, (TOP - 32) // 2)
         drop = _below_cap(scope, title, W - GAP)
         if drop:

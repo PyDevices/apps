@@ -10,7 +10,7 @@ without the status bar gets.
 """
 
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 #: The glass behind a control, and how much of it shows (of 255).
 GLASS = 0x0B2A4A
@@ -71,7 +71,7 @@ def button(parent, icon, size, radius=None):
 
 
 def _icon(obj, icon):
-    image = lvicons.image(obj, icon, ICON, lv.color_white())
+    image = symbols.image(obj, icon, ICON, lv.color_white())
     image.center()
     image.remove_flag(lv.obj.FLAG.CLICKABLE)
     return image

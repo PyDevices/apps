@@ -20,7 +20,7 @@ Example:
 import math
 
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 
 def arc(r, dy):
@@ -199,7 +199,7 @@ class AppWheel(Wheel):
             disc.set_style_radius(lv.RADIUS_CIRCLE, 0)
             disc.set_style_bg_color(lv.color_hex(apps[i][4]), 0)
             disc.set_style_bg_opa(lv.OPA.COVER, 0)
-            img = lvicons.image(disc, apps[i][3], self.ICON, white)
+            img = symbols.image(disc, apps[i][3], self.ICON, white)
             img.center()
             self.discs.append(disc)
             self.icons.append(img)

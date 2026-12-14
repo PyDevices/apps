@@ -46,9 +46,8 @@ can. The functions above the class (`groups`, `kinds`, `summary`,
 """
 
 import endpointkit
-import icons
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 from applibs.app import keys, scope, shell
 
@@ -88,7 +87,7 @@ def icon(kind):
     """The icon name of *kind*'s icon: endpointkit's, or `OTHER_ICON`
     when icons hasn't that one."""
     name = endpointkit.icon(kind)
-    return name if icons.has(name) else OTHER_ICON
+    return name if symbols.has(name) else OTHER_ICON
 
 
 def kinds(registry, group=None):
@@ -113,7 +112,7 @@ def groups(registry):
 def group_icon(group):
     """The icon name of *group*'s row."""
     name = GROUP_ICONS.get(group, OTHER_ICON)
-    return name if icons.has(name) else OTHER_ICON
+    return name if symbols.has(name) else OTHER_ICON
 
 
 def group_summary(registry, group):
@@ -261,7 +260,7 @@ class Picker:
         bar.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         bar.set_style_pad_column(4, 0)
         self.back = lv.button(bar)
-        lvicons.image(self.back, "arrow_back", 24).center()
+        symbols.image(self.back, "arrow_back", 24).center()
         self.back.set_size(44, 40)
         self.back.add_event_cb(lambda e: self.go_back(), lv.EVENT.CLICKED, None)
         self.heading = lv.label(bar)
@@ -269,11 +268,11 @@ class Picker:
         self.heading.set_long_mode(lv.label.LONG_MODE.WRAP)
         self.heading.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         self.scan = lv.button(bar)
-        lvicons.image(self.scan, "refresh", 24).center()
+        symbols.image(self.scan, "refresh", 24).center()
         self.scan.set_size(44, 40)
         self.scan.add_event_cb(lambda e: self._rescan(), lv.EVENT.CLICKED, None)
         self.close_button = lv.button(bar)
-        lvicons.image(self.close_button, "close", 24).center()
+        symbols.image(self.close_button, "close", 24).center()
         self.close_button.set_size(44, 40)
         self.close_button.add_event_cb(lambda e: self.close(), lv.EVENT.CLICKED, None)
 
@@ -448,7 +447,7 @@ class Picker:
         slot.remove_flag(lv.obj.FLAG.CLICKABLE)
         if icon_name:
             # The row's own text colour: the white default vanishes on a light theme.
-            lvicons.image(slot, icon_name, 24, b.get_style_text_color(0)).center()
+            symbols.image(slot, icon_name, 24, b.get_style_text_color(0)).center()
         words = lv.obj(b)
         words.set_flex_grow(1)
         words.set_height(lv.SIZE_CONTENT)

@@ -17,6 +17,8 @@ The icon is any LVGL image source (an ``lv.image_dsc_t``, a file name or an
 
 import lvgl as lv
 
+from applibs.ui import symbols
+
 from ._draw import label
 from ._safe import safe
 
@@ -63,12 +65,12 @@ class RingButton:
         if hit > size:
             b.set_ext_click_area((hit - size) // 2)
         self.obj = b
+        self._icon_size = size * 3 // 8
         self.icon = None
         self.text = None
         if icon is not None:
             self.icon = lv.image(b)
-            self.icon.set_src(icon)
-            self.icon.set_style_image_recolor_opa(lv.OPA.COVER, 0)
+            symbols.set_source(self.icon, icon, self._icon_size)
             self.icon.center()
         elif text:
             self.text = label(b, text, theme["legend"], None, 0)
@@ -103,14 +105,14 @@ class RingButton:
         self.obj.set_style_border_color(c, 0)
         self.obj.set_style_bg_color(c, 0)
         if self.icon is not None:
-            self.icon.set_style_image_recolor(c, 0)
+            symbols.tint(self.icon, c)
         if self.text is not None:
             self.text.set_style_text_color(c, 0)
 
     def set_icon(self, icon):
         """Show another image source in the ring, such as pause for play."""
         if self.icon is not None:
-            self.icon.set_src(icon)
+            symbols.set_source(self.icon, icon, self._icon_size)
             self.icon.center()
 
     def set_enabled(self, enabled):

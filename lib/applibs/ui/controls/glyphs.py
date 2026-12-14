@@ -13,16 +13,18 @@ after that, so a redraw never parses an SVG. LVGL tints an icon with
 ``image_recolor``, so one drawing serves every colour the screen takes on.
 
 On a firmware built without svgio, each icon is the nearest Material Symbol
-from the icons module instead, drawn the same size and tinted the same way.
+from the icons module. When neither renderer is available, LVGL draws a
+built-in symbol or a small bitmap.
 """
 
 import lvgl as lv
+
+from applibs.ui import symbols
 
 try:
     import svgio
 except ImportError:
     svgio = None
-    import icons
 
 _HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
 _LINE = 'fill="none" stroke="#fff" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"'
@@ -94,7 +96,7 @@ def image(name, px):
     if hit is not None:
         return hit[0]
     if svgio is None:
-        return _symbol(key)
+        return symbols._cached_source(SYMBOL[name], px, _cache)
     dec = svgio.SvgDecoder()
     w, h = dec.open((_HEAD + SVG[name] + "</svg>").encode(), width=px)
     n = w * h
@@ -116,32 +118,16 @@ def image(name, px):
     return dsc
 
 
-def _symbol(key):
-    name, px = key
-    data, w, h = icons.mask(SYMBOL[name], px, bytearray(px * px))
-    dsc = lv.image_dsc_t()
-    dsc.header.magic = lv.IMAGE_HEADER_MAGIC
-    dsc.header.cf = lv.COLOR_FORMAT.A8
-    dsc.header.w = w
-    dsc.header.h = h
-    dsc.header.stride = w
-    dsc.data_size = len(data)
-    dsc.data = data
-    _cache[key] = (dsc, data)
-    return dsc
-
-
 def tinted(parent, name, px, color):
     """An `lv.image` of icon *name* in *color* (an ``lv.color_t``) on *parent*."""
     img = lv.image(parent)
-    img.set_src(image(name, px))
+    symbols.set_source(img, image(name, px), px)
     tint(img, color)
     return img
 
 
 def tint(img, color):
-    img.set_style_image_recolor(color, 0)
-    img.set_style_image_recolor_opa(lv.OPA.COVER, 0)
+    symbols.tint(img, color)
 
 
 def forget():

@@ -3,13 +3,14 @@
 # SPDX-License-Identifier: MIT
 """Save the receiver's screen in each of its states, from the demo, as PNGs.
 
-    python apps/btreceiver/tools/shots.py [OUT_DIR] [STATE ...] [--size WxH] [--round]
+    python apps/btreceiver/tools/shots.py [OUT_DIR] [STATE ...] [--size WxH] [--round] [--small-lvgl]
 
 Run it from the repository's root with CPython, lvgl, svgio, jpegio and
 Pillow. The states are the demo's: pairing, idle, playing, paused,
 nocover, long, incoming and call. Each one opens the app under the status bar, the way a board shows
 it, waits for the demo to settle and saves ``OUT_DIR/<state>.png``. No
 window opens. ``--round`` shows it as a round panel does (a square size).
+``--small-lvgl`` draws with the fonts and optional modules of a small board.
 With no OUT_DIR the pictures replace the README's, in the
 app's ``docs/images``.
 """
@@ -27,11 +28,16 @@ WAIT_MS = 1500
 DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "images")
 
 
-def one(out, state, size, round_=False):
+def one(out, state, size, round_=False, small_lvgl=False):
     """Open the app in *state* in this process and save the screen."""
     root = os.getcwd()
     sys.path.insert(0, os.path.join(root, "lib"))
     sys.path.insert(0, root)
+    if small_lvgl:
+        sys.path.append(os.path.join(root, "tests"))
+        import _small_lvgl
+
+        _small_lvgl.install()
     w, h = size.split("x")
     # The calls setting from a data folder of its own: on for the call
     # states, off (the default) for the rest.
@@ -114,16 +120,16 @@ def one(out, state, size, round_=False):
 def main():
     args = sys.argv[1:]
     size = "800x480"
-    round_ = "--round" in args
-    if round_:
-        args.remove("--round")
+    flags = [flag for flag in ("--round", "--small-lvgl") if flag in args]
+    for flag in flags:
+        args.remove(flag)
     if "--size" in args:
         i = args.index("--size")
         size = args[i + 1]
         del args[i : i + 2]
     if "--one" in args:
         args.remove("--one")
-        one(args[0], args[1], size, round_)
+        one(args[0], args[1], size, "--round" in flags, "--small-lvgl" in flags)
         return
     out = DOCS
     if args and args[0] not in STATES:
@@ -131,7 +137,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     for state in args or STATES:
         # One process per state: the display opens once per process.
-        cmd = [sys.executable, __file__, "--one", out, state, "--size", size] + (["--round"] if round_ else [])
+        cmd = [sys.executable, __file__, "--one", out, state, "--size", size] + flags
         subprocess.run(cmd, timeout=120, check=True)
 
 

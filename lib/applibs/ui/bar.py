@@ -50,7 +50,7 @@ board for the whole poll.
 import sys
 
 import lvgl as lv
-from icons import lvgl as lvicons
+from applibs.ui import symbols
 
 from applibs.app import clock
 
@@ -606,7 +606,7 @@ class Bar:
             self.title_icon = None
         x = 0
         if name:
-            img = lvicons.image(self.header, name, self.icon, lv.color_hex(TITLE))
+            img = symbols.image(self.header, name, self.icon, lv.color_hex(TITLE))
             img.move_to_index(1)
             img.align(lv.ALIGN.LEFT_MID, 0, 0)
             self.title_icon = img
@@ -681,7 +681,7 @@ class Bar:
         b = _plain(lv.button(self.root))
         b.set_style_shadow_width(0, 0)
         b.set_size(self.height + 12 if not self.compact else HEIGHT + 8, self.height)
-        lvicons.image(b, icon_name, self.icon, lv.color_hex(FOREGROUND)).center()
+        symbols.image(b, icon_name, self.icon, lv.color_hex(FOREGROUND)).center()
         b.add_event_cb(lambda e: on_click(), lv.EVENT.CLICKED, None)
         self.group.add_obj(b)
         return b
@@ -799,7 +799,7 @@ class Bar:
         box.set_style_pad_column(2, 0)
         img = label = None
         if icon_name:
-            img = lvicons.image(box, icon_name, self.icon, lv.color_hex(FOREGROUND))
+            img = symbols.image(box, icon_name, self.icon, lv.color_hex(FOREGROUND))
         if text:
             label = lv.label(box)
             label.set_text(text)
