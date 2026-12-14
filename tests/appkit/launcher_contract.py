@@ -699,6 +699,12 @@ def an_old_name_finds_the_renamed_app():
     la.switch("security")
     expect(la.current == "camera" and la.scope.at == "Security", "the Security name lost its mode")
     la.stop()
+    L.save_next("medialink_doorbell", 1)
+    la = L.Launcher(_app(), dict(APPS, link="sample_apps.counter"), home="clock")
+    expect(la.boot() == "link" and la.scope.at == "doorbell", "a pending Doorbell lost its mode")
+    la.switch("medialink_hands_free")
+    expect(la.current == "link" and la.scope.at == "hands_free", "the Hands free name lost its mode")
+    la.stop()
     # Where the old app is still installed and the new one isn't, it keeps its name.
     la = L.Launcher(_app(), dict(APPS, repl="sample_apps.counter"), home="clock")
     expect("repl" in la.names and "terminal" not in la.names, "an installed repl lost its own name")
