@@ -6,7 +6,7 @@
 import json
 
 import lvgl as lv
-from multimer import hold, ticks_add, ticks_diff, ticks_ms
+from multimer import hold
 
 from applibs.app import data, settings, shell
 from applibs.media import cam
@@ -112,7 +112,6 @@ class Camera:
             self.camera = cam.open_camera(self.opts)
         except Exception as e:
             self.error = cam.no_camera_text(e, "Camera")
-            self.retry = ticks_add(ticks_ms(), 1000)
         else:
             cam.apply_controls(self.camera, self.opts)
             self.error = None
@@ -142,36 +141,56 @@ class Camera:
                 self._close_controls()
             self.name = name
             self.mode_label.set_text(name)
-            if self.config["mode"] != name:
-                self.config["mode"] = name
-                try:
-                    with open(data.join(self.scope.data_dir, "config.json"), "w") as f:
-                        json.dump(self.config, f)
-                except OSError as e:
-                    print("camera: couldn't keep the mode:", e)
             if self.reopen:
                 self._open()
             self.note.set_text("")
-            self.body = _panel(self.scope.root, 0, self.top, self.width, self.bottom - self.top)
-            if self.controls is not None:
-                self.body.add_flag(lv.obj.FLAG.HIDDEN)
+            self._make_body()
             if self.camera is None:
-                self.message(self.error, hide=True)
+                self.message(self.error + "\n\nTap here to try again.", hide=True, on_tap=self._reopen)
+                self._keep(name)
                 return
-            self.active = _mode(name)(self)
             try:
+                self.active = _mode(name)(self)
                 self.active.open()
-            except Exception:
-                self._unbuild()
-                raise
+            except Exception as e:
+                # The picker stays, so another mode can still be chosen.
+                print("camera: %s didn't open:" % name, repr(e))
+                try:
+                    self._unbuild()
+                except Exception as e2:  # it may have opened only in part
+                    print("camera: %s didn't close:" % name, repr(e2))
+                self._make_body()
+                self.message("%s didn't open: %s\n\nTap here to try again." % (name, e or type(e).__name__), on_tap=self._reopen)
+            else:
+                self._keep(name)
 
-    def message(self, text, hide=False):
+    def _make_body(self):
+        self.body = _panel(self.scope.root, 0, self.top, self.width, self.bottom - self.top)
+        if self.controls is not None:
+            self.body.add_flag(lv.obj.FLAG.HIDDEN)
+
+    def _keep(self, name):
+        """Save the mode to open in next time."""
+        if self.config["mode"] == name:
+            return
+        self.config["mode"] = name
+        try:
+            with open(data.join(self.scope.data_dir, "config.json"), "w") as f:
+                json.dump(self.config, f)
+        except OSError as e:
+            print("camera: couldn't keep the mode:", e)
+
+    def message(self, text, hide=False, on_tap=None):
         """Explain an unavailable mode inside the space below the picker."""
         box = _panel(self.body, self.left, 0, self.span, self.bottom - self.top)
         box.add_flag(lv.obj.FLAG.SCROLLABLE)
         msg = ui.label(box, text, ui.small, ui.WHITE)
         msg.set_width(self.span - 8)
         msg.set_pos(4, 0)
+        if on_tap is not None:
+            for obj in (box, msg):
+                obj.add_flag(lv.obj.FLAG.CLICKABLE)
+                obj.add_event_cb(lambda e: on_tap(), lv.EVENT.CLICKED, None)
         if hide:
             button = ui.hide_button(self.scope, "No camera", msg)
             if button is not None:
@@ -203,10 +222,9 @@ class Camera:
             self.preview.show()
 
     def step(self):
-        if self.requested == self.name:
+        if self.requested == self.name and (self.active is not None or self.camera is None):
             self.requested = None
-        retry = self.camera is None and ticks_diff(ticks_ms(), self.retry) >= 0
-        if self.requested is not None or self.reopen or retry:
+        if self.requested is not None or self.reopen:
             self._change()
         if self.active is not None:
             self.active.step(self.controls is None)

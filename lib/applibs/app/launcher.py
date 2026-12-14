@@ -356,8 +356,8 @@ def host():
 #: Apps that took a new name, by the old one. A `Launcher` given an old name
 #: with no app of that name opens the app under its new one, so what was
 #: saved before the rename still finds it: the app a restart left for the
-#: next boot, a browser page's ``?app=``, the hidden apps list, and a
-#: ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
+#: next boot, a browser page's ``?app=``, the hidden apps list (but see
+#: ``_FOLDED``), and a ``main.py`` that names it. `Launcher.scan` leaves out an app folder still
 #: under its old name when the new one is installed beside it.
 RENAMED = {
     "repl": "terminal", "hidden": "showapps", "watch": "clock",
@@ -366,6 +366,10 @@ RENAMED = {
 
 #: Where a renamed app opens its successor, as its scope's ``at``.
 _RENAMED_AT = {"security": "Security", "detect": "Detect"}
+
+#: Old names that are now one part of an app with more in it. Hiding one of
+#: these doesn't hide the app that took it in.
+_FOLDED = ("watch",) + tuple(_RENAMED_AT)
 
 #: Apps that are no longer part of the set. An install doesn't take an app's
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under
@@ -1051,7 +1055,10 @@ class Launcher:
     def hidden(self):
         """The hidden apps, as a dict of name to the reason given; a copy."""
         if self._hidden is None:
-            self._hidden = {self._known(name): why for name, why in _load_hidden().items()}
+            self._hidden = {
+                self._known(name): why for name, why in _load_hidden().items()
+                if name not in _FOLDED or self._known(name) == name
+            }
         return dict(self._hidden)
 
     # -- heap -----------------------------------------------------------

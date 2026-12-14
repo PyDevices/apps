@@ -19,8 +19,9 @@ Open the address shown in Security in a browser. In VLC, open the
 `/security/stream` URL as a network stream. Add `?q=40` for smaller
 JPEGs. Quality ranges from 10 to 95.
 
-On a device with an H.264 encoder, turn on **RTSP with sound** for VLC or a
-network video recorder. The stream uses the microphone selected in Connections
+On a device with an H.264 encoder, tap **RTSP: Off** to turn it on for
+VLC or a network video recorder. On a round or small screen, tap
+**Stream details** first. The stream uses the microphone selected in Connections
 when one is available.
 
 ## Detect

@@ -722,6 +722,11 @@ def an_old_name_finds_the_renamed_app():
             f.write('{"repl": "no keyboard", "clock": ""}')
         hidden = L.Launcher(_app(), apps, home="clock").hidden()
         expect(hidden == {"terminal": "no keyboard", "clock": ""}, "hidden list naming repl read as %r" % (hidden,))
+        # Detect and Watch are parts of a bigger app now: hiding one mustn't hide all of it.
+        with open(path, "w") as f:
+            f.write('{"detect": "No vision modules", "watch": "", "camera": "No camera"}')
+        hidden = L.Launcher(_app(), apps, home="clock").hidden()
+        expect(hidden == {"camera": "No camera"}, "hidden list naming detect and watch read as %r" % (hidden,))
     finally:
         if kept is None:
             os.remove(path)

@@ -330,6 +330,44 @@ class PreviewTest(unittest.TestCase):
         text = " ".join(self.texts())
         self.assertIn("omnipython-apps[detect]", text)
 
+    def test_a_missing_camera_is_tried_once_and_again_on_a_tap_or_a_new_choice(self):
+        from unittest import mock
+
+        tries = []
+
+        def none(opts):
+            tries.append(1)
+            raise OSError("no camera")
+
+        with mock.patch("applibs.media.cam.open_camera", none):
+            self.run_app("camera", BusDisplay())
+            state = sys.modules["apps.camera"].state
+            self.assertEqual(len(tries), 1)
+            self.assertIn("Tap here to try again", " ".join(self.texts()))
+            state.body.get_child(0).send_event(lv.EVENT.CLICKED, None)
+            state.step()
+            state.step()
+            self.assertEqual(len(tries), 2)
+        with mock.patch("applibs.media.cam.open_camera", lambda opts: FakeCamera()):
+            state._reopen()  # what a change in Connections calls
+            state.step()
+        self.assertIsNotNone(state.active)
+
+    def test_a_mode_that_fails_to_open_leaves_the_picker_working_and_isnt_saved(self):
+        from unittest import mock
+
+        from apps.camera import detect
+
+        with mock.patch.object(detect.Detect, "open", side_effect=MemoryError("no room")):
+            self.run_app("detect", BusDisplay(), self.detect_modules())
+            state = sys.modules["apps.camera"].state
+            self.assertIn("Detect didn't open: no room", " ".join(self.texts()))
+            self.assertFalse(os.path.exists(os.path.join(state.scope.data_dir, "config.json")))
+        state.select("Photo")
+        state.step()
+        self.assertEqual(state.name, "Photo")
+        self.assertIsNotNone(state.active)
+
     def test_detect_on_desktop_micropython_says_it_needs_espdl_not_a_pip_line(self):
         from unittest import mock
 
