@@ -46,6 +46,7 @@ SIZE = (320, 240)
 _headless.display(*SIZE)
 
 from applibs.app import keys  # noqa: E402
+from applibs.media import nowplaying as M  # noqa: E402
 from applibs.ui import busy as B  # noqa: E402
 from applibs.ui import choice as C  # noqa: E402
 from applibs.ui import level as L  # noqa: E402
@@ -108,6 +109,92 @@ def _plant_spins_forever():
     B.Busy.stop = lambda self: None
 
 
+def _omit(init, name):
+    def broken(self, *args, **kwargs):
+        kwargs.pop(name, None)
+        init(self, *args, **kwargs)
+
+    return broken
+
+
+def _plant_no_release():
+    S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "on_release")
+
+
+def _plant_no_subtitle():
+    S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "subtitle")
+
+
+def _plant_text_takes_the_tap():
+    real = S.SettingRow.__init__
+
+    def covered(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        if self.subtitle is not None and self.name is not None:
+            self.name.get_parent().add_flag(lv.obj.FLAG.CLICKABLE)
+
+    S.SettingRow.__init__ = covered
+
+
+def _plant_ignores_disabled():
+    S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "disabled")
+
+
+def _plant_no_icon():
+    S.SettingRow.__init__ = _omit(S.SettingRow.__init__, "icon")
+
+
+def _plant_stale_dropdown():
+    real = S.SettingRow.set_options
+
+    def initial_only(self, options, value=None):
+        if self.control.get_option_count() <= 1:
+            real(self, options, value)
+
+    S.SettingRow.set_options = initial_only
+
+
+def _plant_menu_marks_first():
+    real = C.Choice.__init__
+
+    def broken(self, title, options, chosen, *args, **kwargs):
+        real(self, title, options, options[0] if chosen is None else chosen, *args, **kwargs)
+
+    C.Choice.__init__ = broken
+
+
+def _plant_no_red_item():
+    C.Choice.__init__ = _omit(C.Choice.__init__, "danger")
+
+
+def _plant_menu_ignores_parent():
+    C.Choice.__init__ = _omit(C.Choice.__init__, "parent")
+
+
+def _plant_notice_ignores_parent():
+    N.Confirm.__init__ = _omit(N.Confirm.__init__, "parent")
+
+
+def _plant_always_cancel():
+    N.Confirm.__init__ = _omit(N.Confirm.__init__, "cancel")
+
+
+def _plant_no_toast_detail():
+    N.Toast.show = _omit(N.Toast.show, "detail")
+
+
+def _plant_toast_tap_does_nothing():
+    N.Toast._tapped = lambda self, callback: None
+
+
+def _plant_ignores_height():
+    T.TextField.__init__ = _omit(T.TextField.__init__, "height")
+
+
+def _plant_unipolar():
+    L.Progress.__init__ = _omit(L.Progress.__init__, "symmetric")
+
+
 PLANTS = {
     "silent_switch": _plant_silent_switch,
     "choice_keeps_open": _plant_choice_keeps_open,
@@ -115,6 +202,22 @@ PLANTS = {
     "level_drops": _plant_level_drops,
     "wave_tops_only": _plant_wave_tops_only,
     "spins_forever": _plant_spins_forever,
+    "no_release": _plant_no_release,
+    "no_subtitle": _plant_no_subtitle,
+    "text_takes_the_tap": _plant_text_takes_the_tap,
+    "ignores_disabled": _plant_ignores_disabled,
+    "no_icon": _plant_no_icon,
+    "stale_dropdown": _plant_stale_dropdown,
+    "menu_marks_first": _plant_menu_marks_first,
+    "no_red_item": _plant_no_red_item,
+    "menu_ignores_parent": _plant_menu_ignores_parent,
+    "notice_ignores_parent": _plant_notice_ignores_parent,
+    "always_cancel": _plant_always_cancel,
+    "no_toast_detail": _plant_no_toast_detail,
+    "toast_tap_does_nothing": _plant_toast_tap_does_nothing,
+    "ignores_height": _plant_ignores_height,
+    "unipolar": _plant_unipolar,
+    "unstyled_media_label": lambda: setattr(M, "style_label", lambda *args: None),
 }
 plant = os.getenv("WIDGETS_PLANT")
 if plant:
@@ -152,6 +255,13 @@ def texts(obj):
 
 def top_texts():
     return texts(lv.layer_top())
+
+
+label = lv.label(col)
+label.set_text("José")
+M.style_label(label, ui.small, 0xFFFFFF, 3)
+check(label.get_text() == "José" and label.get_style_text_letter_space(0) == 3,
+      "the media label style keeps existing text and sets letter spacing")
 
 
 # -- the setting row ---------------------------------------------------------
@@ -193,6 +303,65 @@ try:
 except ValueError:
     pass
 
+release = []
+sl = S.SettingRow(col, "", "slider", 25, icon="brightness_6", on_change=told.append, on_release=release.append)
+sl.control.set_value(50, False)
+sl.control.send_event(lv.EVENT.VALUE_CHANGED, None)
+check(told[-1] == 50 and not release, "a drag previews without saving")
+sl.control.send_event(lv.EVENT.RELEASED, None)
+check(release == [50], "release reports the final value once")
+check(sl.row.get_child_count() == 2 and sl.row.get_child(0).check_type(lv.image_class),
+      "an icon sits to the left of a nameless slider")
+
+hint = "This setting stays on for every new connection."
+locked = S.SettingRow(col, "Wi-Fi", "switch", True, on_change=told.append, subtitle=hint, disabled=True)
+locked.row.set_width(180)
+locked.row.update_layout()
+check(locked.subtitle is not None and locked.subtitle.get_text() == hint
+      and locked.subtitle.get_height() > ui.small.get_line_height(), "the full subtitle wraps under its name")
+locked.control.send_event(lv.EVENT.VALUE_CHANGED, None)
+check(locked.control.has_state(lv.STATE.DISABLED) and told[-1] == 50, "a locked switch cannot change its setting")
+
+# A finger on the name or the subtitle, not an event sent to the row: the text
+# mustn't sit over the row and keep the tap.
+front = lv.obj(scr)
+front.set_size(*SIZE)
+opens = S.SettingRow(front, "Alarm", "switch", True, subtitle="Every day")
+opens.row.add_flag(lv.obj.FLAG.CLICKABLE)
+opened = []
+opens.row.add_event_cb(lambda e: opened.append(1), lv.EVENT.CLICKED, None)
+picked = []
+picks = S.SettingRow(front, "Sound", "value", "Bell", on_change=picked.append, subtitle="Plays once")
+picks.row.set_y(90)
+settle()
+_headless.pointer()
+
+
+def tap(obj):
+    area = lv.area_t()
+    obj.get_coords(area)
+    x, y = area.x1 + 8, (area.y1 + area.y2) // 2
+    for down in (True, False):
+        _headless.touch(x, y, down)
+        settle(60)
+
+
+tap(opens.name)
+tap(opens.subtitle)
+check(len(opened) == 2, "tapping a row's name or its subtitle taps the row")
+tap(picks.subtitle)
+check(len(picked) == 1, "tapping a value row's subtitle changes it")
+front.delete()
+
+dd = S.SettingRow(col, "Mode", "dropdown", 2, options=((1, "Quiet"), (2, "Loud")), on_change=told.append)
+check(dd.control.get_selected() == 1, "a dropdown shows the label of its selected key")
+dd.control.set_selected(0)
+dd.control.send_event(lv.EVENT.VALUE_CHANGED, None)
+check(told[-1] == 1 and dd.value == 1, "a dropdown reports the key")
+dd.set_options(((None, "Default"), ("ask", "Ask"), ("skip", "Skip")), "skip")
+check(dd.control.get_options() == "Default\nAsk\nSkip" and dd.control.get_selected() == 2 and told[-1] == 1,
+      "replacing dropdown choices selects a key without notifying")
+
 # -- the choice page on its own ----------------------------------------------
 
 picked = []
@@ -203,6 +372,13 @@ check(picked == ["Slow"] and not page.is_open(), "a tap chooses and closes: %r" 
 page = C.choose("Speed", ("Slow", "Fast"), "Fast", picked.append, lambda: picked.append(None))
 click(page.cancel)
 check(picked[-1] is None and not page.is_open(), "Cancel closes with nothing chosen: %r" % (picked,))
+
+menu = C.choose("Actions", ("Open", "Delete"), None, picked.append, danger=("Delete",), parent=scr)
+check(menu.back.get_parent() == scr, "the action menu stays in its parent")
+check(lv.SYMBOL.OK not in texts(menu.box), "an action menu marks no choice")
+check(menu.rows[1].get_style_bg_color(0).to_int() == ui.BAD.to_int(), "the destructive action is red")
+click(menu.rows[0])
+check(picked[-1] == "Open" and not menu.is_open(), "an action menu returns the selected action")
 
 # -- the text field ----------------------------------------------------------
 
@@ -221,6 +397,10 @@ check(pw.field.get_password_mode() and pw.shown is not None, "a password field h
 pw.toggle_shown()
 check(not pw.field.get_password_mode() and pw.shown.get_text() == "Hide", "Show shows it")
 
+compact = T.TextField(col, placeholder="Reply", height=28)
+compact.field.update_layout()
+check(compact.field.get_height() == 28, "a compact field fits its requested height")
+
 # -- the question and the toast ----------------------------------------------
 
 said = []
@@ -237,6 +417,23 @@ q.field.set_text("new.txt")
 click(q.yes)
 check(said[-1] == "new.txt" and not q.is_open(), "yes passes the field's text: %r" % (said,))
 
+q = N.confirm("Details", "One file", "OK", lambda: said.append("ok"), cancel=False, parent=scr)
+check(q.back.get_parent() == scr and q.no is None and "Cancel" not in texts(q.box),
+      "an app-local notice has just its OK button")
+keys.push(lv.KEY.ENTER)
+settle()
+check(said[-1] == "ok" and not q.is_open(), "Enter answers an OK-only notice")
+
+banner = N.Toast(scr, said.append)
+banner.show("Sender", 500, detail="First line of the message", item=42)
+check(texts(banner.box) == ["Sender", "First line of the message"] and not banner.detail.has_flag(lv.obj.FLAG.HIDDEN),
+      "a toast can show title and preview")
+click(banner.box)
+check(banner.box.has_flag(lv.obj.FLAG.HIDDEN) and said[-1] == 42, "tapping a toast opens its item once")
+banner.show("Next")
+check(banner.detail.has_flag(lv.obj.FLAG.HIDDEN), "a one-line toast hides the previous preview")
+banner.hide()
+
 N.toast("Saved", 500)
 check(N.toast_text() == "Saved", "a toast shows")
 settle(300)
@@ -252,6 +449,13 @@ p = L.Progress(col, 200, 10)
 p.set(1.7, "done")
 check(p.value == 1.0 and p.bar.get_value() == 1000, "progress stops at full")
 check(p.label is not None and p.label.get_text() == "done", "and shows its text")
+
+axis = L.Progress(col, 200, symmetric=True)
+check(axis.bar.get_mode() == lv.bar.MODE.SYMMETRICAL and axis.bar.get_value() == 0, "an axis starts empty at zero")
+axis.set(-0.5)
+check(axis.bar.get_value() == -500, "negative values fill left from zero")
+axis.set(4)
+check(axis.bar.get_value() == 1000, "a positive axis value clamps to full")
 
 lvl = L.Level(col, 100, 10)
 lvl.set(0.95)

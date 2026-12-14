@@ -25,10 +25,12 @@ read-only again when something else still has them.
 
 import lvgl as lv
 
-from applibs.app import fileactions, keys, places
+from applibs.app import fileactions, places
 from applibs.app import openwith
 from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.choice import choose
+from applibs.ui.notice import confirm
 
 from . import browse
 
@@ -37,7 +39,6 @@ OPEN, RENAME, DELETE, INFO = "Open", "Rename", "Delete", "Info"
 #: Where Files' own actions go among the rest: Open first, then what the
 #: device offers, then these.
 LAST = (RENAME, DELETE, INFO)
-SHEET_W = 360  # the widest an action list gets, in pixels
 
 state = None  # the open view, for the console and for the actions' run
 
@@ -233,67 +234,25 @@ class View:
 
     def dismiss(self):
         """Close the sheet or question that's open, and the keyboard."""
-        if self.field is not None:
-            self.field = None
-            keys.hide()
         if self.asking is not None:
-            asking, self.asking = self.asking, None
-            asking.delete()
+            self.asking.delete()
 
-    def _cover(self):
-        W, H = self.scope.size
-        cover = lv.obj(self.scope.root)
-        cover.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
-        cover.set_pos(0, 0)
-        cover.set_size(W, H)
-        cover.set_style_bg_color(lv.color_hex(0x000000), 0)
-        cover.set_style_bg_opa(lv.OPA._60, 0)
-        cover.set_style_border_width(0, 0)
-        cover.set_style_radius(0, 0)
-        cover.remove_flag(lv.obj.FLAG.SCROLLABLE)
-        cover.add_event_cb(lambda e: self.dismiss() if e.get_target_obj() == cover else None, lv.EVENT.CLICKED, None)
-        return cover
+    def _overlay(self, dialog):
+        self.asking = dialog.back
+        dialog.back.add_event_cb(self._dismissed, lv.EVENT.DELETE, None)
+        return dialog.back
 
-    def _card(self, cover):
-        W, H = self.scope.size
-        card = lv.obj(cover)
-        if self.round:
-            card.set_size(W * 7 // 10, lv.SIZE_CONTENT)
-            card.set_style_max_height(H * 7 // 10, 0)
-        else:
-            card.set_size(min(W - 24, SHEET_W), lv.SIZE_CONTENT)
-            card.set_style_max_height(H - 16, 0)
-        card.center()
-        card.set_style_bg_color(ui.PANEL, 0)
-        card.set_style_pad_all(8 if self.small else 12, 0)
-        card.set_style_pad_row(6, 0)
-        card.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-        return card
-
-    def _heading(self, card, text):
-        lbl = ui.label(card, text, self.font, ui.WHITE)
-        lbl.set_width(lv.pct(100))
-        lbl.set_long_mode(lv.label.LONG_MODE.DOTS)
-        if self.round:
-            lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-        return lbl
-
-    def _choice(self, card, text, cb, color=None):
-        b, _ = ui.button(card, text, cb, font=self.font, color=color or ui.KEY)
-        b.set_width(lv.pct(100))
-        return b
+    def _dismissed(self, e):
+        self.asking = self.field = None
 
     def sheet(self, path):
         """What can be done with *path*: Files' own actions and the device's."""
         self.dismiss()
-        cover = self._cover()
-        card = self._card(cover)
-        self._heading(card, browse.base(path))
-        for label, run in _ordered(fileactions.actions(path)):
-            self._choice(card, label, lambda run=run: self._chose(run, path), ui.BAD if label == DELETE else None)
-        self._choice(card, "Cancel", self.dismiss, ui.BG)
-        self.asking = cover
-        return cover
+        ordered = _ordered(fileactions.actions(path))
+        actions = dict(ordered)
+        return self._overlay(choose(browse.base(path), [label for label, _ in ordered], None,
+                                    lambda label: self._chose(actions[label], path),
+                                    danger=(DELETE,), parent=self.scope.root))
 
     def _chose(self, run, path):
         self.dismiss()
@@ -307,37 +266,10 @@ class View:
         holding *field_text* when it isn't None. ``on_yes(text)`` is called
         with the field's text, or None without one."""
         self.dismiss()
-        W, H = self.scope.size
-        box = lv.msgbox(self.scope.root)
-        box.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
-        box.set_width(W * 7 // 10 if self.round else min(W - 16, 420))
-        box.add_title(title)
-        if text:
-            box.add_text(text)
-        field = None
-        if field_text is not None:
-            field = lv.textarea(box.get_content())
-            field.set_one_line(True)
-            field.set_width(lv.pct(100))
-            field.set_text(field_text)
-            keys.attach(field)
-            # Enter on any keyboard answers yes.
-            field.add_event_cb(lambda e: on_yes(field.get_text()), lv.EVENT.READY, None)
-        go = box.add_footer_button(yes)
-        no = box.add_footer_button("Cancel")
-        if yes == DELETE:
-            go.set_style_bg_color(ui.BAD, 0)
-        go.add_event_cb(lambda e: on_yes(field.get_text() if field is not None else None), lv.EVENT.CLICKED, None)
-        no.add_event_cb(lambda e: self.dismiss(), lv.EVENT.CLICKED, None)
-        if field is not None:
-            box.align(lv.ALIGN.TOP_MID, 0, H // 6 if self.round else 8)  # clear of the keyboard
-        else:
-            box.center()
-        self.asking = box
-        if field is not None:
-            self.field = field
-            keys.show(field)
-        return box
+        answer = (lambda: on_yes(None)) if field_text is None else on_yes
+        dialog = confirm(title, text, yes, answer, field=field_text, danger=yes == DELETE, parent=self.scope.root)
+        self.field = dialog.field
+        return self._overlay(dialog)
 
     # -- what Files does ------------------------------------------------------------
 
@@ -409,15 +341,8 @@ class View:
             self.status.set_text("can't read it: %s" % (e,))
             return
         self.dismiss()
-        cover = self._cover()
-        card = self._card(cover)
-        self._heading(card, browse.base(path))
-        for what, text in rows:
-            lbl = ui.label(card, "%s: %s" % (what, text), ui.small, ui.WHITE)
-            lbl.set_width(lv.pct(100))
-            lbl.set_long_mode(lv.label.LONG_MODE.WRAP)
-        self._choice(card, "OK", self.dismiss)
-        self.asking = cover
+        text = "\n".join("%s: %s" % (what, value) for what, value in rows)
+        self._overlay(confirm(browse.base(path), text, "OK", self.dismiss, cancel=False, parent=self.scope.root))
 
     def openers(self, path):
         """The apps on this device that open *path*: ``[(name, title), ...]``."""

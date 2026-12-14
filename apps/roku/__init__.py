@@ -22,6 +22,7 @@ from applibs.app import net as appnet
 from applibs.media import roku as ecp
 from applibs.app import wifi as net, settings
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 DEFAULTS = {"prefer": None}
 
@@ -45,10 +46,10 @@ def main(scope):
     kept = scope.store()  # the TV last picked, while the board stays up
     w = scope.worker
 
-    tv_dd = lv.dropdown(root)
-    tv_dd.set_width(330)
-    tv_dd.set_pos(W - 16 - 330, 10)
-    tv_dd.set_options("looking for Rokus...")
+    tv_dd = SettingRow(root, "", "dropdown", options=((None, "looking for Rokus..."),),
+                       on_change=lambda i: look() if i is None else choose(i))
+    tv_dd.row.set_size(330, lv.SIZE_CONTENT)
+    tv_dd.row.set_pos(W - 16 - 330, 10)
     msg = ui.label(root, "", ui.font, ui.MUTED)
     msg.set_pos(W - 16 - 330, 60)
     msg.set_width(330)
@@ -101,9 +102,9 @@ def main(scope):
     def show_tvs():
         tvs = st["tvs"]
         if not tvs:
-            tv_dd.set_options("no Roku found: tap to look again")
+            tv_dd.set_options(((None, "no Roku found: tap to look again"),))
             return
-        tv_dd.set_options("\n".join("%s (%s)" % (t["name"], t["host"].rsplit(".", 1)[-1]) for t in tvs))
+        tv_dd.set_options((i, "%s (%s)" % (t["name"], t["host"].rsplit(".", 1)[-1])) for i, t in enumerate(tvs))
         i = ecp.pick(tvs, conf.get("prefer"), kept.get("host"))
         if i is None:
             # A preferred TV that isn't on the network: send nothing rather
@@ -111,7 +112,7 @@ def main(scope):
             st["host"] = None
             status.set_text("no TV matches %r: tap to choose" % (conf.get("prefer"),))
             return
-        tv_dd.set_selected(i)
+        tv_dd.set(i)
         choose(i)
 
     def choose(i):
@@ -119,14 +120,6 @@ def main(scope):
         st["host"] = t["host"]
         kept["host"] = t["host"]
         status.set_text("%s, %s" % (t["model"] or "Roku", t["power"] or "?"))
-
-    def dd_changed(e):
-        if st["tvs"]:
-            choose(tv_dd.get_selected())
-        else:
-            look()
-
-    tv_dd.add_event_cb(dd_changed, lv.EVENT.VALUE_CHANGED, None)
 
     def look():
         st["phase"] = "discovering"

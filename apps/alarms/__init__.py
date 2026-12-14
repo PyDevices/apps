@@ -15,6 +15,8 @@ from applibs.time import alarms
 from applibs.app import keys, services
 from applibs.app.shell import is_round
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
+from applibs.ui.textfield import TextField
 
 LETTERS = ("M", "T", "W", "T", "F", "S", "S")
 
@@ -95,34 +97,25 @@ class AlarmsApp:
             lv.obj(col).set_size(1, self.scope.size[1] // 6)
 
     def _row(self, col, a):
-        row = _plain(lv.obj(col))
-        row.set_size(lv.pct(100), lv.SIZE_CONTENT)
+        alarm_id = a["id"]
+        on = a.get("on")
+        setting = SettingRow(col, alarms.clock_text(a["hour"], a["minute"]), "switch", on,
+                             on_change=lambda enabled: alarms.turn(alarm_id, enabled),
+                             font=ui.big if self.small else ui.huge, subtitle=_when(a))
+        row = setting.row
         row.add_flag(lv.obj.FLAG.CLICKABLE)
         row.set_style_bg_color(ui.PANEL, 0)
         row.set_style_bg_opa(lv.OPA.COVER, 0)
         row.set_style_radius(12, 0)
         row.set_style_pad_all(6 if self.small else 12, 0)
-        on = a.get("on")
-        tint = ui.WHITE if on else ui.MUTED
-        time = ui.label(row, alarms.clock_text(a["hour"], a["minute"]), ui.big if self.small else ui.huge, tint)
-        time.align(lv.ALIGN.TOP_LEFT, 0, 0)
-        said = ui.label(row, _when(a), ui.tiny if self.small else ui.small, ui.MUTED)
-        said.set_long_mode(lv.label.LONG_MODE.DOTS)
-        said.set_width(lv.pct(70))
-        time.update_layout()
-        said.set_pos(0, time.get_height())
-        switch = lv.switch(row)
-        switch.align(lv.ALIGN.RIGHT_MID, 0, 0)
+        setting.name.set_style_text_color(ui.WHITE if on else ui.MUTED, 0)
+        font = ui.tiny if self.small else ui.small
+        setting.subtitle.set_style_text_font(font, 0)
+        setting.subtitle.set_height(font.line_height)
+        setting.subtitle.set_long_mode(lv.label.LONG_MODE.DOTS)
         if self.small:
-            switch.set_size(44, 24)
-        if on:
-            switch.add_state(lv.STATE.CHECKED)
-        alarm_id = a["id"]
-
-        def flipped(e):
-            alarms.turn(alarm_id, switch.has_state(lv.STATE.CHECKED))
-
-        switch.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+            row.set_style_pad_column(4, 0)
+            setting.control.set_size(44, 24)
         row.add_event_cb(lambda e: self.edit(alarm_id), lv.EVENT.CLICKED, None)
         keys.join(row)
         return row
@@ -183,18 +176,12 @@ class AlarmsApp:
         for b in toggles:
             b.add_event_cb(lambda e: said.set_text(alarms.days_text(picked_days())), lv.EVENT.VALUE_CHANGED, None)
 
-        field = lv.textarea(col)
-        field.set_one_line(True)
-        field.set_max_length(24)
-        field.set_width(lv.pct(100))
-        field.set_placeholder_text("Label")
-        field.set_text(alarm.get("label") or "")
-        keys.attach(field)
+        field = TextField(col, text=alarm.get("label") or "", placeholder="Label", max_length=24)
 
         def save():
             kept = dict(self.editing)
             kept.update(hour=hour.get_selected(), minute=minute.get_selected(), days=picked_days(),
-                        label=field.get_text().strip(), on=True)
+                        label=field.text().strip(), on=True)
             alarms.save_alarm(kept)
             self.show_list()
 
@@ -215,7 +202,6 @@ class AlarmsApp:
             ui.button(buttons, "Delete", delete, color=ui.BAD, font=font)
         if self.round:
             lv.obj(col).set_size(1, self.scope.size[1] // 5)
-        field.add_event_cb(lambda e: keys.hide(), lv.EVENT.READY, None)
 
     def _wheel(self, parent, count, value, rows, font):
         r = lv.roller(parent)

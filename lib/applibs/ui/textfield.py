@@ -32,10 +32,11 @@ class TextField:
         max_length: the most characters it takes, or 0 for no limit.
         on_done: ``on_done(text)`` on Enter, from either keyboard.
         on_change: ``on_change(text)`` on every key.
+        height: the field height in pixels, or None to size to its font.
     """
 
     def __init__(self, parent, width=None, text="", placeholder="", password=False, accept=None, max_length=0,
-                 on_done=None, on_change=None, font=None):
+                 on_done=None, on_change=None, font=None, height=None):
         self.on_done = on_done
         self.on_change = on_change
         font = ui.font if font is None else font
@@ -50,7 +51,7 @@ class TextField:
         f.set_one_line(True)
         f.set_style_text_font(font, 0)
         f.set_flex_grow(1)
-        f.set_height(lv.SIZE_CONTENT)
+        f.set_height(lv.SIZE_CONTENT if height is None else height)
         if placeholder:
             f.set_placeholder_text(placeholder)
         if accept is not None:
@@ -61,7 +62,8 @@ class TextField:
         f.set_style_border_color(ui.ACCENT, lv.PART.MAIN | lv.STATE.FOCUSED)
         keys.attach(f)
         f.add_event_cb(lambda e: self._done(), lv.EVENT.READY, None)
-        f.add_event_cb(lambda e: self._changed(), lv.EVENT.VALUE_CHANGED, None)
+        if on_change is not None:
+            f.add_event_cb(lambda e: self._changed(), lv.EVENT.VALUE_CHANGED, None)
         self.field = f
         self.shown = None
         if password:

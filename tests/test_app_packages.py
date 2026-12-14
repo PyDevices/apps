@@ -195,3 +195,184 @@ class Small(unittest.TestCase):
             bundle = {dep for dep, _ in json.load(f)["deps"]}
         for name in app_packages.SMALL:
             self.assertIn(OWN + "apps/" + name, bundle)
+
+
+class AppJsonValidation(unittest.TestCase):
+    """Every app.json satisfies apps/app.schema.json and its folder's files."""
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix="app-json-")
+        self.addCleanup(shutil.rmtree, self.top, ignore_errors=True)
+        self.schema = app_packages.load_app_schema()
+        self.icons = app_packages.icon_names()
+
+    def make_app(self, folder_name, info, *, init=True, files=()):
+        folder = os.path.join(self.top, folder_name)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "app.json"), "w", encoding="utf-8") as f:
+            json.dump(info, f)
+        if init:
+            with open(os.path.join(folder, "__init__.py"), "w", encoding="utf-8") as f:
+                f.write("def main(scope):\n    pass\n")
+        for rel in files:
+            path = os.path.join(folder, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("")
+        return folder
+
+    def validate(self, folder, icons=None):
+        use_icons = self.icons if icons is None else icons
+        return app_packages.validate_app_json(folder, schema=self.schema, icons=use_icons, root=self.top)
+
+    def test_every_real_app_and_program_passes(self):
+        self.assertIsNotNone(self.icons, "icons package should be found for validation")
+        self.assertEqual(app_packages.validate_all_app_jsons(ROOT), [])
+        self.assertNotIn("app.schema.json", app_packages.apps())
+        with open(os.path.join(ROOT, "apps", "package.json"), encoding="utf-8") as f:
+            self.assertNotIn("app.schema.json", f.read())
+        with open(os.path.join(ROOT, "apps", "pyproject.toml"), encoding="utf-8") as f:
+            self.assertNotIn("app.schema.json", f.read())
+
+    def test_unknown_key_is_refused(self):
+        folder = self.make_app("demo", {"name": "demo", "title": "Demo", "icon": "home", "colour": "#112233"})
+        errors = self.validate(folder)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"colour"', errors[0])
+        self.assertIn("allowed:", errors[0])
+        self.assertIn("color", errors[0])
+
+    def test_bad_color_is_refused(self):
+        folder = self.make_app("demo", {"name": "demo", "title": "Demo", "icon": "home", "color": "blue"})
+        errors = self.validate(folder)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"color"', errors[0])
+        self.assertIn("allowed:", errors[0])
+        self.assertIn("#RRGGBB", errors[0])
+
+    def test_wrong_name_is_refused(self):
+        folder = self.make_app("demo", {"name": "other", "title": "Demo", "icon": "home"})
+        errors = self.validate(folder)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"name"', errors[0])
+        self.assertIn("allowed: 'demo'", errors[0])
+
+    def test_two_dot_needs_is_refused(self):
+        good = self.make_app(
+            "good",
+            {
+                "name": "good",
+                "title": "Good",
+                "icon": "home",
+                "needs": ["svgio", "svgio.Buffer", "os.dupterm|webserial|codeop.compile_command"],
+            },
+        )
+        self.assertEqual(self.validate(good), [])
+
+        bad = self.make_app("demo", {"name": "demo", "title": "Demo", "icon": "home", "needs": ["a.b.c"]})
+        errors = self.validate(bad)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"needs"[0]', errors[0])
+        self.assertIn("allowed:", errors[0])
+
+    def test_bad_bar_is_refused(self):
+        folder = self.make_app("demo", {"name": "demo", "title": "Demo", "icon": "home", "bar": "top"})
+        errors = self.validate(folder)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"bar"', errors[0])
+        self.assertIn('"shell", "own", "none"', errors[0])
+
+    def test_missing_or_unknown_icon_is_refused(self):
+        no_tile = self.make_app("hidden", {"name": "hidden", "title": "Hidden", "tile": False})
+        self.assertEqual(self.validate(no_tile), [])
+
+        missing = self.make_app("demo", {"name": "demo", "title": "Demo"})
+        errors = self.validate(missing)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("demo/app.json", errors[0])
+        self.assertIn('"icon"', errors[0])
+        self.assertIn("allowed:", errors[0])
+
+        unknown = self.make_app(
+            "unknown",
+            {"name": "unknown", "title": "Unknown", "icon": "not_a_material_icon"},
+        )
+        errors = self.validate(unknown, icons=frozenset({"home", "info"}))
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("unknown/app.json", errors[0])
+        self.assertIn('"icon"', errors[0])
+        self.assertIn("icons.names()", errors[0])
+
+    def test_missing_script_file_and_missing_init_are_refused(self):
+        bad_script = self.make_app(
+            "game",
+            {"name": "game", "title": "Game", "icon": "home", "script": "runner"},
+            init=False,
+        )
+        errors = self.validate(bad_script)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("game/app.json", errors[0])
+        self.assertIn('"script"', errors[0])
+        self.assertIn("runner.py", errors[0])
+        self.assertIn("allowed:", errors[0])
+
+        good_script = self.make_app(
+            "okgame",
+            {"name": "okgame", "title": "OK Game", "icon": "home", "script": "runner"},
+            init=False,
+            files=("runner.py",),
+        )
+        self.assertEqual(self.validate(good_script), [])
+
+        no_init = self.make_app("plain", {"name": "plain", "title": "Plain", "icon": "home"}, init=False)
+        errors = self.validate(no_init)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("plain/app.json", errors[0])
+        self.assertIn('"__init__.py"', errors[0])
+        self.assertIn("allowed:", errors[0])
+
+    def test_all_errors_are_reported_at_once(self):
+        folder = self.make_app(
+            "demo",
+            {
+                "name": "wrong",
+                "title": "Demo",
+                "icon": "not_an_icon",
+                "color": "123456",
+                "bar": "floating",
+                "needs": ["x.y.z"],
+                "extra": True,
+            },
+            init=False,
+        )
+        errors = self.validate(folder, icons=frozenset({"home"}))
+        self.assertEqual(len(errors), 7, errors)
+
+    def test_check_fails_on_planted_mistakes_in_apps_and_programs(self):
+        os.makedirs(os.path.join(self.top, "apps"), exist_ok=True)
+        shutil.copy2(app_packages.APP_SCHEMA_PATH, os.path.join(self.top, "apps", "app.schema.json"))
+        os.makedirs(os.path.join(self.top, "apps", "alpha"))
+        with open(os.path.join(self.top, "apps", "alpha", "app.json"), "w", encoding="utf-8") as f:
+            json.dump({"name": "alpha", "title": "Alpha", "icon": "home", "unknown_flag": True}, f)
+        with open(os.path.join(self.top, "apps", "alpha", "__init__.py"), "w", encoding="utf-8") as f:
+            f.write("")
+        os.makedirs(os.path.join(self.top, "programs", "beta"))
+        with open(os.path.join(self.top, "programs", "beta", "app.json"), "w", encoding="utf-8") as f:
+            json.dump({"name": "beta", "title": "Beta", "icon": "home", "color": "not-hex"}, f)
+        with open(os.path.join(self.top, "programs", "beta", "__init__.py"), "w", encoding="utf-8") as f:
+            f.write("")
+        with mock.patch.object(app_packages, "ROOT", self.top):
+            with self.assertRaises(SystemExit) as cm:
+                app_packages.main(["--check"])
+        message = str(cm.exception)
+        self.assertIn('apps/alpha/app.json: "unknown_flag"', message)
+        self.assertIn('programs/beta/app.json: "color"', message)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -29,7 +29,9 @@ from applibs.app import net as appnet
 from applibs.media import cam, roku as ecp
 from applibs.app import wifi as net, settings
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 from applibs.app.clock import sleep_ms
+from applibs.app.shell import is_round
 
 CONFIG = "config.json"
 SIZES = ((1280, 720), (960, 544), (640, 352))
@@ -91,7 +93,8 @@ def main(scope):
     root = scope.root
     W, H = scope.size
     narrow = W < 400
-    f_body = ui.small if narrow else ui.font
+    round_panel = is_round()
+    f_body = ui.tiny if round_panel else ui.small if narrow else ui.font
     f_big = ui.font if narrow else ui.big
     pad = 4 if narrow else 12
     st = state = {"tvs": [], "cast": None, "camera": None, "dirty": False, "error": None}
@@ -104,6 +107,10 @@ def main(scope):
     col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     col.set_style_pad_all(pad, 0)
     col.set_style_pad_row(pad, 0)
+    if round_panel:
+        col.set_style_pad_hor(W // 7, 0)
+        col.set_style_pad_top(ui.CAP_BOTTOM + 8, 0)
+        col.set_style_pad_bottom(H // 6, 0)
 
     go_b, go_l = ui.button(col, lv.SYMBOL.PLAY + "  Start", lambda: toggle(), h=40 if narrow else 72, font=f_big,
                            color=ui.ACCENT)
@@ -112,31 +119,23 @@ def main(scope):
     link.set_width(lv.pct(100))
     link.set_long_mode(lv.label.LONG_MODE.WRAP)
 
-    def row(text):
-        r = lv.obj(col)
-        ui.plain(r)
-        r.set_size(lv.pct(100), lv.SIZE_CONTENT)
-        r.set_flex_flow(lv.FLEX_FLOW.ROW)
-        r.set_flex_align(lv.FLEX_ALIGN.SPACE_BETWEEN, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-        ui.label(r, text, f_body, ui.MUTED)
-        return r
-
-    def dropdown(text, options, selected, changed):
-        dd = lv.dropdown(row(text))
-        dd.set_style_text_font(f_body, 0)
-        dd.set_width(lv.pct(62))
-        dd.set_options(options)
-        if selected is not None:
-            dd.set_selected(selected)
-        dd.add_event_cb(lambda e: changed(dd.get_selected()), lv.EVENT.VALUE_CHANGED, None)
-        return dd
-
-    def switch(text, on, changed):
-        sw = lv.switch(row(text))
-        if on:
-            sw.add_state(lv.STATE.CHECKED)
-        sw.add_event_cb(lambda e: changed(sw.has_state(lv.STATE.CHECKED)), lv.EVENT.VALUE_CHANGED, None)
-        return sw
+    def row(text, kind, value, change=None, options=(), lo=0, hi=100, release=None):
+        setting = SettingRow(col, text, kind, value, on_change=change, options=options, lo=lo, hi=hi, font=f_body,
+                             on_release=release)
+        setting.row.set_height(lv.SIZE_CONTENT)
+        setting.name.set_style_text_color(ui.MUTED, 0)
+        if kind == "dropdown":
+            setting.control.set_style_text_font(f_body, 0)
+            if round_panel:
+                setting.row.set_flex_flow(lv.FLEX_FLOW.COLUMN)
+                setting.row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.START)
+                setting.name.set_flex_grow(0)
+                setting.control.set_width(lv.pct(100))
+            else:
+                setting.control.set_width(lv.pct(62))
+        elif kind == "slider":
+            setting.row.set_height(24)
+        return setting
 
     # -- the settings ------------------------------------------------------------
 
@@ -156,15 +155,11 @@ def main(scope):
             _save(scope, conf)
             st["dirty"] = False
 
-    def pick_tv(i):
+    def pick_tv(host):
         if not st["tvs"]:
             look()
-            return
-        if tv_dd.get_option_count() > len(st["tvs"]):
-            i -= 1  # the list leads with "Choose a TV" until one is picked
-            if i < 0:
-                return
-        choose(st["tvs"][i])
+        elif host is not None:
+            choose_host(host)
 
     def choose(t):
         conf["tv_name"] = t["name"]
@@ -178,11 +173,11 @@ def main(scope):
                 return True
         return False
 
-    tv_dd = dropdown("TV", "looking for Rokus...", None, pick_tv)
-    dropdown("Size", "\n".join("%d x %d" % s for s in SIZES), conf["size"] % len(SIZES),
-                       lambda i: changed("size", i, restart=True))
-    dropdown("Frame rate", "\n".join("%d fps" % r for r in RATES), conf["fps"] % len(RATES),
-                      lambda i: changed("fps", i, restart=True))
+    tv_dd = row("TV", "dropdown", None, pick_tv, ((None, "looking for Rokus..."),))
+    row("Size", "dropdown", conf["size"] % len(SIZES), lambda i: changed("size", i, restart=True),
+        [(i, "%d x %d" % size) for i, size in enumerate(SIZES)])
+    row("Frame rate", "dropdown", conf["fps"] % len(RATES), lambda i: changed("fps", i, restart=True),
+        [(i, "%d fps" % rate) for i, rate in enumerate(RATES)])
 
     def controls():
         c = st["camera"]
@@ -200,33 +195,25 @@ def main(scope):
             start()
 
     if board:
-        bright = lv.slider(row("Brightness"))
-        bright.set_width(lv.pct(55))
-        bright.set_range(10, 90)
-        bright.set_value(conf["bright"], False)
-        bright.add_event_cb(lambda e: changed("bright", bright.get_value(), live=controls), lv.EVENT.RELEASED, None)
-        switch("Night", conf["light"], lambda on: changed("light", 1 if on else 0, live=controls))
-    switch("Upside down", conf["flip"], lambda on: changed("flip", on, live=turned))
-    switch("Mirror", conf["mirror"], lambda on: changed("mirror", on, live=turned))
+        bright = row("Brightness", "slider", conf["bright"], lo=10, hi=90,
+                     release=lambda value: changed("bright", value, live=controls))
+        bright.control.set_width(lv.pct(55))
+        row("Night", "switch", conf["light"], lambda on: changed("light", 1 if on else 0, live=controls))
+    row("Upside down", "switch", conf["flip"], lambda on: changed("flip", on, live=turned))
+    row("Mirror", "switch", conf["mirror"], lambda on: changed("mirror", on, live=turned))
 
     # -- the TVs -----------------------------------------------------------------
 
     def show_tvs():
         tvs = st["tvs"]
         if not tvs:
-            tv_dd.set_options("no Roku found: tap to look again")
+            tv_dd.set_options(((None, "no Roku found: tap to look again"),))
             return
-        names = ["%s (%s)" % (t["name"], t["host"].rsplit(".", 1)[-1]) for t in tvs]
-        i = ecp.pick(tvs, None, conf["tv"]) if conf["tv"] else None
-        if i is not None and tvs[i]["host"] != conf["tv"]:
-            i = None
-        if i is None:
+        options = [(t["host"], "%s (%s)" % (t["name"], t["host"].rsplit(".", 1)[-1])) for t in tvs]
+        if not any(host == conf["tv"] for host, _ in options):
             # Nothing is cast to a TV nobody picked.
-            tv_dd.set_options("\n".join(["Choose a TV"] + names))
-            tv_dd.set_selected(0)
-            return
-        tv_dd.set_options("\n".join(names))
-        tv_dd.set_selected(i)
+            options.insert(0, (None, "Choose a TV"))
+        tv_dd.set_options(options, conf["tv"])
 
     def look():
         link.set_text("Looking for Rokus...")

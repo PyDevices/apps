@@ -21,6 +21,7 @@ While it's open every keypad and encoder works it (`applibs.app.keys.focus`).
 
 import lvgl as lv
 from applibs.ui import symbols
+from .setting import SettingRow
 
 from applibs.app import backlight, keys, scope, shell, volume
 
@@ -126,28 +127,14 @@ class QuickSettings:
                 self._button(row, "settings", "settings", "Settings", on_settings)
 
     def _slider(self, name, icon_name, lo, hi, now, put):
-        row = _plain(lv.obj(self.panel))
-        row.set_size(lv.pct(100), ROW)
-        row.set_flex_flow(lv.FLEX_FLOW.ROW)
-        row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-        row.set_style_pad_column(12, 0)
-        symbols.image(row, icon_name, 24, lv.color_hex(FOREGROUND))
-        s = lv.slider(row)
-        s.set_range(lo, hi)
-        s.set_flex_grow(1)
+        slider = SettingRow(self.panel, "", "slider", now(), lo=lo, hi=hi, icon=icon_name,
+                            on_change=lambda value: put(value, save=False),
+                            on_release=lambda value: self._said(put(value)))
+        slider.row.set_height(ROW)
+        symbols.tint(slider.row.get_child(0), lv.color_hex(FOREGROUND))
+        s = slider.control
         s.set_style_bg_color(lv.color_hex(ACCENT), lv.PART.INDICATOR)
         s.set_style_bg_color(lv.color_hex(ACCENT), lv.PART.KNOB)
-        s.set_ext_click_area(12)
-        s.set_value(now(), False)
-
-        def moved(e):
-            put(s.get_value(), save=False)
-
-        def released(e):
-            self._said(put(s.get_value()))
-
-        s.add_event_cb(moved, lv.EVENT.VALUE_CHANGED, None)
-        s.add_event_cb(released, lv.EVENT.RELEASED, None)
         self.group.add_obj(s)
         self.rows[name] = s
         return s

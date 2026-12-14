@@ -18,6 +18,7 @@ back: their switches stay on and can't be flipped.
 import lvgl as lv
 
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 #: The widest the list grows, so a big panel's rows stay readable.
 MAX_W = 720
@@ -82,27 +83,6 @@ def _wrapped(parent, text, font, color):
     return lbl
 
 
-def _row(card, gap, title, note):
-    """A row in *card*: *title* with *note* (or nothing) under it, then a
-    switch at the right. Returns the switch."""
-    row = ui.plain(lv.obj(card))
-    row.set_size(lv.pct(100), lv.SIZE_CONTENT)
-    row.set_flex_flow(lv.FLEX_FLOW.ROW)
-    row.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    row.set_style_pad_column(gap, 0)
-    text = ui.plain(lv.obj(row))
-    text.set_size(1, lv.SIZE_CONTENT)  # flex_grow gives it the width the switch leaves
-    text.set_flex_grow(1)
-    text.set_flex_flow(lv.FLEX_FLOW.COLUMN)
-    text.set_style_pad_row(2, 0)
-    _wrapped(text, title, ui.font, ui.WHITE)
-    if note:
-        _wrapped(text, note, ui.small, ui.MUTED)
-    sw = lv.switch(row)
-    sw.set_ext_click_area(gap)
-    return sw
-
-
 def _below_home(scope, col, gap):
     """How far down the app's area the shell's Home button reaches, plus
     *gap*, where it floats over the top of *col*'s cards (a small screen
@@ -149,20 +129,13 @@ def main(scope):
     if top > col.get_style_pad_top(0):
         col.set_style_pad_top(top, 0)
 
+    rows = {}
     for category, names in groups(launcher.info):
         card = _card(col, gap)
         _wrapped(card, category, ui.small, ui.ACCENT)
         for name in names:
             note = ALWAYS if name in always else reasons.get(name)
-            sw = _row(card, gap, launcher.info[name].get("title", name), note)
-            if name in always:
-                sw.add_state(lv.STATE.CHECKED | lv.STATE.DISABLED)
-                continue
-            if name not in hidden:
-                sw.add_state(lv.STATE.CHECKED)
-
-            def flipped(e, name=name, sw=sw):
-                on = sw.has_state(lv.STATE.CHECKED)
+            def flipped(on, name=name):
                 try:
                     if on:
                         launcher.unhide(name)
@@ -170,9 +143,11 @@ def main(scope):
                         launcher.hide(name, reasons.get(name, ""))
                 except OSError as exc:  # a full or read-only data root: the switch goes back
                     print("Show apps: %s can't be %s: %s" % (name, "shown" if on else "hidden", exc))
-                    if on:
-                        sw.remove_state(lv.STATE.CHECKED)
-                    else:
-                        sw.add_state(lv.STATE.CHECKED)
+                    rows[name].set(not on)
 
-            sw.add_event_cb(flipped, lv.EVENT.VALUE_CHANGED, None)
+            row = SettingRow(card, launcher.info[name].get("title", name), "switch", name not in hidden or name in always,
+                             on_change=flipped, subtitle=note, disabled=name in always)
+            row.row.set_height(lv.SIZE_CONTENT)
+            row.row.set_style_pad_column(gap, 0)
+            row.name.set_long_mode(lv.label.LONG_MODE.WRAP)
+            rows[name] = row
