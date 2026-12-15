@@ -10,14 +10,14 @@
     "sha256": "a50d83a8a76d646768e99e93ed5bf365d0b83563fd8b597e77562e75c8f575a9"
   },
   "omnipython": {
-    "version": "0.8.2.dev15",
-    "file": "omnipython-0.8.2.dev15-py3-none-any.whl",
-    "sha256": "8666ff3641c4648f444bb2293a9c08527ef82d111794b3142681d85e889ca974"
+    "version": "0.9.1rc12",
+    "file": "omnipython-0.9.1rc12-py3-none-any.whl",
+    "sha256": "ac49309b3edb5d93149ddef0dbcb2ac6627d6acdb330b39611e55346c12d8dc0"
   },
   "omnipython-desktop": {
-    "version": "0.8.2.dev15",
-    "file": "omnipython_desktop-0.8.2.dev15-py3-none-any.whl",
-    "sha256": "bdad62735252282ef21b7d752e08a3eb10aa1662f6d28b1cc5b698e561e552dd"
+    "version": "0.9.1rc12",
+    "file": "omnipython_desktop-0.9.1rc12-py3-none-any.whl",
+    "sha256": "ac949e79db07ec879fa9f8e554c0e5205130c6e0f6b11d1e899e7759c1dbe04c"
   },
   "omnipython-audiodsp": {
     "version": "0.6.21rc3",
@@ -25,9 +25,9 @@
     "sha256": "0ad286dde7ef09eaa28d7006c0ccb043f0b194c5c5f5b5631f9b9f9ef68c39fd"
   },
   "omnipython-lvgl": {
-    "version": "9.6.3.dev1",
-    "file": "omnipython_lvgl-9.6.3.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-    "sha256": "1fe0735f4b5f2295a875a41997175b1c4b2312b5d794474b56ed04b4dedcb614"
+    "version": "9.6.4.dev2",
+    "file": "omnipython_lvgl-9.6.4.dev2-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+    "sha256": "d084d5b0c5a7b013e26b4bcacb6cd03996da071d0a11e41c8353a32717bdb34b"
   },
   "omnipython-audioinstruments": {
     "version": "0.5.6rc5",
