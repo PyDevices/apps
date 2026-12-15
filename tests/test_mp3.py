@@ -10,6 +10,7 @@ import tempfile
 import time
 import tracemalloc
 import unittest
+from itertools import count
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -192,8 +193,9 @@ class OutputChangeTest(unittest.TestCase):
     tap. Made again on every change, they carved a small board's heap into
     pieces until the launcher had no room to go home."""
 
-    def _play(self, out=_Out, move=True, pump_mod=None):
-        mp3 = _mp3()
+    def _play(self, out=_Out, move=True, pump_mod=None, mp3=None):
+        if mp3 is None:
+            mp3 = _mp3()
         mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -366,7 +368,10 @@ class StartAheadTest(unittest.TestCase):
 
     def test_the_source_is_mostly_full_before_play_returns(self):
         sink = _DeepSink()
-        self._play(sink.out(), move=False, pump_mod=sink)
+        mp3 = _mp3()
+        # Give each pass 10 ms so a busy host can't exhaust the player's second.
+        with mock.patch.object(mp3.multimer, "ticks_ms", side_effect=count(step=10)):
+            self._play(sink.out(), move=False, pump_mod=sink, mp3=mp3)
         self.assertGreaterEqual(sink.taken // 4, 36000 * 3 // 4)
         self.assertLess(sink.taken // 4, 36000)
 
