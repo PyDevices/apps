@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc12 (2026-12-15)
+
+- Home: leave the port to a connected USB host, and say so in Connections (#687)
+- Home, Camera and Clock fit a narrow 170 px screen (#691)
+
 ## v0.2.1rc11 (2026-12-14)
 
 - Apps: run on audiodsp's five new modules (#689)
