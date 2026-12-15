@@ -220,9 +220,13 @@ def call_labels(scr, state):
         timer_box = coords(scr.call_time)
         check(fits(scr.call_time) and clear(timer_box, coords(scr.call_note))
               and clear(timer_box, coords(scr.call_word)), "timer fits clear of the other text")
-        check(all(fits(label) for label in scr.call_labels), "captions fit")
-        a, b, c = [coords(label) for label in scr.call_labels]
-        check(clear(a, b) and clear(b, c), "captions have space between them")
+        if scr.lay.narrow_call:
+            # Below 240 pixels the call buttons show their icons alone.
+            check(all(label.has_flag(lv.obj.FLAG.HIDDEN) for label in scr.call_labels), "captions hidden")
+        else:
+            check(all(fits(label) for label in scr.call_labels), "captions fit")
+            a, b, c = [coords(label) for label in scr.call_labels]
+            check(clear(a, b) and clear(b, c), "captions have space between them")
 
 
 for state in STATES:
