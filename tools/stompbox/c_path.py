@@ -5,7 +5,7 @@
 """Live input to output entirely in C, on the pump's thread, and what it costs.
 
 The microphone is `_audioif.Input` (WASAPI capture) and the speaker is an
-`audiobusio.I2SOut` whose sink is "wasapi...", so no Python touches a block.
+`I2SOut` whose sink is "wasapi...", so no Python touches a block.
 
 With the output looped back to the input by a cable, the input is mixed back
 into the output at FB, so every click goes round the loop again, quieter each
@@ -26,10 +26,14 @@ import time
 from array import array
 
 import _audioif
-import audiobusio
 import audiocore
 import audiomixer
 from audiodev import pump
+
+try:
+    from audioutility import I2SOut
+except ImportError:
+    from audiobusio import I2SOut
 
 RATE = 48000
 opt = {"out": "", "in": "", "fx": "", "prime": "10", "buffer": "20",
@@ -65,7 +69,7 @@ click = audiocore.RawSample(burst, channel_count=2, sample_rate=RATE)
 
 tap = pump.Tap(frames=1 << 18, channel_count=2)   # 5.4 s
 pump.tap(tap)
-out = audiobusio.I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
+out = I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
 mix.voice[0].level = FB
 mix.voice[0].play(head, loop=False)
 out.play(mix, loop=False)

@@ -29,10 +29,14 @@ import time
 from array import array
 
 import _audioif
-import audiobusio
 import audiocore
 import audiomixer
 from audiodev import pump
+
+try:
+    from audioutility import I2SOut
+except ImportError:
+    from audiobusio import I2SOut
 
 RATE = 48000
 opt = {"out": "", "in": "", "clock": "two", "target": "1024", "fb": "0",
@@ -84,7 +88,7 @@ click = audiocore.RawSample(burst, channel_count=2, sample_rate=RATE)
 if TAPPING:
     tap = pump.Tap(frames=1 << 18, channel_count=2)
     pump.tap(tap)
-out = audiobusio.I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
+out = I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
 mix.voice[0].level = FB
 mix.voice[0].play(head, loop=False)
 out.play(mix, loop=False)

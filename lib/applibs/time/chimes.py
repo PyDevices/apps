@@ -6,7 +6,7 @@
 The Bluetooth speaker (`applibs.bt.btspeaker`) and the alarms (`applibs.time.alarms`)
 play them.
 
-`Chimes.mix` puts the music into one voice of an `audiomixer.Mixer`, which
+`Chimes.mix` puts the music into one voice of a mixer, which
 the speaker plays in place of the music, and keeps the other voice for a
 small synthio synthesizer. A chime is two sine notes pressed a moment apart,
 each fading out on its own. The synthesizer plays only while a chime sounds:
@@ -62,7 +62,10 @@ class Chimes:
         self.close()
         try:
             import audiocore
-            import audiomixer
+            try:
+                from audioutility import Mixer
+            except ImportError:
+                from audiomixer import Mixer
             import synthio
         except ImportError as e:
             if not self._missing:
@@ -75,8 +78,8 @@ class Chimes:
         env = synthio.Envelope(attack_time=ATTACK_S, decay_time=FADE_S, release_time=FADE_S, attack_level=1.0,
                                sustain_level=0.0)
         synth = synthio.Synthesizer(sample_rate=rate, channel_count=2, waveform=self._wave, envelope=env)
-        mixer = audiomixer.Mixer(voice_count=2, sample_rate=rate, channel_count=2, bits_per_sample=16,
-                                 samples_signed=True)
+        mixer = Mixer(voice_count=2, sample_rate=rate, channel_count=2, bits_per_sample=16,
+                      samples_signed=True)
         if music is not None:
             mixer.voice[0].play(music, loop=True)
         # A level move walks over level_ramp frames; a mixer without it holds
