@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.1rc13 (2026-12-15)
+
+- Link: clear Talking... when you release the doorbell button (#706)
+- Link: show Walkie-talkie and Hands free when the mode list opens (#701)
+- Settings: keep the page list inside a round screen (#707)
+- Bluetooth Receiver: keep call buttons in reach on 170-pixel screens (#696)
+- Small screens: midiEngine needs 800 x 480, Receiver row clears the clock (#694)
+- Ostinato: the browser page opens with OmniPython 0.9.1rc12 (#704)
+
 ## v0.2.1rc12 (2026-12-15)
 
 - Home: leave the port to a connected USB host, and say so in Connections (#687)
