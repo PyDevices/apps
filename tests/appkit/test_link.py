@@ -64,6 +64,11 @@ class LinkContract(ContractCase):
     def test_keyboard_order(self):
         self.check("keyboard_order")
 
+    def test_doorbell_release(self):
+        for mode, side in (("doorbell", "house"), ("video_doorbell", "inside"), ("video_doorbell", "door")):
+            with self.subTest(mode=mode, side=side):
+                self.check("doorbell_release", LINK_MODE=mode, LINK_SIDE=side)
+
     def test_mode_glyphs(self):
         self.check("mode_glyphs")
 

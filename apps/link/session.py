@@ -462,6 +462,8 @@ class Session:
                 intercom.release()
                 if self.mode == "walkie_talkie":
                     self.info.set_text("Sent %d frames" % (intercom.stats["sent"] - self.sent))
+                elif self.mode in ("doorbell", "video_doorbell"):
+                    self.info.set_text(HINTS.get(self.control, ""))
         elif (self.link.alive and intercom.mic is not None
               and not intercom.talking and not self.refused):
             try:

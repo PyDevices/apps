@@ -792,6 +792,27 @@ def glyphs(obj):
         glyphs(obj.get_child(i))
 
 
+def doorbell_release():
+    mode = os.getenv("LINK_MODE")
+    setup(mode, os.getenv("LINK_SIDE"))
+    la.request("link", at=mode)
+    multimer.sleep_ms(10)
+    session = la.scope.step.__self__
+    session.link._heard = multimer.ticks_ms()
+    session.link.request_floor = lambda: True
+    session.link.send_audio = lambda *args: None
+    idle = session.info.get_text()
+    session.talk.send_event(lv.EVENT.PRESSED, None)
+    session.button(multimer.ticks_ms())
+    require(session.info.get_text() == "Talking...", "press didn't show Talking...")
+    session.talk.send_event(lv.EVENT.RELEASED, None)
+    session.button(multimer.ticks_ms())
+    require(session.info.get_text() == idle,
+            "release left %r instead of %r" % (session.info.get_text(), idle))
+    la.stop()
+    print("PASS doorbell release")
+
+
 def mode_glyphs():
     setup("walkie_talkie", None)
     la.request("link", at="walkie_talkie")
