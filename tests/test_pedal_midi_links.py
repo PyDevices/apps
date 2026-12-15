@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Backline's MIDI pedal and Stompbox's footswitch read the links chosen for
 MIDI in in Connections, open no Bluetooth or USB-device link of their own, and
-start no USB host where the board's one USB port is the computer's.
+leave the board's shared port with the USB host using it.
 
     python -m unittest tests.test_pedal_midi_links
 """
@@ -33,7 +33,7 @@ footswitch = _load("stompbox_footswitch", "apps", "stompbox", "footswitch.py")
 class Links:
     """Stand-ins for endpointkit, midiports and applibs.app.connections, made with `chosen` links."""
 
-    def __init__(self, chosen, ours):
+    def __init__(self, chosen, ours, busy=False):
         provider = object()
         self.merged = types.SimpleNamespace(provider=provider, closed=False)
         self.merged.close = lambda: setattr(self.merged, "closed", True)
@@ -55,7 +55,8 @@ class Links:
         ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
         connections = types.ModuleType("applibs.app.connections")
         connections.usb_host_ours = lambda: ours
-        connections.usb_host_status = lambda: ""
+        connections.start_usb_host = lambda: not busy
+        connections.usb_host_status = lambda: "A USB host is using this port." if busy else ""
         appmod = types.ModuleType("applibs.app")
         appmod.__path__ = []
         appmod.connections = connections
@@ -90,6 +91,12 @@ class BacklinePedal(unittest.TestCase):
                     midipedal.open_input(spec=spec)
             self.assertEqual(links.made, [])
 
+    def test_a_busy_usb_port_reports_the_refusal(self):
+        with Links([], True, busy=True) as links:
+            with self.assertRaisesRegex(OSError, "USB host is using this port"):
+                midipedal.open_input(spec="usb_host")
+            self.assertEqual(links.host, [])
+
     def test_the_usb_host_waits_for_the_port_to_be_the_apps(self):
         with Links([], False) as links:
             with self.assertRaises(OSError):
@@ -111,6 +118,12 @@ class StompboxSwitches(unittest.TestCase):
             with self.assertRaises(ValueError):
                 footswitch.open_input("ble:Stompbox")
             self.assertEqual(links.made, [])
+
+    def test_a_busy_usb_port_reports_the_refusal(self):
+        with Links([], True, busy=True) as links:
+            with self.assertRaisesRegex(OSError, "USB host is using this port"):
+                footswitch.open_input("usb_host")
+            self.assertEqual(links.host, [])
 
     def test_the_usb_host_waits_for_the_port_to_be_the_apps(self):
         with Links([], False) as links:

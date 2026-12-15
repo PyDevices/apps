@@ -8,7 +8,7 @@ see NOTICE). On Windows and Linux it's every MIDI input port the computer
 has, and in a browser every input the browser offers.
 
 On a board it's every MIDI device plugged into the USB host port, beside the
-board's own links chosen for ``midi.in`` in Connections: a computer over USB,
+board's own links chosen for ``midi.in`` in Connections: a connected USB host,
 a paired device over Bluetooth, a MIDI socket (`Inputs.open_chosen`). Those
 links are the board's, opened once for every app, so FM Synth opens no USB
 device or Bluetooth link of its own. On an ESP32-S2 or S3 the host port is

@@ -10,7 +10,7 @@ pick a voice, and a 32-voice bank or a single voice as system exclusive.
 
 It listens on every MIDI channel, or on the one chosen with the header's
 MIDI button. On a board it hears the links chosen for MIDI in in Connections
-(a computer over USB, a paired device over Bluetooth, a MIDI socket), and
+(a connected USB host, a paired device over Bluetooth, a MIDI socket), and
 moves when the choice changes. The GLOBAL page's VOLUME knob sets how loud it
 plays, with a limiter after it (see `engine`). The header also shows a light for each note that arrives, the
 level going to the audio out, what rendering costs and the underruns.

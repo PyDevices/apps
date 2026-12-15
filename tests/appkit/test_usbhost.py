@@ -23,7 +23,7 @@ from pathlib import Path
 from _harness import OMNIPYTHON_LIB, TESTS, need_micropython, run
 
 CONTRACT = TESTS / "usbhost_contract.py"
-PLANTS = ("s3_takes_the_port", "registers_twice", "takes_the_computers_port")
+PLANTS = ("s3_takes_the_port", "registers_twice", "takes_the_busy_port")
 
 
 def _omnipython():

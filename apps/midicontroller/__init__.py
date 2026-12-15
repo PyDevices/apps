@@ -24,7 +24,7 @@ finger lands: nearer the top is harder. A key is harder nearer its front
 edge. Setup can fix the velocity instead.
 
 MIDI goes out to the MIDI outputs the Connections picker lists: on a
-board its own links (a computer over USB, a paired device over Bluetooth,
+board its own links (a connected USB host, a paired device over Bluetooth,
 a MIDI socket), on a computer or in a browser page its MIDI ports. A board
 can also play a synth on its USB host port. Setup picks one when there are
 several, and an output picked there is the one Connections uses too. What comes back moves

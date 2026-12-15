@@ -309,7 +309,7 @@ def open_input(prefs=None, spec=None):
       in over USB.
     - ``usb_host``: every USB MIDI device plugged into the board. Not on an
       ESP32-S2 or S3 unless the USB host is the person's choice: its one USB
-      port is the computer's and the REPL's.
+      port is shared with the REPL.
     - ``uart:ID:RX``: 5-pin DIN or TRS MIDI on UART ``ID``, pin ``RX``.
 
     Raises:
@@ -349,6 +349,8 @@ def open_input(prefs=None, spec=None):
         if not connections.usb_host_ours():
             raise OSError(connections.usb_host_status()
                           or "the USB host isn't Backline's to start here: choose it in Connections")
+        if not connections.start_usb_host():
+            raise OSError(connections.usb_host_status())
         from midiports import usb_host
 
         return usb_host.all_ports()[0]

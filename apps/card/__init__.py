@@ -102,7 +102,7 @@ def main(scope):
     col.set_pos(24, 12)
     col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     col.set_style_pad_row(16, 0)
-    ui.label(col, "This board, to a computer on its USB port:", ui.font, ui.WHITE)
+    ui.label(col, "This board, as seen by a USB host:", ui.font, ui.WHITE)
     row = lv.obj(col)
     ui.plain(row)
     row.set_size(lv.pct(100), lv.SIZE_CONTENT)

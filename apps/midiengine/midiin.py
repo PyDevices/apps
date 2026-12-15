@@ -6,7 +6,7 @@
 Instruments and the midiEngine hear every USB MIDI device at once, through
 ``midiports.usb_host.all_ports()``; on a computer or in a browser page,
 the MIDI inputs chosen in Connections, or every input until some are. On a
-board, the board's own links chosen in Connections (a computer over USB, a
+board, the board's own links chosen in Connections (a connected USB host, a
 paired device over Bluetooth, a MIDI socket) are heard beside the hub. `Watch`
 names the ones open now, for the status line, and notices when one comes or goes.
 """

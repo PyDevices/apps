@@ -5,7 +5,7 @@
 
 On a board with a USB device port (an ESP32-S2, S3 or P4), the screen is a
 gamepad: a d-pad, a stick, A, B, X and Y, two shoulder buttons, Select and
-Start. Plug the port into a computer or into another board's host port and
+Start. Plug the port into a USB host, such as a computer or another board, and
 it's a game controller with sixteen buttons, a hat and four axes. Where the
 screen reports every finger (a phone, a browser page, a computer's touch
 screen), the stick, the d-pad and each button follow a finger of their own,
@@ -367,7 +367,7 @@ def be_gamepad(scope):
 
     def show():
         if sender.error is not None:
-            text = "no host yet: plug the USB port into a computer"
+            text = "no host yet: plug the USB port into a USB host"
         else:
             held = [str(n) for n in range(1, 17) if pad.buttons >> n - 1 & 1]
             text = "buttons %s   hat %s   stick %d, %d   %d sent" % (
@@ -516,33 +516,30 @@ def test_gamepad(scope, watch=None):
             print("gamepad:", e)
             _missing(scope, "missing: usbdev-host-hid", 'The tester needs usbdev-host-hid:\nomip.install("usbdev-host-hid")')
             return None
-    if watch is None and not _host_ours():
+    stop = None
+    if watch is None:
         from applibs.app import connections
 
-        status = connections.usb_host_status()
-        if status:
-            print("gamepad:", status)
-            _missing(scope, "USB host is off", status + "\nUnplug it and restart the board to test a gamepad here.")
+        if not _host_ours():
+            status = connections.usb_host_status()
+            if status:
+                _missing(scope, "USB host is off", status)
+            else:
+                print("gamepad: left the USB port alone: the host isn't chosen in Connections")
+                _missing(scope, "USB host not chosen", "This board shares its USB port with the REPL.\n"
+                         "Choose USB host in Connections to test a gamepad here.")
             return None
-        # An ESP32-S2's or S3's one USB port is the computer's and the REPL's:
-        # starting the host would take it, so wait until it's chosen in Connections.
-        print("gamepad: left the USB port alone: the host isn't chosen in Connections")
-        _missing(scope, "USB host not chosen", "This board's one USB port is the computer's and the REPL's, "
-                 "so Gamepad leaves the USB host off.\nChoose a USB host in Connections to test a gamepad here.")
-        return None
-    status, row = _status_row(scope)
-    if watch is None:
-        # Take the host as it runs: a launcher that started it keeps its
-        # speed, its devices and its audio. Only a host started here is this
-        # tester's to stop.
-        if usb.core.running():
-            stop = None
-        else:
-            usb.core.start(classes=("hid",))
+        # A launcher that started the host keeps its speed, devices and
+        # audio. The tester only stops a host it started itself.
+        if not usb.core.running():
+            if not connections.start_usb_host(classes=("hid",)):
+                status = connections.usb_host_status()
+                print("gamepad:", status)
+                _missing(scope, "USB host is off", status + "\nDisconnect the USB host and try again.")
+                return None
             stop = usb.core.stop
         watch = Watch(usb.core, hid_generic)
-    else:
-        stop = None
+    status, row = _status_row(scope)
     st = {"watch": watch, "layout": None, "view": None, "shown": None}
 
     def close():
@@ -820,7 +817,7 @@ def main(scope):
         scope.after(10, start)
 
     for i, (title, text, fn) in enumerate((
-        ("Be a gamepad", "for a computer or a host board on the USB device port", be_gamepad),
+        ("Be a gamepad", "for a USB host connected to this board", be_gamepad),
         ("Test a gamepad", "plugged into this board's USB host port", test_gamepad),
     )):
         b, lbl = ui.button(root, title, lambda fn=fn: pick(fn), w=bw, h=bh, font=title_font, color=ui.PANEL)

@@ -19,13 +19,13 @@ that plays on the Bluetooth speaker or USB sound card chosen there) and micropho
 is chosen), the USB host port's devices, Bluetooth audio: speakers, the
 board as a speaker a phone plays to, a phone's calls and a headset
 (`audiodev.bt_audio`), and the board's own MIDI links, through midiports:
-the board as a USB-MIDI device to a computer, BLE-MIDI a computer or a phone
+the board as a USB-MIDI device to a USB host, BLE-MIDI a computer or a phone
 connects to, and a MIDI socket where the board config has one. Its serial
 ports are listed under ``serial``: the UARTs its board config names, and
 Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`applibs.app.storage`), what it can be to a
-computer over USB under "Keyboard to", "Network to", "Share over USB" and the rest
+connected USB host under "Keyboard to", "Network to", "Share over USB" and the rest
 (``usbdev.device.endpoints``), the Bluetooth keyboards, mice and gamepads it can use
 (`bluetooth_hid`), its own Bluetooth keyboard, mouse and gamepad
 (``endpointkit.providers.btdevice``) and, on a Pico W, a paired phone's Bluetooth tethering
@@ -45,8 +45,8 @@ Settings' Second screen page adds each one it finds, and the second screen
 
 The USB host port's devices come from `usb_host`. Home starts the port
 automatically on supported boards, so a USB keyboard can type into text fields
-and a USB sound card appears in Connections. On firmware that reports a
-computer using the same controller, Home leaves the port with the computer.
+and a USB sound card appears in Connections. If a USB host is using the
+same controller, startup waits and Home can try again later.
 On an ESP32-S2 or S3, a program has to start the host explicitly.
 
 On a computer it's everything the computer's own libraries can list, each
@@ -87,6 +87,7 @@ it hears into the name a computer's audio backend opens. On a board it
 opens ``audio_out`` again, which plays on the new choice.
 """
 
+import errno
 import sys
 
 try:
@@ -105,7 +106,7 @@ BROWSERS = ("webassembly", "emscripten")
 OPENS = {"serial": "terminal"}
 
 #: Chips eligible for automatic USB host startup and whether to use full speed.
-#: A computer using the same controller takes priority over automatic startup.
+#: A USB host using the same controller can defer automatic startup.
 #: On an ESP32-S2 or S3 the host and the REPL share the one port, so the
 #: host port is used there only once something else has started it.
 USB_HOST_APART = {"ESP32P4": False, "ESP32S31": False, "STM32H747": True}
@@ -118,6 +119,8 @@ _USB_HOST_KINDS = ("audio.out", "audio.in", "midi.in", "midi.out", "keys", "poin
 _done = []
 _todo = []  # while `start` waits: [registry, keep choices in data?, names, providers left]
 _usb = []
+_usb_busy = False
+_EBUSY = getattr(errno, "EBUSY", 16)
 
 
 def _wifi():
@@ -207,7 +210,7 @@ def _speakers_elsewhere():
         btclassic = None
     if btclassic is not None and hasattr(btclassic, "AudioSource"):
         return True
-    # The USB sound card can become available after the computer is unplugged.
+    # The USB sound card can become available after the USB host disconnects.
     return _usb_host_start() is not None
 
 
@@ -692,8 +695,8 @@ def _board():
 
 def _usb_host_start():
     """How to start this board's USB host port: ``{"full_speed": ...}``,
-    ``{}`` when it's running already, False while a computer has the port,
-    or None where Home doesn't start the port automatically."""
+    ``{}`` when it's running already, or None where Home doesn't start
+    the port automatically."""
     if not _board():
         return None
     try:
@@ -707,39 +710,50 @@ def _usb_host_start():
     machine = _machine()
     for chip, full_speed in USB_HOST_APART.items():
         if chip in machine:
-            attached = getattr(usb.core, "computer_attached", None)
-            if attached is not None and attached():
-                return False
             return {"full_speed": full_speed}
     return None
 
 
 def usb_host_ours():
-    """Whether a program may start or join this board's USB host port.
+    """Whether the board's policy lets a program start or join the USB host.
 
-    Returns:
-        bool: True if the host is already running or can start automatically
-        without taking the port from a computer.
+    A USB host on the same controller can still make the start wait.
     """
-    start = _usb_host_start()
-    return start is not None and start is not False
+    return _usb_host_start() is not None
+
+
+def start_usb_host(**options):
+    """Start or join the USB host. Return False if a USB host is using the port."""
+    global _usb_busy
+    import usb.core
+
+    try:
+        usb.core.start(**options)
+    except OSError as e:
+        if (getattr(e, "errno", None) or (e.args and e.args[0])) != _EBUSY:
+            raise
+        _usb_busy = True
+        return False
+    _usb_busy = False
+    return True
 
 
 def usb_host_status(kind=None):
-    """Describe why the USB host is waiting, or return an empty string.
+    """Describe a refused USB host start, or return an empty string.
 
     Args:
         kind (str): An endpoint kind, to ask only about what a USB device
-            could add to it; None asks about the host itself.
-
-    Returns:
-        str: A message for Connections while a computer is using the port.
+            could add to it. None asks about the host itself.
     """
-    if kind is not None and kind not in _USB_HOST_KINDS:
+    global _usb_busy
+    if not _usb_busy or (kind is not None and kind not in _USB_HOST_KINDS):
         return ""
-    if not _usb and _usb_host_start() is False:
-        return "USB host is off while a computer is connected."
-    return ""
+    import usb.core
+
+    if usb.core.running():
+        _usb_busy = False  # another caller, such as appdev, started it
+        return ""
+    return "A USB host is using this port."
 
 
 def usb_host(registry=None):
@@ -749,15 +763,13 @@ def usb_host(registry=None):
 
     False on a computer, on firmware without a USB host, on a board whose
     host is reserved for an explicit start, and where endpointkit or
-    usbdev-host-endpoints isn't installed. If a computer is using the
+    usbdev-host-endpoints isn't installed. If a USB host is using the
     controller, a later call can try again.
     """
     if _usb:
         return _usb[0]
     ok = False
     start = _usb_host_start() if endpointkit is not None else None
-    if start is False:
-        return False
     if start is not None:
         try:
             from usbdev.host import endpoints
@@ -767,14 +779,10 @@ def usb_host(registry=None):
         if endpoints is not None:
             reg = registry if registry is not None else endpointkit.registry
             if start:
-                # The computer can finish enumerating while endpoints imports.
+                # Join the host if something started it while the imports ran.
                 start = _usb_host_start()
-                if start is False or start is None:
+                if start is None or (start and not start_usb_host(**start)):
                     return False
-                if start:
-                    import usb.core
-
-                    usb.core.start(**start)
             # An appdev App on the board may have registered it first, to
             # follow the mice and keyboards there.
             if not _usb_registered(reg, endpoints):

@@ -10,7 +10,7 @@ and `default` picks the one it opens on:
     One of the MIDI outputs the Connections picker lists under MIDI out. On
     a computer or in a browser page that's a synth, a DAW's virtual port, a
     loopback, or what Web MIDI offers. On a board it's the board's own
-    links: "Computer over USB" (the board as a USB MIDI device), "Paired
+    links: "Connected USB host" (the board as a USB MIDI device), "Paired
     device over Bluetooth" (BLE-MIDI a computer or a phone connects to) and
     "MIDI socket" where the board's config names one. Choosing one here
     chooses it there, for the whole device, and a choice made there is what
@@ -33,6 +33,7 @@ and `default` picks the one it opens on:
 ``read_into`` for what comes back (CC feedback), a status line, ``close``.
 """
 
+import errno
 import sys
 
 #: The name the board advertises over BLE, which a computer lists as its MIDI port.
@@ -326,16 +327,19 @@ def missing():
 
 def _start_host():
     import usb.core
+    from applibs.app import connections
 
     # A synth is a full-speed device, and full speed reaches one behind a
-    # hub too. A host that already ran at high speed since power-up can't
-    # change on a board whose hub can't be power-cycled, so it stays there.
+    # hub too. A board whose hub can't be power-cycled keeps the speed it
+    # has already used since power-up.
     try:
-        usb.core.start(full_speed=True)
+        started = connections.start_usb_host(full_speed=True)
     except OSError as e:
-        if e.args and e.args[0] != 95:  # EOPNOTSUPP: an earlier app ran it at high speed
+        if (getattr(e, "errno", None) or (e.args and e.args[0])) != getattr(errno, "EOPNOTSUPP", 95):
             raise
-        usb.core.start()
+        started = connections.start_usb_host()
+    if not started:
+        raise OSError(connections.usb_host_status())
     return usb.core
 
 

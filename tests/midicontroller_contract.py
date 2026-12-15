@@ -5,7 +5,7 @@
 
 The board's ways out are omnipython's real ``midiports.endpoints`` and
 ``midiports.onboard``, as the Connections picker lists them on a board:
-"Computer over USB" is the real ``midiports.usb_device`` on a stand-in for
+"Connected USB host" is the real ``midiports.usb_device`` on a stand-in for
 micropython-lib's ``MIDIInterface`` that keeps each USB-MIDI event it would
 send, and hands in ones a host sent; "MIDI socket" is a stand-in UART that
 hands back what it was sent. So each touch on the screen is read back as
@@ -146,6 +146,7 @@ _socket = _Socket()
 _module("board_peripherals", PERIPHERALS=("midi_uart",), midi_uart=lambda: (_socket, _socket))
 
 try:
+    import midiports
     from midiports import endpoints, onboard
     from midiports import usb_device  # noqa: F401 - the board's USB link is this module
 except ImportError as e:
@@ -365,14 +366,14 @@ USB = "out:usb-device-midi-out:0"
 SOCKET = "out:uart-midi-out:0"
 # A midiports with network MIDI also offers to look for sessions on the network.
 FIND = ("out:rtpsessions-midi-out:allow", "Find network MIDI sessions")
-check(links.choices() in ([(USB, "Computer over USB"), (SOCKET, "MIDI socket")],
-                          [(USB, "Computer over USB"), (SOCKET, "MIDI socket"), FIND]),
+check(links.choices() in ([(USB, "Connected USB host"), (SOCKET, "MIDI socket")],
+                          [(USB, "Connected USB host"), (SOCKET, "MIDI socket"), FIND]),
       "the board offers its links from the picker: %r" % (links.choices(),))
 check(not _UsbDevice.inits, "listing them starts nothing")
 scope = Scope()
 ctl = app.main(scope)
 scope.run()
-check(ctl.link is not None and ctl.link.key == USB, "it opens on the first way out, the computer over USB")
+check(ctl.link is not None and ctl.link.key == USB, "it opens on the first way out, the connected USB host")
 check(endpointkit.selection("midi.out") == [USB[4:]], "and Connections has it chosen too")
 check(_UsbDevice.inits and len(_UsbDevice.inits[-1]) == 1, "it starts the USB device with the MIDI interface")
 itf = usbdev.device.endpoints.port.functions.get("midi")
@@ -383,7 +384,7 @@ st = _area(ctl.status)
 for key, b in ctl.tabs.items():
     check(_area(b)[1] > st[3], "the %s tab is below the status line, not over it" % key)
 check(_area(ctl.body)[1] > st[3], "the view is below the status line")
-check("Computer over USB" in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
+check("Connected USB host" in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
       "the status line says where it sends and on which channel: %r" % ctl.status.get_text())
 
 # -- Pads --------------------------------------------------------------------------
@@ -758,7 +759,7 @@ sys.modules["machine"] = None
 _module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=(_CPPortIn(), _cp_out))
 _forget_usb_device()
 _register_again()
-check(links.choices()[0] == (USB, "Computer over USB"), "CircuitPython's usb_midi is the computer over USB: %r" % links.choices())
+check(links.choices()[0] == (USB, "Connected USB host"), "CircuitPython's usb_midi is the connected USB host: %r" % links.choices())
 _UsbDevice.inits[:] = []
 scope = Scope()
 ctl = app.main(scope)
@@ -787,6 +788,33 @@ check(ctl.link is None and "no MIDI out" in ctl.status.get_text(), "with no way 
 tap(ctl.grid.pad(0))
 check(ctl.surface.last is not None, "the pads still play, to nowhere")
 shot("no_output")
+scope.close()
+links.choices = _real_choices
+
+# -- A USB host using the shared port -----------------------------------------------------
+
+def start_host(**opts):
+    if host_busy[0]:
+        raise OSError(16, "a USB host is using this port")
+    host_started.append(opts)
+
+
+host_busy = [True]
+host_started = []
+usb.core = _module("usb.core", start=start_host, running=lambda: bool(host_started), stop=host_started.clear)
+midiports.usb_host = _module("midiports.usb_host", all_ports=lambda: (None, _cp_out))
+links.choices = lambda: [("host", "USB host")]
+scope = Scope()
+ctl = app.main(scope)
+scope.run()
+check(ctl.link is None and "USB host is using this port" in ctl.status.get_text(),
+      "MIDI Controller opens and explains why the default USB host could not start")
+host_busy[0] = False
+tab(ctl, "setup")
+tap(setup_arrows()[0].get_parent())
+scope.run()
+check(ctl.link is not None and ctl.link.key == "host" and host_started == [{"full_speed": True}],
+      "choosing USB host in Setup starts it after the connected host leaves")
 scope.close()
 links.choices = _real_choices
 

@@ -422,7 +422,7 @@ class Picker:
 
     def _connection_note(self):
         """Show the line over the list: an app's own choice for this kind, or
-        why a USB device wouldn't be listed here."""
+        why USB host startup was refused."""
         status = ""
         pin = self.registry.pinned(self.kind) if self.kind is not None else None
         if pin is not None:

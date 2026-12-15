@@ -718,7 +718,7 @@ if hasattr(BoardPeripherals, "camera"):
     del BoardPeripherals.camera
 if hasattr(Rokus, "register_receivers"):
     del Rokus.register_receivers
-# A board's places under Storage, what it can be to a computer over USB, and
+# A board's places under Storage, what it can be to a connected USB host, and
 # its Bluetooth keyboard, mouse and gamepad: each registers on a board that
 # has it, without touching the radio, and a firmware that can't be a USB
 # device registers nothing and says nothing.

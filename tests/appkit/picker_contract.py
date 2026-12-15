@@ -634,7 +634,7 @@ class _BoardAs(endpointkit.Provider):
 from endpointkit import device  # noqa: E402
 
 device.add("keys.out")
-for name, label in (("usb-device-keys-out", "Computer over USB"), ("ble-device-keys-out", "Phone over Bluetooth LE")):
+for name, label in (("usb-device-keys-out", "Connected USB host"), ("ble-device-keys-out", "Phone over Bluetooth LE")):
     made = _BoardAs(name=name)
     made.label = label
     reg.register(made)
@@ -642,10 +642,10 @@ reg.refresh("keys.out")
 reg.select("keys.out", ["ble-device-keys-out:0"])
 usb_only = ("usb-device-keys-out",)
 p.open("keys.out", only=usb_only)
-check(texts(p) == ["Computer over USB"], "a page opened at USB lists only USB: %r" % (texts(p),))
+check(texts(p) == ["Connected USB host"], "a page opened at USB lists only USB: %r" % (texts(p),))
 check(P.summary(reg, "keys.out", usb_only) == "Nothing chosen",
       "and its summary leaves out the Bluetooth choice: %r" % (P.summary(reg, "keys.out", usb_only),))
-tap(row(p, "Computer over USB")[0])
+tap(row(p, "Connected USB host")[0])
 check(sorted(reg.chosen("keys.out")) == ["ble-device-keys-out:0", "usb-device-keys-out:0"],
       "choosing there keeps the other's choice: %r" % (reg.chosen("keys.out"),))
 p.open("keys.out")
@@ -690,7 +690,7 @@ p.close()
 
 # The device's Connections shows why the USB host is waiting and clears the
 # message on the next poll once the port is free.
-status = ["USB host is off while a computer is connected."]
+status = ["A USB host is using this port."]
 usb_host_status = P.connections.usb_host_status
 P.connections.usb_host_status = lambda kind=None: status[0] if kind in (None, "keys") else ""
 p = P.Picker()
