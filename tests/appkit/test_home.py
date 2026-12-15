@@ -15,20 +15,25 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "home_contract.py"
+SMALL_CONTRACT = TESTS / "small_screen_contract.py"
 PLANTS = ("landscape_everywhere", "tall_tabs", "home_word", "name_not_saved", "no_category", "why_unsaid",
           "one_line", "every_space", "small_icon", "big_everywhere",
           "one_page", "dots_always", "no_page_swipe", "stuck_on_pages", "round_one_page", "clock_unsaved", "no_audio_out")
 
 
-def _run(case, interpreter, plant=None):
+def _run(case, interpreter, plant=None, contract=CONTRACT):
     extra = {"HOME_PLANT": plant} if plant else None
-    r = run([*interpreter, CONTRACT], timeout=120, extra_env=extra)
+    r = run([*interpreter, contract], timeout=120, extra_env=extra)
     if r.returncode == 2:
         case.skipTest(r.stdout.strip())
     return r
 
 
 class HomeCPython(unittest.TestCase):
+    def test_narrow_screen(self):
+        r = _run(self, [sys.executable], contract=SMALL_CONTRACT)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_the_contract_holds(self):
         r = _run(self, [sys.executable])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -41,6 +46,10 @@ class HomeCPython(unittest.TestCase):
 
 
 class HomeMicroPython(unittest.TestCase):
+    def test_narrow_screen(self):
+        r = _run(self, [need_micropython(self), "-X", "heapsize=16M"], contract=SMALL_CONTRACT)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_the_contract_holds(self):
         r = _run(self, [need_micropython(self), "-X", "heapsize=16M"])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

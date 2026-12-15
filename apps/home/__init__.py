@@ -428,7 +428,18 @@ def main(scope):
         t.set_style_border_side(lv.BORDER_SIDE.TOP, on)
         t.set_style_border_width(stripe, on)
         t.set_style_border_color(ui.ACCENT, on)
-    if not round_ and not _labels_clear(tv, bar):
+    scroll_tabs = not round_ and W < 240 and W < H
+    if scroll_tabs:
+        bar.add_flag(lv.obj.FLAG.SCROLLABLE)
+        bar.set_scroll_dir(lv.DIR.HOR)
+        bar.set_scrollbar_mode(lv.SCROLLBAR_MODE.ACTIVE)
+        for i, (name, _) in enumerate(pages):
+            t = bar.get_child(i)
+            t.set_flex_grow(0)
+            t.set_width(text_width(name, ui.tiny) + 12)
+            t.set_style_pad_hor(6, 0)
+            t.set_style_text_font(ui.tiny, 0)
+    elif not round_ and not _labels_clear(tv, bar):
         # The labels touch at this width: a smaller font keeps them apart.
         for font in (ui.small, ui.tiny):
             if font.line_height >= tab_font.line_height:
@@ -455,6 +466,8 @@ def main(scope):
         tab = 0
     if tab:
         tv.set_active(tab, False)  # no animation
+        if scroll_tabs:
+            bar.get_child(tab).scroll_to_view(False)
     if tabs:
         tabs[tab].show(kept.get("page", 0))
         line_up(tab)
@@ -472,6 +485,8 @@ def main(scope):
 
     def changed(e):
         active = tv.get_tab_active()
+        if scroll_tabs:
+            bar.get_child(active).scroll_to_view(True)
         kept["tab"] = active
         kept["page"] = tabs[active].at
         line_up(active)

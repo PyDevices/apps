@@ -55,12 +55,13 @@ class Camera:
         self.round = shell.is_round()
         w, h = scope.size
         self.width = w
-        self.top = 87 if self.round else 69
+        self.narrow = w < 240 and w < h
         self.bottom = h - (40 if self.round else ui.small.line_height + 10)
         self.left = 31 if self.round else 8
         self.span = w - 2 * self.left
         self.side = w >= 320 and w >= h
         x, y = (31, 50) if self.round else (8, 8)
+        self.top = y + 34 + 6 if self.narrow else (87 if self.round else 69)
         mode_w = 96 if self.round else 116
         b, self.mode_label = ui.button(scope.root, "", self.choose, w=mode_w, h=34,
                                        font=ui.tiny if self.round else ui.small, color=ui.ACCENT)
@@ -185,7 +186,9 @@ class Camera:
         """Explain an unavailable mode inside the space below the picker."""
         box = _panel(self.body, self.left, 0, self.span, self.bottom - self.top)
         box.add_flag(lv.obj.FLAG.SCROLLABLE)
-        msg = ui.label(box, text, ui.small, ui.WHITE)
+        if self.narrow:
+            box.set_scroll_dir(lv.DIR.VER)
+        msg = ui.label(box, text, ui.tiny if self.narrow else ui.small, ui.WHITE)
         msg.set_width(self.span - 8)
         msg.set_pos(4, 0)
         if on_tap is not None:
@@ -196,6 +199,9 @@ class Camera:
             button = ui.hide_button(self.scope, "No camera", msg)
             if button is not None:
                 button.set_parent(box)
+                if self.narrow:
+                    button.set_height(28)
+                    button.get_child(0).set_style_text_font(ui.small, 0)
                 button.align_to(msg, lv.ALIGN.OUT_BOTTOM_MID, 0, 8)
 
     def layout(self, longest=400, details=40, own=False):

@@ -98,6 +98,10 @@ def _under_cap(shell):
     return bar is not None and bar.compact
 
 
+def _narrow_portrait(w, h):
+    return w < 240 and w < h
+
+
 class TouchShell(Shell):
     """The board's look: the status bar with the app's title and status
     line on it, and BOOT going home. *bar* False leaves the bar off and
@@ -110,6 +114,14 @@ class TouchShell(Shell):
         self.boot_pin = None
         if launcher.home is not None:
             self._boot_button()
+
+    def prepare(self, scope):
+        Shell.prepare(self, scope)
+        button = self.home_button
+        if button is not None and _under_cap(self):
+            disp = button.get_display()
+            if _narrow_portrait(disp.get_horizontal_resolution(), disp.get_vertical_resolution()):
+                button.set_y(CAP_ROW + 1 if self.bar.is_shown() else 2)
 
     def make_home_button(self):
         if getattr(self, "bar", None) is None:
@@ -192,12 +204,18 @@ class TouchShell(Shell):
         scr.set_style_text_color(ui.WHITE, 0)
         scr.remove_flag(lv.obj.FLAG.SCROLLABLE)
         bar = getattr(self, "bar", None) is not None
+        w, h = scr.get_width(), scr.get_height()
+        narrow = _narrow_portrait(w, h)
         if bar and self.bar_mode(scope) != "shell":
+            if narrow and self._corner_home(scope):
+                # Give the corner button a row of its own above the app.
+                body = ui.plain(lv.obj(scr))
+                self._fit(body, CAP_ROW)
+                return body
             return scr  # the whole screen, as the app asked
         if scope.name == self.launcher.home:
             # Home draws its own top bar, below the status bar when there is one.
             return self.bar_area(scr) if bar else scr
-        w, h = scr.get_width(), scr.get_height()
         if bar and not self.bar.compact:
             # The title and the status line are on the bar (applibs.app's Shell
             # put them there): the app has everything below it, as a plain
@@ -220,6 +238,8 @@ class TouchShell(Shell):
                 left, right = x0 + CAP_HOME_W + 6, w - x1
             else:
                 left, right = 8, 8
+                if narrow and self._corner_home(scope):
+                    left = 4 + CAP_HOME_W + 6
         else:
             parent = scr
             hdr_h = ui.HEADER
