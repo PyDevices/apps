@@ -161,6 +161,16 @@ class MonitorTest(unittest.TestCase):
         m._pump.counts["dropped"] = 3
         self.assertEqual(m.load()[2], 3)
 
+    def test_a_desktop_counts_each_interval_with_skipped_frames_once(self):
+        m = monitor()
+        m.load()
+        m._pump.counts["skipped_frames"] = 1760
+        self.assertEqual(m.load()[2], 1)
+        self.assertEqual(m.load()[2], 1)
+        m._pump.counts["skipped_frames"] += 1
+        m._pump.counts["dropped"] = 3
+        self.assertEqual(m.load()[2], 5)
+
     def test_a_board_counts_the_times_the_speaker_ran_dry(self):
         m = monitor()
         # The ring clocks silence before the first block: not an underrun.

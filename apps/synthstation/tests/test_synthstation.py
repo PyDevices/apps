@@ -340,6 +340,25 @@ class AudioChoice(unittest.TestCase):
         self.move([ep])
         return ep.provider.open_out
 
+    def test_first_panel_is_ready_before_playback_starts(self):
+        player = self.choose("usb-audio-out:headset").return_value
+        station = self.station
+        station.catalog = ()
+        station.channel = 0
+        station.prefs = {}
+        part = mock.Mock()
+        part.adapter.instrument = self.inst
+        station.parts = {0: part}
+        station.loading = True
+        station._restored = False
+        station._add = mock.Mock()
+        station._fill_menus = mock.Mock()
+        station._status_tick = mock.Mock()
+        station._open_panel = mock.Mock(side_effect=player.play.assert_not_called)
+        station._load("tonewheel3")
+        station._open_panel.assert_called_once()
+        player.play.assert_called_once_with(self.inst.output)
+
     def test_move_from_codec_to_usb_to_bluetooth_and_back(self):
         self.choose("board-out:main")
         self.out.start(self.inst)
