@@ -229,9 +229,6 @@ def board():
     ML = Medialink()
     BD = Boarddev()
     _install()
-    L = sys.modules.get("applibs.app.linklisten")
-    if L is not None:
-        L._finder, L._finder_users = None, 0
     app = App()
     services.boot(app)
     return app
