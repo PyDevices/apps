@@ -31,16 +31,16 @@ def _run(case, interpreter, plant=None, contract=CONTRACT, size=None):
     return r
 
 
-def _round_settings(case, interpreter):
-    for size in ("240x240", "480x480"):
+def _screen_sizes(case, interpreter):
+    for size in ("240x240", "480x480", "800x480"):
         with case.subTest(size=size):
             r = _run(case, interpreter, contract=SMALL_CONTRACT, size=size)
             case.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class HomeCPython(unittest.TestCase):
-    def test_round_settings(self):
-        _round_settings(self, [sys.executable])
+    def test_screen_sizes(self):
+        _screen_sizes(self, [sys.executable])
 
     def test_narrow_screen(self):
         r = _run(self, [sys.executable], contract=SMALL_CONTRACT)
@@ -58,8 +58,8 @@ class HomeCPython(unittest.TestCase):
 
 
 class HomeMicroPython(unittest.TestCase):
-    def test_round_settings(self):
-        _round_settings(self, [need_micropython(self), "-X", "heapsize=16M"])
+    def test_screen_sizes(self):
+        _screen_sizes(self, [need_micropython(self), "-X", "heapsize=16M"])
 
     def test_narrow_screen(self):
         r = _run(self, [need_micropython(self), "-X", "heapsize=16M"], contract=SMALL_CONTRACT)
