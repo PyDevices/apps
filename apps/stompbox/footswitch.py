@@ -287,7 +287,7 @@ def _named(spec):
         _start_host()
         from midiports import usb_host
 
-        return list(usb_host.all_ports()), "USB MIDI"
+        return [usb_host.all_ports()[0]], "USB MIDI"
     raise ValueError("STOMPBOX_MIDI is windows:NAME, linux:NAME or usb_host, not %r "
                      "(Bluetooth MIDI is chosen in Connections)" % (spec,))
 
@@ -341,6 +341,6 @@ def _every():
         _start_host()
         from midiports import usb_host
 
-        return list(usb_host.all_ports()), "USB MIDI"
+        return [usb_host.all_ports()[0]], "USB MIDI"
     except (ImportError, OSError, IndexError):
         return [], ""

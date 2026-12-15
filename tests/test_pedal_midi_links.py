@@ -49,7 +49,8 @@ class Links:
         usb_device.ports = lambda: self.made.append("usb_device") or (object(), object())
         self.host = []
         usb_host = types.ModuleType("midiports.usb_host")
-        usb_host.all_ports = lambda: self.host.append("all_ports") or (object(), object())
+        self.host_in, self.host_out = object(), object()
+        usb_host.all_ports = lambda: self.host.append("all_ports") or (self.host_in, self.host_out)
         ports = types.ModuleType("midiports")
         ports.__path__ = []
         ports.endpoints, ports.ble, ports.usb_device, ports.usb_host = endpoints, ble, usb_device, usb_host
@@ -134,7 +135,11 @@ class StompboxSwitches(unittest.TestCase):
             self.assertEqual(links.host, [])
         with Links([], True) as links:
             ports, names = footswitch.open_input("usb_host")
-            self.assertEqual((len(ports), names, links.host), (2, "USB MIDI", ["all_ports"]))
+            self.assertEqual((ports, names, links.host), ([links.host_in], "USB MIDI", ["all_ports"]))
+
+    def test_usb_footswitch_polling_skips_the_output(self):
+        with Links([], True) as links, mock.patch.object(footswitch.sys, "platform", "esp32"):
+            self.assertEqual(footswitch.open_input(), ([links.host_in], "USB MIDI"))
 
 
 if __name__ == "__main__":

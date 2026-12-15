@@ -26,7 +26,6 @@ import sys
 from array import array
 
 import audiocore
-import audiomixer
 from audiodev import pump
 
 # lib/ goes ahead of this folder, whose applibs.app tests would hide the real
@@ -388,6 +387,41 @@ def render(pedals, inp, blocks=60):
 def chain():
     """The pedals: bypass, order, knobs, the board's size and saved boards."""
     guitar = Clip(tone(LOUD))
+
+    check(effects.pedal_channels("Distortion", 1) == 1 and
+          effects.pedal_channels("Reverb", 1) == 2 and
+          effects.pedal_channels("DigitalDelay", 2) == 2, "Lead goes stereo at Reverb")
+    # The native mixer can duplicate mono into stereo. The desktop Python
+    # mixer requires matching channels and the app always gives it stereo.
+    if sys.implementation.name == "micropython":
+        out = Out()
+        eng = engine.Engine(out, channels=1)
+        lead = [effects.Pedal(name) for name in ("Distortion", "CabinetSim", "DigitalDelay", "Reverb")]
+        eng.set_board(lead)
+        regular = lead[0].effect._oversample
+        check(regular == 4, "an ordinary mono board keeps the default drive")
+        for pedal in lead:
+            pedal.live_lead = True
+        eng.set_board(lead)
+        check(lead[0].effect._oversample == 2, "the live Lead starter uses twice the sample rate")
+        check(not effects.Pedal.from_state(lead[0].state()).live_lead, "a saved pedal keeps its normal drive")
+        check(out.sample is None, "editing a silent board leaves the output closed")
+        check([p.effect.output.channel_count for p in lead] == [1, 1, 1, 2],
+              "Lead goes stereo at Reverb")
+        lines, taps = lead[3].effect._cut(0, 1.0)
+        check(len(lines) == 12 and len(taps) == 24 and list(taps[::4]) == [0, 0, 0, 1, 1, 1],
+              "the live plate keeps both halves of its tank and three taps on each side")
+        eng.move(3, 1)
+        check([p.effect.output.channel_count for p in eng.pedals] == [1, 2, 2, 2],
+              "pedals after Reverb stay stereo")
+        eng.set_on(1, False)
+        check(eng.pedals[3].effect.output.channel_count == 1, "bypassing Reverb keeps the delay mono")
+        eng.set_input(guitar)
+        check(eng.pedals[0].effect.output.channel_count == 2, "switching to a clip restores stereo")
+        check(eng.pedals[0].effect._oversample == regular, "stereo clips use the default drive")
+        eng.play()
+        check(out.sample is not None, "playing starts the output")
+        eng.close()
 
     # A pedal switched off leaves the sound as if it weren't on the board.
     od = effects.Pedal("Overdrive")

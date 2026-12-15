@@ -67,10 +67,19 @@ sets how long one can be.
 ## Live
 
 Live appears where there's an input to open, and plays it through the board. On
-a board that's the input sharing the speaker's I2S clocks, such as the ES7210
-microphones on an ESP32-P4 panel. A microphone beside its own speaker howls, so
-turn Master down before you tap it. On Windows it's a capture device, and two
-settings choose the devices:
+a board, choose the USB microphone and headphones in Connections before opening
+Stompbox. Without a USB microphone selected, Live uses the board's own input,
+such as the ES7210 microphones on an ESP32-P4 panel. Turn Master down before
+using a microphone near a speaker to avoid feedback.
+
+On an ESP32-P4 with the 1620:0B21 USB adapter, both input channels carry the
+same microphone. The Lead starter runs Distortion at twice the sample rate
+and keeps the signal mono through Cabinet and Digital Delay. Reverb uses
+three taps per side in stereo, with the same patches and controls. Other
+boards, saved presets and stereo clips keep the default oversampling.
+The USB input holds about 21 ms of audio to cover gaps between packet batches.
+
+On Windows two settings choose the devices.
 
 - `STOMPBOX_INPUT` is the capture endpoint's ID. The default input if unset.
 - `STOMPBOX_OUT` is the speaker's. The default output if unset.

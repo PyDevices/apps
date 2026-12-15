@@ -21,8 +21,9 @@ import array
 import time
 
 import audiocore
+import audiomixer
 
-from . import CHANNELS, SAMPLE_RATE
+from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
 
 try:
     import audioeffects
@@ -32,6 +33,39 @@ except ImportError:  # main() says so; this module still imports
 
 # Units as a knob's face has room for them.
 _SHORT = {"cents": "ct", "degrees": "deg", "semitones": "st", "dBFS": "dB"}
+
+
+# These pedals process the two sides identically. A mono input can stay
+# mono up to the first pedal that needs a stereo image, such as Reverb.
+_MONO_PEDALS = ("Distortion", "CabinetSim", "DigitalDelay")
+
+
+def mixer(channels=CHANNELS):
+    """One voice and a block of signed 16-bit frames."""
+    return audiomixer.Mixer(voice_count=1, sample_rate=SAMPLE_RATE,
+                            channel_count=channels, bits_per_sample=16,
+                            samples_signed=True, buffer_size=BLOCK_FRAMES * channels * 2)
+
+
+def pedal_channels(name, channels):
+    """How many channels to feed this effect from the preceding stage."""
+    return channels if name in _MONO_PEDALS else CHANNELS
+
+
+def _create(name, source, live_lead=False):
+    # Use the same graph when timing a pedal and when playing it.
+    if source.channel_count == 1:
+        if live_lead and name == "Distortion":
+            return audioeffects.create(name, source, SAMPLE_RATE, oversample=2)
+        if pedal_channels(name, 1) == CHANNELS:
+            stereo = mixer()
+            stereo.voice[0].play(source)
+            source = stereo
+            if live_lead and name == "Reverb":
+                from .live_reverb import LiveReverb
+
+                return LiveReverb.create(source, SAMPLE_RATE)
+    return audioeffects.create(name, source, SAMPLE_RATE)
 
 
 def names():
@@ -68,6 +102,8 @@ class Pedal:
         self.title = getattr(cls, "DISPLAY_NAME", None) or name
         self.on = bool(on)
         self.effect = None
+        # A property of the starter, never stored in a saved board.
+        self.live_lead = False
         #: The share of real time it took when measured, or None.
         self.load = None
         labels = tuple(cls.MACRO_LABELS)
@@ -94,7 +130,7 @@ class Pedal:
         """Build the effect on *source* with this pedal's patch and knobs,
         and return its output. An effect built before is let go first."""
         self.release()
-        fx = audioeffects.create(self.name, source, SAMPLE_RATE)
+        fx = _create(self.name, source, self.live_lead)
         if self.patch:
             fx.program_change(self.patch)
         for i, v in enumerate(self.macros):
@@ -165,17 +201,17 @@ class Pedal:
                    macros=d.get("macros"))
 
 
-def _test_tone(frames):
+def _test_tone(frames, channels):
     """A 110 Hz saw at about -9 dBFS: loud enough that drives drive and gates
     open."""
-    tone = array.array("h", bytes(frames * CHANNELS * 2))
+    tone = array.array("h", bytes(frames * channels * 2))
     period = SAMPLE_RATE // 110
     for i in range(frames):
         v = (i % period) * 24000 // period - 12000
-        tone[i * CHANNELS] = v
-        tone[i * CHANNELS + 1] = v
+        for ch in range(channels):
+            tone[i * channels + ch] = v
     return audiocore.RawSample(tone, sample_rate=SAMPLE_RATE,
-                               channel_count=CHANNELS)
+                               channel_count=channels)
 
 
 def _now_s():
@@ -190,21 +226,22 @@ def _since_s(t0):
     return time.perf_counter() - t0
 
 
-def measure(name, blocks=24):
+def measure(name, blocks=24, channels=CHANNELS, live_lead=False):
     """The share of real time *name* takes here: a copy of it renders
     *blocks* blocks of a test tone, timed. 0.3 is a third of each block's
     time; above 1.0 it can't keep up. None where the build can't pull a
     source by hand."""
     if not hasattr(audiocore, "get_buffer"):
         return None
-    fx = audioeffects.create(name, _test_tone(4096), SAMPLE_RATE)
+    fx = _create(name, _test_tone(4096, channels), live_lead)
     try:
         audiocore.get_buffer(fx.output)  # a lazy effect builds on its first pull
+        frame_bytes = 2 * fx.output.channel_count
         got = 0
         t0 = _now_s()
         for _ in range(blocks):
             _, buf = audiocore.get_buffer(fx.output)
-            got += len(buf) // (2 * CHANNELS)
+            got += len(buf) // frame_bytes
         spent = _since_s(t0)
     finally:
         fx.deinit()

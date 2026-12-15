@@ -120,13 +120,15 @@ class App:
         self._replacing = False
         self.board_name = None
         self._boards = []
+        self._live_loads = {}
+        self._lead = None
         self.desktop = appdata.desktop()
         self.can_go_live = inputs.live_available()
         self.speaker = _env("STOMPBOX_OUT")
         # A live input wants the pump-driven speaker: through audiodev's
         # player it would sit behind two Python-fed queues.
         self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
-        self.engine = engine.Engine(self.output)
+        self.engine = engine.Engine(self.output, channels=inputs.usb_channels())
         self.screen = None
         self._clip = None       # the clip Live took over from
         self._play_t = None
@@ -224,7 +226,6 @@ class App:
             return
         self._play_t = None
         self.engine.set_input(inp)
-        self.engine.play()
         out = getattr(self.output, "name", "the output")
         if inp.clocks == 1:
             clock = "One clock: straight through"
@@ -236,6 +237,12 @@ class App:
         if self.screen is not None:
             self.screen.show_live(route, clock)
         self.status("Live, %d Hz" % inp.sample_rate, good=True)
+        if self.screen is not None and isinstance(inp, inputs.UsbInput):
+            # The first full redraw competes with the pump for memory
+            # bandwidth. Paint the new controls before the speaker starts.
+            ui.lv.refr_now(None)
+        self.engine.play()
+        self._watch_t = None
 
     def go_clips(self):
         """Back to the clip Live took over from, stopped."""
@@ -287,15 +294,22 @@ class App:
         self._replacing = False
         self._redraw()
 
+    def _measure(self, pedal, channels):
+        if channels == 1 and pedal.live_lead and pedal.name in self._live_loads:
+            return self._live_loads[pedal.name]
+        return effects.measure(pedal.name, channels=channels, live_lead=pedal.live_lead)
+
     def add_pedal(self, name):
         """Put effect *name* in the selected slot: in place of the pedal
         there when changing it, else after the last one."""
         pedal = effects.Pedal(name)
+        replacing = self._replacing and self.sel < len(self.engine.pedals)
+        index = self.sel if replacing else len(self.engine.pedals)
+        channels = self.engine.channels_before(index)
         try:
-            pedal.load = effects.measure(name)
+            pedal.load = self._measure(pedal, channels)
         except (OSError, ValueError, MemoryError, RuntimeError) as e:
             print("couldn't measure %s: %r" % (name, e))
-        replacing = self._replacing and self.sel < len(self.engine.pedals)
         if pedal.load is not None:
             others = sum(p.load or 0 for i, p in enumerate(self.engine.pedals)
                          if p.on and not (replacing and i == self.sel))
@@ -416,7 +430,10 @@ class App:
 
     def boards(self):
         """The starter boards, then the saved ones: what the menu lists."""
-        self._boards = presets.starters() + presets.saved()
+        starters = presets.starters()
+        # A saved board can also be called Lead. Only the starter opts in.
+        self._lead = next((b for b in starters if b["name"] == "Lead"), None)
+        self._boards = starters + presets.saved()
         if self.screen is not None:
             self.screen.show_boards([b["name"] for b in self._boards])
         return self._boards
@@ -426,18 +443,21 @@ class App:
             return
         board = self._boards[index]
         pedals, missing = presets.pedals(board)
+        channels = self.engine.channels_before(0)
+        total = 0.0
         for p in pedals:
+            p.live_lead = board is self._lead
             try:
-                p.load = effects.measure(p.name)
+                p.load = self._measure(p, channels)
             except (OSError, ValueError, MemoryError, RuntimeError):
                 p.load = None
-        if not self.desktop:
-            total = 0.0
-            for p in pedals:
-                if p.on and p.load is not None:
-                    total += p.load
-                    if total > KEEPS_UP:
-                        p.on = False
+            if p.on:
+                cost = p.load or 0
+                if not self.desktop and total + cost > KEEPS_UP:
+                    p.on = False
+                else:
+                    total += cost
+                    channels = effects.pedal_channels(p.name, channels)
         self.engine.set_board(pedals)
         self.board_name = board["name"]
         self.sel = 0
@@ -632,6 +652,15 @@ class App:
         names = [n for _, n in self.guitar] or self.all_effects
         first = FIRST_PEDAL if FIRST_PEDAL in names else (names[0] if names else None)
         self.boards()
+        # A second copy timed while the pump is playing includes the
+        # running chain's work. Measure the live Lead pedals while idle.
+        if self.engine.channels_before(0) == 1:
+            for name in ("Distortion", "CabinetSim", "DigitalDelay", "Reverb"):
+                if name in self.all_effects:
+                    try:
+                        self._live_loads[name] = effects.measure(name, channels=1, live_lead=True)
+                    except (OSError, ValueError, MemoryError, RuntimeError):
+                        pass
         self.open_midi()
         if first is not None:
             self.add_pedal(first)
