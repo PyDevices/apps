@@ -65,7 +65,8 @@ class LinkContract(ContractCase):
         self.check("keyboard_order")
 
     def test_doorbell_release(self):
-        for mode, side in (("doorbell", "house"), ("video_doorbell", "inside"), ("video_doorbell", "door")):
+        for mode, side in (("doorbell", "house"), ("video_doorbell", "inside"), ("video_doorbell", "door"),
+                           ("videophone", "")):
             with self.subTest(mode=mode, side=side):
                 self.check("doorbell_release", LINK_MODE=mode, LINK_SIDE=side)
 

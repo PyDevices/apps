@@ -794,7 +794,7 @@ def glyphs(obj):
 
 def doorbell_release():
     mode = os.getenv("LINK_MODE")
-    setup(mode, os.getenv("LINK_SIDE"))
+    setup(mode, os.getenv("LINK_SIDE") or None)
     la.request("link", at=mode)
     multimer.sleep_ms(10)
     session = la.scope.step.__self__
