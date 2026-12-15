@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.1rc10 (2026-12-14)
+
+- Link: every mode finds its peer by name while a listener runs (#686)
+- Apps: each app asks for the applibs it was released with (#681)
+- Apps: settings rows, menus, questions and notices look the same everywhere (#679)
+- Apps: check every app.json against a schema, and retire the old System folder (#678)
+- Link: one app for the seven device-to-device modes (#677)
+- Camera: photos, security and object detection in one app (#676)
+- btreceiver: the call screen fits 240x320 and 320x240 panels (#683)
+- Clock: one app for every face, and Home on round and small screens (#675)
+- Tests: stay below audiodsp 0.6.21rc2, which renames modules (#680)
+
 ## v0.2.1rc9 (2026-12-14)
 
 - Home and Bluetooth Receiver draw on firmware without icons (#674)
