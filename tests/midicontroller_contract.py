@@ -364,10 +364,13 @@ def tab(ctl, key):
 # The board's links are the outputs the Connections picker lists.
 USB = "out:usb-device-midi-out:0"
 SOCKET = "out:uart-midi-out:0"
+# What midiports calls the board's own USB link: "Connected USB host", or
+# "Computer over USB" in an older omnipython.
+USB_LABEL = onboard.USB_LABEL
 # A midiports with network MIDI also offers to look for sessions on the network.
 FIND = ("out:rtpsessions-midi-out:allow", "Find network MIDI sessions")
-check(links.choices() in ([(USB, "Connected USB host"), (SOCKET, "MIDI socket")],
-                          [(USB, "Connected USB host"), (SOCKET, "MIDI socket"), FIND]),
+check(links.choices() in ([(USB, USB_LABEL), (SOCKET, "MIDI socket")],
+                          [(USB, USB_LABEL), (SOCKET, "MIDI socket"), FIND]),
       "the board offers its links from the picker: %r" % (links.choices(),))
 check(not _UsbDevice.inits, "listing them starts nothing")
 scope = Scope()
@@ -384,7 +387,7 @@ st = _area(ctl.status)
 for key, b in ctl.tabs.items():
     check(_area(b)[1] > st[3], "the %s tab is below the status line, not over it" % key)
 check(_area(ctl.body)[1] > st[3], "the view is below the status line")
-check("Connected USB host" in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
+check(USB_LABEL in ctl.status.get_text() and "ch 1" in ctl.status.get_text(),
       "the status line says where it sends and on which channel: %r" % ctl.status.get_text())
 
 # -- Pads --------------------------------------------------------------------------
@@ -759,7 +762,7 @@ sys.modules["machine"] = None
 _module("usb_midi", PortIn=_CPPortIn, PortOut=_CPPortOut, ports=(_CPPortIn(), _cp_out))
 _forget_usb_device()
 _register_again()
-check(links.choices()[0] == (USB, "Connected USB host"), "CircuitPython's usb_midi is the connected USB host: %r" % links.choices())
+check(links.choices()[0] == (USB, USB_LABEL), "CircuitPython's usb_midi is the connected USB host: %r" % links.choices())
 _UsbDevice.inits[:] = []
 scope = Scope()
 ctl = app.main(scope)
