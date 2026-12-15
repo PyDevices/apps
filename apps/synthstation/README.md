@@ -103,8 +103,10 @@ while the new instrument loads.
 While nothing else is on it, the display's second line reads
 `LOAD 42% U0`. LOAD is how long the last half second of audio took to
 render, as a share of how long it lasts: under 100% keeps up, over 100%
-can't. U counts the times the speaker ran out of audio since the
-instrument was picked. Every five seconds the same figures, with the
+can't. On a board, U counts the times the speaker ran out of audio since
+you picked the instrument. On a desktop, U counts dropped blocks plus one
+for each interval in which the player skipped frames to catch up.
+Every five seconds the same figures, with the
 slowest single block, go to the console:
 
 ```text

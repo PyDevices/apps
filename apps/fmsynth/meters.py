@@ -129,6 +129,8 @@ class Monitor:
         self._level_buf = None
         self._last = None
         self._starved = 0
+        self._skipped_frames = 0
+        self._skip_intervals = 0
         self.underruns = 0
         self.load_pct = None
         self.worst_pct = None
@@ -140,6 +142,8 @@ class Monitor:
         self._out = out
         self._last = None
         self._starved = 0
+        self._skipped_frames = 0
+        self._skip_intervals = 0
         self.underruns = 0
         self.load_pct = None
         self.worst_pct = None
@@ -192,8 +196,9 @@ class Monitor:
         output takes them, and a board's I2S takes two channels for a synth
         that makes one. ``underruns`` counts the calls between which the
         speaker fell further behind than ever before, and more than a block
-        behind (on a board), or blocks the output had no room for (on a
-        desktop). Both loads are None until there's something to measure.
+        behind on a board. On a desktop it counts dropped blocks plus one
+        for each interval in which the player skipped frames to catch up.
+        Both loads are None until there's something to measure.
         """
         health = None
         if self._pump is not None and getattr(self._out, "pumped", False):
@@ -229,5 +234,9 @@ class Monitor:
                 if last is not None and blocks and gap > nbytes // blocks:
                     self.underruns += 1
         else:
-            self.underruns = health["dropped"]
+            skipped = health.get("skipped_frames", 0)
+            if skipped > self._skipped_frames:
+                self._skip_intervals += 1
+            self._skipped_frames = skipped
+            self.underruns = health["dropped"] + self._skip_intervals
         return self.load_pct, self.worst_pct, self.underruns

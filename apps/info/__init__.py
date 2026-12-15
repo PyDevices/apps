@@ -230,18 +230,20 @@ def _identity():
 
 
 def _audio():
-    """``(pump running, underruns)``. The pump is only asked when something
-    has loaded it: then it can't be running, and nothing new is imported."""
+    """Return pump state, dropped blocks and skipped frames.
+
+    Only ask a pump that's already loaded, so a status read imports nothing.
+    """
     p = sys.modules.get("audiodev.pump")
     if p is None:
-        return False, None
+        return False, None, 0
     try:
         h = p.health()
     except Exception:
         h = None
     if h is None:
-        return False, None
-    return bool(h.get("running")), h.get("dropped")
+        return False, None, 0
+    return bool(h.get("running")), h.get("dropped"), h.get("skipped_frames", 0)
 
 
 def stats(collect_now=False):
@@ -271,7 +273,7 @@ def stats(collect_now=False):
     s["ip"] = net.ip()
     s["rssi"] = net.rssi()
     s["webrepl"] = net.webrepl_on()
-    s["pump"], s["underruns"] = _audio()
+    s["pump"], s["underruns"], s["skipped_frames"] = _audio()
     s["temp_c"] = _temp_c()
     s["screen"] = (int(display_drv.width), int(display_drv.height)) if display_drv is not None else None
     s["rotation"] = int(getattr(display_drv, "rotation", 0) or 0)
@@ -318,7 +320,10 @@ def _network(s):
 def _pump(s):
     if s["underruns"] is None and not s["pump"]:
         return "pump not started"
-    return "pump %s, %d underruns" % ("running" if s["pump"] else "stopped", s["underruns"] or 0)
+    state = "running" if s["pump"] else "stopped"
+    if s["skipped_frames"]:
+        return "pump %s, %d underruns, %d frames skipped" % (state, s["underruns"] or 0, s["skipped_frames"])
+    return "pump %s, %d underruns" % (state, s["underruns"] or 0)
 
 
 def _cpu(s):

@@ -143,7 +143,7 @@ PUMP.run(10, 2000, clocked_out=10 * block)
 out.load()
 check(out.underruns == 2, "no new gap, no new count: %d" % out.underruns)
 
-# ---- a computer's pump has no I2S: its dropped blocks are the count ---------------
+# ---- a computer's pump has no I2S -----------------------------------------------
 
 out.stop()
 PUMP.__init__()
@@ -154,6 +154,21 @@ PUMP.counts["dropped"] = 3
 PUMP.run(10, 1000, clocked_out=0)
 out.load()
 check(out.underruns == 3, "with no I2S count, underruns are the owner's dropped blocks: %d" % out.underruns)
+
+PUMP.counts["skipped_frames"] = 1760
+out.load()
+out.load()
+check(out.underruns == 4, "one interval with skipped frames counts once")
+PUMP.counts["skipped_frames"] += 1
+PUMP.counts["dropped"] += 2
+out.load()
+check(out.underruns == 7, "new skips and dropped blocks both count")
+out.stop()
+PUMP.__init__()
+out.start(Instrument())
+PUMP.counts["skipped_frames"] = 1
+out.load()
+check(out.underruns == 1, "a new instrument starts a fresh count")
 
 if failures:
     print("RESULT FAIL", len(failures))

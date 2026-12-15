@@ -74,6 +74,8 @@ class Output:
         self._block_us = None
         self._tap = None
         self._level_buf = None
+        self._skipped_frames = 0
+        self._skip_intervals = 0
         self.underruns = 0
         self.load_pct = None
         self.worst_pct = None
@@ -117,6 +119,8 @@ class Output:
         from audiodev import AudioFormat
 
         self.stop()
+        self._skipped_frames = 0
+        self._skip_intervals = 0
         self.underruns = 0
         self._starved = 0
         self._base = 0
@@ -265,8 +269,9 @@ class Output:
         a percentage of the time they last: over 100 can't keep up.
         ``worst_pct`` is the slowest single block since `start`.
         ``underruns`` counts the calls between which the speaker ran out of
-        audio (on a board), or blocks the output had no room for (on a
-        desktop). Both loads are None until there's something to measure.
+        audio on a board. On a desktop it counts dropped blocks plus one
+        for each interval in which the player skipped frames to catch up.
+        Both loads are None until there's something to measure.
         """
         health = self._health()
         if health is None:
@@ -309,7 +314,11 @@ class Output:
                 else:
                     self._base = gap
         else:
-            self.underruns = health["dropped"]
+            skipped = health.get("skipped_frames", 0)
+            if skipped > self._skipped_frames:
+                self._skip_intervals += 1
+            self._skipped_frames = skipped
+            self.underruns = health["dropped"] + self._skip_intervals
         return self.load_pct, self.worst_pct, self.underruns
 
     def pull_us(self):
