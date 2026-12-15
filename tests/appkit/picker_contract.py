@@ -634,7 +634,7 @@ class _BoardAs(endpointkit.Provider):
 from endpointkit import device  # noqa: E402
 
 device.add("keys.out")
-for name, label in (("usb-device-keys-out", "Computer over USB"), ("ble-device-keys-out", "Phone over Bluetooth LE")):
+for name, label in (("usb-device-keys-out", "Connected USB host"), ("ble-device-keys-out", "Phone over Bluetooth LE")):
     made = _BoardAs(name=name)
     made.label = label
     reg.register(made)
@@ -642,10 +642,10 @@ reg.refresh("keys.out")
 reg.select("keys.out", ["ble-device-keys-out:0"])
 usb_only = ("usb-device-keys-out",)
 p.open("keys.out", only=usb_only)
-check(texts(p) == ["Computer over USB"], "a page opened at USB lists only USB: %r" % (texts(p),))
+check(texts(p) == ["Connected USB host"], "a page opened at USB lists only USB: %r" % (texts(p),))
 check(P.summary(reg, "keys.out", usb_only) == "Nothing chosen",
       "and its summary leaves out the Bluetooth choice: %r" % (P.summary(reg, "keys.out", usb_only),))
-tap(row(p, "Computer over USB")[0])
+tap(row(p, "Connected USB host")[0])
 check(sorted(reg.chosen("keys.out")) == ["ble-device-keys-out:0", "usb-device-keys-out:0"],
       "choosing there keeps the other's choice: %r" % (reg.chosen("keys.out"),))
 p.open("keys.out")
@@ -687,6 +687,27 @@ p.open()
 _headless.advance(20)
 check(p.said == P.NOTHING and texts(p) == [], "with no Settings to open, it only says it's empty")
 p.close()
+
+# The device's Connections shows why the USB host is waiting and clears the
+# message on the next poll once the port is free.
+status = ["A USB host is using this port."]
+usb_host_status = P.connections.usb_host_status
+P.connections.usb_host_status = lambda kind=None: status[0] if kind in (None, "keys") else ""
+p = P.Picker()
+p.open()
+check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and p.note.get_text() == status[0],
+      "Connections shows why the USB host is off")
+p.show("keys")
+check(not p.note.has_flag(lv.obj.FLAG.HIDDEN) and p.note.get_text() == status[0],
+      "a page a USB device could fill says the same, as Settings opens it")
+p.show("assistant")
+check(p.note.has_flag(lv.obj.FLAG.HIDDEN), "a page it couldn't fill says nothing about USB")
+p.show("keys")
+status[0] = ""
+p.tick()
+check(p.note.has_flag(lv.obj.FLAG.HIDDEN), "Connections clears the USB host note when the port is free")
+p.close()
+P.connections.usb_host_status = usb_host_status
 
 # The Shell opens one over the running app.
 from applibs.app.shell import Shell

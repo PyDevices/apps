@@ -49,7 +49,7 @@ import endpointkit
 import lvgl as lv
 from applibs.ui import symbols
 
-from applibs.app import keys, scope, shell
+from applibs.app import connections, keys, scope, shell
 
 #: The icon a kind gets when icons hasn't the one endpointkit names.
 OTHER_ICON = "cable"
@@ -337,6 +337,7 @@ class Picker:
                 if look is not None:
                     look()
         self.registry.poll()
+        self._connection_note()
         if self._dirty and self.asking is None:
             self.show(self.kind)
 
@@ -378,7 +379,6 @@ class Picker:
         self.group.remove_all_objs()
         if kind is None:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
-            self.note.add_flag(lv.obj.FLAG.HIDDEN)
             if self.section is None:
                 self.heading.set_text("Connections")
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
@@ -407,23 +407,34 @@ class Picker:
             self.heading.set_text(title(kind))
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
             self.scan.remove_flag(lv.obj.FLAG.HIDDEN)
-            pin = self.registry.pinned(kind)
-            if pin is not None:
-                self.note.set_text("%s is using its own choice while it runs. Yours is kept for after." % pin[0])
-                self.note.remove_flag(lv.obj.FLAG.HIDDEN)
-            else:
-                self.note.add_flag(lv.obj.FLAG.HIDDEN)
             found = rows(self.registry, kind, self.only)
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
                 self._say("Nothing found yet.")
+        self._connection_note()
         self.group.add_obj(self.close_button)
         if kind is not None or self.section is not None:
             self.group.add_obj(self.back)
         if kind is not None:
             self.group.add_obj(self.scan)
+
+    def _connection_note(self):
+        """Show the line over the list: an app's own choice for this kind, or
+        why USB host startup was refused."""
+        status = ""
+        pin = self.registry.pinned(self.kind) if self.kind is not None else None
+        if pin is not None:
+            status = "%s is using its own choice while it runs. Yours is kept for after." % pin[0]
+        elif self.registry is endpointkit.registry and (self.kind is not None or self.section is None):
+            status = connections.usb_host_status(self.kind)
+        if status:
+            if self.note.get_text() != status:
+                self.note.set_text(status)
+            self.note.remove_flag(lv.obj.FLAG.HIDDEN)
+        else:
+            self.note.add_flag(lv.obj.FLAG.HIDDEN)
 
     def _say(self, text):
         self.said = text

@@ -284,7 +284,7 @@ def _named(spec):
             raise OSError("no MIDI input named %r" % (name,))
         return [port], name
     if kind == "usb_host":
-        _host_ours()
+        _start_host()
         from midiports import usb_host
 
         return list(usb_host.all_ports()), "USB MIDI"
@@ -292,14 +292,18 @@ def _named(spec):
                      "(Bluetooth MIDI is chosen in Connections)" % (spec,))
 
 
-def _host_ours():
-    """Raise OSError unless the board's USB host is the app's to start
-    (`applibs.app.connections.usb_host_ours`): an ESP32-S2's or S3's one USB port
-    is the computer's and the REPL's."""
+def _start_host():
+    """Start or join the board's USB host, or raise OSError. It raises where
+    the host isn't the app's to start (`applibs.app.connections.usb_host_ours`;
+    an ESP32-S2 or S3 shares its USB port with the REPL) and while a USB host
+    is using the port."""
     from applibs.app import connections
 
     if not connections.usb_host_ours():
-        raise OSError("the USB host isn't Stompbox's to start here: choose it in Connections")
+        raise OSError(connections.usb_host_status()
+                      or "the USB host isn't Stompbox's to start here: choose it in Connections")
+    if not connections.start_usb_host():
+        raise OSError(connections.usb_host_status())
 
 
 def _every():
@@ -334,7 +338,7 @@ def _every():
                 names.append(info.name)
         return ports, " + ".join(names)
     try:
-        _host_ours()
+        _start_host()
         from midiports import usb_host
 
         return list(usb_host.all_ports()), "USB MIDI"

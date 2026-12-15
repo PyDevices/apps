@@ -89,7 +89,7 @@ class ChosenLinks(unittest.TestCase):
                                            ("program", 7, 4), ("off", 60, 4)])
 
     def test_a_bank_as_sysex_arrives_whole(self):
-        port, = self.fake.choose("Computer over USB")
+        port, = self.fake.choose("Connected USB host")
         inputs = midi.Inputs().open()
         bank = Bank()
         bank[3].name = "OVER LINK"

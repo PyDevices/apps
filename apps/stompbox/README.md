@@ -49,7 +49,7 @@ It listens on every MIDI input the computer has, the USB MIDI devices on a
 board, or the browser's Web MIDI. `STOMPBOX_MIDI` names one instead:
 `windows:NAME` or `linux:NAME` (a port whose name holds NAME) or `usb_host`.
 On a board it hears the links chosen for MIDI in in Connections (a paired
-device over Bluetooth, a computer over USB), and opens no Bluetooth or USB
+device over Bluetooth, a connected USB host), and opens no Bluetooth or USB
 device link of its own. On an ESP32-S2 or S3 the USB host is left alone unless
 you choose it there.
 

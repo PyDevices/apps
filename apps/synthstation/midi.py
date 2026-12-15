@@ -15,7 +15,7 @@ picker lists Web MIDI's), and until then every MIDI input the browser offers,
 through ``midiports.webmidi``.
 
 On a board it's also the links chosen for ``midi.in`` in Connections (a
-computer over USB, a paired device over Bluetooth, a MIDI socket), read as one
+connected USB host, a paired device over Bluetooth, a MIDI socket), read as one
 port through ``midiports.endpoints`` (`Inputs.open_chosen`). Those links are
 the board's, opened once for every app, so Synth Station opens no Bluetooth or
 USB device link of its own. On an ESP32-S2 or S3 the host port is the board's

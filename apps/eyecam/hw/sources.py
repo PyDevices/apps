@@ -263,13 +263,18 @@ def open_source(board_config, testcard_path, usb_wait_ms=3000):
 
 
 def _usb_camera(wait_ms):
-    """A UVC camera on the host port, or None (no host, or nothing plugged in)."""
+    """A UVC camera on the host port, or None (no host, nothing plugged in, or
+    a USB host is using the port)."""
     try:
         import usb.core
         from usbdev.host.video import Camera
     except ImportError:
         return None
-    usb.core.start(classes=("uvc",))
+    from applibs.app import connections
+
+    if not connections.start_usb_host(classes=("uvc",)):
+        print("eyecam:", connections.usb_host_status())
+        return None
     deadline = time.ticks_add(time.ticks_ms(), wait_ms)
     while True:
         dev = usb.core.find(custom_match=Camera.match)

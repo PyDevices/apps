@@ -13,6 +13,7 @@ checkout beside this one) and LVGL for CPython. Without them they skip,
 unless ``MIDICONTROLLER_REQUIRE=1`` says they must run.
 """
 
+import errno
 import importlib.util
 import json
 import os
@@ -479,6 +480,18 @@ class BoardLinksTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"_usbhost": usbhost, "midiports.usb_host": types.ModuleType("usb_host")}), \
                 mock.patch.object(midiports, "usb_host", sys.modules["midiports.usb_host"], create=True):
             self.assertEqual(links.choices(), [("host", "USB host")])
+
+    def test_fixed_speed_fallback_also_reports_a_busy_port(self):
+        core = types.SimpleNamespace()
+        usb = types.SimpleNamespace(core=core)
+        starts = mock.Mock(side_effect=(OSError(errno.EOPNOTSUPP, "fixed speed"), False))
+        connections = types.SimpleNamespace(start_usb_host=starts, usb_host_status=lambda: "A USB host is using this port.")
+        modules = {"usb": usb, "usb.core": core,
+                   "applibs.app": types.SimpleNamespace(connections=connections)}
+        with mock.patch.dict(sys.modules, modules):
+            with self.assertRaisesRegex(OSError, "USB host is using this port"):
+                links._start_host()
+        self.assertEqual(starts.call_args_list, [mock.call(full_speed=True), mock.call()])
 
     def test_a_board_with_nothing_offers_nothing(self):
         links.sys = types.SimpleNamespace(platform="rp2")

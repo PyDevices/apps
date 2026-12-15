@@ -60,7 +60,13 @@ def usb_host(registry: Any = None) -> bool:
     """Register what's plugged into the board's USB host port once; True when it's registered."""
 
 def usb_host_ours() -> bool:
-    """Whether a program may start this board's USB host port: where the host has a port of its own, or runs already."""
+    """Whether a program may start or join this board's USB host port."""
+
+def start_usb_host(**options: Any) -> bool:
+    """Start or join the USB host. Return False if a USB host is using the port."""
+
+def usb_host_status(kind: str | None = None) -> str:
+    """Describe a refused USB host start, or return an empty string."""
 
 def device(endpoints: list[Any]) -> str | None:
     """The device name a computer's backend opens for the first of `endpoints`, or None for the default."""

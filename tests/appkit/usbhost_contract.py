@@ -106,6 +106,8 @@ class FakeUsbHost:
         self.polls = 0
         self.starts = []    # full_speed of each start
         self.no_host = False
+        self.busy = False
+        self.attempts = 0
 
     def plug(self, kb):
         dev_id = self._next
@@ -127,6 +129,9 @@ class FakeUsbHost:
     # -- _usbhost's own calls
 
     def host_start(self, classes, full_speed=False):
+        self.attempts += 1
+        if self.busy:
+            raise OSError(16, "a USB host is using this port")
         self.running = True
         self.starts.append(full_speed)
 
@@ -198,7 +203,6 @@ except ImportError as e:
 
 from applibs.app import connections  # noqa: E402
 
-
 # -- plants -------------------------------------------------------------------
 
 
@@ -210,9 +214,20 @@ def _plant_registers_twice():
     connections._usb_registered = lambda registry, endpoints: False
 
 
+def _plant_takes_the_busy_port():
+    start = fake.host_start
+
+    def ignore_busy(*args, **kwargs):
+        fake.busy = False
+        return start(*args, **kwargs)
+
+    fake.host_start = ignore_busy
+
+
 PLANTS = {
     "s3_takes_the_port": _plant_s3_takes_the_port,
     "registers_twice": _plant_registers_twice,
+    "takes_the_busy_port": _plant_takes_the_busy_port,
 }
 plant = os.getenv("USBHOST_PLANT")
 if plant:
@@ -245,6 +260,30 @@ fake.no_host = True
 check(usb_host_on("ESP32P4") == (False, []), "firmware without a USB host: nothing")
 fake.no_host = False
 check(connections.usb_host() is False and fake.starts == [], "asked again, it answers the same and starts nothing")
+
+fake.busy = True
+attempts = fake.attempts
+check(not connections.usb_host_status(), "status is empty until a start is refused")
+check(fake.attempts == attempts, "reading status leaves the port alone")
+check(usb_host_on("ESP32P4") == (False, []), "a USB host using the P4's host controller keeps its port")
+waiting = endpointkit.Registry()
+check(connections.usb_host_ours(), "the board still allows a retry")
+check(not connections.usb_host(waiting) and not waiting.providers(), "a second look leaves the host off")
+check(fake.attempts == attempts + 2, "both looks tried to start")
+check("USB host is using this port" in connections.usb_host_status(), "Connections explains why the host is off")
+check(connections._USB_HOST_KINDS == endpoints.KINDS, "the kinds it speaks for are the ones a USB device can serve")
+check(connections.usb_host_status("keys") and not connections.usb_host_status("assistant"),
+      "it speaks only for the kinds a USB device can serve")
+fake.busy = False
+check(connections.usb_host_status() != "", "status keeps the last refusal until a start succeeds")
+check(connections.usb_host(waiting) and fake.starts == [False], "the next look can start after the USB host disconnects")
+check(not connections.usb_host_status(), "status clears after the start succeeds")
+
+fake.busy = True
+check(usb_host_on("ESP32P4") == (False, []), "another refusal restores the status")
+fake.busy = False
+usb.core.start()
+check(not connections.usb_host_status(), "status also clears when a different caller starts the host")
 
 # -- registered first by an appdev App ---------------------------------------------------
 # An App on the board follows the host port's mice and keyboards, and

@@ -181,7 +181,8 @@ saves to the first one that takes a file:
 `places.hold(scope)` mounts the card and a flash drive while the app is open
 (read-only unless you pass `write=True`). The drive is looked for only where
 the board's USB host port is already running, which the Shell does on a board
-whose host port is its own (an ESP32-P4, an ESP32-S31); it needs
+where automatic startup is allowed, such as an ESP32-P4 or ESP32-S31.
+Startup waits if a USB host is using the same controller. The drive needs
 `usbdev-host-msc`. In a browser page the files live in the page's own
 filesystem: `/music`, then `/data/music`.
 
@@ -424,7 +425,7 @@ shell.open_picker("audio.out")
 
 The choices are endpointkit's, for the whole device, so every app and script
 sees them at once. The network, keyboards, mice and gamepads, storage, what
-the board is to a computer over USB or to a phone over Bluetooth, and the
+the board is to a connected USB host or to a phone over Bluetooth, and the
 assistant are set from the Settings app's pages, which open the picker at
 them; back there closes it.
 On a device with nothing else to connect, Connections says so and has a
@@ -729,7 +730,10 @@ overlay of your own calls `keys.focus(group)` when it opens and
 buttons and then comes back.
 
 On a board whose USB host port is apart from the REPL's port (an ESP32-P4,
-an ESP32-S31, the Arduino GIGA), plug a keyboard into it and type. A mouse
+an ESP32-S31, the Arduino GIGA), plug a keyboard into it and type. On some
+ESP32-P4 boards, a USB host can be using the same controller. Connections
+shows when startup was refused. Disconnect the USB host and try again.
+If the port stays busy, restart the board with the USB host disconnected. A mouse
 there moves a pointer over the screen, and its left button taps. A receiver
 with both gives you both, and a Bluetooth keyboard or mouse chosen in the
 picker works the same way. The ones in use are those chosen under `keys`

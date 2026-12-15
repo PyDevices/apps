@@ -98,6 +98,7 @@ def _module(name, **attrs):
 class _Host:
     started = []
     stopped = 0
+    busy = False
     running = False
     pad = None
 
@@ -110,6 +111,8 @@ def _find(custom_match=None, **kwargs):
 
 
 def _start(full_speed=False, classes=None, force=False):
+    if _Host.busy:
+        raise USBError(16, "a USB host is using this port")
     _Host.started.append((full_speed, classes))
     _Host.running = True
 
@@ -457,7 +460,20 @@ check(gamepad.test_gamepad(scope) is None and not _Host.started,
       "the tester leaves the USB host off while the port isn't its to take")
 shot("tester_port_not_ours")
 scope.close()
+from applibs.app import connections  # noqa: E402
+
+_Host.busy = True
 gamepad._host_ours = lambda: True
+said = []
+missing = gamepad._missing
+gamepad._missing = lambda scope, short, text: said.append(text) or missing(scope, short, text)
+scope = Scope()
+check(gamepad.test_gamepad(scope) is None and "USB host is using this port" in said[0] and not _Host.started,
+      "when startup is refused, the tester says a USB host is using the port")
+shot("tester_usb_host_using_port")
+scope.close()
+_Host.busy = False
+gamepad._missing = missing
 
 _Host.pad = None
 scope = Scope()

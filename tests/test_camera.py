@@ -133,6 +133,22 @@ class SourceTest(unittest.TestCase):
     def test_no_mipi_camera_means_the_usb_camera(self):
         self.assertEqual(sources.first_source(self.openers(None, "uvc")), "uvc")
 
+    def test_a_busy_usb_port_skips_the_uvc_search(self):
+        core = types.SimpleNamespace(find=mock.Mock())
+        usb = types.SimpleNamespace(core=core)
+        video = types.SimpleNamespace(Camera=object())
+        connections = types.SimpleNamespace(
+            start_usb_host=mock.Mock(return_value=False),
+            usb_host_status=lambda: "A USB host is using this port.",
+        )
+        modules = {"usb": usb, "usb.core": core, "usbdev.host.video": video,
+                   "applibs.app": types.SimpleNamespace(connections=connections)}
+        with mock.patch.dict(sys.modules, modules), mock.patch("builtins.print") as printed:
+            self.assertIsNone(sources._usb_camera(0))
+        connections.start_usb_host.assert_called_once_with(classes=("uvc",))
+        core.find.assert_not_called()
+        printed.assert_called_once_with("eyecam:", "A USB host is using this port.")
+
     def test_a_camera_that_fails_steps_down(self):
         self.assertEqual(sources.first_source(self.openers(OSError("no sensor"), "uvc")), "uvc")
 

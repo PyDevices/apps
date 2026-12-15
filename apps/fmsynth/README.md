@@ -118,7 +118,7 @@ the default bank opens instead.
 
 On a board, FM Synth plays every MIDI keyboard plugged into the board's USB
 host port, and the board's own MIDI links chosen for MIDI in in Connections:
-"Computer over USB", "Paired device over Bluetooth", or a "MIDI socket" where
+"Connected USB host", "Paired device over Bluetooth", or a "MIDI socket" where
 the board has one. Choose another there while it plays and it moves to it.
 To play it from a phone or a controller over Bluetooth, choose "Paired device
 over Bluetooth": the board advertises BLE-MIDI under its own name.
