@@ -24,6 +24,7 @@ browser and stand-ins with the same calls on the desktop, and ``s.pixel``,
 """
 
 import base64
+from contextlib import ExitStack
 import json
 import pathlib
 import subprocess
@@ -51,20 +52,31 @@ class Session:
         self.expected = 0      # of those, the ones a check asked for
 
     def __enter__(self):
+        # If boot raises, Python won't call this session's __exit__.
+        with ExitStack() as stack:
+            self._start(stack)
+            self.boot()
+            self._cleanup = stack.pop_all()
+        return self
+
+    def _start(self, stack: ExitStack) -> None:
         from playwright.sync_api import sync_playwright
 
-        self.server = subprocess.Popen([sys.executable, str(ROOT / "tools" / "serve.py"), "--port", str(self.port)],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cmd = [sys.executable, str(ROOT / "tools" / "serve.py"), "--port", str(self.port)]
+        self.server = stack.enter_context(subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        stack.callback(self.server.terminate)  # before Popen waits for it
         time.sleep(1)
-        self.pw = sync_playwright().start()
+        self.pw = stack.enter_context(sync_playwright())
         if self.cdp:
             self.browser = self.pw.chromium.connect_over_cdp(self.cdp)
             self.ctx = self.browser.new_context(no_viewport=True)
         else:
             self.browser = self.pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+            stack.callback(self.browser.close)
             width, height = (int(n) for n in (self.size or "1920x1080").split("x"))
             self.ctx = self.browser.new_context(viewport={"width": width, "height": height},
                                                 device_scale_factor=self.dpr or 1)
+        stack.callback(self.ctx.close)
         for script in ("fake_webmidi.js", "fake_pickers.js"):
             self.ctx.add_init_script(path=str(ROOT / "tools" / script))
         self.page = self.ctx.new_page()
@@ -74,17 +86,9 @@ class Session:
         pg.on("console", lambda m: keep(m.text))
         pg.on("pageerror", lambda e: self.log.append("page error: %s" % e))
         pg.on("framenavigated", lambda f: f == pg.main_frame and self._navigated(f.url))
-        self.boot()
-        return self
 
     def __exit__(self, *exc):
-        try:
-            self.ctx.close()
-            if not self.cdp:
-                self.browser.close()
-            self.pw.stop()
-        finally:
-            self.server.terminate()
+        self._cleanup.close()
 
     def _navigated(self, url):
         self.navigations += 1
