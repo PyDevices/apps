@@ -67,6 +67,11 @@ class LinkContract(ContractCase):
     def test_mode_glyphs(self):
         self.check("mode_glyphs")
 
+    def test_picker_layout(self):
+        for size in SIZES + ("320x170", "320x480", "480x480"):
+            with self.subTest(size=size):
+                self.check("picker_layout", LINK_SIZE=size)
+
     def test_video_notice(self):
         for size in ("240x240", "240x320", "320x240", "320x480"):
             with self.subTest(size=size):

@@ -816,6 +816,31 @@ def mode_glyphs():
     print("PASS talk and video label glyphs")
 
 
+def picker_layout():
+    # As on the board, new buttons join the default group before Link takes them.
+    lv.group_create().set_default()
+    la.switch("link")
+    for _ in range(20):
+        _headless.advance(20)  # let any scroll animation finish
+    _headless.refresh()
+    scope = la.scope
+    title, home = lv.area_t(), lv.area_t()
+    scope.header.get_coords(title)
+    (la.shell.home_button or scope.bar.home).get_click_area(home)
+    for name in ("Walkie-talkie", "Hands free"):
+        button = find_label(scope.root, name).get_parent()
+        rows = button.get_parent()
+        row, view = lv.area_t(), lv.area_t()
+        button.get_coords(row)
+        rows.get_coords(view)
+        print("%dx%d %s %d..%d, list %d..%d, title ends %d, Home ends %d, scroll %d" %
+              (W, H, name, row.y1, row.y2, view.y1, view.y2, title.y2, home.y2, rows.get_scroll_y()))
+        require(row.y1 > max(title.y2, home.y2), name + " must be below the title and Home")
+        require(view.y1 <= row.y1 <= row.y2 <= view.y2, name + " is clipped on open")
+    la.stop()
+    print("PASS Link picker at %dx%d" % (W, H))
+
+
 def visible_notice():
     from io import BytesIO
 
