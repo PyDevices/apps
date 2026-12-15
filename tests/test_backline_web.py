@@ -251,7 +251,7 @@ class BoxHost:
         while self.frames < due:
             self.box.service()
             _r, buf = self.audiocore.get_buffer(self.box.bus.output)
-            self.frames += len(buf) // 4
+            self.frames += len(bytes(buf)) // 4
         self.box.poll()
         self.mine.poll()
 

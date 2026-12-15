@@ -188,7 +188,7 @@ def peak_of(sample, blocks):
     peak = 0
     for _ in range(blocks):
         result, data = audiocore.get_buffer(sample)
-        mv = memoryview(data)
+        mv = bytes(data)
         n = len(mv) // 2
         for i in range(0, n, 7):
             v = mv[2 * i] | (mv[2 * i + 1] << 8)

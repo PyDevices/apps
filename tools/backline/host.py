@@ -128,9 +128,10 @@ def main(argv):
             due = int((time.monotonic() - start) * RATE)
             while frames[0] < due:
                 box.service()
-                _r, b = audiocore.get_buffer(box.bus.output)
+                _r, buf = audiocore.get_buffer(box.bus.output)
+                b = bytes(buf)
                 if out is not None:
-                    out.extend(bytes(b))
+                    out.extend(b)
                 frames[0] += len(b) // 4
             if due - frames[0] > RATE // 10:
                 late += 1

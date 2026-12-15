@@ -231,16 +231,24 @@ def measure(name, blocks=24, channels=CHANNELS, live_lead=False):
     *blocks* blocks of a test tone, timed. 0.3 is a third of each block's
     time; above 1.0 it can't keep up. None where the build can't pull a
     source by hand."""
-    if not hasattr(audiocore, "get_buffer"):
-        return None
+    try:
+        from audioutility import get_buffer
+    except ImportError:
+        if not hasattr(audiocore, "get_buffer"):
+            return None
+
+        def get_buffer(sample):
+            result, buf = audiocore.get_buffer(sample)
+            return result, bytes(buf)
+
     fx = _create(name, _test_tone(4096, channels), live_lead)
     try:
-        audiocore.get_buffer(fx.output)  # a lazy effect builds on its first pull
+        get_buffer(fx.output)  # a lazy effect builds on its first pull
         frame_bytes = 2 * fx.output.channel_count
         got = 0
         t0 = _now_s()
         for _ in range(blocks):
-            _, buf = audiocore.get_buffer(fx.output)
+            _, buf = get_buffer(fx.output)
             got += len(buf) // frame_bytes
         spent = _since_s(t0)
     finally:
