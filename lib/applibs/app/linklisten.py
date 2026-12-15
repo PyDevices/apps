@@ -27,6 +27,7 @@ import math
 from multimer import ticks_diff, ticks_ms
 
 from . import linkapps, services
+from .worker import shared as _worker
 
 RATE = 16000  # samples a second, as the apps send
 TICK_MS = 10  # how often it moves the sound along
@@ -81,23 +82,55 @@ def _device():
 # to stop ends it. A house that stops while the baby monitor's listener runs
 # stays advertised until that stops too, and a door that finds it rings no one.
 _finder = None
-_finder_users = 0
+_finder_users = []
+_finder_searches = []
+_mode_has_discovery = False
 
 
 def _share_finder(medialink):
-    global _finder, _finder_users
+    global _finder
     if _finder is None:
         _finder = medialink.Network()
-    _finder_users += 1
     return _finder
 
 
 def _drop_finder():
-    global _finder, _finder_users
-    _finder_users -= 1
-    if _finder_users <= 0:
-        finder, _finder, _finder_users = _finder, None, 0
+    global _finder
+    if _finder_users:
+        return
+    finder, _finder = _finder, None
+    if finder not in _finder_searches:
         finder.deinit()
+        return
+
+    def close():
+        try:
+            finder.deinit()
+        except Exception as exc:
+            print("applibs.app.linklisten: couldn't close name search:", exc)
+        finally:
+            linkapps._closing_finders.remove(finder)
+
+    # The shared worker will close it after any search still using it.
+    linkapps._closing_finders.append(finder)
+    _worker().submit(close)
+
+
+def _suspend_discovery():
+    global _mode_has_discovery
+    _mode_has_discovery = True
+    for listener in list(_finder_users):
+        listener._finder_pending = True
+        listener._close_finder()
+
+
+def _resume_discovery():
+    global _mode_has_discovery
+    _mode_has_discovery = False
+
+
+def _discovery_busy():
+    return _mode_has_discovery or bool(linkapps._closing_finders)
 
 
 class _Listener(services.Service):
@@ -150,7 +183,7 @@ class _Listener(services.Service):
                                    **({} if device is None else {"device": device}))
         self.intercom = medialink.Intercom(self.link, None, speaker)
         self.paused = None
-        self._finder_pending = bool(linkapps._closing_finders)
+        self._finder_pending = _discovery_busy()
         if not self._finder_pending:
             self._open_finder(medialink)
         self._tick = self.every(TICK_MS, self._step)
@@ -162,6 +195,7 @@ class _Listener(services.Service):
         except Exception as exc:  # noqa: BLE001 - an address in Settings still reaches it
             print("applibs.app.linklisten: no name search here: %s" % (exc,))
             return
+        _finder_users.append(self)
         self._opened()
 
     def _close(self):
@@ -175,8 +209,12 @@ class _Listener(services.Service):
         link, self.link = self.link, None
         if link is not None:
             link.close()
-        finder, self.finder = self.finder, None
-        if finder is not None:
+        self._close_finder()
+
+    def _close_finder(self):
+        if self.finder is not None:
+            self.finder = None
+            _finder_users.remove(self)
             _drop_finder()
 
     def _opened(self):
@@ -184,7 +222,7 @@ class _Listener(services.Service):
 
     def _step(self, _timer=None):
         try:
-            if self._finder_pending and not linkapps._closing_finders:
+            if self._finder_pending and not _discovery_busy():
                 self._open_finder(_medialink())
             self._heard()
             self.intercom.service()
@@ -297,6 +335,9 @@ class BabyListener(_Listener):
         self._looked = None
         self._searching = False
 
+    def _opened(self):
+        self._looked = None
+
     def _heard(self):
         if self.link.alive:
             return
@@ -310,24 +351,30 @@ class BabyListener(_Listener):
         if address:
             self._connect([(self.setup["name"], address)])
         elif self.finder is not None and not self._searching:
-            from .worker import shared
-
             self._searching = True
             finder, name, link = self.finder, self.setup["name"], self.link
 
             def found(value, error):
-                if self.link is link:
+                if self.link is link and self.finder is finder:
                     self._found(value, error)
 
-            shared().submit(lambda: finder.find(name, timeout=1), found, key="babymonitor-find", owner=self)
+            def released():
+                _finder_searches.remove(finder)
 
-    def _close(self):
+            _finder_searches.append(finder)
+            try:
+                _worker().submit(lambda: finder.find(name, timeout=1), found,
+                                 key="babymonitor-find", owner=self, release=released)
+            except Exception:
+                released()
+                self._searching = False
+                raise
+
+    def _close_finder(self):
         if self._searching:
-            from .worker import shared
-
-            shared().cancel(self)
+            _worker().cancel(self)
             self._searching = False
-        _Listener._close(self)
+        _Listener._close_finder(self)
 
     def _found(self, value, error):
         self._searching = False

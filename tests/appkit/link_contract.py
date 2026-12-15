@@ -544,6 +544,9 @@ def finder_handoff():
     require(events[:5] == ["opened", "finding", "found", "closed", "opened"],
             "the next finder opened before the old one closed: %r" % events)
     la.stop()
+    deadline = time.monotonic() + 3
+    while linkapps._closing_finders and time.monotonic() < deadline:
+        time.sleep(0.01)
     require(events.count("closed") == 2, "each finder must close once")
     print("PASS finder cleanup follows the find")
 
@@ -562,59 +565,120 @@ def listener_handoff():
     from applibs.app.linklisten import BabyListener, DoorbellChime
 
     started = threading.Event()
-    mode_finder = None
+    listener_started = threading.Event()
+    finish_listener = threading.Event()
+    finish_mode = threading.Event()
+    initial = None
+    mode_open = False
+    early_closes = []
+    peer = ("192.0.2.1", 47800)
 
     class OneFinder(Finder):
         live = None
 
-        def __init__(self):
+        def __init__(self, password=None):
             if OneFinder.live is not None:
                 raise RuntimeError("mDNS already initialized")
-            super().__init__()
+            super().__init__(password)
             self.searches = []
+            self.finding = False
             OneFinder.live = self
 
         def find(self, name, timeout=1):
             self.searches.append(name)
-            if self is mode_finder:
-                started.set()
-                time.sleep(timeout)
+            self.finding = True
+            try:
+                if self is initial and listener_search:
+                    listener_started.set()
+                    finish_listener.wait(5)
+                elif self is not initial and mode_open:
+                    started.set()
+                    finish_mode.wait(5)
+                    return [(name, peer)]
+            finally:
+                self.finding = False
             return []
 
         def deinit(self):
+            if self.finding:
+                early_closes.append(self)
             super().deinit()
             if OneFinder.live is self:
                 OneFinder.live = None
 
     mode = os.getenv("LINK_MODE")
     searching = os.getenv("LINK_SEARCH") == "1"
+    listener_search = os.getenv("LINK_LISTENER_SEARCH") == "1"
+    different = os.getenv("LINK_OTHER")
+    hotspot = different == "hotspot"
     cls, side = {"baby_monitor": (BabyListener, "listener"),
                  "doorbell": (DoorbellChime, "door")}[mode]
     _, cfg = setup(mode, side)
+    active_mode = "walkie_talkie" if different else mode
+    if different:
+        _, active_cfg = setup(active_mode, None, pin=hotspot)
     service = cls(app, {})
     services.get = lambda name: service if name == service.name else None
-    medialink.Network = OneFinder
+    medialink.Network = medialink.Hotspot = OneFinder
 
     try:
         service.start()
         initial = service.finder
         require(initial is not None, "the listener didn't start with a finder")
-        la.switch("link", at=mode)
+        background_link = service.link
+        if listener_search:
+            service._step()
+            require(listener_started.wait(2), "the listener didn't start searching")
+        before = time.monotonic()
+        mode_open = True
+        la.switch("link", at=active_mode)
         old = la.scope
-        mode_finder = OneFinder.live
-        require(initial.closed and not service.listening() and mode_finder is not None,
-                "the mode didn't take over from the listener")
-        if searching:
+        require(time.monotonic() - before < 0.5, "opening Link waited for the listener search")
+        if listener_search:
             old.step()
-            require(started.wait(2), "the mode didn't start searching")
+            require(not initial.closed and OneFinder.live is initial,
+                    "Link closed the listener finder during its search")
+            finish_listener.set()
+            deadline = time.monotonic() + 2
+            while OneFinder.live in (initial, None) and time.monotonic() < deadline:
+                old.step()
+        mode_finder = OneFinder.live
+        require(initial.closed and mode_finder is not None and mode_finder is not initial,
+                "the mode didn't take over discovery from the listener")
+        if different:
+            require(service.listening() and service.link is background_link,
+                    "the different mode stopped the background listener")
+            require(mode_finder.password == active_cfg["hotspot_password"],
+                    "the mode opened the wrong discovery method")
+        else:
+            require(not service.listening(), "the mode didn't take over the listener's port")
+        if searching or different:
+            connected = []
+            if different:
+                links[-1].connect = connected.append
+            old.step()
+            deadline = time.monotonic() + 2
+            while not started.is_set() and time.monotonic() < deadline:
+                old.step()
+            require(started.is_set(), "the mode didn't start searching")
+            if different:
+                require(mode_finder.searches == [active_cfg["peer"]], "the mode searched for the wrong peer")
+                if not hotspot:
+                    finish_mode.set()
+                    deadline = time.monotonic() + 2
+                    while not connected and time.monotonic() < deadline:
+                        old.step()
+                    require(connected == [peer], "the mode didn't connect to the peer it found")
 
         la.switch("home")
+        mode_open = False
         require(old.closed and not old.problems, "the mode didn't close cleanly")
         require(service.listening(), "the listener didn't get its port back")
-        if searching:
+        if searching or hotspot:
             require(mode_finder in linkapps._closing_finders, "the search ended before leaving the mode")
         else:
             require(mode_finder.closed, "the idle mode finder stayed open")
+        finish_mode.set()
 
         deadline = time.monotonic() + 2
         while linkapps._closing_finders and time.monotonic() < deadline:
@@ -637,10 +701,13 @@ def listener_handoff():
         else:
             require(finder.searches == [cfg["name"]], "the listener didn't search for the monitor")
     finally:
+        finish_listener.set()
+        finish_mode.set()
         la.stop()
         service.stop()
+    require(not early_closes, "a finder was closed during its search")
     require(OneFinder.live is None, "the listener finder stayed open")
-    print("PASS %s listener handoff with %s mode search" % (mode, "a running" if searching else "no"))
+    print("PASS %s listener handoff to %s (%s)" % (mode, active_mode, different or "same mode"))
 
 
 def keyboard_order():
