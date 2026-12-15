@@ -2,10 +2,10 @@
 export default {
  "ui": {
   "packages": [
-   "vendor/wheels/omnipython-0.8.2.dev15-py3-none-any.whl",
-   "vendor/wheels/omnipython_desktop-0.8.2.dev15-py3-none-any.whl",
+   "vendor/wheels/omnipython-0.9.1rc12-py3-none-any.whl",
+   "vendor/wheels/omnipython_desktop-0.9.1rc12-py3-none-any.whl",
    "vendor/wheels/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
-   "vendor/wheels/omnipython_lvgl-9.6.3.dev1-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+   "vendor/wheels/omnipython_lvgl-9.6.4.dev2-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
   ],
   "files": {
    "lib/songmodel/__init__.py": "songmodel/__init__.py",
@@ -39,7 +39,7 @@ export default {
  },
  "engine": {
   "packages": [
-   "vendor/wheels/omnipython-0.8.2.dev15-py3-none-any.whl",
+   "vendor/wheels/omnipython-0.9.1rc12-py3-none-any.whl",
    "vendor/wheels/numpy-2.4.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
    "vendor/wheels/omnipython_audiodsp-0.6.21rc3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
    "vendor/wheels/omnipython_audioeffects-0.5.4rc4-py3-none-any.whl",
@@ -80,10 +80,10 @@ export default {
  "versions": {
   "numpy": "2.4.3",
   "pillow": "12.2.0",
-  "omnipython": "0.8.2.dev15",
-  "omnipython-desktop": "0.8.2.dev15",
+  "omnipython": "0.9.1rc12",
+  "omnipython-desktop": "0.9.1rc12",
   "omnipython-audiodsp": "0.6.21rc3",
-  "omnipython-lvgl": "9.6.3.dev1",
+  "omnipython-lvgl": "9.6.4.dev2",
   "omnipython-audioinstruments": "0.5.6rc5",
   "omnipython-audioeffects": "0.5.4rc4"
  }
