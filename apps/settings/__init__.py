@@ -22,6 +22,7 @@ has a card on its own page from `services`.
 """
 
 import lvgl as lv
+from applibs.app.shell import is_round
 from applibs.ui import symbols
 
 from applibs.ui import look as ui
@@ -51,7 +52,10 @@ class View:
     def __init__(self, scope, parent, w, h, at=None):
         self.scope = scope
         self.page = None
-        self.wide = w >= WIDE
+        round_screen = is_round()
+        self.wide = w >= WIDE and not round_screen
+        self.compact = round_screen and w < 360
+        self.row_height = 40 if self.compact else 48
         self.titles = [p[0] for p in pages.pages()]
         self.rows = {}
         if self.wide:
@@ -62,6 +66,20 @@ class View:
             self.body = self._column(parent, w - LIST_W, h)
         else:
             self.list = self._column(parent, w, h)
+            if round_screen:
+                # Keep the whole scrolling area inside the circle, including
+                # the first and last rows after a swipe.
+                width = min(w * 3 // 4, 360)
+                margin = w // 6 + 4
+                top = max(6, margin - (scope.rect or (0, 0))[1])
+                room = h - top - margin
+                gap = 8 if self.compact else 4
+                step = self.row_height + gap
+                height = (room + gap) // step * step - gap
+                self.list.set_pos((w - width) // 2, top + (room - height) // 2)
+                self.list.set_size(width, height)
+                self.list.set_style_pad_all(0, 0)
+                self.list.set_style_pad_row(gap, 0)
             self.body = self._column(parent, w, h)
             self.body.add_flag(lv.obj.FLAG.HIDDEN)
         for title in self.titles:
@@ -84,14 +102,16 @@ class View:
 
     def _row(self, title):
         b = lv.button(self.list)
-        b.set_size(lv.pct(100), 48)
+        b.set_size(lv.pct(100), self.row_height)
         b.set_style_bg_color(ui.CARD, 0)
         b.set_style_radius(12, 0)
         b.set_flex_flow(lv.FLEX_FLOW.ROW)
         b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-        b.set_style_pad_column(GAP, 0)
+        b.set_style_pad_column(8 if self.compact else GAP, 0)
+        if self.compact:
+            b.set_style_pad_hor(8, 0)
         symbols.image(b, _icon(pages.icon(title)), 24, ui.WHITE)
-        ui.label(b, title, ui.font, ui.WHITE)
+        ui.label(b, title, ui.small if self.compact else ui.font, ui.WHITE)
         b.add_event_cb(lambda e: self.open(title), lv.EVENT.CLICKED, None)
         return b
 

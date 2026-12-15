@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Exercise the Home grid, Camera and Clock wheel on a narrow portrait panel."""
+"""Exercise Home, Camera and Clock on a narrow panel and Settings on round panels."""
 
 import json
 import os
@@ -197,6 +197,31 @@ if (W, H) == (170, 320):
     check(name is not None and name.get_height() == name.get_style_text_font(0).line_height,
           "the narrow wheel keeps its title on one line")
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")
+
+if W == H:
+    from apps import settings
+
+    # Include pages whose hardware isn't present on the desktop.
+    settings.pages.pages = lambda: settings.pages.PAGES
+    la.switch("settings")
+    settle()
+    view = settings.view
+    radius = W / 2
+    _, view_top, _, view_bottom = bounds(view.list)
+    for title, _ in settings.pages.PAGES:
+        row = view.rows[title]
+        row.scroll_to_view(False)
+        refresh()
+        left, top, right, bottom = bounds(row)
+        check(view_top <= top <= bottom <= view_bottom, "%s is clipped by the list" % title)
+        for i, name in enumerate(("icon", "label")):
+            box = bounds(row.get_child(i))
+            x1, y1, x2, y2 = box
+            check(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom,
+                  "%s %s %r runs off its row" % (title, name, box))
+            check(all((x + 0.5 - radius) ** 2 + (y + 0.5 - radius) ** 2 <= radius ** 2
+                      for x in (x1, x2) for y in (y1, y2)),
+                  "%s %s %r runs off the circle" % (title, name, box))
 
 la.stop()
 print("Small screen %dx%d: %d failed" % (W, H, len(failures)))

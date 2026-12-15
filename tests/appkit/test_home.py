@@ -21,15 +21,27 @@ PLANTS = ("landscape_everywhere", "tall_tabs", "home_word", "name_not_saved", "n
           "one_page", "dots_always", "no_page_swipe", "stuck_on_pages", "round_one_page", "clock_unsaved", "no_audio_out")
 
 
-def _run(case, interpreter, plant=None, contract=CONTRACT):
-    extra = {"HOME_PLANT": plant} if plant else None
+def _run(case, interpreter, plant=None, contract=CONTRACT, size=None):
+    extra = {"HOME_PLANT": plant} if plant else {}
+    if size:
+        extra["SMALL_SCREEN_SIZE"] = size
     r = run([*interpreter, contract], timeout=120, extra_env=extra)
     if r.returncode == 2:
         case.skipTest(r.stdout.strip())
     return r
 
 
+def _round_settings(case, interpreter):
+    for size in ("240x240", "480x480"):
+        with case.subTest(size=size):
+            r = _run(case, interpreter, contract=SMALL_CONTRACT, size=size)
+            case.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class HomeCPython(unittest.TestCase):
+    def test_round_settings(self):
+        _round_settings(self, [sys.executable])
+
     def test_narrow_screen(self):
         r = _run(self, [sys.executable], contract=SMALL_CONTRACT)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -46,6 +58,9 @@ class HomeCPython(unittest.TestCase):
 
 
 class HomeMicroPython(unittest.TestCase):
+    def test_round_settings(self):
+        _round_settings(self, [need_micropython(self), "-X", "heapsize=16M"])
+
     def test_narrow_screen(self):
         r = _run(self, [need_micropython(self), "-X", "heapsize=16M"], contract=SMALL_CONTRACT)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
