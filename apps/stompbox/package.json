@@ -35,6 +35,10 @@
       "inputs.py"
     ],
     [
+      "live_reverb.py",
+      "live_reverb.py"
+    ],
+    [
       "meter.py",
       "meter.py"
     ],

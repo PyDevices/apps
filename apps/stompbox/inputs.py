@@ -15,6 +15,7 @@ graph.
 """
 
 import array
+import os
 import sys
 
 import audiocore
@@ -265,6 +266,17 @@ def _usb_mic():
     return None
 
 
+def usb_channels(dev=None):
+    """The 1620:0B21 sends the same microphone on both channels."""
+    if sys.platform == "esp32" and "ESP32-P4" in os.uname().machine:
+        if dev is None:
+            mic = _usb_mic()
+            dev = mic[0] if mic else None
+        if dev is not None and (dev.idVendor, dev.idProduct) == (0x1620, 0x0B21):
+            return 1
+    return CHANNELS
+
+
 class UsbInput:
     """A USB sound card's input on a board's USB host port.
 
@@ -281,6 +293,9 @@ class UsbInput:
     RING_BLOCK = 128
     RING_BLOCKS = 32
     TARGET = 512
+    # The P4 delivers eight 1 ms packets together. Leave room for the
+    # output to pull two blocks between deliveries, even at the batch edge.
+    P4_TARGET = 1024
 
     def __init__(self, dev, label="USB input", target=None):
         from usbdev.host.audio import Microphone
@@ -288,15 +303,16 @@ class UsbInput:
         _require_resampler()
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
-        self.channel_count = CHANNELS
+        self.channel_count = usb_channels(dev)
         self.seconds = 0
         self.file_rate = SAMPLE_RATE
-        self._mic = Microphone(dev, rate=SAMPLE_RATE, bits=16)
+        channels = 1 if self.channel_count == 1 else None
+        self._mic = Microphone(dev, rate=SAMPLE_RATE, bits=16, channels=channels)
         self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
                               channel_count=self._mic.channels,
                               frames=self.RING_BLOCK,
                               capacity=self.RING_BLOCKS)
-        self.target = target or self.TARGET
+        self.target = target or (self.P4_TARGET if self.channel_count == 1 else self.TARGET)
         self.drift = pump.DriftResampler(self.ring, target=self.target)
         self._mic.start(self.ring)
 

@@ -21,7 +21,6 @@ while there is one.
 
 from array import array
 
-import audiomixer
 from audiodev import pump
 
 try:
@@ -29,10 +28,9 @@ try:
 except ImportError:
     audiotone = None
 
-from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
+from . import CHANNELS, SAMPLE_RATE
+from .effects import mixer, pedal_channels
 from .meter import Level
-
-_BUF = BLOCK_FRAMES * CHANNELS * 2
 
 #: The most pedals a board holds.
 MAX_PEDALS = 4
@@ -48,14 +46,8 @@ METER_FRAMES = 4096
 RECORD_FRAMES = SAMPLE_RATE
 
 
-def _mixer():
-    return audiomixer.Mixer(voice_count=1, sample_rate=SAMPLE_RATE,
-                            channel_count=CHANNELS, bits_per_sample=16,
-                            samples_signed=True, buffer_size=_BUF)
-
-
 class Engine:
-    def __init__(self, output):
+    def __init__(self, output, channels=CHANNELS):
         self.output = output
         self.input = None
         #: The pedals in signal order, `effects.Pedal` each.
@@ -63,8 +55,8 @@ class Engine:
         self.loop = True
         self.playing = False
         self.master = 0.8
-        self._in = _mixer()
-        self._out = _mixer()
+        self._in = mixer(channels)
+        self._out = mixer()
         self._out.voice[0].level = self.master
         self._tail = self._out
         if audiotone is not None:
@@ -89,6 +81,13 @@ class Engine:
         if old is not None and old is not inp and hasattr(old, "close"):
             # A live input holds a device, and between two clocks a thread.
             old.close()
+        if inp is not None:
+            channels = getattr(inp, "channel_count", CHANNELS)
+            if channels != self._in.channel_count:
+                previous = self._in
+                self._in = mixer(channels)
+                self._rewire(0)
+                previous.deinit()
         if was:
             self.play()
 
@@ -139,6 +138,14 @@ class Engine:
         self.pedals = list(pedals[:MAX_PEDALS])
         self._rewire(0, old)
 
+    def channels_before(self, index):
+        """Channels reaching a pedal inserted at this position."""
+        channels = self._in.channel_count
+        for pedal in self.pedals[:index]:
+            if pedal.on:
+                channels = pedal_channels(pedal.name, channels)
+        return channels
+
     def load(self):
         """The measured share of real time the pedals that are on take
         together, or None where nothing was measured."""
@@ -169,7 +176,6 @@ class Engine:
         self._out.voice[0].play(tail)
         for fx in old:
             fx.deinit()
-        self._start_output()
 
     def set_output(self, output):
         """Play through *output* from now on: the old one is closed, and what
