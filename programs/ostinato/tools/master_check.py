@@ -45,7 +45,12 @@ def treble_db(x, sr):
     """Energy above 4 kHz relative to all of it, in dB."""
     spec = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2
     f = np.fft.rfftfreq(len(x), 1 / sr)
-    return 10 * np.log10(spec[f > 4000].sum() / spec.sum() + 1e-12)
+    total = spec.sum()
+    if total == 0:
+        # A filter can rightly round a quiet part to silence, which has no
+        # treble: give it the same floor as the ratio below.
+        return 10 * np.log10(1e-12)
+    return 10 * np.log10(spec[f > 4000].sum() / total + 1e-12)
 
 
 def rms_db(x):
