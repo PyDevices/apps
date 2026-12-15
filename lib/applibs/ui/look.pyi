@@ -51,6 +51,8 @@ def hide_button(scope: AppScope, reason: str, below: Any) -> Any:
 def label(parent: Any, text: str = "", font: Any = None, color: Any = None) -> Any: ...
 def compact(scope: AppScope) -> bool:
     """Whether the app's area is small or round, where text goes in one column, in smaller fonts."""
+def round_area(scope: AppScope, top: int = 0) -> tuple[int, int, int, int]:
+    """A centred column inside a round display, as ``(x, y, width, height)`` in the app's coordinates."""
 def column(scope: AppScope, y: int = 0, h: int | None = None, scroll: bool = False) -> Any:
     """A bare area across the app's area that stacks what is put in it top to bottom."""
 def line(col: Any, text: str = "", font: Any = None, color: Any = None) -> Any:
