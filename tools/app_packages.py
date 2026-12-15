@@ -461,7 +461,12 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-DESKTOP = "omnipython-desktop>=" + DESKTOP_MINIMUM
+#: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 is the first whose
+#: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
+#: and audioanalysis, which the apps' MicroPython halves import. Move it with
+#: OMNIPYTHON_INTERPRETERS in tests.yml.
+DESKTOP_PIP_MINIMUM = "0.9.1rc11"
+DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
 #: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
