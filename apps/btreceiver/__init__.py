@@ -345,9 +345,8 @@ def _view(scope, sp, config, set_calls, stopped):
     root = scope.root
     bar = getattr(scope, "bar", None)
     if bar is not None and bar.compact and not round_ and W < 320 and rect[1] < CAP_ROW:
-        # The receiver's settings row already has 14 pixels above its controls.
-        # Give the compact cap the same clearance as the shell's title row.
-        top = max(0, CAP_ROW - rect[1] - 14)
+        # Keep the wrapped label and the Settings button's tap area below the clock.
+        top = CAP_ROW - rect[1]
         root = ui.plain(lv.obj(root))
         root.set_pos(0, top)
         H -= top

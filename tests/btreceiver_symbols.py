@@ -38,7 +38,7 @@ STATES = ("pairing", "idle", "playing", "paused", "nocover", "incoming", "call")
 w, h = (int(n) for n in sys.argv[1].split("x"))
 frame = _headless.display(w, h)
 ui.apply_theme()
-small = (w, h) in ((240, 320), (320, 240))
+small = (w, h) in ((170, 320), (240, 320), (320, 240))
 app.is_round = shellmod.is_round = lambda: w == h
 ringing = False
 bar = Bar(items=[Item("clock", lambda: (None, "7:10")),
@@ -260,6 +260,12 @@ for state in STATES:
         check(len(labels) == 2 and clear(coords(labels[0]), coords(labels[1]))
               and all(fits(label) and clear(coords(label), coords(bar.root)) for label in labels),
               state + " Settings row fits clear of the bar")
+        for label in labels:
+            if label.get_text() == "Settings":
+                hit = lv.area_t()
+                label.get_parent().get_click_area(hit)
+                check(clear((hit.x1, hit.y1, hit.x2, hit.y2), coords(bar.root)),
+                      state + " Settings tap area clears the bar")
     if capture and state in ("playing", "incoming", "call"):
         _headless.refresh()
         _headless.save_raw("%s/%dx%d-%s-%s.raw" % (capture, w, h, mode, state), w, h)

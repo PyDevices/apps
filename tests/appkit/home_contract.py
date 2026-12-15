@@ -128,6 +128,8 @@ fake.bench(endpointkit.registry, delay=1)
 
 la = L.Launcher(App.current() or App())
 la.scan(_join(_ROOT, "apps"))
+# Give Audio a second page even when the installed apps fill just one.
+la.info["tone"] = {"title": "Tone", "category": "Audio", "icon": "speaker"}
 la.home = "home"
 
 import apps.home as home  # noqa: E402
@@ -549,6 +551,9 @@ check("Terminal" not in desk and "System" not in desk, "Desk has none of them no
 # Terminal needs os.dupterm, which CPython lacks, so it isn't scanned here:
 # its app.json says where it goes.
 check(app_json("terminal").get("category") == "System", "Terminal is a System app")
+for name in ("roku", "midiengine"):
+    check(app_json(name).get("screen") == [800, 480], "%s needs an 800 x 480 screen" % name)
+    check((name in la.info) == (SW >= 800 and SH >= 480), "%s is listed only where it fits" % name)
 check(not any(e.get("gear") for e in la.info.values()), "no app asks for a gear button")
 check("system" not in la.info and L.current_name("system") == "info" and "Info" not in desk,
       "System is renamed to Info and gone from the apps folder, off Desk: %r" % (la.info.get("system"),))

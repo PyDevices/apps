@@ -405,7 +405,8 @@ class Layout:
             hx, hy, hd = self.home
             if y < hy + hd:
                 s = min(s, 2 * (hx - 6 - w // 2))
-        if s < 48:
+        # The receiver also uses this square for its pairing and call icons.
+        if s < (32 if self.switch and not self.round else 48):
             s = 0
         y += max(0, room() - g - s) // 2  # what's spare goes above and below
         self.cover = ((w - s) // 2, y, s)

@@ -34,7 +34,7 @@ AREAS = (
     (800, 416, False, True),   # 800 x 480 under a 64-pixel header, the setting in the app's area
     (480, 288, False, True),   # 480 x 320 under the status bar
     (320, 418, False, True),   # 320 x 480 under the status bar and its status row
-    (240, 304, False, True),   # 240 x 320 with room above the settings row for the cap
+    (240, 290, False, True),   # 240 x 320 with room above the settings row for the cap
     (320, 188, False, True),   # 320 x 240 under the status bar and its status row
     (240, 240, True, True),    # round, under the compact cap
     (480, 480, True, True),
