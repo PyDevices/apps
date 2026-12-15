@@ -638,6 +638,7 @@ class Station:
     def _output_moved(self):
         if self._retry_output:
             if self._play():
+                self._fill_menus()
                 self._open_panel()
         elif self.output.instrument is not None:
             try:

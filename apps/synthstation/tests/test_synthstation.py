@@ -382,10 +382,13 @@ class AudioChoice(unittest.TestCase):
         self.assertIsNone(self.out.instrument)
         usb.return_value.close.assert_called_once()
         self.pump.FixedI2SDriver.assert_not_called()
+        order = mock.Mock()
+        station._fill_menus = order.fill_menus
+        station._open_panel = order.open_panel
         again = self.choose("usb-audio-out:headset")
         again.return_value.play.assert_called_once_with(self.inst.output)
         self.assertEqual(station._playing, (part,))
-        station._open_panel.assert_called_once()
+        self.assertEqual(order.mock_calls, [mock.call.fill_menus(), mock.call.open_panel()])
 
     def test_disconnected_and_failed_players_never_open_the_codec(self):
         self.choose("bt-out:speaker", "available")

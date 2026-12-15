@@ -62,7 +62,7 @@ if out_id:
 drift = None
 if opt["clock"] == "two":
     ring = pump.Ring(sample_rate=RATE, channel_count=2, frames=BLOCK,
-                          capacity=int(opt["blocks"]))
+                     capacity=int(opt["blocks"]))
     mic = _audioif.Input(sample_rate=RATE, channel_count=2, frames=BLOCK,
                          device=in_id, ring=ring)
     drift = pump.DriftResampler(ring, target=TARGET)
