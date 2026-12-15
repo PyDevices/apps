@@ -290,7 +290,7 @@ def run(rings, io, opts):
     if fixed:
         adapt.target = adapt.lo = adapt.hi = fixed
     limiter = audiotone.Dynamics(audiotone.DYN_LIMIT, sample_rate=SR, threshold_db=-6.26,
-                                     attack_ms=0.1, release_ms=50.0)
+                                 attack_ms=0.1, release_ms=50.0)
     lim = limiter._state
     import _audiodsp
 

@@ -468,6 +468,11 @@ LVGL = "omnipython-lvgl"
 DESKTOP_PIP_MINIMUM = "0.9.1rc11"
 DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
+#: The audiodsp release with the five modules the apps import, which pip
+#: installs with every app.
+AUDIODSP_MINIMUM = "0.6.21rc3"
+AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
+
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
 #: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
 #: which Spotify sign-in, Camera and Security cam serve their pages from.
@@ -618,7 +623,7 @@ def pip_requirements():
     any app needs on a board (see `PIP`), sorted, each once."""
     # What a board has built in comes in the omnipython wheel, except audiodsp:
     # the apps import its five modules directly, so they name its floor.
-    wanted, unknown = {OMNIPYTHON, "omnipython-audiodsp>=0.6.21rc3"}, set()
+    wanted, unknown = {OMNIPYTHON, AUDIODSP}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:

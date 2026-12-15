@@ -114,8 +114,8 @@ class Engine:
             self._audiovoices = audiovoices
             self.synth = audiovoices.Synth(voices=voices, sample_rate=sample_rate, channel_count=1)
             limiter = audiotone.Dynamics(audiotone.DYN_LIMIT, sample_rate=sample_rate, channel_count=1,
-                                             threshold_db=CEILING_DB - self.volume, makeup_db=self.volume,
-                                             **_LIMITER)
+                                         threshold_db=CEILING_DB - self.volume, makeup_db=self.volume,
+                                         **_LIMITER)
             limiter.play(self.synth)
             self._limiter = limiter
             #: What goes to the audio out: the synth through the volume.
@@ -161,8 +161,8 @@ class Engine:
 
     def set_volume(self, db):
         """Turn the sound up or down: *db* is `VOLUME_MIN` to `VOLUME_MAX`,
-        or None for off. One note comes out *db* louder than it does from the bare synth. The limiter holds peaks at
-        `CEILING_DB`.
+        or None for off. One note comes out *db* louder than it does from the
+        bare synth. The limiter holds peaks at `CEILING_DB`.
         """
         if db is not None and not VOLUME_MIN <= db <= VOLUME_MAX:
             raise ValueError("the volume is %d to %d dB, or None for off" % (VOLUME_MIN, VOLUME_MAX))
