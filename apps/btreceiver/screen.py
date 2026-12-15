@@ -73,7 +73,10 @@ class Layout(nowplaying.Layout):
         nowplaying.Layout.__init__(self, w, h, switch, round_)
         size = self.size
         self.compact_call = not round_ and w <= 320 and (w < 320 or h <= 240)
-        self.call_rings = (36, 44, 30) if self.compact_call else CALL_RINGS[size]
+        # Below 240 pixels the call note can wrap and three captions may
+        # run off the edges. Keep the rings and their 20-pixel tap clearance.
+        self.narrow_call = self.compact_call and w < 240
+        self.call_rings = (36, 44, 30) if self.compact_call and not self.narrow_call else CALL_RINGS[size]
         if size == "large":
             self.caller_font = F_HUGE
             self.step_font, self.step_pitch, self.step_ring = F_BODY, 52, 32
@@ -104,7 +107,7 @@ class Layout(nowplaying.Layout):
         by = self.h - big - 36 if self.kind == "wide" else self.h - self.m - (26 if self.size == "medium" else 20) - big
         x = cx if cw >= 2 * small + big + 2 * gap else self.m
         self.call_text = (cx, ty, cw, by - 8 - ty)
-        self.call_buttons = (x, by, x)
+        self.call_buttons = (x, by, x, by)
 
     def _call_stack(self):
         w, bottom = self.w, self.bottom
@@ -115,10 +118,13 @@ class Layout(nowplaying.Layout):
         # Its captions' row has to fit inside a round screen too.
         while self.round and self._band(by + big, by + big + 20)[1] < 2 * small + big + 4 * gap and by > self.text[1] + 60:
             by -= 4
+        # Keep both captions while ringing. On a narrow screen the three
+        # active buttons use their caption row so the call note can wrap.
+        ay = by + 20 if self.narrow_call else by
         ty = self.text[1]
-        x, bw = self._band(ty, by - 4)
-        self.call_text = (x, ty, bw, by - 4 - ty)
-        self.call_buttons = ((w - 2 * big - 2 * gap) // 2, by, (w - 2 * small - big - 2 * gap) // 2)
+        x, bw = self._band(ty, ay - 4)
+        self.call_text = (x, ty, bw, ay - 4 - ty)
+        self.call_buttons = ((w - 2 * big - 2 * gap) // 2, by, (w - 2 * small - big - 2 * gap) // 2, ay)
 
 
 class Screen(nowplaying.NowPlaying):
@@ -482,7 +488,7 @@ class Screen(nowplaying.NowPlaying):
         for lbl in self.ring_labels:
             _show(lbl, ringing)
         for i, lbl in enumerate(self.call_labels):
-            _show(lbl, not ringing and (takes or i == 2))
+            _show(lbl, not self.lay.narrow_call and not ringing and (takes or i == 2))
         self.mute.set_icon(glyphs.image("mic_off" if muted else "mic", self._icon_small))
         self.mute.set_enabled(here and mic)
         self.call_labels[0].set_text("Unmute" if muted else "Mute")
@@ -551,6 +557,10 @@ class Screen(nowplaying.NowPlaying):
         self.caller.set_size(cw, lay.caller_font.get_line_height())
         self.caller.set_long_mode(lv.label.LONG_MODE.DOTS)
         self.call_phone = _label(col, F_SMALL if small_font else F_BODY, SUB)
+        if lay.narrow_call:
+            self.call_phone.set_size(cw, F_SMALL.get_line_height())
+            self.call_phone.set_long_mode(lv.label.LONG_MODE.DOTS)
+            self.call_phone.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         self.call_time = _label(col, F_BODY if small_font else F_BIG, MUTED, 1)
         if lay.compact_call:
             # Keep the timer's box fixed as its digits change. On the short
@@ -568,7 +578,7 @@ class Screen(nowplaying.NowPlaying):
         if lay.center:
             for lbl in (self.caller, self.call_note):
                 lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-        bx, by, ax = lay.call_buttons
+        bx, by, ax, ay = lay.call_buttons
         small, big, gap = lay.call_rings
         self._icon_small = small * 3 // 8
         dy = (big - small) // 2
@@ -592,10 +602,10 @@ class Screen(nowplaying.NowPlaying):
         self.answer = button(bx + big + gap * 2, by, big, "handset", GREEN, lambda: on["answer"]())
         self.ring_labels = [caption(bx, big, "Decline"), caption(bx + big + gap * 2, big, "Answer")]
         # Answered: mute, where the audio goes, and hang up.
-        self.mute = button(ax, by + dy, small, "mic", 0xDCE3EC, lambda: on["mute"]())
-        self.route = button(ax + small + gap, by + dy, small, "phone", 0xDCE3EC, lambda: on["route"]())
+        self.mute = button(ax, ay + dy, small, "mic", 0xDCE3EC, lambda: on["mute"]())
+        self.route = button(ax + small + gap, ay + dy, small, "phone", 0xDCE3EC, lambda: on["route"]())
         hx = ax + 2 * (small + gap)
-        self.hang = button(hx, by, big, "hangup", RED, lambda: on["hangup"]())
+        self.hang = button(hx, ay, big, "hangup", RED, lambda: on["hangup"]())
         width = small + gap - 2 if lay.compact_call else None
         route = "Phone" if lay.compact_call else "Use phone"
         self.call_labels = [caption(ax, small, "Mute", width), caption(ax + small + gap, small, route, width),
