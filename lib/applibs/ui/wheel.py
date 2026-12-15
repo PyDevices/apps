@@ -185,10 +185,15 @@ class AppWheel(Wheel):
         font = lv.font_default() if font is None else font
         small = font if small is None else small
         slot = max(40, h // 4)
+        narrow = w < 240 and w < h
         self.big = slot - 4
         self.small_d = slot * 3 // 5
         self.r = h // 2  # the arc's radius: the screen's own on a round one
         self.col = w * 3 // 10  # the discs' centre line, left of the middle
+        if narrow:
+            self.big = min(self.big, w * 2 // 5)
+            self.col = w // 4
+            font = small
         self.discs = []
         self.icons = []
 
@@ -206,10 +211,11 @@ class AppWheel(Wheel):
 
         super().__init__(parent, w, h, len(apps), make, lambda i: on_open(apps[i][0]), slot)
         # The middle app's tab and name, right of its disc.
-        x = self.col + self.big // 2 + 10
-        self.tab = self._label(parent, small, muted, max(40, w - x - 12))
-        self.name = self._label(parent, font, text, max(40, w - x - 12))
-        self.name.set_height(2 * font.line_height)
+        x = self.col + self.big // 2 + (6 if narrow else 10)
+        width = max(40, w - x - (4 if narrow else 12))
+        self.tab = self._label(parent, small, muted, width)
+        self.name = self._label(parent, font, text, width)
+        self.name.set_height(font.line_height if narrow else 2 * font.line_height)
         self.tab.set_pos(x, h // 2 - font.line_height // 2 - small.line_height - 2)
         self.name.set_pos(x, h // 2 - font.line_height // 2)
         self.start(at)
