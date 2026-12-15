@@ -757,16 +757,18 @@ class Station:
             self.notice.set_text("Choose an instrument for Ch 1 first.")
             self.loading = False
             return
+        # Playback primes the output immediately. Importing and building
+        # the first panel can keep the next audio tick waiting too long.
+        self._fill_menus()
+        self._open_panel()
         if not self._play():
             self.loading = False
             return
-        self._fill_menus()
-        self._open_panel()
         self.loading = False
         self._status_tick()
 
     def _open_panel(self):
-        """Build the panel for the channel being shown. Its part is already playing."""
+        """Build the panel for the channel being shown."""
         part = self._part(self.channel)
         adapter = part.adapter
         name = part.name
