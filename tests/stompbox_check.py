@@ -6,8 +6,9 @@ the real pump.
 
     python tests/stompbox_check.py [--plant NAME]
 
-Runs on CPython and on unix MicroPython, with audiodsp, audioeffects and this
-repository's root on the path. The engine gets a stand-in output that keeps
+Runs on CPython and unix MicroPython with audiodsp, audioeffects, audiodev
+and this repository's root on the path. CircuitPython checks the graph and
+meter without a pump. The engine gets a stand-in output that keeps
 the graph it was given, and inputs made here: a quiet tone, a loud one, one
 flattened at full scale. The meter is checked with no pedal on the board, so
 the input reaches it unchanged. The chain is checked with real audioeffects
@@ -26,7 +27,7 @@ from array import array
 
 import audiocore
 import audiomixer
-import audiopump
+from audiodev import pump
 
 # lib/ goes ahead of this folder, whose applibs.app tests would hide the real
 # applibs.app that Stompbox reads its guitar set through.
@@ -217,7 +218,19 @@ SILENCE = [0] * TONE_FRAMES
 QUIET = 10 ** (-39 / 20)
 LOUD = 10 ** (-5 / 20)
 
-status = bytearray(audiopump.STATUS_BYTES)
+
+def without_pump():
+    """CircuitPython plays the graph itself and has no output tap."""
+    out = Out()
+    eng = engine.Engine(out)
+    eng.set_input(Clip(tone(QUIET)))
+    eng.play()
+    eng.service()
+    check(out.sample is not None, "the graph reaches the output without a pump")
+    check(eng.level() == (0.0, False), "the meter stays quiet without a tap")
+    eng.close()
+    check(out.closed, "close releases the output without a tap")
+    print("ok  playback and a silent meter without a pump")
 
 
 def play(eng, out, inp, ms=200):
@@ -230,7 +243,7 @@ def play(eng, out, inp, ms=200):
     eng.play()
     blocks = ms * SAMPLE_RATE // (1000 * BLOCK_FRAMES)
     for i in range(blocks):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         eng.service()
         if i == blocks // 2:
             eng.level()
@@ -288,7 +301,8 @@ def main():
     # A tick that comes late brings more than the tap holds: the meter reads the newest.
     eng.set_input(Clip(tone(1.5)))
     eng.play()
-    audiopump.pull(out.sample, 4 * engine.METER_FRAMES // BLOCK_FRAMES, status)
+    for _ in range(4 * engine.METER_FRAMES // BLOCK_FRAMES):
+        renderer.pull_into(out.sample, block)
     eng.service()
     level, clipped = eng.level()
     check(clipped, "after a late tick the meter reads what played last (%.1f dB, %r)" % (db(level), clipped))
@@ -302,7 +316,7 @@ def main():
     eng.record(path)
     blocks = 40
     for _ in range(blocks):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         eng.service()
     level, clipped = eng.level()
     frames = eng.stop_recording()
@@ -316,9 +330,9 @@ def main():
     eng.play()
     eng.service()
     eng.record(path)
-    eng._tap = RacingTap(eng._tap, lambda: audiopump.pull(out.sample, 1, status))
+    eng._tap = RacingTap(eng._tap, lambda: renderer.pull_into(out.sample, block))
     for _ in range(blocks):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         eng.service()
     eng.stop_recording()
     pcm = wavfile.read(path)[2]
@@ -343,8 +357,11 @@ def main():
     check(first.closed, "the output it left is closed")
     check(eng.output is second, "the engine's output is the new one")
     print("ok  a new output takes the graph")
+    tap = eng._tap
     eng.close()
-    check(audiopump.tap() is None, "close lets go of the pump's tap")
+    seen = tap.stats()[0]
+    renderer.pull_into(Clip(SILENCE[:BLOCK_FRAMES]).source(), block)
+    check(tap.stats()[0] == seen, "close lets go of the pump's tap")
 
 
 def render(pedals, inp, blocks=60):
@@ -357,7 +374,7 @@ def render(pedals, inp, blocks=60):
     path = "stompbox_chain.wav"
     eng.record(path)
     for _ in range(blocks):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         eng.service()
     eng.stop_recording()
     eng.close()
@@ -582,12 +599,12 @@ def browser():
     eng.set_input(inp)
     eng.play()
     for _ in range(40):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         eng.service()
     check(not inp.listening and eng.level()[0] == 0, "before the browser lets the page record, nothing is heard")
     pulled = 0
     for i in range(48000 * 2 // BLOCK_FRAMES):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         pulled += BLOCK_FRAMES
         if pulled >= 1024:  # the browser's clock: a block per 1024 frames
             pulled -= 1024
@@ -606,7 +623,7 @@ def browser():
         mic.deliver()
     eng.service()
     for i in range(48000 // BLOCK_FRAMES):
-        audiopump.pull(out.sample, 1, status)
+        renderer.pull_into(out.sample, block)
         pulled += BLOCK_FRAMES
         if pulled >= 1024:
             pulled -= 1024
@@ -620,10 +637,15 @@ def browser():
     print("ok  a browser's microphone: silent until allowed, then heard, no underruns, a stall's backlog let go")
 
 
-main()
-chain()
-switches()
-browser()
+if sys.implementation.name == "circuitpython" and not pump.available("OfflineRenderer"):
+    without_pump()
+else:
+    block = bytearray(BLOCK_FRAMES * CHANNELS * 2)
+    renderer = pump.OfflineRenderer(len(block))
+    main()
+    chain()
+    switches()
+    browser()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

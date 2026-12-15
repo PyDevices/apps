@@ -253,7 +253,7 @@ def main(scope):
         from audiodev import pump
     except ImportError:
         audiocore = pump = None
-    rings = pump is not None and pump.available() and hasattr(pump.module(), "Ring")
+    rings = pump is not None and pump.available() and pump.available("Ring")
 
     scr = scope.root
     status = ui.status(scope)
@@ -439,7 +439,7 @@ def main(scope):
         depth = n
         while True:
             try:
-                ring = pump.module().Ring(sample_rate=fmt[0], channel_count=fmt[1], frames=256, capacity=depth)
+                ring = pump.Ring(sample_rate=fmt[0], channel_count=fmt[1], frames=256, capacity=depth)
                 break
             except MemoryError:
                 if depth <= floor:

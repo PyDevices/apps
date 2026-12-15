@@ -764,6 +764,6 @@ def _more_lines(launcher, block=None):
     lines.append("")
     lines.append(
         "audio pump %s, I2S %s, USB host devices %s, SD %s"
-        % (a.get("audiopump"), a.get("i2s"), a.get("host_devices"), a.get("sd") or "not mounted")
+        % (a.get("engine_running"), a.get("i2s"), a.get("host_devices"), a.get("sd") or "not mounted")
     )
     return "\n".join(lines)

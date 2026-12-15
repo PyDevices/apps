@@ -213,7 +213,7 @@ class TapFeed:
     """The cast's audio from the pump's OUTPUT: whatever the P4 plays, the
     cast gets, an app's pulled graph included (the drum machine).
 
-    ``audiopump.Tap`` is a lossy window of the last bytes the pump produced;
+    ``audiodev.pump.Tap`` is a lossy window of the last bytes the pump produced;
     reading it as a stream means asking for exactly the bytes written since
     the last read (``stats()[0]`` is the write counter), so nothing repeats.
     The tap is sized for the session loop's 50 ms cadence with room to spare.
@@ -236,9 +236,10 @@ class TapFeed:
         self.rate, self.channels = rate, channels
         self.frame = 2 * channels
         self.grow = (48000 // rate) * (2 // channels)   # output bytes per input byte
-        mod = pump.module()
-        self.tap = mod.Tap(frames=frames, channel_count=channels)
-        mod.tap(self.tap)
+        if not (pump.available("Tap") and pump.available("tap")):
+            raise RuntimeError("casting audio needs an audio pump with a tap")
+        self.tap = pump.Tap(frames=frames, channel_count=channels)
+        pump.tap(self.tap)
         self.cap = self.tap.stats()[4]
         self.cursor = self.tap.stats()[0]
         self.buf = bytearray(self.cap)
@@ -309,7 +310,8 @@ class TapFeed:
     def close(self):
         try:
             from audiodev import pump
-            pump.module().tap(None)
+            if pump.tap() is self.tap:
+                pump.tap(None)
         except Exception:
             pass
 

@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 """Stompbox's level meter, clip light and pedal chain (``stompbox_check.py``)
-on CPython and unix MicroPython, then once per planted fault.
+on CPython and unix MicroPython, then once per planted fault. CircuitPython
+checks playback without a pump.
 
     python -m unittest tests.test_stompbox
 
@@ -44,9 +45,9 @@ class StompboxMeterTest(unittest.TestCase):
             env["PYTHONPATH"] = os.pathsep.join([ROOT] + audio_libs() + OMNI + [env.get("PYTHONPATH", "")])
             cmd = [sys.executable, CHECK]
         else:
-            exe = _find("OMNIPYTHON_MICROPYTHON", "micropython")
+            exe = _find("OMNIPYTHON_" + kind.upper(), kind)
             if exe is None:
-                message = "no micropython: Stompbox's meter check did NOT run on it"
+                message = f"no {kind}: Stompbox's meter check did NOT run on it"
                 sys.stderr.write("\n*** %s ***\n" % message)
                 self.skipTest(message)
             env["MICROPYPATH"] = ":".join([ROOT] + audio_libs() + OMNI + [".frozen"])
@@ -79,6 +80,9 @@ class StompboxMeterTest(unittest.TestCase):
 
     def test_meter_micropython(self):
         self._run("micropython")
+
+    def test_circuitpython_playback(self):
+        self._run("circuitpython")
 
     def test_plants_cpython(self):
         for plant in PLANTS:

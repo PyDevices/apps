@@ -205,7 +205,7 @@ class OutputChangeTest(unittest.TestCase):
         pump_mod = pump_mod or _PumpModule()
         pump = mock.MagicMock()
         pump.available.return_value = True
-        pump.module.return_value = pump_mod
+        pump.Ring = pump_mod.Ring
         pump.on_board.return_value = True
         levels_for = mock.MagicMock()
         fakes = {
@@ -509,8 +509,7 @@ class TapLevelsTest(unittest.TestCase):
     def _levels(self, mod, **kwargs):
         from spectrum import pump_levels
 
-        pump = mock.MagicMock()
-        pump.module.return_value = mod
+        pump = mock.MagicMock(Tap=mod.Tap, tap=mod.tap)
         with mock.patch.object(pump_levels, "audioanalysis"), mock.patch.dict(sys.modules, {"audiodev": mock.MagicMock(pump=pump)}):
             return pump_levels.TapLevels(8, 44100, **kwargs)
 
@@ -520,6 +519,14 @@ class TapLevelsTest(unittest.TestCase):
         self.assertIs(mod.tap(), levels.tap)
         levels.close()
         self.assertIsNone(mod.tap(), "the pump held the tap of a meter that had closed")
+
+    def test_closing_leaves_a_newer_tap_attached(self):
+        mod = _TapModule()
+        levels = self._levels(mod)
+        newer = mod.Tap()
+        mod.tap(newer)
+        levels.close()
+        self.assertIs(mod.tap(), newer)
 
     def test_closing_leaves_a_tap_it_was_given(self):
         mod = _TapModule()

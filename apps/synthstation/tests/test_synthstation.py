@@ -28,10 +28,10 @@ PYDEVICES = Path(os.environ.get("OMNIPYTHON_DIR", TESTS.parents[2].parent / "omn
 CHECK = TESTS / "station_check.py"
 EXTRA = [p for p in os.environ.get("SYNTHSTATION_PATH", "").split(":") if p]
 PATH = EXTRA + [str(LIB), str(PYDEVICES / "packages" / "midiports")]
-#: omnipython's own lib (audiodev): after the frozen copy on MicroPython.
+#: Exercise the selected audiodev even when the interpreter freezes an older one.
 REPO_LIB = str(PYDEVICES / "lib")
 
-sys.path[:0] = [str(LIB)]
+sys.path[:0] = [str(LIB), REPO_LIB]
 
 sys.path.insert(0, str(TESTS))
 
@@ -110,7 +110,7 @@ class MidiParser(unittest.TestCase):
 def _run(interpreter, *args):
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([str(TESTS)] + PATH + [REPO_LIB, env.get("PYTHONPATH", "")])
-    env["MICROPYPATH"] = ":".join([str(TESTS)] + PATH + [".frozen", REPO_LIB])
+    env["MICROPYPATH"] = ":".join([str(TESTS)] + PATH + [REPO_LIB, ".frozen"])
     return subprocess.run(
         [interpreter, "-X", "heapsize=256M", str(CHECK)] + list(args) if "micropython" in interpreter
         else [interpreter, str(CHECK)] + list(args),
@@ -239,36 +239,18 @@ class BoardLinks(unittest.TestCase):
         self.assertEqual(inputs.why, midi.NO_LINK)
 
 
-class _FakePumpOwner:
-    """audiodev's pump owner: a status block whose two byte totals swing by a
-    block while nothing is missing, as they do on a board."""
-
-    def __init__(self):
-        self.words = [0] * 24
-        self.words[0] = 1
-
-    def status(self):
-        import struct
-
-        return struct.pack("<24Q", *self.words)
-
-
 class AudioOutCounts(unittest.TestCase):
     """Through audio_out on a board, Synth Station's underruns are the I2S
     driver's count, not the swing between the pump's byte totals."""
 
     def setUp(self):
         self.starved = 0
-        self.owner = _FakePumpOwner()
+        self.counts = dict(blocks=1, bytes=0, busy_us=0, slowest_us=0, sink_bytes=0,
+                           starved_available=True)
         bp = types.ModuleType("board_peripherals")
-        pumpmod = types.ModuleType("audiopump")
-        pumpmod.STATUS_WORDS = 24
-        drv = types.ModuleType("_audioif")
-        drv.i2s_starved_bytes = lambda: self.starved
         dev = types.ModuleType("audiodev")
-        dev.pump = types.SimpleNamespace(owner=lambda: self.owner)
-        self.mods = mock.patch.dict(sys.modules, {"board_peripherals": bp, "audiopump": pumpmod,
-                                                   "_audioif": drv, "audiodev": dev})
+        dev.pump = types.SimpleNamespace(health=lambda: self.counts)
+        self.mods = mock.patch.dict(sys.modules, {"board_peripherals": bp, "audiodev": dev})
         self.mods.start()
         from synthstation import audio
 
@@ -279,12 +261,13 @@ class AudioOutCounts(unittest.TestCase):
         self.mods.stop()
 
     def step(self, swing):
-        w = self.owner.words
-        w[0] += 1
-        w[1] += 1024
-        w[12] += 1000
-        w[15] += 1024  # the sink
-        w[21] = w[15] + swing  # the DMA, ahead or behind by part of a block
+        h = self.counts
+        h["blocks"] += 1
+        h["bytes"] += 1024
+        h["busy_us"] += 1000
+        h["sink_bytes"] += 1024
+        h["dma_bytes"] = h["sink_bytes"] + swing
+        h["starved"] = self.starved
         return self.out.load()
 
     def test_swing_is_not_an_underrun(self):

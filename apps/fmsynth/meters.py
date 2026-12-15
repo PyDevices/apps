@@ -18,9 +18,13 @@ doesn't move it.
 """
 
 import math
-import struct
 import time
 from array import array
+
+try:
+    from audiodev import pump
+except ImportError:  # the editor can run without audio
+    pump = None
 
 #: The peaks an empty and a full meter stand for.
 FLOOR_DB = -60.0
@@ -46,10 +50,6 @@ LIGHT_FLOOR = 64
 LEVEL_FRAMES = 4800
 LEVEL_STEP = 40
 TAP_FRAMES = 8192
-
-# Where the pump's status block keeps what `Monitor.load` reads.
-_BLOCKS, _BYTES, _PULL_US, _SINK_BYTES, _MAX_PULL_US, _DMA_BYTES = 0, 1, 12, 15, 20, 21
-
 
 if hasattr(time, "ticks_us"):
     _now_us = time.ticks_us
@@ -125,7 +125,6 @@ class Monitor:
         self.rate = rate
         self.channels = channels
         self._out = None
-        self._owner = None
         self._tap = None
         self._level_buf = None
         self._last = None
@@ -133,24 +132,19 @@ class Monitor:
         self.underruns = 0
         self.load_pct = None
         self.worst_pct = None
-        try:
-            import audiopump
-        except ImportError:
-            audiopump = None
-        self._pump = audiopump
+        self._pump = pump
         #: The clock the load is measured against, in microseconds.
         self.clock = _now_us
 
     def attach(self, out):
         self._out = out
-        self._owner = None
         self._last = None
         self._starved = 0
         self.underruns = 0
         self.load_pct = None
         self.worst_pct = None
         pump = self._pump
-        if pump is None or not hasattr(pump, "Tap"):
+        if pump is None or not (pump.available("Tap") and pump.available("tap")):
             return
         if self._tap is None:
             self._tap = pump.Tap(frames=TAP_FRAMES, channel_count=self.channels)
@@ -159,7 +153,6 @@ class Monitor:
 
     def detach(self):
         self._out = None
-        self._owner = None
         if self._tap is not None:
             self._tap = None
             self._pump.tap(None)
@@ -188,20 +181,6 @@ class Monitor:
                 right = v
         return left / 32768, right / 32768
 
-    def _pump_owner(self):
-        """audiodev's pump owner, once ``audio_out`` plays through the pump."""
-        out = self._out
-        if out is None or not getattr(out, "pumped", False):
-            return None
-        if self._owner is None:
-            try:
-                from audiodev import pump
-
-                self._owner = pump.owner()
-            except Exception:
-                return None
-        return self._owner
-
     def load(self):
         """Update ``load_pct``, ``worst_pct`` and ``underruns``; return them.
 
@@ -216,17 +195,12 @@ class Monitor:
         behind (on a board), or blocks the output had no room for (on a
         desktop). Both loads are None until there's something to measure.
         """
-        owner = self._pump_owner()
-        if owner is None or self._pump is None:
+        health = None
+        if self._pump is not None and getattr(self._out, "pumped", False):
+            health = self._pump.health()
+        if health is None:
             return self.load_pct, self.worst_pct, self.underruns
-        try:
-            status = owner.status()
-        except Exception:
-            status = None
-        if status is None:
-            return self.load_pct, self.worst_pct, self.underruns
-        w = struct.unpack_from("<%dQ" % self._pump.STATUS_WORDS, status)
-        blocks, nbytes, pull_us = w[_BLOCKS], w[_BYTES], w[_PULL_US]
+        blocks, nbytes, pull_us = health["blocks"], health["bytes"], health["busy_us"]
         now = self.clock()
         last = self._last
         if last is None:
@@ -238,16 +212,16 @@ class Monitor:
             if blocks > last[0]:
                 elapsed = _us_since(now, last[1])
                 self.load_pct = (pull_us - last[2]) * 100 // elapsed
-                self.worst_pct = w[_MAX_PULL_US] * (blocks - last[0]) * 100 // elapsed
+                self.worst_pct = health["slowest_us"] * (blocks - last[0]) * 100 // elapsed
         # Through audio_out the pump counts what its own I2S clocked out; a
         # desktop's pump never touches I2S and leaves this at 0.
-        dma = w[_DMA_BYTES] if self._pump.STATUS_WORDS > _DMA_BYTES else 0
+        dma = health["dma_bytes"]
         if dma:
             # On a board the DMA clocks out silence when the pump is late:
             # bytes it sent that the pump never wrote are a gap you heard.
             # It always runs up to a block ahead of the pump, which hands
             # over a block at a time, so less than a block is no gap.
-            gap = dma - w[_SINK_BYTES]
+            gap = dma - health["sink_bytes"]
             if gap > self._starved:
                 self._starved = gap
                 # The ring clocks silence before the first block lands:
@@ -255,8 +229,5 @@ class Monitor:
                 if last is not None and blocks and gap > nbytes // blocks:
                     self.underruns += 1
         else:
-            try:
-                self.underruns = owner.health().get("dropped", 0)
-            except Exception:
-                pass
+            self.underruns = health["dropped"]
         return self.load_pct, self.worst_pct, self.underruns

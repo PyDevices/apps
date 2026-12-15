@@ -5,7 +5,7 @@
 """The live path between two clocks, and whether its ring holds.
 
 The microphone (`_audioif.Input` with a Ring) writes on its own thread at
-its own pace; an `audiopump.DriftResampler` reads the Ring at the speaker's
+its own pace; an `audiodev.pump.DriftResampler` reads the Ring at the speaker's
 pace and steers its ratio to hold `target` frames. This runs that path for
 `secs` seconds and prints, once a second: the resampler's fill and ppm, its
 underruns, the Ring's overruns, and what the software path holds in all
@@ -32,7 +32,7 @@ import _audioif
 import audiobusio
 import audiocore
 import audiomixer
-import audiopump
+from audiodev import pump
 
 RATE = 48000
 opt = {"out": "", "in": "", "clock": "two", "target": "1024", "fb": "0",
@@ -61,11 +61,11 @@ if out_id:
 
 drift = None
 if opt["clock"] == "two":
-    ring = audiopump.Ring(sample_rate=RATE, channel_count=2, frames=BLOCK,
+    ring = pump.Ring(sample_rate=RATE, channel_count=2, frames=BLOCK,
                           capacity=int(opt["blocks"]))
     mic = _audioif.Input(sample_rate=RATE, channel_count=2, frames=BLOCK,
                          device=in_id, ring=ring)
-    drift = audiopump.DriftResampler(ring, target=TARGET)
+    drift = pump.DriftResampler(ring, target=TARGET)
     head = drift
 else:
     mic = _audioif.Input(sample_rate=RATE, channel_count=2, frames=BLOCK,
@@ -82,8 +82,8 @@ for i in range(192):
 click = audiocore.RawSample(burst, channel_count=2, sample_rate=RATE)
 
 if TAPPING:
-    tap = audiopump.Tap(frames=1 << 18, channel_count=2)
-    audiopump.tap(tap)
+    tap = pump.Tap(frames=1 << 18, channel_count=2)
+    pump.tap(tap)
 out = audiobusio.I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
 mix.voice[0].level = FB
 mix.voice[0].play(head, loop=False)
@@ -139,7 +139,7 @@ sstats = _audioif.sink_stats()
 out.stop()
 out.deinit()
 if TAPPING:
-    audiopump.tap(None)
+    pump.tap(None)
 mic.deinit()
 
 print("sink:", sink, " clock:", opt["clock"], " target:", TARGET, " fb:", FB)

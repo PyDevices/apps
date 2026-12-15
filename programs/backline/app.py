@@ -42,9 +42,10 @@ def _clock(out):
     """The frame the output renders next: the pump's count where it pumps,
     else the frames a wall clock says have gone since the start."""
     if getattr(out, "pumped", False):
-        import audiopump
+        from audiodev import pump
 
-        return audiopump.now
+        if pump.available("now"):
+            return pump.now
     start = ticks_ms()
     rate = kits.RATE
     return lambda: ticks_diff(ticks_ms(), start) * rate // 1000
