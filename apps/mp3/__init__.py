@@ -149,6 +149,22 @@ def layout(width):
     return at
 
 
+def _byte_reader():
+    try:
+        from audioutility import get_buffer
+    except ImportError:
+        from audiocore import get_buffer
+
+        # Stock views count samples. Convert once before a short write
+        # leaves a byte offset into the block.
+        def read(sample):
+            result, buf = get_buffer(sample)
+            return result, bytes(buf) if buf else buf
+
+        return read
+    return get_buffer
+
+
 class Queue:
     """Songs one after another into one ring that the output plays, so a song
     that ends runs straight into the next and the output never stops.
@@ -159,8 +175,8 @@ class Queue:
     returns its index, or None when it can't follow on in this ring.
     """
 
-    def __init__(self, audiocore, dec, ring, following, block):
-        self._get = audiocore.get_buffer
+    def __init__(self, get_buffer, dec, ring, following, block):
+        self._get = get_buffer
         self.dec = dec
         self.ring = ring
         self.following = following
@@ -210,9 +226,9 @@ class Queue:
                     if self._ended:
                         continue
                     return
-                self._held = buf
+                self._held = memoryview(buf)
                 self._at = 0
-            took = self.ring.write(memoryview(self._held)[self._at :])
+            took = self.ring.write(self._held[self._at :])
             self._at += took
             wrote += took
             self.fed += took
@@ -249,10 +265,10 @@ def main(scope):
     # Without these each song plays on its own, and the output starts again
     # between songs.
     try:
-        import audiocore
+        get_buffer = _byte_reader()
         from audiodev import pump
     except ImportError:
-        audiocore = pump = None
+        get_buffer = pump = None
     rings = pump is not None and pump.available() and pump.available("Ring")
 
     scr = scope.root
@@ -464,7 +480,7 @@ def main(scope):
         if not rings:
             return None
         ring = ring_for(out, st["fmt"])
-        q = Queue(audiocore, st["song"], ring, following, ring_blocks(out, st["fmt"])[1])
+        q = Queue(get_buffer, st["song"], ring, following, ring_blocks(out, st["fmt"])[1])
         q.feed(st["room"])
         out.play(ring)
         if not getattr(out, "pumped", False):

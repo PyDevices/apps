@@ -10,6 +10,7 @@ import tempfile
 import time
 import tracemalloc
 import unittest
+from array import array
 from itertools import count
 from unittest import mock
 
@@ -59,8 +60,9 @@ class _Ring:
         self.room = room
 
     def write(self, buf):
+        buf = bytes(buf)
         n = min(len(buf), self.room - len(self.data))
-        self.data += bytes(buf[:n])
+        self.data += buf[:n]
         return n
 
     def level(self):
@@ -107,7 +109,9 @@ class QueueTest(unittest.TestCase):
             dec.file = left.pop(0)
             return dec.file
 
-        return mp3.Queue(_Audiocore, dec, ring, following, block), ring
+        with mock.patch.dict(sys.modules, {"audioutility": None, "audiocore": _Audiocore}):
+            reader = mp3._byte_reader()
+        return mp3.Queue(reader, dec, ring, following, block), ring
 
     def test_a_song_that_ends_runs_straight_into_the_next(self):
         q, ring = self._queue({"a": [b"aaaa", b"aa"], "b": [b"bbb"]}, ["a", "b"])
@@ -123,6 +127,24 @@ class QueueTest(unittest.TestCase):
         ring.play(5)
         q.feed(1000)
         self.assertEqual(bytes(ring.data), b"abbb")
+
+    def test_the_queue_prefers_the_byte_reader(self):
+        mp3 = _mp3()
+        utility = mock.Mock()
+        with mock.patch.dict(sys.modules, {"audioutility": utility, "audiocore": _Audiocore}):
+            self.assertIs(mp3._byte_reader(), utility.get_buffer)
+
+    def test_a_short_write_resumes_at_the_byte_offset_in_a_typed_block(self):
+        block = memoryview(array("h", [-2, 257, 128, -32768]))
+        q, ring = self._queue({"a": [block], "b": [b"xy"]}, ["a", "b"], room=5)
+        q.feed(1000)
+        self.assertEqual(bytes(ring.data), bytes(block)[:5])
+        ring.play(5)
+        q.feed(1000)
+        self.assertEqual(bytes(ring.data), bytes(block)[5:] + b"xy")
+        self.assertEqual(q.starts, [(8, "b")])
+        self.assertEqual(q.fed, 10)
+        self.assertTrue(q.stopped)
 
     def test_the_last_part_block_is_filled_so_the_ring_plays_out(self):
         # The output takes whole blocks: left as it was, the tail stayed in
@@ -212,6 +234,7 @@ class OutputChangeTest(unittest.TestCase):
             "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
             "board_peripherals": mock.MagicMock(audio_out=out),
             "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels), pump=pump),
+            "audioutility": None,
             "audiocore": mock.MagicMock(get_buffer=lambda d: (1, b"ab")),
             "spectrum.analyzer": mock.MagicMock(levels_for=levels_for),
             "board_config": mock.MagicMock(),
@@ -254,6 +277,7 @@ class OutputChangeTest(unittest.TestCase):
             "board_peripherals": mock.MagicMock(audio_out=audio_out),
             "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels)),
             "audiocore": None,
+            "audioutility": None,
             "spectrum.analyzer": mock.MagicMock(),
             "board_config": mock.MagicMock(),
         }

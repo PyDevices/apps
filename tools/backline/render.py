@@ -105,8 +105,9 @@ def render(song, kit, tail_s=2.0, script=SCRIPT, limit_s=120):
             log["gestures"].append([round(frames[0] / RATE, 3), e.last, e.changes])
         if started and not tele["playing"] and stopped_at is None:
             stopped_at = frames[0]
-        _r, b = audiocore.get_buffer(box.bus.output)
-        out.extend(bytes(b))
+        _r, buf = audiocore.get_buffer(box.bus.output)
+        b = bytes(buf)
+        out.extend(b)
         frames[0] += len(b) // 4
         if stopped_at is not None and frames[0] - stopped_at > tail_s * RATE:
             break

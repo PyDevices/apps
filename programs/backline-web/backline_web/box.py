@@ -111,6 +111,7 @@ class WebBox(boxmod.Box):
                 self.service()
             self.engine.kit.release(self.frames + self.block)
             _r, buf = audiocore.get_buffer(self.bus.output)
+            buf = bytes(buf)
             out.extend(buf)
             self.block = len(buf) // BYTES_PER_FRAME
             self.frames += self.block

@@ -202,6 +202,7 @@ class Engine:
                 _, p, v = self._late.pop(0)
                 self.inst.note_on(p, v)
             _, buf = get(output)
+            buf = bytes(buf)
             n = len(buf)
             out[at : at + n] = buf
             at += n
