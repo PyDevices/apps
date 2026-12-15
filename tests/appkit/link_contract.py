@@ -813,6 +813,39 @@ def doorbell_release():
     print("PASS doorbell release")
 
 
+def video_answer():
+    setup("video_doorbell", "inside")
+    la.request("link", at="video_doorbell")
+    multimer.sleep_ms(10)
+    session = la.scope.step.__self__
+    session.link._heard = multimer.ticks_ms()
+    session.link.request_floor = lambda: True
+    session.link.send_audio = lambda *args: None
+    pictures = session.video
+    calls = []
+    session.intercom.service = lambda: calls.append("audio")
+    pictures.screen.show = lambda jpeg: calls.append("picture")
+
+    class Frame:
+        payload = JPEG
+
+    pictures.video.receive = lambda: Frame()
+    session.talk.send_event(lv.EVENT.PRESSED, None)
+    session.move_media()
+    require(calls == ["audio", "picture", "audio"], "the mic waited through the redraw")
+    calls.clear()
+    pictures.video.receive = lambda: None
+    session.move_media()
+    require(calls == ["audio"], "an empty inbox triggered an extra mic read")
+    calls.clear()
+    session.talk.send_event(lv.EVENT.RELEASED, None)
+    pictures.video.receive = lambda: Frame()
+    session.move_media()
+    require(calls == ["audio", "picture"], "a picture triggered a mic read after release")
+    la.stop()
+    print("PASS video doorbell answer")
+
+
 def mode_glyphs():
     setup("walkie_talkie", None)
     la.request("link", at="walkie_talkie")
