@@ -194,6 +194,20 @@ def compact(scope):
     return is_round()
 
 
+def round_area(scope, top=0):
+    """A centred column inside a round display, in the app's coordinates.
+
+    Leave a sixth of the diameter plus two pixels at each end so even
+    the corners of the three-quarter-width column clear the rim. The
+    shell may already have taken some of that space for its header.
+    """
+    w, h = scope.size
+    width = w * 3 // 4
+    margin = w // 6 + 2
+    y = max(0, max(top, margin) - (scope.rect or (0, 0))[1])
+    return (w - width) // 2, y, width, h - y - margin
+
+
 def column(scope, y=0, h=None, scroll=False):
     """A bare area across *scope*'s area, from *y* down *h* pixels (to the
     bottom by default), that stacks what is put in it top to bottom.

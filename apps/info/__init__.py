@@ -17,10 +17,8 @@ below that which fits them all; a screen too small for all of them at the
 smallest font drops them from the end. The cards sit side by side only when
 the screen is more than 1.5 times wider than tall.
 
-On a round screen everything goes in one centred column, each line no wider
-than the circle is at its height, and the rows go on down while the circle
-leaves them two fifths of its width. A driver says its panel is round with a
-``round`` attribute; a GC9A01's is taken to be.
+On a round screen the cards sit in a centred column under the header.
+Scroll the details to see every row, even on a watch.
 
 On a screen 400 pixels or more on its short side, More has the last app
 switches, the restarts, the largest free block and a Wi-Fi button, which
@@ -44,6 +42,7 @@ import time
 import lvgl as lv
 
 from applibs.app import wifi as net, boardshell as shell
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
 
 try:
@@ -392,123 +391,79 @@ def _dark(obj):
     obj.set_style_text_color(ui.WHITE, 0)
 
 
-def _is_round():
-    """Whether the panel is round: its driver says so with ``round``, or it's
-    a GC9A01, a controller made for round panels."""
-    if display_drv is None or int(display_drv.width) != int(display_drv.height):
-        return False
-    r = getattr(display_drv, "round", None)
-    if r is None:
-        r = type(display_drv).__name__.upper().startswith("GC9A01")
-    return bool(r)
-
-
-def _round_page(root, size, font, big, pad, tapped, more=None):
-    """Info on a round screen: one centred column, each line no wider than
-    the circle is at its height.
-
-    Returns ``(page, arc, seconds, fps, tap, touch, more, info, values)``:
-    *more* is the More button when *more* is given, and the rows are *info*'s
-    children. A row with too little of the circle left for it is hidden, as
-    the square layout hides the rows that don't fit.
-    """
-    page = ui.plain(lv.obj(root))
-    page.set_size(size, size)
+def _round_page(scope, tapped, more):
+    """Keep the live readings above a scrolling list of board details."""
+    x, y, w, h = ui.round_area(scope)
+    compact = scope.size[0] < 360
+    font = ui.tiny if compact else ui.small
+    pad = 3
+    page = ui.plain(lv.obj(scope.root))
+    page.set_pos(x, y)
+    page.set_size(w, h)
     page.set_style_text_font(font, 0)
+    page.set_style_pad_row(pad, 0)
+    page.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     page.add_flag(lv.obj.FLAG.CLICKABLE)
     _dark(page)
-    r = size // 2
-    inner = r - pad  # everything keeps inside this circle
-    gap = max(2, pad // 2)
 
-    # As small as the square layout's smallest: an arc round the rim looked
-    # right, but its redraws halved the frame rate it was there to show.
-    d = max(4 * font.line_height, size // 4)
-    width = max(4, d // 12)
-    arc = lv.arc(page)
+    live = _card(page, lv.FLEX_FLOW.ROW, pad)
+    live.set_size(w, lv.SIZE_CONTENT)
+    live.set_flex_align(lv.FLEX_ALIGN.SPACE_EVENLY, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    d = w // 4
+    arc = lv.arc(live)
     arc.set_size(d, d)
     arc.set_bg_angles(0, 360)
     arc.set_rotation(270)
     arc.set_angles(0, 0)
     arc.remove_style(None, lv.PART.KNOB)
     arc.remove_flag(lv.obj.FLAG.CLICKABLE)
-    arc.set_style_arc_width(width, lv.PART.MAIN)
-    arc.set_style_arc_width(width, lv.PART.INDICATOR)
-
-    def room(y, h):
-        # The circle's width across the band from y to y + h, at its narrowest.
-        dy = max(abs(y - r), abs(y + h - r))
-        return 2 * int((inner * inner - dy * dy) ** 0.5) if dy < inner else 0
-
-    def place(obj, y, w):
-        # Centred at the first y, going down, where the circle is w wide.
-        h = obj.get_height()
-        while room(y, h) < w and y < r:
-            y += 1
-        obj.set_pos(r - w // 2, y)
-        return y + h + gap
-
-    def line(text, sample, font=None, color=None):
-        # A centred label as wide as *sample*, the widest text it will show.
-        lbl = ui.label(page, sample, font, color)
-        page.update_layout()
-        lbl.set_width(lbl.get_width())
-        lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-        lbl.set_text(text)
-        return lbl
-
-    # The count takes the big font only while four digits fit inside the arc.
-    seconds_lbl = ui.label(arc, "0000", big)
-    arc.update_layout()
-    if seconds_lbl.get_width() > d - 2 * width - 4:
-        seconds_lbl.set_style_text_font(font, 0)
-    seconds_lbl.set_text("0")
+    arc.set_style_arc_width(d // 12, lv.PART.MAIN)
+    arc.set_style_arc_width(d // 12, lv.PART.INDICATOR)
+    seconds_lbl = ui.label(arc, "0", font if compact else ui.big)
     seconds_lbl.center()
-    fps_lbl = line(_fps_text(False), "88.8 fps, 88.8 ms, 100% busy", None, ui.MUTED)
-    python_lbl = line(_identity()["python"], _identity()["python"])
-    buttons = _box(page, lv.FLEX_FLOW.ROW, pad)
+
+    side = _box(live, lv.FLEX_FLOW.COLUMN, pad // 2)
+    side.set_width(w - d - 4 * pad)
+    # The watch needs the full width for the frame rate and interpreter.
+    readings = page if compact else side
+    fps_lbl = ui.label(readings, _fps_text(), font, ui.MUTED)
+    python_lbl = ui.label(readings, _identity()["python"], font)
+    for lbl in (fps_lbl, python_lbl):
+        lbl.set_width(lv.pct(100))
+        lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+        lbl.set_long_mode(lv.label.LONG_MODE.DOTS)
+    fps_lbl.set_height(2 * font.line_height)
+    python_lbl.set_height(font.line_height)
+    buttons = _box(side, lv.FLEX_FLOW.ROW, pad)
     _, tap_lbl = _button(buttons, "Tap  0", pad, tapped)
     more_btn = None
     if more is not None:
         more_btn, _ = _button(buttons, "More", pad, more)
         more_btn.set_style_bg_color(ui.KEY, 0)
-    touch_lbl = ui.label(buttons, "touch 888, 888", None, ui.MUTED)
-    page.update_layout()
-    touch_lbl.set_width(touch_lbl.get_width())
-    touch_lbl.set_text("touch -")
-    page.update_layout()
-    y = r - inner
-    for obj in (arc, fps_lbl, python_lbl, buttons):
-        y = place(obj, y, obj.get_width())
+    touch_lbl = ui.label(side, "touch -", font, ui.MUTED)
 
-    # The rows, in order of importance, while the circle leaves them room.
-    info = ui.plain(lv.obj(page))
-    info.remove_flag(lv.obj.FLAG.CLICKABLE)  # the Tap button above it stays pressable
-    info.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
-    info.set_pos(0, y)
-    info.set_size(size, size - y)
-    top = y
-    line_h = font.line_height
-    narrowest = size * 2 // 5
+    info = _card(page, lv.FLEX_FLOW.COLUMN, pad)
+    info.set_style_pad_hor(6, 0)
+    info.set_style_pad_ver(2, 0)
+    info.set_width(w)
+    info.set_flex_grow(1)
+    info.add_flag(lv.obj.FLAG.SCROLLABLE)
+    info.set_scroll_dir(lv.DIR.VER)
+    info.set_style_text_font(ui.tiny, 0)
     values = []
     for key, _fn in ROWS:
-        w = room(y, line_h)
         row = ui.plain(lv.obj(info))
-        row.set_size(max(w, narrowest), line_h)
-        row.set_pos(r - max(w, narrowest) // 2, y - top)
+        row.set_size(lv.pct(100), lv.SIZE_CONTENT)
         row.set_flex_flow(lv.FLEX_FLOW.ROW)
         row.set_style_pad_column(pad, 0)
         row.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
         ui.label(row, key, None, ui.MUTED)
         v = lv.label(row)
         v.set_flex_grow(1)
-        v.set_height(line_h)
+        v.set_style_max_height(2 * ui.tiny.line_height, 0)
         v.set_long_mode(lv.label.LONG_MODE.DOTS)
         v.set_style_text_align(lv.TEXT_ALIGN.RIGHT, 0)
         values.append(v)
-        if w < narrowest:
-            row.add_flag(lv.obj.FLAG.HIDDEN)
-        y += line_h + gap
     return page, arc, seconds_lbl, fps_lbl, tap_lbl, touch_lbl, more_btn, info, values
 
 
@@ -534,12 +489,12 @@ def _button(parent, text, pad, cb):
     return b, lbl
 
 
-def _fps_text(split):
+def _fps_text():
     fps = getattr(display_drv, "fps", None)
     f = fps() if fps is not None else None
     if f is None:
         return "fps n/a"
-    return "%.1f fps%s%.1f ms, %d%% busy" % (f["fps"], "\n" if split else ", ", f["present_ms"], round(f["busy"] * 100))
+    return "%.1f fps\n%.1f ms, %d%% busy" % (f["fps"], f["present_ms"], round(f["busy"] * 100))
 
 
 def main(scope):
@@ -551,8 +506,7 @@ def main(scope):
     big = _font_for(short * 2)
     pad = max(4, short // 40)
     landscape = W * 2 > H * 3  # side by side only when more than 1.5 times wider than tall
-    # A round panel gets its own layout when the app has the whole screen.
-    round_ = _is_round() and getattr(scope, "rect", (0, 0, W, H)) == (0, 0, scr.get_width(), scr.get_height())
+    round_ = is_round() and W == scr.get_width()
     across = not landscape and W * 10 >= H * 9  # the live card's own long side
     timers = []
     # The meter goes on first, so the frame rate's two lines are there to lay out.
@@ -570,7 +524,7 @@ def main(scope):
     if round_:
         more = (lambda: show_more(True)) if short >= SMALL else None
         page, arc, seconds_lbl, fps_lbl, tap_lbl, touch_lbl, more_btn, info, values = _round_page(
-            root, W, font, big, pad, tapped, more
+            scope, tapped, more
         )
     else:
         page = ui.plain(lv.obj(root))
@@ -600,7 +554,7 @@ def main(scope):
         seconds_lbl.center()
 
         side = _box(live, lv.FLEX_FLOW.COLUMN, pad // 2) if across else live
-        fps_lbl = ui.label(side, _fps_text(True), None, ui.MUTED)
+        fps_lbl = ui.label(side, _fps_text(), None, ui.MUTED)
         fps_lbl.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         # The interpreter sits with the moving parts, which no screen drops, so
         # twin boards on different Pythons tell apart at a glance. It never changes.
@@ -719,10 +673,14 @@ def main(scope):
 
     if more_btn is not None:
         more_page = ui.plain(lv.obj(root))
-        more_page.set_size(W, H)
+        if round_:
+            x, y, w, h = ui.round_area(scope)
+            more_page.set_pos(x, y)
+            more_page.set_size(w, h)
+        else:
+            more_page.set_size(W, H)
         more_page.set_style_text_font(_font_for(short * 3 // 4), 0)  # a step down: it's a page of text
-        # On a round screen the page keeps to the square inside the circle.
-        more_page.set_style_pad_all(W * 3 // 20 if round_ else pad, 0)
+        more_page.set_style_pad_all(0 if round_ else pad, 0)
         more_page.set_style_pad_gap(pad, 0)
         more_page.set_flex_flow(lv.FLEX_FLOW.COLUMN)
         _dark(more_page)
@@ -763,7 +721,7 @@ def main(scope):
     def second(_t):
         _st["seconds"] += 1
         seconds_lbl.set_text(str(_st["seconds"]))
-        fps_lbl.set_text(_fps_text(not round_))
+        fps_lbl.set_text(_fps_text())
 
     def time_gc(_t):
         collect()

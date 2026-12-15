@@ -115,7 +115,10 @@ class Camera:
         try:
             self.camera = cam.open_camera(self.opts)
         except Exception as e:
-            self.error = cam.no_camera_text(e, "Camera")
+            if self.round and self.width < 360 and isinstance(e, cam.NoCameraPort) and not data.desktop():
+                self.error = "No camera: this board has no CSI camera."
+            else:
+                self.error = cam.no_camera_text(e, "Camera")
             if self.picker is not None:
                 self.picker.close()
             self._close_controls()
@@ -193,14 +196,26 @@ class Camera:
             print("camera: couldn't keep the mode:", e)
 
     def message(self, text, hide=False, on_tap=None):
-        """Explain an unavailable mode inside the space below the picker."""
-        box = _panel(self.body, self.left, 0, self.span, self.bottom - self.top)
+        """Show why the camera or a mode is unavailable and how to retry."""
+        no_camera_round = self.round and hide
+        if no_camera_round:
+            # Leave the floating Home button clear even without a header.
+            x, y, span, height = ui.round_area(self.scope, top=ui.HEADER)
+            box = self.body
+            box.set_pos(x, y)
+            box.set_size(span, height)
+        else:
+            span = self.span
+            box = _panel(self.body, self.left, 0, span, self.bottom - self.top)
+        compact = self.narrow or (no_camera_round and self.width < 360)
         box.add_flag(lv.obj.FLAG.SCROLLABLE)
-        if self.narrow:
+        if compact:
             box.set_scroll_dir(lv.DIR.VER)
-        msg = ui.label(box, text, ui.tiny if self.narrow else ui.small, ui.WHITE)
-        msg.set_width(self.span - 8)
+        msg = ui.label(box, text, ui.tiny if compact else ui.small, ui.WHITE)
+        msg.set_width(span - 8)
         msg.set_pos(4, 0)
+        if no_camera_round:
+            msg.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
         if on_tap is not None:
             for obj in (box, msg):
                 obj.add_flag(lv.obj.FLAG.CLICKABLE)
@@ -209,9 +224,12 @@ class Camera:
             button = ui.hide_button(self.scope, "No camera", msg)
             if button is not None:
                 button.set_parent(box)
-                if self.narrow:
+                if compact:
                     button.set_height(28)
                     button.get_child(0).set_style_text_font(ui.small, 0)
+                if no_camera_round:
+                    box.update_layout()
+                    msg.set_y(max(0, (height - msg.get_height() - button.get_height() - 8) // 2))
                 button.align_to(msg, lv.ALIGN.OUT_BOTTOM_MID, 0, 8)
 
     def layout(self, longest=400, details=40, own=False):

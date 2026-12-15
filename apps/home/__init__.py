@@ -29,15 +29,15 @@ lines shows one, as large tiles do, so a 480x320 screen gets them; a smaller
 tile keeps the 24 px icon.
 
 On a round screen (see ``applibs.app.shell.is_round``) the pages and their tabs
-fill the square inside the circle, two apps by two, so nothing falls
-outside the circle. They turn in pages the same way.
+sit inside the circle, two apps by two. Swipe the tabs sideways when
+there isn't room for all their names.
 """
 
 import lvgl as lv
 
 from applibs.ui import symbols
 from applibs.ui.bar import height_for
-from applibs.app.shell import ROUND_MARGIN, is_round
+from applibs.app.shell import is_round
 from applibs.ui import look as ui
 
 DEFAULT_COLOR = "#44505E"
@@ -70,7 +70,7 @@ def _tall_enough(h):
     return h >= max(2 * (22 + 24 + LARGE_PAD), 2 * (40 + ui.font.line_height // 2 + LARGE_PAD))
 
 
-def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False):
+def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False, margin=MARGIN):
     """The app tiles on one page: a card *cw* by *ch*, *cols* by *rows* tiles.
     *small* tiles take the smaller fonts and stack the icon over the title; so do
     tiles too short for the large layout (see `_tall_enough`)."""
@@ -78,9 +78,11 @@ def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False):
     if not small and not _tall_enough((ch - (rows + 1) * GAP) // rows):
         small = True
     gap = GAP // 2 if small else GAP
+    if margin < MARGIN:
+        gap = 3
     card = lv.obj(page)
     card.remove_style_all()
-    card.set_pos(MARGIN, MARGIN)
+    card.set_pos(margin, margin)
     card.set_size(cw, ch)
     card.set_style_bg_color(ui.CARD, 0)
     card.set_style_bg_opa(lv.OPA.COVER, 0)
@@ -221,6 +223,8 @@ class _Tab:
             strip.add_event_cb(lambda e: self.landed(), lv.EVENT.SCROLL_END, None)
         else:
             strip.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        # On the watch, leave room for both icons and labels above the dots.
+        margin = 2 if small and pw < 240 else MARGIN
         for k, grid in enumerate(self.grids):
             g = lv.obj(strip)
             g.remove_style_all()
@@ -228,9 +232,9 @@ class _Tab:
             g.set_size(pw, gh)
             g.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
             g.remove_flag(lv.obj.FLAG.SCROLLABLE)
-            _grid(scope, g, pw - 2 * MARGIN, gh - 2 * MARGIN, grid, cols, rows, small)
+            _grid(scope, g, pw - 2 * margin, gh - 2 * margin, grid, cols, rows, small, margin)
         self.strip = strip
-        self.dots = _dots(page, len(self.grids), pw, gh - MARGIN // 2, self.turn) if len(self.grids) > 1 else []
+        self.dots = _dots(page, len(self.grids), pw, gh - margin // 2, self.turn) if len(self.grids) > 1 else []
         self.at = 0
         self.on_turn = None
 
@@ -342,15 +346,10 @@ def main(scope):
     # Dark whether or not the shell put a dark theme on the display.
     scr.set_style_bg_color(ui.BG, 0)
     scr.set_style_bg_opa(lv.OPA.COVER, 0)
-    # A round panel gets its own layout when Home has the whole screen.
-    round_ = W == H and getattr(scope, "rect", (0, 0, W, H))[:2] == (0, 0) and is_round()
-
+    round_ = is_round() and W == lv.display_get_default().get_horizontal_resolution()
     if round_:
-        # The square inside the circle holds the pages and their tabs.
-        inner = W // 2 - ROUND_MARGIN
-        side = int(inner * 1.4142) & ~1
-        x0 = (W - side) // 2
-        tab_bar = ui.small.line_height + 14
+        x, y, width, height = ui.round_area(scope)
+        tab_bar = ui.tiny.line_height + 10 if W < 360 else ui.small.line_height + 14
     else:
         tab_bar = tab_height(scope)
     # With the status bar's header, its title is the Home icon and the pages
@@ -367,8 +366,8 @@ def main(scope):
 
     tv = lv.tabview(scr)
     if round_:
-        tv.set_pos(x0, x0)
-        tv.set_size(side, side)
+        tv.set_pos(x, y)
+        tv.set_size(width, height)
     else:
         tv.set_pos(0, top)
         tv.set_size(W, H - top)
@@ -392,14 +391,13 @@ def main(scope):
         page.set_style_bg_color(ui.BG, 0)
         page.remove_flag(lv.obj.FLAG.SCROLLABLE)
         if round_:
-            tabs.append(_Tab(scope, page, side, side - tab_bar, apps, cols, rows, True, dots))
+            tabs.append(_Tab(scope, page, width, height - tab_bar, apps, cols, rows, True, dots))
         else:
             tabs.append(_Tab(scope, page, W, H - top - tab_bar, apps, cols, rows, False, dots))
 
     bar = tv.get_tab_bar()
     if round_:
-        # Four labels share the square's width: the larger font if its tab is wide enough for "Video", else the smaller.
-        tab_font = ui.small if side // max(1, len(pages)) >= 4 * ui.small.line_height else ui.tiny
+        tab_font = ui.tiny
     else:
         # The status bar's title font, or the largest that leaves the tab room.
         tab_font = getattr(getattr(scope, "bar", None), "title_font", None)
@@ -428,7 +426,9 @@ def main(scope):
         t.set_style_border_side(lv.BORDER_SIDE.TOP, on)
         t.set_style_border_width(stripe, on)
         t.set_style_border_color(ui.ACCENT, on)
-    scroll_tabs = not round_ and W < 240 and W < H
+    scroll_tabs = W < 240 and W < H
+    if round_:
+        scroll_tabs = any(text_width(name, tab_font) + 4 > width // len(pages) for name, _ in pages)
     if scroll_tabs:
         bar.add_flag(lv.obj.FLAG.SCROLLABLE)
         bar.set_scroll_dir(lv.DIR.HOR)
@@ -436,8 +436,12 @@ def main(scope):
         for i, (name, _) in enumerate(pages):
             t = bar.get_child(i)
             t.set_flex_grow(0)
-            t.set_width(text_width(name, ui.tiny) + 12)
-            t.set_style_pad_hor(6, 0)
+            if round_:
+                t.set_width(max(width // 3, text_width(name, tab_font) + 4))
+                t.set_style_pad_hor(2, 0)
+            else:
+                t.set_width(text_width(name, ui.tiny) + 12)
+                t.set_style_pad_hor(6, 0)
             t.set_style_text_font(ui.tiny, 0)
     elif not round_ and not _labels_clear(tv, bar):
         # The labels touch at this width: a smaller font keeps them apart.

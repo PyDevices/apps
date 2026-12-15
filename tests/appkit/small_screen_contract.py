@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Exercise Home, Camera and Clock on a narrow panel and Settings on round panels."""
+"""Check app layouts under the touch shell on narrow, round and wide screens."""
 
 import json
 import os
@@ -29,6 +29,9 @@ from _headless import advance, display, pointer, refresh, save_raw, touch
 
 class Board:
     round = True
+
+    def fps(self):
+        return {"fps": 9.5, "present_ms": 0.1, "busy": 0}
 
     def framebuffers(self):
         return None
@@ -99,6 +102,7 @@ SHOTS = os.getenv("SMALL_SCREEN_SHOTS")
 DATA = os.getenv("APPKIT_DATA")
 if not DATA:
     raise ValueError("Set APPKIT_DATA to a private test directory")
+Board.width, Board.height = W, H
 display(W, H)
 pointer()
 sys.modules["board_config"] = BoardConfig()
@@ -112,7 +116,11 @@ bar.board_battery = lambda: Battery()
 bar.net_item = lambda registry: bar.Item("net", lambda: ("wifi", None))
 
 la = TouchLauncher(App(), home="clock")
-for name in ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings"):
+app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings")
+if W == H:
+    # Enough Audio tiles for a second page on the watch.
+    app_names += ("info", "card", "mp3", "spotify", "stompbox", "synthstation", "midiengine", "midicontroller")
+for name in app_names:
     la.add(name, "apps." + name)
     with open(_ROOT + "/apps/" + name + "/app.json") as manifest:
         la.info[name] = json.load(manifest)
@@ -132,9 +140,102 @@ def shot(name):
         save_raw(SHOTS + "/" + name + ".raw", W, H)
 
 
+def inside_circle(obj, name):
+    x1, y1, x2, y2 = bounds(obj)
+    radius = W / 2
+    check(all((x + 0.5 - radius) ** 2 + (y + 0.5 - radius) ** 2 <= radius ** 2
+              for x in (x1, x2) for y in (y1, y2)),
+          "%s %r runs off the circle" % (name, bounds(obj)))
+
+
+def inside(obj, parent, name):
+    x1, y1, x2, y2 = bounds(obj)
+    left, top, right, bottom = bounds(parent)
+    check(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom,
+          "%s %r is clipped by %r" % (name, bounds(obj), bounds(parent)))
+    inside_circle(obj, name)
+
+
+def check_home():
+    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+    bar = tv.get_tab_bar()
+    inside_circle(tv, "Home")
+    inside_circle(bar, "Home tabs")
+    if W == 240:
+        left, top, right, bottom = bounds(bar)
+        drag(right - 8, left + 8, (top + bottom) // 2)
+        check(bar.get_scroll_x() > 0, "a swipe reveals more tabs on the watch")
+    for i, name in enumerate(("Audio", "Desk", "Games", "Link", "System", "Video")):
+        tv.set_active(i, False)
+        tab = bar.get_child(i)
+        tab.scroll_to_view(False)
+        refresh()
+        check(tab.get_child(0).get_text() == name, "%s has its full tab label" % name)
+        inside(tab, bar, name)
+        inside(tab.get_child(0), tab, name + " label")
+        page = tv.get_content().get_child(i)
+        strip = page.get_child(0)
+        for j in range(1, page.get_child_count()):
+            inside(page.get_child(j), page, name + " dot")
+        if name == "Audio":
+            check(strip.get_child_count() == 2, "Home pages eight Audio tiles in two groups of four")
+        for j in range(strip.get_child_count()):
+            strip.scroll_to_x(j * strip.get_width(), False)
+            refresh()
+            card = strip.get_child(j).get_child(0)
+            inside(card, strip, name + " card")
+            for k in range(card.get_child_count()):
+                tile = card.get_child(k)
+                inside(tile, card, name + " tile")
+                icon, title = tile.get_child(0), tile.get_child(1)
+                inside(icon, tile, name + " icon")
+                inside(title, tile, name + " title")
+                check(not overlaps(icon, title), "%s icon overlaps its title" % name)
+
+
+def check_children(parent, name):
+    for i in range(parent.get_child_count()):
+        child = parent.get_child(i)
+        inside(child, parent, name)
+        check_children(child, name)
+
+
+def check_info(rows):
+    button = label(la.scope.root, "Tap  ").get_parent()
+    left, top, right, bottom = bounds(button)
+    tap((left + right) // 2, (top + bottom) // 2)
+    refresh()
+    check(label(la.scope.root, "Tap  1") is not None, "Info counts a tap")
+
+    details = label(la.scope.root, "Memory").get_parent().get_parent()
+    page = details.get_parent()
+    for i in range(page.get_child_count() - 1):
+        child = page.get_child(i)
+        inside(child, page, "Info readings")
+        check_children(child, "Info readings")
+    inside_circle(details, "Info details")
+    for i, (key, _) in enumerate(rows):
+        row = details.get_child(i)
+        check(not row.has_flag(lv.obj.FLAG.HIDDEN), "Info can show " + key)
+        row.scroll_to_view(False)
+        refresh()
+        inside(row, details, "Info " + key)
+        inside(row.get_child(0), row, "Info " + key + " label")
+        inside(row.get_child(1), row, "Info " + key + " value")
+    if W == 480:
+        label(page, "More").get_parent().send_event(lv.EVENT.CLICKED, None)
+        refresh()
+        buttons = label(la.scope.root, "Largest block").get_parent().get_parent()
+        inside_circle(buttons.get_parent(), "Info More")
+        inside(buttons, buttons.get_parent(), "Info More buttons")
+        check_children(buttons, "Info More button")
+
+
 la.start("home")
 settle()
 shot("home")
+if W == H:
+    check_home()
 if (W, H) == (170, 320):
     from apps.home import text_width
 
@@ -177,6 +278,14 @@ check(not any(root.get_child(i).check_type(lv.button_class)
               and not root.get_child(i).has_flag(lv.obj.FLAG.HIDDEN)
               for i in range(root.get_child_count())),
       "no mode or settings button without a camera")
+if W == H:
+    hide = label(state.body, "Hide from Home")
+    box = msg.get_parent()
+    inside_circle(box, "Camera message area")
+    inside(msg, box, "Camera retry")
+    inside(hide.get_parent(), box, "Camera hide button")
+    inside(hide, hide.get_parent(), "Camera hide label")
+    check(not overlaps(msg, la.shell.home_button), "Camera message clears Home")
 if (W, H) == (170, 320):
     from camera_contract import Sensor
 
@@ -226,29 +335,28 @@ if (W, H) == (170, 320):
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")
 
 if W == H:
-    from apps import settings
+    la.switch("info")
+    settle()
+    shot("info")
+    from apps import info, settings
+
+    check_info(info.ROWS)
+    del info
 
     # Include pages whose hardware isn't present on the desktop.
     settings.pages.pages = lambda: settings.pages.PAGES
     la.switch("settings")
     settle()
     view = settings.view
-    radius = W / 2
     _, view_top, _, view_bottom = bounds(view.list)
     for title, _ in settings.pages.PAGES:
         row = view.rows[title]
         row.scroll_to_view(False)
         refresh()
-        left, top, right, bottom = bounds(row)
+        _, top, _, bottom = bounds(row)
         check(view_top <= top <= bottom <= view_bottom, "%s is clipped by the list" % title)
         for i, name in enumerate(("icon", "label")):
-            box = bounds(row.get_child(i))
-            x1, y1, x2, y2 = box
-            check(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom,
-                  "%s %s %r runs off its row" % (title, name, box))
-            check(all((x + 0.5 - radius) ** 2 + (y + 0.5 - radius) ** 2 <= radius ** 2
-                      for x in (x1, x2) for y in (y1, y2)),
-                  "%s %s %r runs off the circle" % (title, name, box))
+            inside(row.get_child(i), row, "%s %s" % (title, name))
 
 la.stop()
 print("Small screen %dx%d: %d failed" % (W, H, len(failures)))
