@@ -24,9 +24,9 @@ from array import array
 import audiomixer
 
 try:
-    import audiobiquad
+    import audiotone
 except ImportError:
-    audiobiquad = None
+    audiotone = None
 
 from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
 from .meter import Level
@@ -71,9 +71,9 @@ class Engine:
         self._out = _mixer()
         self._out.voice[0].level = self.master
         self._tail = self._out
-        if audiobiquad is not None:
-            self._dc = audiobiquad.Biquad(
-                mode=audiobiquad.HIGH_PASS, frequency=DC_BLOCK_HZ, Q=0.707,
+        if audiotone is not None:
+            self._dc = audiotone.Biquad(
+                mode=audiotone.HIGH_PASS, frequency=DC_BLOCK_HZ, Q=0.707,
                 sample_rate=SAMPLE_RATE, channel_count=CHANNELS)
             self._dc.play(self._out)
             self._tail = self._dc

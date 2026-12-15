@@ -6,14 +6,14 @@ FM Synth is the PyDevices app that plays a six-operator FM synthesizer from a
 MIDI keyboard, with a patch editor on the screen and 32-voice banks you can
 load and save. It reads banks in the classic 32-voice bulk-dump format, so
 the patch libraries you already have play here. The sound is audiodsp's
-`audiofm`.
+`audiovoices`.
 
 It needs a screen of at least 800 x 480. On a smaller one Home leaves it
 out, and opening it some other way shows what it needs instead of the panel.
 
 Runs on: Windows with CPython, desktop MicroPython under Home, and the
 Waveshare ESP32-P4-WIFI6-DEV-KIT (800 x 480) under Home, installed with
-`omip.install("apps")` on a firmware that has `audiofm` and played over
+`omip.install("apps")` on a firmware that has `audiovoices` and played over
 Bluetooth MIDI. There a 16-note chord uses about half the time the sound
 has to render, with no underruns.
 
@@ -36,7 +36,7 @@ python apps/fmsynth/tools/run_desktop.py
 
 That opens the panel in a window, plays through the computer's speakers and
 listens on every MIDI input the computer has. With an
-`omnipython-audiodsp` that has no `audiofm`, the panel still runs, silent,
+`omnipython-audiodsp` that has no `audiovoices`, the panel still runs, silent,
 and says so under its name.
 
 ## Play it

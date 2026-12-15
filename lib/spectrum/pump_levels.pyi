@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Band levels from audiodsp's audiometer, fed in C."""
+"""Band levels from `audioanalysis.Meter`, fed in C."""
 
 from typing import Any
 

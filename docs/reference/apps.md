@@ -8,7 +8,7 @@ What each app in `apps/` does. These are the apps Home lists and applibs.app run
 | App | What it does |
 |---|---|
 | [Synth Station](../../apps/synthstation) | Pick an audioinstruments instrument and play it from a MIDI keyboard, with a front panel for its knobs and patches. |
-| [FM Synth](../../apps/fmsynth) | A six-operator FM synthesizer played from a MIDI keyboard, with every parameter of a voice on the screen, 32-voice banks in the classic bulk-dump format to load and save, and on a board the MIDI links chosen in Connections (a computer over USB, a paired Bluetooth device, a MIDI socket). Needs a screen of at least 800 x 480, so Home leaves it out on a smaller one, and audiodsp's `audiofm`. |
+| [FM Synth](../../apps/fmsynth) | A six-operator FM synthesizer played from a MIDI keyboard, with every parameter of a voice on the screen, 32-voice banks in the classic bulk-dump format to load and save, and on a board the MIDI links chosen in Connections (a computer over USB, a paired Bluetooth device, a MIDI socket). Needs a screen of at least 800 x 480, so Home leaves it out on a smaller one, and audiodsp's `audiovoices`. |
 | [Spotify](../../apps/spotify) | The board is a Spotify Connect receiver, and the screen is its remote. |
 | [Clock](../../apps/clock) | Nine faces, including eight analog styles and a hybrid with the time in digits. Swipe sideways to change faces. Clock opens as Home on round and small screens. Tap the face to open the app wheel. On a desk clock, swipe vertically to change faces. [Put a clock on your desk](../guides/put-a-clock-on-your-desk.md). |
 | [Weather](../../apps/weather) | The conditions now and a five-day forecast, with no account or key. [Put it on your desk with Clock](../guides/put-a-clock-on-your-desk.md). |

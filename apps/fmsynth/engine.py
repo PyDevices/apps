@@ -3,19 +3,18 @@
 # SPDX-License-Identifier: MIT
 """The one place fmsynth meets the sound engine.
 
-`Engine` hands voices and notes to ``audiofm`` (audiodsp). Everything the
-app says to the engine goes through the calls here, and the engine is
-given a voice only as its 155 bytes, so the app's own model never depends on
-the engine's.
+`Engine` hands voices and notes to `audiovoices.Synth`. The app calls the
+engine through this interface and passes each voice as 155 bytes, so the
+app's model stays independent of the synth.
 
-Where ``audiofm`` isn't installed the engine is `Silent`: it has the same
+Where ``audiovoices`` isn't installed the engine is `Silent`: it has the same
 calls, makes no sound and keeps a log of what it was asked, so the editor
 runs and can be checked without the engine. `Engine.name` says which one is
 in use.
 
-Between ``audiofm`` and the audio out stands the volume: one
-``audiodynamics.Dynamics`` (audiodsp) as a limiter with make-up gain. Each
-voice comes out of ``audiofm`` at a sixteenth of full scale so that sixteen
+Between ``audiovoices.Synth`` and the audio out stands the volume: one
+``audiotone.Dynamics`` (audiodsp) as a limiter with make-up gain. Each
+voice comes out of the synth at a sixteenth of full scale so that sixteen
 can't clip, which leaves one note quiet. The volume turns everything up, 12
 dB to begin with, and the limiter holds what that would push over the top
 just under full scale: a big chord is turned down smoothly instead of
@@ -51,7 +50,7 @@ DEVICE = None
 
 
 class Silent:
-    """Stands in for ``audiofm.Synth``: the same calls, no sound, and a log."""
+    """Stands in for ``audiovoices.Synth``: the same calls, no sound, and a log."""
 
     def __init__(self):
         self.log = []
@@ -89,7 +88,7 @@ class Engine:
         self.sample_rate = sample_rate
         self.voices = voices
         self._out = None
-        self._audiofm = None
+        self._audiovoices = None
         #: Reads the level, the load and the underruns off the audio out.
         self.monitor = None
         #: Why there is no sound, in a sentence, or None when there is.
@@ -100,23 +99,23 @@ class Engine:
         self._threshold = CEILING_DB - VOLUME_DEFAULT
         self._settle = None
         try:
-            import audiofm
+            import audiovoices
         except ImportError:
-            audiofm = None
-        if audiofm is None:
+            audiovoices = None
+        if audiovoices is None:
             self.name = "silent"
-            self.why = "audiofm isn't installed"
+            self.why = "audiovoices isn't installed"
             self.synth = Silent()
             self.output = None
         else:
-            import audiodynamics
+            import audiotone
 
-            self.name = "audiofm"
-            self._audiofm = audiofm
-            self.synth = audiofm.Synth(voices=voices, sample_rate=sample_rate, channel_count=1)
-            limiter = audiodynamics.Dynamics(audiodynamics.DYN_LIMIT, sample_rate=sample_rate, channel_count=1,
-                                             threshold_db=CEILING_DB - self.volume, makeup_db=self.volume,
-                                             **_LIMITER)
+            self.name = "audiovoices"
+            self._audiovoices = audiovoices
+            self.synth = audiovoices.Synth(voices=voices, sample_rate=sample_rate, channel_count=1)
+            limiter = audiotone.Dynamics(audiotone.DYN_LIMIT, sample_rate=sample_rate, channel_count=1,
+                                         threshold_db=CEILING_DB - self.volume, makeup_db=self.volume,
+                                         **_LIMITER)
             limiter.play(self.synth)
             self._limiter = limiter
             #: What goes to the audio out: the synth through the volume.
@@ -124,17 +123,17 @@ class Engine:
 
     @property
     def silent(self):
-        return self._audiofm is None
+        return self._audiovoices is None
 
     # ---- the voice ------------------------------------------------------------
 
     def patch(self, data):
         """Play *data*, a voice's 155 bytes, from the next note on."""
-        if self._audiofm is None:
+        if self._audiovoices is None:
             self.synth.patch_bytes = bytes(data)
             self.synth._note("patch", len(data))
         else:
-            self.synth.patch = self._audiofm.Patch.unpack(bytes(data))
+            self.synth.patch = self._audiovoices.Patch.unpack(bytes(data))
 
     # ---- playing ----------------------------------------------------------------
 
@@ -162,8 +161,8 @@ class Engine:
 
     def set_volume(self, db):
         """Turn the sound up or down: *db* is `VOLUME_MIN` to `VOLUME_MAX`,
-        or None for off. One note comes out *db* louder than ``audiofm``
-        makes it; whatever that would push past `CEILING_DB` is held there.
+        or None for off. One note comes out *db* louder than it does from the
+        bare synth. The limiter holds peaks at `CEILING_DB`.
         """
         if db is not None and not VOLUME_MIN <= db <= VOLUME_MAX:
             raise ValueError("the volume is %d to %d dB, or None for off" % (VOLUME_MIN, VOLUME_MAX))
@@ -197,7 +196,7 @@ class Engine:
 
     def start(self):
         """Send the engine's sound to the board's or the computer's audio out."""
-        if self._audiofm is None or self._out is not None:
+        if self._audiovoices is None or self._out is not None:
             return
         try:
             import board_peripherals as bp

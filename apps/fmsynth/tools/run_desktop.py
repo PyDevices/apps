@@ -13,7 +13,7 @@ names there are. Set ``OMNIPYTHON_WIDTH``, ``OMNIPYTHON_HEIGHT`` and
 ``OMNIPYTHON_SCALE`` first for another size.
 
 Needs ``omnipython-desktop``, ``omnipython-lvgl``, ``omnipython-applibs``
-(applibs.app and applibs.ui.controls) and an ``omnipython-audiodsp`` that has ``audiofm``.
+(applibs.app and applibs.ui.controls) and an ``omnipython-audiodsp`` that has ``audiovoices``.
 With no keyboard, ``python tools/play_midi.py`` plays a phrase into it.
 """
 

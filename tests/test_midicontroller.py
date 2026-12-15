@@ -212,6 +212,8 @@ class FeedTest(unittest.TestCase):
 OMNIPYTHON = os.getenv("OMNIPYTHON_DIR") or os.path.join(ROOT, "..", "omnipython")
 _KIT = os.path.join(OMNIPYTHON, "packages", "endpointkit")
 _MIDIPORTS = os.path.join(OMNIPYTHON, "packages", "midiports")
+# endpointkit imports boarddev, which is in omnipython's lib/.
+_LIB = os.path.join(OMNIPYTHON, "lib")
 HAVE_KIT = os.path.isdir(_KIT) and os.path.isdir(_MIDIPORTS)
 NO_KIT = "endpointkit and midiports aren't at %s: set OMNIPYTHON_DIR" % OMNIPYTHON
 
@@ -317,7 +319,7 @@ class _Connections:
     platform = "linux"
 
     def setUp(self):
-        sys.path[:0] = [_KIT, _MIDIPORTS]
+        sys.path[:0] = [_KIT, _MIDIPORTS, _LIB]
         self.saved = {k: sys.modules.get(k) for k in ("machine", "_usbhost", "bledev")}
         sys.modules.update({"machine": None, "_usbhost": None, "bledev": None})
         import endpointkit
@@ -344,7 +346,7 @@ class _Connections:
                 sys.modules.pop(k, None)
             else:
                 sys.modules[k] = v
-        del sys.path[:2]
+        del sys.path[:3]
 
 
 

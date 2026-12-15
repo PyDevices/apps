@@ -7,8 +7,8 @@
 It asks each engine for blocks, sums them through the shared master
 (``mastercore.MasterMix``), applies the master gain and a limiter, and writes
 the result to WASAPI through ``audiodev.win_audio``. The per-sample work is
-all in C (``_audiodsp.mix_s16``/``multiply_s16``, ``audiodynamics``'s
-limiter); Python only decides when.
+all in C through `_audiodsp.mix_s16`, `_audiodsp.multiply_s16` and
+`audiotone.Dynamics`. Python schedules the work.
 
 The queue is WASAPI's own buffer: what's written and not yet played (its
 padding). The mixer keeps it at a target and adapts the target with the rules
@@ -33,7 +33,7 @@ import json
 import os
 import time
 
-import audiodynamics
+import audiotone
 from audiodev import AudioFormat
 from audiodev import win_audio
 from engine import BLOCK, BLOCK_BYTES
@@ -289,8 +289,8 @@ def run(rings, io, opts):
     fixed = opts.get("fixed_frames")
     if fixed:
         adapt.target = adapt.lo = adapt.hi = fixed
-    limiter = audiodynamics.Dynamics(audiodynamics.DYN_LIMIT, sample_rate=SR, threshold_db=-6.26,
-                                     attack_ms=0.1, release_ms=50.0)
+    limiter = audiotone.Dynamics(audiotone.DYN_LIMIT, sample_rate=SR, threshold_db=-6.26,
+                                 attack_ms=0.1, release_ms=50.0)
     lim = limiter._state
     import _audiodsp
 

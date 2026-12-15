@@ -187,8 +187,8 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: The interpreter's own modules and the firmware's C modules. An app that
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
-    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audiobiquad", "audiobusio", "audiocore", "audiodynamics", "audiofm",
-    "audiofeatures", "audiomixer", "bluetooth", "btclassic", "audiomp3", "audiopump", "audiosampler", "audiospeed", "cameraio", "castio", "earful",
+    "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audioanalysis", "audiobusio", "audiocore",
+    "audiomixer", "audiomp3", "audiopump", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "bluetooth", "btclassic", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
@@ -288,8 +288,8 @@ def lib_needs(name, seen):
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 MINIMUMS = {
-    "audioeffects": "0.5.4rc2",
-    "audioinstruments": "0.5.6rc3",
+    "audioeffects": "0.5.4rc4",
+    "audioinstruments": "0.5.6rc5",
     "bledev": "0.9.1rc6",
     "palettes": "0.0.16.dev0",
     "pygraphics": "0.1.7.dev0",
@@ -461,7 +461,17 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-DESKTOP = "omnipython-desktop>=" + DESKTOP_MINIMUM
+#: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 is the first whose
+#: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
+#: and audioanalysis, which the apps' MicroPython halves import. Move it with
+#: OMNIPYTHON_INTERPRETERS in tests.yml.
+DESKTOP_PIP_MINIMUM = "0.9.1rc11"
+DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
+
+#: The audiodsp release with the five modules the apps import, which pip
+#: installs with every app.
+AUDIODSP_MINIMUM = "0.6.21rc3"
+AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
 
 #: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
 #: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
@@ -611,8 +621,9 @@ def pip_layout():
 def pip_requirements():
     """What ``omnipython-apps`` depends on: a pip requirement for each package
     any app needs on a board (see `PIP`), sorted, each once."""
-    # What a board has built in comes in the omnipython wheel.
-    wanted, unknown = {OMNIPYTHON}, set()
+    # What a board has built in comes in the omnipython wheel, except audiodsp:
+    # the apps import its five modules directly, so they name its floor.
+    wanted, unknown = {OMNIPYTHON, AUDIODSP}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
