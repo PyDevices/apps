@@ -50,7 +50,7 @@ env:
   # which the status bar polls a share of the providers with, and appdev's
   # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
   # The audio apps use the public pump features in audiodev.
-  OMNIPYTHON_REF: c76d06fb2a03f71a7c147428f2fc9b48be99cfc1  # v0.9.1rc13
+  OMNIPYTHON_REF: 56eccbdc402d806bab3ca8f6e0c8dbfa51df5485  # v0.9.1rc14
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
