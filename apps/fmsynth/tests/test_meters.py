@@ -8,7 +8,6 @@ Run with `python -m unittest tests.test_meters` from the folder root, or on
 MicroPython with its `unittest` on the path: `micropython tests/test_meters.py`.
 """
 
-import struct
 import sys
 import unittest
 
@@ -20,8 +19,6 @@ sys.path.insert(0, ROOT)
 
 from fmsynth import meters  # noqa: E402
 from fmsynth.engine import Engine  # noqa: E402
-
-WORDS = 34
 
 
 class FakeTap:
@@ -38,35 +35,30 @@ class FakeTap:
 
 
 class FakePump:
-    STATUS_WORDS = WORDS
     Tap = FakeTap
 
     def __init__(self):
         self.tapped = None
+        self.counts = dict(blocks=0, bytes=0, busy_us=0, slowest_us=0, dma_bytes=0,
+                           sink_bytes=0, dropped=0)
+
+    def available(self, feature):
+        return feature in ("Tap", "tap")
 
     def tap(self, tap):
         self.tapped = tap
 
-
-class FakeOwner:
-    def __init__(self):
-        self.words = [0] * WORDS
-        self.dropped = 0
-
-    def status(self):
-        return struct.pack("<%dQ" % WORDS, *self.words)
-
     def health(self):
-        return {"dropped": self.dropped}
+        return self.counts
 
     def played(self, blocks, frames, pull_us, worst_us=0, dma=0, sink=0):
-        w = self.words
-        w[0] += blocks
-        w[1] += frames * 2
-        w[12] += pull_us
-        w[20] = max(w[20], worst_us)
-        w[21] += dma
-        w[15] += sink
+        w = self.counts
+        w["blocks"] += blocks
+        w["bytes"] += frames * 2
+        w["busy_us"] += pull_us
+        w["slowest_us"] = max(w["slowest_us"], worst_us)
+        w["dma_bytes"] += dma
+        w["sink_bytes"] += sink
 
 
 class FakeOut:
@@ -80,7 +72,6 @@ def monitor():
     m._pump = FakePump()
     m._tap = None
     m.attach(FakeOut())
-    m._owner = FakeOwner()
     return m
 
 
@@ -134,7 +125,7 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(m.load(), (None, None, 0))
         self.assertEqual(meters.status_text(None, 0), "LOAD --")
         # 100 blocks of 256 frames last 533 ms; rendering them took 64 ms.
-        m._owner.played(100, 25600, 64000, worst_us=1600)
+        m._pump.played(100, 25600, 64000, worst_us=1600)
         m.now += 533333
         load, worst, underruns = m.load()
         self.assertEqual((load, worst, underruns), (12, 30, 0))
@@ -145,61 +136,69 @@ class MonitorTest(unittest.TestCase):
         # pump then counts twice the bytes for the same time.
         m = monitor()
         m.load()
-        m._owner.played(100, 51200, 64000, worst_us=1600)
+        m._pump.played(100, 51200, 64000, worst_us=1600)
         m.now += 533333
         self.assertEqual(m.load()[:2], (12, 30))
 
     def test_a_second_look_too_soon_keeps_the_last_measure(self):
         m = monitor()
         m.load()
-        m._owner.played(100, 25600, 64000, worst_us=1600)
+        m._pump.played(100, 25600, 64000, worst_us=1600)
         m.now += 533333
         self.assertEqual(m.load()[:2], (12, 30))
         # Two blocks in 5 ms would read as 60%: too few to say.
-        m._owner.played(2, 512, 3000)
+        m._pump.played(2, 512, 3000)
         m.now += 5000
         self.assertEqual(m.load()[:2], (12, 30))
-        m._owner.played(98, 25088, 61000)
+        m._pump.played(98, 25088, 61000)
         m.now += 528333
         self.assertEqual(m.load()[:2], (12, 30))
 
     def test_a_desktop_counts_what_the_output_dropped(self):
         m = monitor()
         m.load()
-        m._owner.played(10, 2560, 1000)
-        m._owner.dropped = 3
+        m._pump.played(10, 2560, 1000)
+        m._pump.counts["dropped"] = 3
         self.assertEqual(m.load()[2], 3)
 
     def test_a_board_counts_the_times_the_speaker_ran_dry(self):
         m = monitor()
         # The ring clocks silence before the first block: not an underrun.
-        m._owner.played(1, 256, 100, dma=1024, sink=512)
+        m._pump.played(1, 256, 100, dma=1024, sink=512)
         self.assertEqual(m.load()[2], 0)
-        m._owner.played(10, 2560, 1000, dma=5120, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=5120, sink=5120)
         self.assertEqual(m.load()[2], 0)
-        m._owner.played(10, 2560, 1000, dma=6144, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=6144, sink=5120)
         self.assertEqual(m.load()[2], 1)
-        m._owner.played(10, 2560, 1000, dma=5120, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=5120, sink=5120)
         self.assertEqual(m.load()[2], 1)
 
     def test_less_than_a_block_behind_is_not_an_underrun(self):
         # The DMA runs up to a block ahead of a pump that hands over a block
         # at a time: 512 bytes here.
         m = monitor()
-        m._owner.played(1, 256, 100, dma=512, sink=512)
+        m._pump.played(1, 256, 100, dma=512, sink=512)
         m.load()
-        m._owner.played(10, 2560, 1000, dma=5120 + 300, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=5120 + 300, sink=5120)
         self.assertEqual(m.load()[2], 0)
-        m._owner.played(10, 2560, 1000, dma=5120 + 200, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=5120 + 200, sink=5120)
         self.assertEqual(m.load()[2], 0)
-        m._owner.played(10, 2560, 1000, dma=5120 + 100, sink=5120)
+        m._pump.played(10, 2560, 1000, dma=5120 + 100, sink=5120)
         self.assertEqual(m.load()[2], 1)
 
     def test_nothing_is_measured_off_the_pump(self):
         m = monitor()
         m._out.pumped = False
-        m._owner = None
         self.assertEqual(m.load(), (None, None, 0))
+
+    def test_a_tap_without_a_player_stays_detached(self):
+        m = meters.Monitor(48000, 1)
+        m._pump = FakePump()
+        m._pump.available = lambda feature: feature == "Tap"
+        m.attach(FakeOut())
+        self.assertEqual(m.levels(), (0.0, 0.0))
+        self.assertTrue(m._pump.tapped is None)
+        m.detach()
 
     def test_detach_lets_the_tap_go(self):
         m = monitor()
@@ -221,9 +220,9 @@ class EngineTest(unittest.TestCase):
         engine.monitor = monitor()
         engine.monitor._tap.samples = [8192]
         self.assertEqual(engine.level(), 0.25)
-        engine.monitor._owner.played(100, 25600, 64000)
+        engine.monitor._pump.played(100, 25600, 64000)
         engine.load()
-        engine.monitor._owner.played(100, 25600, 128000)
+        engine.monitor._pump.played(100, 25600, 128000)
         engine.monitor.now += 533333
         self.assertEqual(engine.load()[0], 24)
 

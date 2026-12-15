@@ -7,7 +7,7 @@
     micropython tests/synthstation_starved_check.py
 
 Runs on CPython and on unix MicroPython with ``apps/`` on the path. A
-stand-in ``_audioif`` plays the part of the pump's I2S driver: it has the
+stand-in ``audiodev.pump`` reports the I2S driver's counts: it has the
 byte total the DMA has clocked out and the driver's own count of bytes that
 went out with no audio in them. A write to a board's flash holds off the
 interrupt behind the first, so that total falls behind the clock while the
@@ -15,11 +15,8 @@ second keeps counting; `Output` must report the second. Prints ``RESULT
 OK``, or ``FAIL`` lines and exit status 1.
 """
 
-import struct
 import sys
 
-STATUS_WORDS = 34
-BLOCKS, BYTES, PULL_US, SINK_BYTES = 0, 1, 12, 15
 FRAME_BYTES = 4  # 16-bit stereo
 BLOCK_FRAMES = 128
 
@@ -32,54 +29,53 @@ def check(ok, what):
         print("FAIL", what)
 
 
-class _audioif:
-    """The I2S driver's two counts, set by the script."""
+class Pump:
+    def __init__(self):
+        self.counts = dict(blocks=0, bytes=0, busy_us=0, slowest_us=0,
+                           sink_bytes=0, dma_bytes=0, starved_available=True, starved=0)
+        self.client = None
 
-    dma = 0
-    starved = 0
+    def available(self, feature):
+        return feature == "FixedI2SDriver"
 
-    @staticmethod
-    def i2s_start(*args, **kwargs):
-        pass
+    def FixedI2SDriver(self, wire, fmt, **kwargs):
+        check(wire is AudioOut.wire and fmt == (48000, 2, 16), "the board's stereo I2S wire")
+        check(kwargs == dict(dma_desc=4, dma_frame=128, timeout_ms=500),
+              "the instrument keeps its 10.7 ms DMA ring and 500 ms timeout")
+        return self
 
-    @staticmethod
-    def i2s_stop(*args, **kwargs):
-        pass
+    def owner(self):
+        return self
 
-    @staticmethod
-    def i2s_dma_bytes():
-        return _audioif.dma
+    def play(self, client, sample, driver, raises):
+        check(driver is self and sample is Instrument.output, "the driver plays the instrument")
+        self.client = client
+        return True
 
-    @staticmethod
-    def i2s_starved_bytes():
-        return _audioif.starved
+    def stop(self, client):
+        check(self.client is client, "stop releases this player")
+        self.client = None
 
+    def health(self):
+        return self.counts
 
-class audiopump:
-    STATUS_WORDS = STATUS_WORDS
-    STATUS_BYTES = STATUS_WORDS * 8
-    words = [0] * STATUS_WORDS
-    status = None
-
-    @staticmethod
-    def spawn(output, blocks, status, **kwargs):
-        audiopump.status = status
-
-    @staticmethod
-    def stop(*args, **kwargs):
-        pass
-
-    @staticmethod
-    def run(blocks, pull_us_each=1000):
-        """*blocks* more blocks written by the pump."""
-        w = audiopump.words
+    def run(self, blocks, pull_us_each=1000):
+        h = self.counts
         nbytes = blocks * BLOCK_FRAMES * FRAME_BYTES
-        w[BLOCKS] += blocks
-        w[BYTES] += nbytes
-        w[PULL_US] += blocks * pull_us_each
-        w[SINK_BYTES] += nbytes
-        struct.pack_into("<%dQ" % STATUS_WORDS, audiopump.status, 0, *w)
+        h["blocks"] += blocks
+        h["bytes"] += nbytes
+        h["busy_us"] += blocks * pull_us_each
+        h["slowest_us"] = max(h["slowest_us"], pull_us_each)
+        h["sink_bytes"] += nbytes
         return nbytes
+
+
+class AudioDev:
+    pump = Pump()
+
+    @staticmethod
+    def AudioFormat(rate, channels, bits):
+        return rate, channels, bits
 
 
 class Wire:
@@ -106,8 +102,9 @@ class Instrument:
 
 
 sys.modules["board_peripherals"] = Peripherals
-sys.modules["audiopump"] = audiopump
-sys.modules["_audioif"] = _audioif
+sys.modules["audiodev"] = AudioDev
+pump = AudioDev.pump
+counts = pump.counts
 
 from synthstation.audio import Output  # noqa: E402
 
@@ -115,34 +112,39 @@ out = Output(None)
 check(out.on_board, "a board with an I2S wire plays on it")
 out.start(Instrument())
 
-block = BLOCK_FRAMES * FRAME_BYTES
-_audioif.dma += audiopump.run(20)
+out.pull_us()
+counts["dma_bytes"] += pump.run(20)
 out.load()
 check(out.underruns == 0 and out.starved_ms() == 0,
       "a pump that keeps up starves nothing: %d underruns, %d ms" % (out.underruns, out.starved_ms()))
 
 # This thread held up between reading the two totals: the DMA total is old,
 # the pump's is new. Nothing went quiet, and the driver says so.
-audiopump.run(40)
+pump.run(40)
 out.load()
 check(out.underruns == 0 and out.starved_ms() == 0,
       "a pause between two reads is not silence: %d underruns, %d ms" % (out.underruns, out.starved_ms()))
-_audioif.dma = audiopump.words[SINK_BYTES]
+counts["dma_bytes"] = counts["sink_bytes"]
 
 # A flash write: 800 ms goes by, the pump writes nothing, the interrupt that
 # counts the DMA's bytes is held off for all but 100 ms of it, and the
 # driver's own count has the whole 800 ms.
 ms = 48000 * FRAME_BYTES // 1000
-_audioif.dma += 100 * ms
-_audioif.starved += 800 * ms
+counts["dma_bytes"] += 100 * ms
+counts["starved"] += 800 * ms
 out.load()
 check(out.underruns == 1, "the write counts as one underrun: %d" % out.underruns)
 check(out.starved_ms() == 800, "the silence is the driver's count, 800 ms: %d ms" % out.starved_ms())
 
-_audioif.dma += audiopump.run(20)
+counts["dma_bytes"] += pump.run(20)
 out.load()
 check(out.underruns == 1 and out.starved_ms() == 800,
       "no new silence, no new count: %d underruns, %d ms" % (out.underruns, out.starved_ms()))
+
+check(out.pull_us() == 1000 and out.block_us() == 2666, "the voice cap uses 128-frame blocks")
+check(out.load_pct == 37 and out.worst_pct == 37, "load comes from the public counters")
+out.close()
+check(pump.client is None, "closing releases the instrument")
 
 if failures:
     print("RESULT FAIL (%d)" % len(failures))

@@ -139,6 +139,7 @@ class Station:
         self.parts = {}
         self.channel = 0
         self._playing = ()
+        self._retry_output = False
         self._mix = None
         self._restored = False
         self._short = False
@@ -171,7 +172,7 @@ class Station:
             from .audio import Output
 
             self.ai = ai
-            self.output = Output(scope)
+            self.output = Output(scope, on_move=self._output_moved)
         except ImportError as e:
             self._missing("Synth Station needs the audio libraries: %s." % (e,))
             return
@@ -610,6 +611,8 @@ class Station:
 
     def _silence(self):
         """Stop the output and let go of the mix, before a part changes."""
+        self._retry_output = False
+        self._playing = ()
         self.output.stop()
         mix = self._mix
         self._mix = None
@@ -619,7 +622,6 @@ class Station:
     def _drop(self, channel):
         """Deinitialise a channel's own instrument. Nothing may be pulling it."""
         part = self.parts.pop(channel, None)
-        self._playing = tuple(self.parts[c] for c in sorted(self.parts))
         if part is not None:
             part.forget()
             part.adapter.instrument.deinit()
@@ -632,6 +634,26 @@ class Station:
 
     def _patch_key(self, channel, name):
         return name if not channel else "%d:%s" % (channel + 1, name)
+
+    def _output_moved(self):
+        if self._retry_output:
+            if self._play():
+                self._fill_menus()
+                self._open_panel()
+        elif self.output.instrument is not None:
+            try:
+                self.output.start(self.output.instrument)
+            except Exception as e:
+                self._no_sound(e)
+
+    def _no_sound(self, error):
+        self._silence()
+        self._retry_output = True
+        if self.panel is not None:
+            self._close_panel()
+        self.splash.remove_flag(lv.obj.FLAG.HIDDEN)
+        self._place_menu()
+        self.notice.set_text("No sound out: %s" % (error,))
 
     def _play(self):
         """Send every part to the output: one as it is, several through a mix.
@@ -648,8 +670,7 @@ class Station:
                 self._mix = Mix([part.adapter.instrument for part in playing], output.rate, output.channels)
                 output.start(self._mix)
         except Exception as e:
-            self._silence()
-            self.notice.set_text("No sound out: %s" % (e,))
+            self._no_sound(e)
             return False
         return True
 

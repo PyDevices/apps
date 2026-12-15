@@ -14,7 +14,7 @@ TILT_FROM_HZ: float
 STALE_MS: int
 
 class PumpLevels:
-    """A meter on `source`, an `audiopump.Tap` at `rate`."""
+    """A meter on `source`, an `audiodev.pump.Tap` at `rate`."""
 
     bands: int
     meter: Any
@@ -32,7 +32,7 @@ class PumpLevels:
     def close(self) -> None: ...
 
 class TapLevels(PumpLevels):
-    """Any audiopump stream, through the pump's tap."""
+    """Any audio stream, through the pump's tap."""
 
     tap: Any
     def __init__(

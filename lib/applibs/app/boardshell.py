@@ -397,11 +397,11 @@ def audit():
     I2S, the USB host and its streams, the SD card, the foreground loop."""
     out = {}
     try:
-        import audiopump
+        from audiodev import pump
 
-        out["audiopump"] = bool(audiopump.running())
+        out["engine_running"] = pump.available() and pump.running()
     except Exception as e:
-        out["audiopump"] = repr(e)
+        out["engine_running"] = repr(e)
     try:
         import _audioif
 

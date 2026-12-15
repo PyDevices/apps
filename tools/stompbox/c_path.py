@@ -29,7 +29,7 @@ import _audioif
 import audiobusio
 import audiocore
 import audiomixer
-import audiopump
+from audiodev import pump
 
 RATE = 48000
 opt = {"out": "", "in": "", "fx": "", "prime": "10", "buffer": "20",
@@ -63,8 +63,8 @@ for i in range(192):
     burst[2 * i + 1] = s
 click = audiocore.RawSample(burst, channel_count=2, sample_rate=RATE)
 
-tap = audiopump.Tap(frames=1 << 18, channel_count=2)   # 5.4 s
-audiopump.tap(tap)
+tap = pump.Tap(frames=1 << 18, channel_count=2)   # 5.4 s
+pump.tap(tap)
 out = audiobusio.I2SOut(0, 1, 2, sample_rate=RATE, sink=sink)
 mix.voice[0].level = FB
 mix.voice[0].play(head, loop=False)
@@ -94,7 +94,7 @@ mstats = mic.stats()
 sstats = _audioif.sink_stats()
 out.stop()
 out.deinit()
-audiopump.tap(None)
+pump.tap(None)
 mic.deinit()
 
 print("sink:", sink, " frames:", FRAMES, " keep_ms:", opt["keep"],

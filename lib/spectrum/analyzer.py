@@ -56,7 +56,7 @@ def levels_for(audio_out):
         raise ValueError(
             "levels_for() needs an AudioOut playing through the audio pump "
             "(audio_out.pumped is False): play() first, on a firmware with "
-            "audiodsp's audiopump and audioanalysis"
+            "audiodev.pump and audiodsp's audioanalysis"
         )
     fmt = audio_out.format
 

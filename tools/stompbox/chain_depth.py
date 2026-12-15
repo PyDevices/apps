@@ -14,8 +14,7 @@ import time
 from array import array
 
 import audiomixer
-import audiopump
-from audiodev import AudioFormat, auto
+from audiodev import AudioFormat, auto, pump
 from audiodev import win_audio
 
 RATE = 48000
@@ -29,7 +28,7 @@ for a in sys.argv[3:]:
     if a.startswith("trim="):
         trim = int(a[5:]) * RATE * 2 // 1000
 
-ring = audiopump.Ring(sample_rate=RATE, channel_count=2, frames=FRAMES, capacity=8)
+ring = pump.Ring(sample_rate=RATE, channel_count=2, frames=FRAMES, capacity=8)
 try:
     import audioeffects
     # Overdrive at Mix 0 hands its source back sample for sample: a pedal in
@@ -82,7 +81,7 @@ out.stop()
 out.close()
 inp.close()
 print("latency profile:", lat, " output transport:", type(out.transport).__name__,
-      " pump driver:", audiopump.driver(), " threaded:", audiopump.threaded())
+      " pump driver:", pump.driver_name(), " threaded:", pump.threaded())
 print("output device buffer: %d frames = %.1f ms" % (bf, bf * 1000 / RATE))
 print("  in-queue  ring  out-queue (of it in the device)  ms; underruns")
 for s in samples:

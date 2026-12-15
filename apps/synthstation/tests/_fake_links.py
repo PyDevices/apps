@@ -104,6 +104,10 @@ class endpointkit:
     """``endpointkit``: what's chosen for a kind."""
 
     @staticmethod
+    def selection(kind):
+        return []
+
+    @staticmethod
     def selected(kind):
         return list(chosen) if kind == "midi.in" else []
 

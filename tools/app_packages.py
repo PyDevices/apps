@@ -188,7 +188,7 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audioanalysis", "audiobusio", "audiocore",
-    "audiomixer", "audiomp3", "audiopump", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "bluetooth", "btclassic", "cameraio", "castio", "earful",
+    "audiomixer", "audiomp3", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "bluetooth", "btclassic", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
@@ -473,10 +473,8 @@ DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 AUDIODSP_MINIMUM = "0.6.21rc3"
 AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
 
-#: The omnipython lib/ that a board's firmware has built in (`BOARD`), which
-#: every app imports from; 0.9.1rc6 is the first with ``omnipython.webserver``,
-#: which Spotify sign-in, Camera and Security cam serve their pages from.
-OMNIPYTHON = "omnipython>=" + MINIMUMS["bledev"]
+#: The spectrum meter reads the current tap through audiodev from 0.9.1rc14.
+OMNIPYTHON = "omnipython>=0.9.1rc14"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the

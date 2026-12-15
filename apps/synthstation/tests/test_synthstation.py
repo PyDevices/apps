@@ -28,10 +28,10 @@ PYDEVICES = Path(os.environ.get("OMNIPYTHON_DIR", TESTS.parents[2].parent / "omn
 CHECK = TESTS / "station_check.py"
 EXTRA = [p for p in os.environ.get("SYNTHSTATION_PATH", "").split(":") if p]
 PATH = EXTRA + [str(LIB), str(PYDEVICES / "packages" / "midiports")]
-#: omnipython's own lib (audiodev): after the frozen copy on MicroPython.
+#: Exercise the selected audiodev even when the interpreter freezes an older one.
 REPO_LIB = str(PYDEVICES / "lib")
 
-sys.path[:0] = [str(LIB)]
+sys.path[:0] = [str(LIB), REPO_LIB]
 
 sys.path.insert(0, str(TESTS))
 
@@ -110,7 +110,7 @@ class MidiParser(unittest.TestCase):
 def _run(interpreter, *args):
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([str(TESTS)] + PATH + [REPO_LIB, env.get("PYTHONPATH", "")])
-    env["MICROPYPATH"] = ":".join([str(TESTS)] + PATH + [".frozen", REPO_LIB])
+    env["MICROPYPATH"] = ":".join([str(TESTS)] + PATH + [REPO_LIB, ".frozen"])
     return subprocess.run(
         [interpreter, "-X", "heapsize=256M", str(CHECK)] + list(args) if "micropython" in interpreter
         else [interpreter, str(CHECK)] + list(args),
@@ -239,36 +239,18 @@ class BoardLinks(unittest.TestCase):
         self.assertEqual(inputs.why, midi.NO_LINK)
 
 
-class _FakePumpOwner:
-    """audiodev's pump owner: a status block whose two byte totals swing by a
-    block while nothing is missing, as they do on a board."""
-
-    def __init__(self):
-        self.words = [0] * 24
-        self.words[0] = 1
-
-    def status(self):
-        import struct
-
-        return struct.pack("<24Q", *self.words)
-
-
 class AudioOutCounts(unittest.TestCase):
     """Through audio_out on a board, Synth Station's underruns are the I2S
     driver's count, not the swing between the pump's byte totals."""
 
     def setUp(self):
         self.starved = 0
-        self.owner = _FakePumpOwner()
+        self.counts = dict(blocks=1, bytes=0, busy_us=0, slowest_us=0, sink_bytes=0,
+                           starved_available=True)
         bp = types.ModuleType("board_peripherals")
-        pumpmod = types.ModuleType("audiopump")
-        pumpmod.STATUS_WORDS = 24
-        drv = types.ModuleType("_audioif")
-        drv.i2s_starved_bytes = lambda: self.starved
         dev = types.ModuleType("audiodev")
-        dev.pump = types.SimpleNamespace(owner=lambda: self.owner)
-        self.mods = mock.patch.dict(sys.modules, {"board_peripherals": bp, "audiopump": pumpmod,
-                                                   "_audioif": drv, "audiodev": dev})
+        dev.pump = types.SimpleNamespace(health=lambda: self.counts)
+        self.mods = mock.patch.dict(sys.modules, {"board_peripherals": bp, "audiodev": dev})
         self.mods.start()
         from synthstation import audio
 
@@ -279,12 +261,13 @@ class AudioOutCounts(unittest.TestCase):
         self.mods.stop()
 
     def step(self, swing):
-        w = self.owner.words
-        w[0] += 1
-        w[1] += 1024
-        w[12] += 1000
-        w[15] += 1024  # the sink
-        w[21] = w[15] + swing  # the DMA, ahead or behind by part of a block
+        h = self.counts
+        h["blocks"] += 1
+        h["bytes"] += 1024
+        h["busy_us"] += 1000
+        h["sink_bytes"] += 1024
+        h["dma_bytes"] = h["sink_bytes"] + swing
+        h["starved"] = self.starved
         return self.out.load()
 
     def test_swing_is_not_an_underrun(self):
@@ -322,6 +305,103 @@ class CanPlay(unittest.TestCase):
         bp = types.ModuleType("board_peripherals")
         bp.audio_out = lambda fmt, **kwargs: None
         self.assertTrue(self.output(bp).can_play)
+
+
+class AudioChoice(unittest.TestCase):
+    def setUp(self):
+        from synthstation import audio
+        from synthstation.station import Station
+
+        self.pump = mock.Mock()
+        self.pump.available.side_effect = lambda feature: feature == "FixedI2SDriver"
+        self.board = mock.Mock()
+        self.scope = mock.Mock()
+        self.scope.follow.return_value = []
+        self.kit = types.SimpleNamespace(CONNECTED="connected", selection=mock.Mock(return_value=[]))
+        self.inst = types.SimpleNamespace(output=object())
+        volume = types.SimpleNamespace(track=lambda out: out)
+        self.enterContext(mock.patch.dict(sys.modules, {
+            "board_peripherals": self.board,
+            "audiodev": types.SimpleNamespace(pump=self.pump, AudioFormat=lambda *args: args),
+            "applibs.app": types.SimpleNamespace(volume=volume),
+        }))
+        self.enterContext(mock.patch.object(audio, "endpointkit", self.kit))
+
+        station = self.station = Station.__new__(Station)
+        station._retry_output = False
+        station._mix = None
+        station.output = self.out = audio.Output(self.scope, on_move=station._output_moved)
+        self.addCleanup(self.out.close)
+        self.move = self.scope.follow.call_args.args[1]
+
+    def choose(self, name, state="connected"):
+        ep = types.SimpleNamespace(id=name, label=name, provider=mock.Mock(), state=state, error=None)
+        self.kit.selection.return_value = [name]
+        self.move([ep])
+        return ep.provider.open_out
+
+    def test_move_from_codec_to_usb_to_bluetooth_and_back(self):
+        self.choose("board-out:main")
+        self.out.start(self.inst)
+        self.pump.FixedI2SDriver.assert_called_once()
+        usb = self.choose("usb-audio-out:headset")
+        self.pump.owner().stop.assert_called_once_with(self.out)
+        self.board.audio_power.assert_called_with(False)
+        usb.return_value.play.assert_called_once_with(self.inst.output)
+        bt = self.choose("bt-out:speaker")
+        usb.return_value.close.assert_called_once()
+        bt.return_value.play.assert_called_once_with(self.inst.output)
+        self.choose("board-out:main")
+        bt.return_value.close.assert_called_once()
+        self.assertEqual(self.pump.FixedI2SDriver.call_count, 2)
+
+    def test_disconnect_stops_playback_until_the_speaker_returns(self):
+        from synthstation.station import lv
+
+        usb = self.choose("usb-audio-out:headset")
+        station = self.station
+        part = mock.Mock()
+        part.adapter.instrument = self.inst
+        station.parts = {0: part}
+        station.prefs = {}
+        station.panel = mock.Mock()
+        station._meters = mock.Mock()
+        station._timers = []
+        station.splash = mock.Mock()
+        station.notice = mock.Mock()
+        station._place_menu = mock.Mock()
+        station._open_panel = mock.Mock()
+        self.assertTrue(station._play())
+        self.move([])
+        station.splash.remove_flag.assert_called_with(lv.obj.FLAG.HIDDEN)
+        station.notice.set_text.assert_called_with(
+            "No sound out: Cannot play through Audio Out: usb-audio-out:headset is unavailable")
+        self.assertFalse(station._playing)
+        self.assertIsNone(station._meters)
+        self.assertIsNone(station.panel)
+        self.assertIsNone(self.out.instrument)
+        usb.return_value.close.assert_called_once()
+        self.pump.FixedI2SDriver.assert_not_called()
+        order = mock.Mock()
+        station._fill_menus = order.fill_menus
+        station._open_panel = order.open_panel
+        again = self.choose("usb-audio-out:headset")
+        again.return_value.play.assert_called_once_with(self.inst.output)
+        self.assertEqual(station._playing, (part,))
+        self.assertEqual(order.mock_calls, [mock.call.fill_menus(), mock.call.open_panel()])
+
+    def test_disconnected_and_failed_players_never_open_the_codec(self):
+        self.choose("bt-out:speaker", "available")
+        with self.assertRaisesRegex(RuntimeError, "speaker.*not connected"):
+            self.out.start(self.inst)
+        usb = self.choose("usb-audio-out:headset")
+        usb.return_value.play.side_effect = OSError("busy")
+        with self.assertRaisesRegex(RuntimeError, "headset.*busy"):
+            self.out.start(self.inst)
+        usb.return_value.detach.assert_called_once()
+        usb.return_value.close.assert_called_once()
+        self.pump.FixedI2SDriver.assert_not_called()
+        self.board.audio_out.assert_not_called()
 
 
 class _Station:

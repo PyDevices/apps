@@ -24,6 +24,7 @@ _dir = _here.rsplit(_sep, 1)[0] if _sep in _here else "."
 sys.path[:0] = [_sep.join((_dir, "..", "programs")), _sep.join((_dir, "..", "lib")), _dir]
 
 import boarddev  # noqa: E402
+from audiodev import pump  # noqa: E402
 import lvgl as lv  # noqa: E402
 import endpointkit  # noqa: E402
 from appdev import App  # noqa: E402
@@ -108,6 +109,13 @@ class Devices(endpointkit.Provider):
 
 
 def main():
+    player = Player({})
+    player.pumped = True
+    clock = app._clock(player)
+    if pump.available("now"):
+        check("the pump times a pumped output", clock is pump.now)
+    else:
+        check("the wall clock times an output without a pump clock", clock() >= 0)
     _headless.display(W, H)
     bp = Peripherals()
     sys.modules["board_peripherals"] = bp

@@ -221,7 +221,9 @@ class Instrument:
 bp = Peripherals()
 sys.modules["board_peripherals"] = bp
 # No pump and no I2S driver: every player here is the board config's audio_out.
-sys.modules["audiopump"] = None
+from audiodev import pump  # noqa: E402
+
+pump.available = lambda feature=None: False
 sys.modules["_audioif"] = None
 
 TEST_DIR = os.getenv("APPKIT_TEST_DIR") or "."

@@ -22,6 +22,7 @@ while there is one.
 from array import array
 
 import audiomixer
+from audiodev import pump
 
 try:
     import audiotone
@@ -30,11 +31,6 @@ except ImportError:
 
 from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
 from .meter import Level
-
-try:
-    import audiopump
-except ImportError:
-    audiopump = None
 
 _BUF = BLOCK_FRAMES * CHANNELS * 2
 
@@ -81,7 +77,7 @@ class Engine:
         self._started = False
         self._level = Level()
         self._tap = None
-        if audiopump is not None and hasattr(audiopump, "Tap"):
+        if pump.available("Tap") and pump.available("tap"):
             self._open_tap(METER_FRAMES)
 
     # -- what plays --------------------------------------------------------
@@ -225,8 +221,8 @@ class Engine:
     # -- what went out: the meter, and a recording for checking --------------
 
     def _open_tap(self, frames):
-        self._tap = audiopump.Tap(frames=frames, channel_count=CHANNELS)
-        audiopump.tap(self._tap)
+        self._tap = pump.Tap(frames=frames, channel_count=CHANNELS)
+        pump.tap(self._tap)
         stats = self._tap.stats()
         self._seen = stats[0]
         self._heard = array("h", bytes(stats[4]))
@@ -276,7 +272,7 @@ class Engine:
 
     def record(self, path):
         if self._tap is None:
-            raise RuntimeError("recording needs audiopump")
+            raise RuntimeError("recording needs an audio pump with a tap")
         self._open_tap(RECORD_FRAMES)
         self._recorder = Recorder(path)
 
@@ -292,7 +288,7 @@ class Engine:
         self.stop_recording()
         if self._tap is not None:
             self._tap = None
-            audiopump.tap(None)
+            pump.tap(None)
         self.stop()
         self.output.close()
         if self.input is not None and hasattr(self.input, "close"):

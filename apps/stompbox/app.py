@@ -27,14 +27,10 @@ from applibs.app import connections
 from applibs.app import data as appdata
 from applibs.app import places
 from applibs.ui import look
+from audiodev import pump
 from multimer import ticks_diff, ticks_ms
 
 from . import SAMPLE_RATE, effects, engine, footswitch, inputs, meter, outputs, presets, ui
-
-try:
-    import audiopump
-except ImportError:
-    audiopump = None
 
 FOLDER = "guitar-clips"  # the kind of file, for applibs.app.places
 
@@ -142,7 +138,7 @@ class App:
         # A browser holds the page up whenever the computer is busy, so the
         # pump falls behind there for reasons the pedals have no part in: the
         # load each pedal measured is the figure that holds.
-        self._watching = audiopump is not None and not self.desktop and not self.browser
+        self._watching = pump.available("now") and not self.desktop and not self.browser
         self._behind = None
         self._watch_t = None
         self._watch_quiet = False
@@ -564,12 +560,12 @@ class App:
         now = ticks_ms()
         if self._watch_t is None:
             self._watch_t = now
-            self._watch_frames = audiopump.now()
+            self._watch_frames = pump.now()
             return
         ms = ticks_diff(now, self._watch_t)
         if ms < WATCH_MS:
             return
-        speed = (audiopump.now() - self._watch_frames) * 1000 / (ms * SAMPLE_RATE)
+        speed = (pump.now() - self._watch_frames) * 1000 / (ms * SAMPLE_RATE)
         self._watch_t = None
         if speed == 0:
             # No sound yet (a browser waits for a tap), so the next second,

@@ -516,6 +516,13 @@ def check_meters(app, scope):
     # Left and right are read apart, and a silent output falls to nothing.
     output = app.output
     real = output._tap
+    buffer = output._level_buf
+    if real is None:
+        check(output.levels() == (0.0, 0.0), "no tap reads as silence")
+        # Give the stand-in a stereo buffer even on a build without taps.
+        from array import array
+
+        output._level_buf = array("h", bytes(256))
 
     class OneSide:
         def readinto(self, buf):
@@ -538,6 +545,7 @@ def check_meters(app, scope):
         app._meter_tick()
     check(meters.bars[0].get_value() == 0 and meters.bars[1].get_value() == 0, "with nothing going out they fall")
     output._tap = real
+    output._level_buf = buffer
     app._meter_tick()
 
 

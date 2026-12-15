@@ -32,7 +32,7 @@ tempo to that one by its last beat, whichever way the outro was reached.
 
 `Engine` plays the plan through a kit (see kits.py). The frame clock is
 given: the frame the output renders next, from
-``audiopump.now()`` or a count of what a test pulled. Each `Engine.sequence`
+``audiodev.pump.now()`` or a count of what a test pulled. Each `Engine.sequence`
 hands the kit every note due by now plus ``lookahead`` frames, the delay
 until its frame passed along to a kit that can hold a note back. The plan
 reaches the song's track as its ``current`` and ``next``, so

@@ -18,6 +18,7 @@ import array
 import sys
 
 import audiocore
+from audiodev import pump
 
 from . import CHANNELS, SAMPLE_RATE, wavfile
 
@@ -35,12 +36,21 @@ def in_browser():
     return sys.platform in BROWSERS
 
 
+def _can_resample():
+    return pump.available("Ring") and pump.available("DriftResampler")
+
+
+def _require_resampler():
+    if not _can_resample():
+        raise RuntimeError("this live input needs a ring and a drift resampler")
+
+
 def live_available():
     """True where there is an input to open: the page's microphone, Windows'
     capture devices, or a board whose microphone shares its speaker's I2S
     clocks."""
     if in_browser() or _usb_mic() is not None:
-        return True
+        return _can_resample()
     try:
         import _audioif
     except ImportError:
@@ -155,8 +165,8 @@ class LiveInput:
     the microphone feeds the graph directly: the pump reads it on its own
     thread and is paced by it. When they are different devices, their clocks
     drift apart by tens of parts per million, so the microphone writes into
-    an `audiopump.Ring` on a thread of its own and an
-    `audiopump.DriftResampler` reads it at the speaker's pace, holding the
+    an `audiodev.pump.Ring` on a thread of its own and an
+    `audiodev.pump.DriftResampler` reads it at the speaker's pace, holding the
     ring at `target` frames. `clock` is "auto" (ask Windows which case this
     is), "same" or "two".
     """
@@ -194,12 +204,11 @@ class LiveInput:
                                        device=device)
             self._src = self._mic
         else:
-            import audiopump
-
-            self.ring = audiopump.Ring(sample_rate=SAMPLE_RATE,
-                                       channel_count=CHANNELS,
-                                       frames=self.RING_BLOCK,
-                                       capacity=self.RING_BLOCKS)
+            _require_resampler()
+            self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
+                                  channel_count=CHANNELS,
+                                  frames=self.RING_BLOCK,
+                                  capacity=self.RING_BLOCKS)
             # The Ring first: the microphone's thread writes into it from
             # the moment the Input exists.
             self._mic = _audioif.Input(sample_rate=SAMPLE_RATE,
@@ -207,8 +216,8 @@ class LiveInput:
                                        frames=self.RING_BLOCK, device=device,
                                        ring=self.ring)
             self.target = target or self.TARGET
-            self.drift = audiopump.DriftResampler(self.ring,
-                                                  target=self.target)
+            self.drift = pump.DriftResampler(self.ring,
+                                             target=self.target)
             self._src = self.drift
 
     def source(self):
@@ -259,8 +268,8 @@ def _usb_mic():
 class UsbInput:
     """A USB sound card's input on a board's USB host port.
 
-    The bus writes the samples straight into an `audiopump.Ring`, and an
-    `audiopump.DriftResampler` plays it at the output's pace, holding
+    The bus writes the samples straight into an `audiodev.pump.Ring`, and an
+    `audiodev.pump.DriftResampler` plays it at the output's pace, holding
     `target` frames, so no Python sits in the path. A mono input plays into
     both channels.
     """
@@ -274,21 +283,21 @@ class UsbInput:
     TARGET = 512
 
     def __init__(self, dev, label="USB input", target=None):
-        import audiopump
         from usbdev.host.audio import Microphone
 
+        _require_resampler()
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
         self.seconds = 0
         self.file_rate = SAMPLE_RATE
         self._mic = Microphone(dev, rate=SAMPLE_RATE, bits=16)
-        self.ring = audiopump.Ring(sample_rate=SAMPLE_RATE,
-                                   channel_count=self._mic.channels,
-                                   frames=self.RING_BLOCK,
-                                   capacity=self.RING_BLOCKS)
+        self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
+                              channel_count=self._mic.channels,
+                              frames=self.RING_BLOCK,
+                              capacity=self.RING_BLOCKS)
         self.target = target or self.TARGET
-        self.drift = audiopump.DriftResampler(self.ring, target=self.target)
+        self.drift = pump.DriftResampler(self.ring, target=self.target)
         self._mic.start(self.ring)
 
     def source(self):
@@ -315,7 +324,7 @@ class BrowserInput:
 
     The browser hands the page its microphone in blocks of its own size, on
     its own clock, so `service` moves what has arrived into an
-    `audiopump.Ring` from the app's loop, and an `audiopump.DriftResampler`
+    `audiodev.pump.Ring` from the app's loop, and an `audiodev.pump.DriftResampler`
     plays the ring at the output's pace, holding `target` frames. Until the
     browser lets the page record, which it asks at the next tap or key,
     `listening` is False and the input is silent.
@@ -342,7 +351,6 @@ class BrowserInput:
     MAX_PPM = 5000
 
     def __init__(self, target=None):
-        import audiopump
         import boarddev
         from audiodev import AudioFormat
 
@@ -350,15 +358,16 @@ class BrowserInput:
         self.channel_count = CHANNELS
         self.seconds = 0
         self.file_rate = SAMPLE_RATE
+        _require_resampler()
         self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16))
         self._mic.open()
-        self.ring = audiopump.Ring(sample_rate=SAMPLE_RATE,
-                                   channel_count=CHANNELS,
-                                   frames=self.RING_BLOCK,
-                                   capacity=self.RING_BLOCKS)
+        self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
+                              channel_count=CHANNELS,
+                              frames=self.RING_BLOCK,
+                              capacity=self.RING_BLOCKS)
         self.target = target or self.TARGET
-        self.drift = audiopump.DriftResampler(self.ring, target=self.target,
-                                              max_ppm=self.MAX_PPM)
+        self.drift = pump.DriftResampler(self.ring, target=self.target,
+                                         max_ppm=self.MAX_PPM)
         #: Bytes the ring holds when empty, how many it may hold before what
         #: arrives is dropped, and how few it holds again when it's taken
         #: back. The resampler's own fill is smoothed and stands still while

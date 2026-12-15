@@ -89,7 +89,8 @@ class VoiceTest(unittest.TestCase):
         if not hasattr(voice, "speech_only"):
             self.skipTest("this medialink predates speech_only")
         self.assertIs(voice.speech_only, False)
-        self.assertEqual(voice.onset_ms, 0)
+        # The monitor keeps the start of each sound, not only what follows it.
+        self.assertGreater(voice.onset_ms, 0)
 
 
 if __name__ == "__main__":

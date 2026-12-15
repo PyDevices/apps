@@ -24,7 +24,6 @@ import time
 from array import array
 
 import audiomixer
-import audiopump
 
 pos = [a for a in sys.argv[1:] if "=" not in a]
 kw = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
@@ -36,7 +35,7 @@ if "out" in kw or "in" in kw:
 
     endpoints.use(kw.get("out"), kw.get("in"))
 
-from audiodev import AudioFormat, auto  # noqa: E402
+from audiodev import AudioFormat, auto, pump  # noqa: E402
 from audiodev import win_audio  # noqa: E402
 
 RATE = 48000
@@ -51,7 +50,7 @@ FIRST = 1500   # ms
 EVERY = 300    # ms
 SECS = (FIRST + EVERY * CLICKS + 500) / 1000
 
-ring = audiopump.Ring(sample_rate=RATE, channel_count=2, frames=FRAMES, capacity=8)
+ring = pump.Ring(sample_rate=RATE, channel_count=2, frames=FRAMES, capacity=8)
 mix = audiomixer.Mixer(voice_count=1, sample_rate=RATE, channel_count=2, buffer_size=FRAMES * 4)
 out = auto.audio_out(AudioFormat(RATE, 2, 16), latency=lat)
 inp = win_audio.pcm_in(AudioFormat(RATE, 1, 16), latency=lat)
