@@ -3,15 +3,16 @@
 # SPDX-License-Identifier: MIT
 """Check that Bluetooth Receiver's screen fits every display size, in one interpreter.
 
-    python tests/btreceiver_layout.py   (from tests/, with lib/ and the root on the path)
+    python btreceiver_layout.py   (from tests/)
 
 The screen is built in the app areas applibs.app's status bar leaves on a
-240 x 320, 320 x 240, 320 x 480, 480 x 320 and 800 x 480 display and on round 240 x 240 and
-480 x 480 panels. In each, while pairing, playing a track, ringing, on a
-call, and with the phone's keypad, its texts, a text open and a new text's
-card, every widget that shows has to lie inside the area, inside the circle
-on a round panel, and clear of its Home button. Prints PASS or FAIL per size
-and state, then ALL PASSED.
+170 x 320, 320 x 170, 240 x 320, 320 x 240, 320 x 480, 480 x 320 and
+800 x 480 display and on round 240 x 240 and 480 x 480 panels. In each,
+while pairing, playing a track, ringing, on a call, and with the phone's
+keypad, its texts, a text open and a new text's card, every widget that
+shows has to lie inside the area, inside the circle on a round panel, and
+clear of its Home button. Prints PASS or FAIL per size and state, then
+ALL PASSED.
 """
 
 import sys
@@ -34,6 +35,8 @@ AREAS = (
     (800, 416, False, True),   # 800 x 480 under a 64-pixel header, the setting in the app's area
     (480, 288, False, True),   # 480 x 320 under the status bar
     (320, 418, False, True),   # 320 x 480 under the status bar and its status row
+    (170, 290, False, True),   # 170 x 320 with room above the settings row for the cap
+    (320, 170, False, True),   # 320 x 170 with the compact cap
     (240, 290, False, True),   # 240 x 320 with room above the settings row for the cap
     (320, 188, False, True),   # 320 x 240 under the status bar and its status row
     (240, 240, True, True),    # round, under the compact cap
@@ -162,6 +165,15 @@ for w, h, round_, switch in AREAS:
     scr.show_call("active", "+1 206 555 0143", "Galaxy S21", True, False, True)
     scr.show_call_time(61000)
     look("on a call")
+    check("%s: all three call buttons are at least 36 pixels across" % size,
+          all(shown(b.obj) and min(b.obj.get_width(), b.obj.get_height()) >= 36
+              for b in (scr.mute, scr.route, scr.hang)))
+    if w == 170:
+        scr.show_call("active", "Sam", "Sam's Galaxy S21 Ultra 5G", True, False, False)
+        look("on a call without a microphone")
+        note = scr.call_note
+        check("%s: the call note fits above the buttons" % size,
+              note.get_y() + note.get_height() <= note.get_parent().get_height())
     scr.show_call(None, None, None, False, False, True)
     card = phonemod.text_banner(root, (w, h), noop, lay)
     card.show("Text from %s" % phonemod.who(TEXTS[0]), detail=TEXTS[0]["text"], item=TEXTS[0])
