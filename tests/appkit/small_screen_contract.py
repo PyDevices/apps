@@ -30,6 +30,9 @@ from _headless import advance, display, pointer, refresh, save_raw, touch
 class Board:
     round = True
 
+    def framebuffers(self):
+        return None
+
 
 class BoardConfig:
     display_drv = Board()
@@ -165,18 +168,42 @@ shot("camera")
 from apps import camera  # noqa: E402
 
 state = camera.state
+msg = label(state.body, "No camera:")
+check(msg is not None and msg.get_text().endswith("Tap here to try again.")
+      and label(state.body, "Hide from Home") is not None,
+      "a missing camera offers retry and Hide from Home")
+root = la.scope.root
+check(not any(root.get_child(i).check_type(lv.button_class)
+              and not root.get_child(i).has_flag(lv.obj.FLAG.HIDDEN)
+              for i in range(root.get_child_count())),
+      "no mode or settings button without a camera")
 if (W, H) == (170, 320):
-    mode = state.mode_label.get_parent()
-    check(not overlaps(la.shell.home_button, mode), "Home clears the Photo picker")
-    msg = label(state.body, "No camera:")
-    check(msg is not None and msg.get_text().endswith("Tap here to try again.")
-          and bounds(msg)[3] <= bounds(msg.get_parent())[3],
+    from camera_contract import Sensor
+
+    check(bounds(msg)[3] <= bounds(msg.get_parent())[3],
           "the full no-camera message and retry prompt fit on screen")
-    x1, y1, x2, y2 = bounds(mode)
-    tap((x1 + x2) // 2, (y1 + y2) // 2)
-    check(state.picker is not None and state.picker.is_open(), "Photo opens the mode picker")
-    if state.picker is not None:
-        state.picker.close()
+    # Plug in a camera and retry before exercising the mode picker.
+    sys.modules["board_peripherals"].camera = Sensor().open
+    camera.cam.save_folder = lambda: DATA
+    # Keep the capture timer out of LVGL while the test drives it by hand.
+    with multimer.hold():
+        msg.send_event(lv.EVENT.CLICKED, None)
+        state.step()
+        refresh()
+        mode = state.mode_label.get_parent()
+        check(label(root, "Photo") is not None and not overlaps(la.shell.home_button, mode),
+              "retry restores the Photo picker clear of Home")
+        x1, y1, x2, y2 = bounds(mode)
+        tap((x1 + x2) // 2, (y1 + y2) // 2)
+        check(state.picker is not None and state.picker.is_open(), "Photo opens the mode picker")
+        if state.picker is not None:
+            state.picker.close()
+        state.tune()
+        del sys.modules["board_peripherals"].camera
+        state._reopen()
+        state.step()
+        check(state.controls is None and label(root, "No camera:") is not None,
+              "losing the camera closes settings and brings back retry")
     del state, camera
     x1, y1, x2, y2 = bounds(la.shell.home_button)
     tap((x1 + x2) // 2, (y1 + y2) // 2)

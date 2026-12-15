@@ -68,15 +68,17 @@ class Camera:
         b.set_pos(x, y)
         self.mode_label.align(lv.ALIGN.LEFT_MID, -2, 0)
         symbols.image(b, "expand_more", 13, ui.WHITE).align(lv.ALIGN.RIGHT_MID, 4, 0)
-        b, _ = ui.button(scope.root, "", self.tune, w=34 if self.round else 42, h=34)
-        b.set_pos(x + mode_w + 4, y)
-        symbols.image(b, "tune", 20, ui.WHITE).center()
+        tune, _ = ui.button(scope.root, "", self.tune, w=34 if self.round else 42, h=34)
+        tune.set_pos(x + mode_w + 4, y)
+        symbols.image(tune, "tune", 20, ui.WHITE).center()
         self.note = ui.label(scope.root, "", ui.tiny if self.round else ui.small, ui.MUTED)
         self.note.set_long_mode(lv.label.LONG_MODE.DOTS)
         note_w = 136 if self.round else self.span
         self.note.set_size(note_w, ui.small.line_height + 1)
         self.note.set_pos((w - note_w) // 2, self.bottom + 2)
         self.note.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+
+        self.toolbar = (b, tune, self.note)
 
         self.config = settings.config(scope, DEFAULTS)
         saved = self.config["mode"]
@@ -114,9 +116,17 @@ class Camera:
             self.camera = cam.open_camera(self.opts)
         except Exception as e:
             self.error = cam.no_camera_text(e, "Camera")
+            if self.picker is not None:
+                self.picker.close()
+            self._close_controls()
+            for obj in self.toolbar:
+                obj.add_flag(lv.obj.FLAG.HIDDEN)
         else:
             cam.apply_controls(self.camera, self.opts)
             self.error = None
+            if self.controls is None:
+                for obj in self.toolbar:
+                    obj.remove_flag(lv.obj.FLAG.HIDDEN)
         self.reopen = False
 
     def _unbuild(self):
