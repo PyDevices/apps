@@ -3,15 +3,9 @@
 # SPDX-License-Identifier: MIT
 """The sound out, and what rendering it costs.
 
-On a board whose ``board_peripherals`` publishes ``AUDIO_OUT`` with an I2S
-wire, and whose firmware has the audio pump's I2S driver, the instrument's
-output goes to the pump, which pulls it on its own core and writes each
-block straight into I2S. The codec is powered through the board's
-``audio_power`` when it has one. Anywhere else (a desktop) it plays through
-the board config's ``audio_out``, which uses the pump too where there is
-one. On a computer that's the sound device chosen for ``audio.out`` (the
-connections picker, or `endpointkit.select`), and the instrument moves
-there while it plays when the choice changes.
+Choose Audio Out in Connections to move the instrument while it plays.
+For the board's own codec the pump writes straight to I2S with a short
+DMA ring. Other outputs use the selected transport's audiodev player.
 
 `Output.load` reads the pump's health counters to show how long a block of
 audio took to render, as a share of how long it lasts, and how many times
@@ -21,6 +15,11 @@ through the pump, the same counters drive the readout and the voice cap.
 
 import sys
 from array import array
+
+try:
+    import endpointkit
+except ImportError:
+    endpointkit = None
 
 RATE = 48000
 CHANNELS = 2
@@ -85,25 +84,28 @@ class Output:
         if getattr(wire, "sck", None) is not None and pump.available("FixedI2SDriver"):
             self._wire = wire
             self._power = getattr(bp, "audio_power", None)
-        #: The computer's sound device chosen for ``audio.out``, or None for its default.
-        self.device = None
         follow = getattr(scope, "follow", None)
-        if follow is not None and self._wire is None:
-            from applibs.app import connections
-
-            self._device_of = connections.device
-            self.device = connections.device(follow("audio.out", self._moved))
+        if follow:
+            self._endpoints = follow("audio.out", self._moved)
+        else:
+            self._endpoints = endpointkit.selected("audio.out") if endpointkit else []
 
     def _moved(self, endpoints):
-        """Another sound output was chosen: the instrument plays on there."""
-        self.device = self._device_of(endpoints)
-        if self.instrument is not None and self._out is not None:
-            self.start(self.instrument)
+        self._endpoints = endpoints
+        inst = self.instrument
+        if inst is not None:
+            try:
+                self.start(inst)
+            except Exception:
+                # A speaker may reconnect after the next notification.
+                self.instrument = inst
+                raise
 
     @property
     def on_board(self):
         """True when this drives the board's I2S itself."""
-        return self._wire is not None
+        return self._wire is not None and (
+            not self._endpoints or self._endpoints[0].id == "board-out:main")
 
     @property
     def can_play(self):
@@ -125,43 +127,72 @@ class Output:
         self._block_us = None
         self.load_pct = None
         self.worst_pct = None
-        if self._wire is not None:
+        ep = self._endpoints[0] if self._endpoints else None
+        try:
+            if not self.on_board:
+                self._power_down()
+            # follow() omits missing devices, even the first choice.
+            if endpointkit is not None:
+                ids = endpointkit.selection("audio.out")
+                if ids and (ep is None or ids[0] != ep.id):
+                    raise OSError("%s is unavailable" % ids[0])
+            if ep is not None and ep.error:
+                raise OSError(ep.error)
+            self._play(inst, ep, AudioFormat(self.rate, self.channels, 16))
+        except Exception as exc:
+            self.close()
+            name = ep.label if ep is not None else "Audio Out"
+            raise RuntimeError("Cannot play through %s: %s" % (name, exc))
+        self._attach_tap()
+        self.instrument = inst
+
+    def _play(self, inst, ep, fmt):
+        if self.on_board:
             if self._power is not None and not self._powered:
                 self._power(True, volume=VOLUME if self.volume is None else self.volume)
                 self._powered = True
             driver = self._pump.FixedI2SDriver(
-                self._wire, AudioFormat(self.rate, self.channels, 16),
+                self._wire, fmt,
                 dma_desc=DMA_DESC, dma_frame=DMA_FRAME, timeout_ms=500)
             owner = self._pump.owner()
             if not owner.play(self, inst.output, driver=driver, raises=True):
                 raise RuntimeError(owner.fault())
             self._playing = True
             self._driver_last = 0
+            return
+
+        if ep is not None and hasattr(ep.provider, "open_out"):
+            from applibs.app import volume
+
+            # The board's routed factory would use its own speaker while
+            # a chosen Bluetooth speaker is still connecting.
+            if ep.state != endpointkit.CONNECTED:
+                raise OSError("not connected")
+            out = volume.track(ep.provider.open_out(ep, fmt, latency="low"))
         else:
-            # A computer's default output buffers for playback, too long for keys.
             kwargs = {}
             if sys.platform == "webassembly":
                 kwargs = {"lookahead_chunks": BROWSER_LOOKAHEAD, "max_catchup_chunks": BROWSER_CATCHUP}
-            if self.device is not None:
-                kwargs["device"] = self.device
-            out = self._bp.audio_out(AudioFormat(self.rate, self.channels, 16), latency="low", **kwargs)
-            out.attach(self.scope)  # its service() on the app's timer
-            if self.volume is not None:
-                out.set_volume(self.volume)
-            out.play(inst.output)
-            self._out = out
-        self._attach_tap()
-        self.instrument = inst
+            if ep is not None:
+                if "device" not in ep.caps and "page_device" not in ep.caps:
+                    raise OSError("no audio player for this connection")
+                if ep.caps.get("device") is not None:
+                    kwargs["device"] = ep.caps["device"]
+            out = self._bp.audio_out(fmt, latency="low", **kwargs)
+        self._out = out
+        out.attach(self.scope)
+        if self.volume is not None:
+            out.set_volume(self.volume)
+        out.play(inst.output)
 
     def stop(self):
         """Silence. The instrument is left as it is, not deinitialised."""
         self.instrument = None
         if self._tap is not None:
             self._pump.tap(None)
-        if self._wire is not None:
-            if self._playing:
-                self._pump.owner().stop(self)
-                self._playing = False
+        if self._playing:
+            self._pump.owner().stop(self)
+            self._playing = False
             return
         out = self._out
         self._out = None
@@ -213,6 +244,9 @@ class Output:
 
     def close(self):
         self.stop()
+        self._power_down()
+
+    def _power_down(self):
         if self._powered:
             self._powered = False
             try:

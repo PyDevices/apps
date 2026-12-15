@@ -121,11 +121,12 @@ sounds are never capped.
 
 ## Sound out
 
-On a board whose `board_peripherals` publishes `AUDIO_OUT` with an I2S
-wire, the audio pump plays the instrument on its own core, straight into
-I2S, and the board's `audio_power` turns the codec on. Elsewhere it plays
-through the board config's `audio_out`. Instruments run at 48 kHz stereo,
-the rate they're designed and tested at.
+Choose **Audio Out** in Connections to move the instrument while it plays.
+If the selected speaker is unavailable, playback stops. With no selection,
+Synth Station uses the board's own output or the computer's default device.
+
+On the board's own I2S codec, the pump writes straight to I2S. Other
+outputs use the player for that connection. Instruments run at 48 kHz stereo.
 
 ## Tests
 

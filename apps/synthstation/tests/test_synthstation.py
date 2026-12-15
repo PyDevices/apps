@@ -307,6 +307,73 @@ class CanPlay(unittest.TestCase):
         self.assertTrue(self.output(bp).can_play)
 
 
+class AudioChoice(unittest.TestCase):
+    def setUp(self):
+        from synthstation import audio
+
+        self.pump = mock.Mock()
+        self.pump.available.side_effect = lambda feature: feature == "FixedI2SDriver"
+        self.board = mock.Mock()
+        self.scope = mock.Mock()
+        self.scope.follow.return_value = []
+        self.kit = types.SimpleNamespace(CONNECTED="connected", selection=mock.Mock(return_value=[]))
+        self.inst = types.SimpleNamespace(output=object())
+        volume = types.SimpleNamespace(track=lambda out: out)
+        self.enterContext(mock.patch.dict(sys.modules, {
+            "board_peripherals": self.board,
+            "audiodev": types.SimpleNamespace(pump=self.pump, AudioFormat=lambda *args: args),
+            "applibs.app": types.SimpleNamespace(volume=volume),
+        }))
+        self.enterContext(mock.patch.object(audio, "endpointkit", self.kit))
+        self.out = audio.Output(self.scope)
+        self.addCleanup(self.out.close)
+        self.move = self.scope.follow.call_args.args[1]
+
+    def choose(self, name, state="connected"):
+        ep = types.SimpleNamespace(id=name, label=name, provider=mock.Mock(), state=state, error=None)
+        self.kit.selection.return_value = [name]
+        self.move([ep])
+        return ep.provider.open_out
+
+    def test_move_from_codec_to_usb_to_bluetooth_and_back(self):
+        self.choose("board-out:main")
+        self.out.start(self.inst)
+        self.pump.FixedI2SDriver.assert_called_once()
+        usb = self.choose("usb-audio-out:headset")
+        self.pump.owner().stop.assert_called_once_with(self.out)
+        self.board.audio_power.assert_called_with(False)
+        usb.return_value.play.assert_called_once_with(self.inst.output)
+        bt = self.choose("bt-out:speaker")
+        usb.return_value.close.assert_called_once()
+        bt.return_value.play.assert_called_once_with(self.inst.output)
+        self.choose("board-out:main")
+        bt.return_value.close.assert_called_once()
+        self.assertEqual(self.pump.FixedI2SDriver.call_count, 2)
+
+    def test_disconnect_stops_playback_until_the_speaker_returns(self):
+        usb = self.choose("usb-audio-out:headset")
+        self.out.start(self.inst)
+        with self.assertRaisesRegex(RuntimeError, "headset.*unavailable"):
+            self.move([])
+        usb.return_value.close.assert_called_once()
+        self.pump.FixedI2SDriver.assert_not_called()
+        again = self.choose("usb-audio-out:headset")
+        again.return_value.play.assert_called_once_with(self.inst.output)
+
+    def test_disconnected_and_failed_players_never_open_the_codec(self):
+        self.choose("bt-out:speaker", "available")
+        with self.assertRaisesRegex(RuntimeError, "speaker.*not connected"):
+            self.out.start(self.inst)
+        usb = self.choose("usb-audio-out:headset")
+        usb.return_value.play.side_effect = OSError("busy")
+        with self.assertRaisesRegex(RuntimeError, "headset.*busy"):
+            self.out.start(self.inst)
+        usb.return_value.detach.assert_called_once()
+        usb.return_value.close.assert_called_once()
+        self.pump.FixedI2SDriver.assert_not_called()
+        self.board.audio_out.assert_not_called()
+
+
 class _Station:
     interpreter = None
 
