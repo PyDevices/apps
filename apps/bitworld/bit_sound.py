@@ -17,6 +17,11 @@ from math import pi, sin
 import synthio
 from bit_palette import icos, isin, rng_int
 
+try:
+    from audiovoices import Synthesizer
+except ImportError:
+    from synthio import Synthesizer
+
 # Change these to match your setup.
 WAVE_LEN = 256  # Samples per single-cycle wavetable
 WAVE_AMP = 24000  # Peak 16-bit signed amplitude per wavetable
@@ -159,7 +164,7 @@ class SoundEngine:
             self.audio_out = board_peripherals_mod.audio_out(latency="buffered", **more)
             if app is not None and hasattr(self.audio_out, "attach"):
                 self.audio_out.attach(app)
-            self.synth = synthio.Synthesizer(
+            self.synth = Synthesizer(
                 sample_rate=self.audio_out.format.rate,
                 channel_count=self.audio_out.format.channels,
                 waveform=WAVE_WARM,

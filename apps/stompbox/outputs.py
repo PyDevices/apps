@@ -76,14 +76,16 @@ class WasapiOutput:
     kind = "wasapi"
 
     def __init__(self, device=None, prime_ms=10, buffer_ms=20):
-        import audiobusio
+        try:
+            from audioutility import I2SOut
+        except ImportError:
+            from audiobusio import I2SOut
 
         sink = "wasapi:%d:%d:%d:%d" % (SAMPLE_RATE, CHANNELS, prime_ms,
                                        buffer_ms)
         if device:
             sink += "@" + device
-        self.out = audiobusio.I2SOut(0, 1, 2, sample_rate=SAMPLE_RATE,
-                                     sink=sink)
+        self.out = I2SOut(0, 1, 2, sample_rate=SAMPLE_RATE, sink=sink)
         self.device = device
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
