@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc11 (2026-12-14)
+
+- Apps: run on audiodsp's five new modules (#689)
+
 ## v0.2.1rc10 (2026-12-14)
 
 - Link: every mode finds its peer by name while a listener runs (#686)
