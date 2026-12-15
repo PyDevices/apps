@@ -266,14 +266,33 @@ def _usb_mic():
     return None
 
 
-def usb_channels(dev=None):
-    """The 1620:0B21 sends the same microphone on both channels."""
-    if sys.platform == "esp32" and "ESP32-P4" in os.uname().machine:
-        if dev is None:
-            mic = _usb_mic()
-            dev = mic[0] if mic else None
-        if dev is not None and (dev.idVendor, dev.idProduct) == (0x1620, 0x0B21):
-            return 1
+def _p4():
+    return sys.platform == "esp32" and "ESP32-P4" in os.uname().machine
+
+
+def _usb_stream(dev):
+    """Choose the microphone and pedal chain width without starting the bus."""
+    from usbdev.host.audio import Microphone
+
+    # The 1620 sends the same mic on both channels. Otherwise let the host
+    # choose the native stream, so a stereo interface keeps both inputs.
+    p4 = _p4()
+    dual_mono = p4 and (dev.idVendor, dev.idProduct) == (0x1620, 0x0B21)
+    mic = Microphone(dev, rate=SAMPLE_RATE, bits=16, channels=1 if dual_mono else None)
+    mono = p4 and mic.channels == 1 and not mic.converts
+    return mic, 1 if mono else CHANNELS
+
+
+def usb_channels():
+    """Size the chain for the selected mic before timing the starter pedals."""
+    if _p4():
+        usb = _usb_mic()
+        if usb is not None:
+            try:
+                return _usb_stream(usb[0])[1]
+            except (ImportError, OSError, ValueError) as e:
+                # Clips can still play. Live reports the error on screen.
+                print("Can't check the USB microphone: %s" % e)
     return CHANNELS
 
 
@@ -298,16 +317,12 @@ class UsbInput:
     P4_TARGET = 1024
 
     def __init__(self, dev, label="USB input", target=None):
-        from usbdev.host.audio import Microphone
-
         _require_resampler()
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
-        self.channel_count = usb_channels(dev)
+        self._mic, self.channel_count = _usb_stream(dev)
         self.seconds = 0
         self.file_rate = SAMPLE_RATE
-        channels = 1 if self.channel_count == 1 else None
-        self._mic = Microphone(dev, rate=SAMPLE_RATE, bits=16, channels=channels)
         self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
                               channel_count=self._mic.channels,
                               frames=self.RING_BLOCK,
