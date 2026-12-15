@@ -50,7 +50,8 @@ class Output:
     *scope* is the app's scope: the desktop output runs its service on the
     app's timers. Construct it once; `start` and `stop` swap
     instruments; `close` powers the codec down. *on_move* lets the station
-    restart playback when the selected output changes.
+    restart playback when the selected output changes; without it, the
+    instrument playing moves to the new output by itself.
     """
 
     def __init__(self, scope, rate=RATE, channels=CHANNELS, on_move=None):
@@ -96,6 +97,8 @@ class Output:
         self._endpoints = endpoints
         if self._on_move is not None:
             self._on_move()
+        elif self.instrument is not None:
+            self.start(self.instrument)
 
     @property
     def on_board(self):
