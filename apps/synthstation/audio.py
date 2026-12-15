@@ -49,10 +49,11 @@ class Output:
 
     *scope* is the app's scope: the desktop output runs its service on the
     app's timers. Construct it once; `start` and `stop` swap
-    instruments; `close` powers the codec down.
+    instruments; `close` powers the codec down. *on_move* lets the station
+    restart playback when the selected output changes.
     """
 
-    def __init__(self, scope, rate=RATE, channels=CHANNELS):
+    def __init__(self, scope, rate=RATE, channels=CHANNELS, on_move=None):
         self.scope = scope
         self.rate = rate
         self.channels = channels
@@ -84,6 +85,7 @@ class Output:
         if getattr(wire, "sck", None) is not None and pump.available("FixedI2SDriver"):
             self._wire = wire
             self._power = getattr(bp, "audio_power", None)
+        self._on_move = on_move
         follow = getattr(scope, "follow", None)
         if follow:
             self._endpoints = follow("audio.out", self._moved)
@@ -92,14 +94,8 @@ class Output:
 
     def _moved(self, endpoints):
         self._endpoints = endpoints
-        inst = self.instrument
-        if inst is not None:
-            try:
-                self.start(inst)
-            except Exception:
-                # A speaker may reconnect after the next notification.
-                self.instrument = inst
-                raise
+        if self._on_move is not None:
+            self._on_move()
 
     @property
     def on_board(self):

@@ -310,6 +310,7 @@ class CanPlay(unittest.TestCase):
 class AudioChoice(unittest.TestCase):
     def setUp(self):
         from synthstation import audio
+        from synthstation.station import Station
 
         self.pump = mock.Mock()
         self.pump.available.side_effect = lambda feature: feature == "FixedI2SDriver"
@@ -325,7 +326,11 @@ class AudioChoice(unittest.TestCase):
             "applibs.app": types.SimpleNamespace(volume=volume),
         }))
         self.enterContext(mock.patch.object(audio, "endpointkit", self.kit))
-        self.out = audio.Output(self.scope)
+
+        station = self.station = Station.__new__(Station)
+        station._retry_output = False
+        station._mix = None
+        station.output = self.out = audio.Output(self.scope, on_move=station._output_moved)
         self.addCleanup(self.out.close)
         self.move = self.scope.follow.call_args.args[1]
 
@@ -351,14 +356,36 @@ class AudioChoice(unittest.TestCase):
         self.assertEqual(self.pump.FixedI2SDriver.call_count, 2)
 
     def test_disconnect_stops_playback_until_the_speaker_returns(self):
+        from synthstation.station import lv
+
         usb = self.choose("usb-audio-out:headset")
-        self.out.start(self.inst)
-        with self.assertRaisesRegex(RuntimeError, "headset.*unavailable"):
-            self.move([])
+        station = self.station
+        part = mock.Mock()
+        part.adapter.instrument = self.inst
+        station.parts = {0: part}
+        station.prefs = {}
+        station.panel = mock.Mock()
+        station._meters = mock.Mock()
+        station._timers = []
+        station.splash = mock.Mock()
+        station.notice = mock.Mock()
+        station._place_menu = mock.Mock()
+        station._open_panel = mock.Mock()
+        self.assertTrue(station._play())
+        self.move([])
+        station.splash.remove_flag.assert_called_with(lv.obj.FLAG.HIDDEN)
+        station.notice.set_text.assert_called_with(
+            "No sound out: Cannot play through Audio Out: usb-audio-out:headset is unavailable")
+        self.assertFalse(station._playing)
+        self.assertIsNone(station._meters)
+        self.assertIsNone(station.panel)
+        self.assertIsNone(self.out.instrument)
         usb.return_value.close.assert_called_once()
         self.pump.FixedI2SDriver.assert_not_called()
         again = self.choose("usb-audio-out:headset")
         again.return_value.play.assert_called_once_with(self.inst.output)
+        self.assertEqual(station._playing, (part,))
+        station._open_panel.assert_called_once()
 
     def test_disconnected_and_failed_players_never_open_the_codec(self):
         self.choose("bt-out:speaker", "available")
