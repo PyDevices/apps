@@ -92,6 +92,8 @@ def _picker(scope):
         icon = symbols.image(button, symbol, 16, ui.WHITE)
         icon.align(lv.ALIGN.LEFT_MID, -5, 0)
         group.add_obj(button)
+    # The default focus group can scroll each new button into view before it joins ours.
+    rows.scroll_to_y(0, False)
 
 
 def main(scope):
