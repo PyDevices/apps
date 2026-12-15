@@ -72,12 +72,14 @@ Stompbox. Without a USB microphone selected, Live uses the board's own input,
 such as the ES7210 microphones on an ESP32-P4 panel. Turn Master down before
 using a microphone near a speaker to avoid feedback.
 
-On an ESP32-P4 with the 1620:0B21 USB adapter, both input channels carry the
-same microphone. The Lead starter runs Distortion at twice the sample rate
-and keeps the signal mono through Cabinet and Digital Delay. Reverb uses
-three taps per side in stereo, with the same patches and controls. Other
-boards, saved presets and stereo clips keep the default oversampling.
-The USB input holds about 21 ms of audio to cover gaps between packet batches.
+On an ESP32-P4, select a USB microphone with a mono 48 kHz, 16-bit stream
+to run the Lead starter in mono through Distortion, Cabinet and Digital
+Delay. The 1620:0B21 adapter also uses this path because its two channels
+carry the same microphone. Distortion runs at twice the sample rate.
+Reverb uses three taps per side in stereo, with the same patches and
+controls. The input holds about 21 ms of audio to cover gaps between
+packet batches. Other boards, stereo inputs, saved presets and stereo
+clips keep the default oversampling.
 
 On Windows two settings choose the devices.
 

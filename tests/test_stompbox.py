@@ -93,6 +93,46 @@ class StompboxMeterTest(unittest.TestCase):
             self._run("micropython", plant)
 
 
+class StompboxUsbTest(unittest.TestCase):
+    def test_live_matches_the_chain_used_for_timing(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        with mock.patch.object(sys, "path", [ROOT] + OMNI + sys.path):
+            from apps.stompbox import inputs
+
+        # Platform, USB id, native channels, requested channels, chain width.
+        for p4, ids, native, request, width in (
+            (True, (1, 2), 1, None, 1),
+            (True, (1, 2), 2, None, 2),
+            (True, (0x1620, 0x0B21), 2, 1, 1),
+            (False, (1, 2), 1, None, 2),
+            (False, (0x1620, 0x0B21), 2, None, 2),
+        ):
+            dev = SimpleNamespace(idVendor=ids[0], idProduct=ids[1])
+            audio = mock.Mock()
+            mic = audio.Microphone.return_value
+            mic.channels, mic.converts = request or native, False
+            with self.subTest(p4=p4, ids=ids, native=native), \
+                    mock.patch.dict(sys.modules, {"usbdev.host.audio": audio}), \
+                    mock.patch.object(inputs, "_p4", return_value=p4), \
+                    mock.patch.object(inputs, "_usb_mic", return_value=(dev, "USB mic")), \
+                    mock.patch.object(inputs, "pump") as pump:
+                self.assertEqual(inputs.usb_channels(), width)
+                mic.start.assert_not_called()
+                live = inputs.open_live()
+                audio.Microphone.assert_called_with(dev, rate=48000, bits=16, channels=request)
+                self.assertEqual(live.channel_count, width)
+                self.assertEqual(live.target, 1024 if width == 1 else 512)
+                self.assertEqual(pump.Ring.call_args.kwargs["channel_count"], mic.channels)
+                mic.start.assert_called_once_with(live.ring)
+                live.close()
+                mic.stop.assert_called_once()
+                mic.start.side_effect = OSError("interface refused")
+                with self.assertRaisesRegex(OSError, "interface refused"):
+                    inputs.open_live()
+
+
 class StompboxNoSpeakerTest(unittest.TestCase):
     """A board with no speaker gets a screen saying so, not a trip back Home."""
 
