@@ -542,7 +542,7 @@ class Screen(nowplaying.NowPlaying):
         col = _box(card, cx, cy, cw, ch)
         col.set_flex_flow(lv.FLEX_FLOW.COLUMN)
         beside = lay.compact_call and lay.kind == "side"
-        col.set_style_pad_row(2 if beside else 8 if lay.size == "large" else 4, 0)
+        col.set_style_pad_row(2 if lay.compact_call else 8 if lay.size == "large" else 4, 0)
         if lay.center:
             col.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
         small_font = lay.size == "small"

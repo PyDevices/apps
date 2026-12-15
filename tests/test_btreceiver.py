@@ -106,12 +106,12 @@ class _Contract:
         self.assertIn("ALL PASSED", out)
 
     def test_the_screen_draws_without_optional_fonts_or_renderers(self):
-        self.draws("symbols", ("240x320", "320x240", "480x320"))
+        self.draws("symbols", ("170x320", "240x320", "320x240", "480x320"))
 
     def test_small_calls_fit_with_icons(self):
         if not _can_run(self.interpreter, "icons, ttfio"):
             self.skipTest("icons and ttfio are unavailable on this interpreter")
-        self.draws("icons", ("240x320", "320x240"))
+        self.draws("icons", ("170x320", "240x320", "320x240"))
 
     def draws(self, mode, sizes):
         for size in sizes:
