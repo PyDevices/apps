@@ -138,6 +138,11 @@ class Pictures:
                     if not self.failed:
                         session.note("Can't show pictures. %s" % exc)
                         self.failed = True
+                # Decoding a VGA picture and redrawing it together can take
+                # longer than the mic can catch up in one pass. Send the
+                # audio collected during decode before LVGL redraws the image.
+                if session.control == "inside" and session.intercom is not None and session.intercom.talking:
+                    session.intercom.service()
         elapsed = ticks_diff(now, self.reported)
         if elapsed >= REPORT_MS:
             self.report(elapsed)

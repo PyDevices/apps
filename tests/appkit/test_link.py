@@ -69,6 +69,9 @@ class LinkContract(ContractCase):
             with self.subTest(mode=mode, side=side):
                 self.check("doorbell_release", LINK_MODE=mode, LINK_SIDE=side)
 
+    def test_video_answer(self):
+        self.check("video_answer", LINK_SIZE="1280x720")
+
     def test_mode_glyphs(self):
         self.check("mode_glyphs")
 
