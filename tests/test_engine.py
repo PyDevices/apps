@@ -74,7 +74,7 @@ def _cmd(kind):
     if exe is None:
         return None, None
     env = dict(os.environ)
-    env["MICROPYPATH"] = ":".join([".frozen"] + audio_libs())
+    env["MICROPYPATH"] = ":".join(audio_libs() + [".frozen"])
     return [exe, "-X", "heapsize=64M", CONTRACT], env
 
 
