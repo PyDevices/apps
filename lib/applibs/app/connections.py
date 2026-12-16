@@ -24,7 +24,8 @@ connects to, and a MIDI socket where the board config has one. Its serial
 ports are listed under ``serial``: the UARTs its board config names, and
 Bluetooth and Bluetooth LE serial links it can serve (`boardserial`).
 Links also lists nearby ESP-NOW peers (``espnow.peer``) and Thread networks
-(``thread.net``) on boards with the corresponding radios. What
+(``thread.net``) on boards with the corresponding radios. These providers
+start their radios only when their kinds are scanned in Links. What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`applibs.app.storage`), what it can be to a
 connected USB host under "Keyboard to", "Network to", "Share over USB" and the rest
