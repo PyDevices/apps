@@ -176,7 +176,7 @@ class Session:
             if listening is not None:
                 self.link = listening.handoff(user)
             if self.link is None:
-                with getattr(multimer, "uninterrupted", multimer.hold)():
+                with multimer.uninterrupted():
                     transport = medialink.UDPTransport(port)
                     self.link = medialink.Link(transport, retries=3 if self.mode == "doorbell" else 2)
         except Exception as exc:

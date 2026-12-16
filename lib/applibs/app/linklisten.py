@@ -175,7 +175,7 @@ class _Listener(services.Service):
         transport = None
         try:
             # A desktop timer signal can interrupt the native socket bind.
-            with getattr(multimer, "uninterrupted", multimer.hold)():
+            with multimer.uninterrupted():
                 transport = medialink.UDPTransport(port)
                 self.link = medialink.Link(transport, retries=2)
         except Exception as exc:  # noqa: BLE001 - the switch says why
@@ -434,6 +434,7 @@ class _Searcher(_Listener):
             except medialink.PeerUnreachable:
                 pass
 
+
 class BabyListener(_Searcher):
     """Baby monitor's listener side, as a service."""
 
@@ -474,10 +475,10 @@ class _AdvertisedListener(_Listener):
             return True
         advertisement = None
         try:
-            with getattr(multimer, "uninterrupted", multimer.hold)():
+            with multimer.uninterrupted():
                 advertisement = medialink.SSDP()
                 advertisement.advertise(self.setup[self.name_key], self.setup["port"])
-        except (AttributeError, ImportError, OSError):
+        except OSError:  # refused on this network; the Network finder takes over
             if advertisement is not None:
                 advertisement.deinit()
             return False
