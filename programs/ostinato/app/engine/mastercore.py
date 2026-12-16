@@ -26,6 +26,7 @@ import time
 import _audiodsp
 import audiocore
 import audioeffects
+import audioutility
 
 from songmodel import model
 from engine import BLOCK, BLOCK_BYTES, Puller, StereoMeter, gain_buffer
@@ -68,7 +69,7 @@ class Feed(audiocore._AudioSample):
             self.short += 1
             self.data += bytes(want - len(self.data))
         out, self.data = bytes(self.data[:want]), self.data[want:]
-        return audiocore.GET_BUFFER_MORE_DATA, self._publish(out, 2)
+        return audioutility.GET_BUFFER_MORE_DATA, self._publish(out, 2)
 
 
 def build_rack(spec, source, sample_rate):
