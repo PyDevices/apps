@@ -77,20 +77,25 @@ class ClipInput:
     def __init__(self, path):
         self.path = path
         rate, ch, pcm = wavfile.read(path)
-        if ch == 1:
-            pcm = _mono_to_stereo(pcm)
-        elif ch > 2:
-            raise ValueError("clips with more than two channels aren't supported")
+        if ch not in (1, 2):
+            raise ValueError("clips must have one or two channels")
+        if ch == 1 and sys.implementation.name == "cpython":
+            # The desktop mixer takes no mono voice; there a stereo copy is
+            # cheap. Boards keep the clip mono and their mixer spreads it.
+            stereo = array.array("h", [0]) * (2 * len(pcm))
+            stereo[0::2] = pcm
+            stereo[1::2] = pcm
+            pcm, ch = stereo, 2
         self.file_rate = rate
         self.sample_rate = SAMPLE_RATE
-        self.channel_count = CHANNELS
-        self.frames = len(pcm) // CHANNELS
+        self.channel_count = ch
+        self.frames = len(pcm) // ch
         self.seconds = self.frames / rate
         self._pcm = pcm
 
     def source(self):
         """A fresh source at the engine's rate, from the clip's first frame."""
-        raw = audiocore.RawSample(self._pcm, channel_count=CHANNELS,
+        raw = audiocore.RawSample(self._pcm, channel_count=self.channel_count,
                                   sample_rate=self.file_rate)
         if self.file_rate == SAMPLE_RATE:
             return raw
@@ -472,18 +477,3 @@ def _same_clock(audioif, speaker, mic):
         # A build that can't tell: two clocks is the safe guess, since the
         # resampler holds one clock as well as two.
         return False
-
-
-def _mono_to_stereo(pcm):
-    out = array.array("h", bytes(4 * len(pcm)))
-    try:
-        out[0::2] = pcm
-        out[1::2] = pcm
-    except NotImplementedError:
-        # MicroPython's arrays take no stepped slices.
-        j = 0
-        for v in pcm:
-            out[j] = v
-            out[j + 1] = v
-            j += 2
-    return out
