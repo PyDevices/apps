@@ -55,6 +55,19 @@ missing and where. On Windows with lite-assistant running in WSL, the board
 reaches it at the Windows computer's address when WSL's networking mode is
 `mirrored`.
 
+You can also choose the example server at the REPL, without the picker:
+
+```python
+import endpointkit
+from applibs.app import assistants
+assistants.register()
+endpointkit.registry.refresh("assistant")
+endpointkit.registry.select("assistant", "assistants:desk-box")
+```
+
+For a different server, use its endpoint ID from
+`endpointkit.registry.endpoints("assistant")`.
+
 ## Talk to him
 
 Touch Huey and keep your finger there while you speak; a ring round his head
