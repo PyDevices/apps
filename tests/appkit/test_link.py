@@ -61,6 +61,12 @@ class LinkContract(ContractCase):
                 self.check("listener_handoff", LINK_MODE=mode, LINK_OTHER=discovery,
                            LINK_LISTENER_SEARCH=searching)
 
+    def test_alert_handoff(self):
+        for mode in ("doorbell", "baby_monitor", "walkie_talkie", "hands_free",
+                     "video_doorbell", "videophone", "surveillance_camera"):
+            with self.subTest(mode=mode):
+                self.check("alert_handoff", LINK_MODE=mode)
+
     def test_keyboard_order(self):
         self.check("keyboard_order")
 

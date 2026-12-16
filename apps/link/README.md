@@ -15,8 +15,19 @@ another.
 | Videophone | See the other side's camera and hold the button to talk. |
 | Surveillance camera | Set one device to Camera and the other to Watching it. The camera sends pictures and sound while the watcher is connected. |
 
-To hear the chime or the baby monitor while using another app, turn on the
-corresponding listener in Settings. Link takes over while you use that mode.
+To listen while you use another app, turn on the mode's switch in
+**Settings → Link**. Tap its alert to open Link in that mode, even when the app hides the status bar.
+The listener resumes when you leave the mode.
+
+- Walkie-talkie and Hands free play incoming speech over your local network.
+- Doorbell plays the chime and the visitor's voice. Baby monitor plays sounds from the room.
+- Video doorbell alerts the Inside device when the first picture arrives.
+- Videophone alerts you when the other phone connects.
+- Surveillance camera alerts the Camera device when a watcher connects.
+
+If you enter an address for an older device that still uses port 47800 for video,
+include the port, such as `192.168.1.20:47800`. For an older watcher that uses a
+saved address, include the camera's port on that device.
 
 Use the on-screen button, a key or mouse button, or set a GPIO button in
 Settings where the mode has one. Video modes can send JPEG files from the

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The listening side of two Link apps, kept running whatever app is open."""
+"""Listen for Link activity while another app is open."""
 
 from typing import Any
 
@@ -22,6 +22,9 @@ class _Listener(Service):
     finder: Any
     setup: dict[str, Any] | None
     paused: str | None
+    def notice(self) -> tuple[str, str] | None: ...
+    def handoff(self, user: str) -> Any:
+        """Pause for the app and give it the live link when there is an alert."""
     def listening(self) -> bool:
         """Whether it's listening now: running, and not stepped aside for its app."""
     @property
@@ -44,3 +47,10 @@ class BabyListener(_Listener):
         """Whether the monitor's sound is playing now."""
     def notice(self) -> tuple[str, str] | None:
         """``(icon, text)`` for the bar while the room's sound plays, else None."""
+
+
+class WalkieListener(_Listener): ...
+class HandsFreeListener(_Listener): ...
+class VideoDoorbellListener(_Listener): ...
+class VideophoneListener(_Listener): ...
+class SurveillanceListener(_Listener): ...

@@ -200,6 +200,9 @@ class Transport(Resource):
     def recv_into(self, buf):
         return 0, None
 
+    def send(self, data, address):
+        pass
+
     def close(self):
         self.deinit()
 
@@ -224,7 +227,9 @@ def intercom(link, mic, speaker, **kw):
 
 
 class Listener(Resource):
-    def use(self, user):
+    link = None
+
+    def handoff(self, user):
         handover.append(("use", user))
 
     def release(self, user):
@@ -708,6 +713,79 @@ def listener_handoff():
     require(not early_closes, "a finder was closed during its search")
     require(OneFinder.live is None, "the listener finder stayed open")
     print("PASS %s listener handoff to %s (%s)" % (mode, active_mode, different or "same mode"))
+
+
+def alert_handoff():
+    from medialink import packet
+    from medialink.link import Frame
+
+    # Use the real service switch, status item and launcher. Inject the
+    # received state here; the UDP contract covers getting it over the wire.
+    services.get = services._running.get
+    medialink.SSDP = Finder
+    services.boot(app, names=())
+    la.switch("info")
+    mode = os.getenv("LINK_MODE")
+    side = {
+        "doorbell": "house", "baby_monitor": "listener",
+        "video_doorbell": "inside", "surveillance_camera": "camera",
+    }.get(mode)
+    key, cfg = setup(mode, side)
+    cfg["peer_address"] = ("127.0.0.1", 47900)
+    name = linkapps.LISTENERS[key]
+    la.switch("settings", at="Link")
+    title = find_label(la.scope.root, services.service_class(name).title)
+    require(title is not None, "Settings omitted the mode's card")
+    switch = title.get_parent().get_child(1).get_child(0)
+    require(switch.check_type(lv.switch_class) and not switch.has_state(lv.STATE.CHECKED),
+            "the card didn't offer a listener switch")
+    switch.add_state(lv.STATE.CHECKED)
+    switch.send_event(lv.EVENT.VALUE_CHANGED, None)
+    svc = services.get(name)
+    require(svc is not None and svc.listening(), "the switch didn't start the listener")
+    la.switch("info")
+    background = svc.link
+    bar = la.shell.bar
+    if mode == "video_doorbell":
+        bar.hide()
+    try:
+        bar.tick()
+        quiet = bar._shown["link"]
+        require(quiet[3] == ("hearing", None), "alerted before receiving anything")
+        quiet[0].send_event(lv.EVENT.CLICKED, None)
+        require(la._pending is None, "quiet listener opened Link")
+        background._heard = multimer.ticks_ms()
+        background.peer_token = 1
+        if mode == "doorbell":
+            background._events.append(b"ring")
+        elif mode in ("walkie_talkie", "hands_free", "baby_monitor"):
+            background.floor = medialink.LISTENING
+        elif mode == "video_doorbell":
+            svc._step()
+            require(svc.notice() is None, "Video doorbell alerted before a picture arrived")
+            background._inbox[packet.VIDEO].append(Frame(packet.VIDEO, 0, 1, 0, 0, JPEG, None))
+        svc._step()
+        bar.tick()
+        shown = bar._shown["link"]
+        require(shown[3] == svc.notice() and shown[3][1], "incoming activity didn't reach the bar")
+        if mode == "video_doorbell":
+            require(not bar.is_shown() and shown[0].get_parent() == lv.layer_top(),
+                    "hiding the bar hid the alert")
+        shown[0].send_event(lv.EVENT.CLICKED, None)
+        for _ in range(40):
+            multimer.sleep_ms(2)
+            multimer.pump()
+            if la.current == "link":
+                break
+        require(la.current == "link" and la.scope.at == key, "alert opened the wrong mode")
+        session = la.scope.step.__self__
+        require(session.link is background and not svc.listening(), "Link didn't take over the live connection")
+        la.switch("info")
+        require(svc.listening() and svc.link is not background, "it didn't start listening again")
+    finally:
+        la.stop()
+        services.enable(svc.name, False)
+    print("PASS %s alert handed off to Link" % mode)
 
 
 def keyboard_order():

@@ -60,11 +60,14 @@ class Medialink:
     class PeerUnreachable(Exception):
         pass
 
+    Video = lambda self, link: None
+
     def __init__(self):
         self.busy = set()  # ports something else holds
         self.links = []
         self.intercoms = []
         self.finders = []
+        self.advertisers = []
         self.found = []  # what a search finds
 
     def UDPTransport(self, port):
@@ -81,6 +84,11 @@ class Medialink:
         ic = Intercom(link, speaker)
         self.intercoms.append(ic)
         return ic
+
+    def SSDP(self):
+        f = Finder(self)
+        self.advertisers.append(f)
+        return f
 
     def Network(self):
         if [f for f in self.finders if not f.closed]:
@@ -474,6 +482,27 @@ def a_restart_brings_it_back():
     services._reset()  # what a restart forgets; the settings file stays
     started = services.boot(App())
     expect("doorbell" in started and services.get("doorbell").link is not None, "started %r" % (started,))
+
+
+@check
+def each_mode_can_listen_at_once():
+    board()
+    linkapps.save("medialink_video_doorbell", {"side": "inside"})
+    enabled = []
+    expect(set(linkapps.LISTENERS) == set(linkapps.APPS), "a mode is missing its switch")
+    for app, name in linkapps.LISTENERS.items():
+        expect(not services.enabled(name), "%s listened before it was switched on" % name)
+        svc = services.enable(name, True)
+        expect(svc.app_name == app and svc.listening(), "%s didn't start listening" % name)
+        expect(svc.link.port == linkapps.defaults(app)["port"], "%s opened the wrong port" % name)
+        enabled.append(svc)
+    expect(len(set(svc.link.port for svc in enabled)) == len(enabled), "listeners share a default port")
+    expect(len(ML.advertisers) == 4, "incoming connections can't find every advertised mode")
+    for svc in enabled:
+        link = svc.link
+        services.enable(svc.name, False)
+        expect(link.closed and not svc.running, "%s didn't stop" % svc.name)
+    expect(all(f.closed for f in ML.advertisers), "stopped listeners still advertised")
 
 
 # -- planted faults: each must make its check fail ---------------------------------

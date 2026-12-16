@@ -510,8 +510,8 @@ with none: the Bluetooth speaker plays a phone through Home, Clock and every
 app in between, Receive files saves what a phone or computer sends over
 Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), the
 [synth](#the-devices-synth) plays MIDI from any app, the alarms ring over
-whatever is open ([`alarms.py`](alarms.py)), and Doorbell's chime and Baby
-monitor's listener ring or play the other room on any screen
+whatever is open ([`alarms.py`](alarms.py)), and [Link's listeners](../../../apps/link/README.md)
+play incoming sound or show an alert you can tap to open that mode
 ([`linklisten.py`](linklisten.py)).
 Each one is off until someone turns it on in Settings (the synth and the
 alarms are on until someone turns them off), and a restart brings it back. Its setting lives in the data root's

@@ -158,19 +158,27 @@ class Session:
             self.waiting = "Waiting for %s" % self.peer if self.peer else "Waiting for a peer"
         self.status.set_text(self.waiting)
 
-        service_name = {"baby_monitor": "babymonitor", "doorbell": "doorbell"}.get(self.mode)
-        listening = services.get(service_name) if service_name is not None else None
+        user = "medialink_" + self.mode
+        service_name = linkapps.LISTENERS[user]
+        listening = services.get(service_name)
+        port = self.setup["port"]
+        for name in linkapps.LISTENERS.values():
+            other = services.get(name)
+            if other is not None and other is not listening and other.link is not None and other.setup["port"] == port:
+                self.note("Port %d is in use by %s. Choose a different port." % (port, other.title))
+                return
         if listening is not None:
-            user = "medialink_" + self.mode
             scope.on_close(lambda: listening.release(user))
-            listening.use(user)
         scope.on_close(self.close)
 
-        port = self.setup["port"]
         transport = None
         try:
-            transport = medialink.UDPTransport(port)
-            self.link = medialink.Link(transport, retries=3 if self.mode == "doorbell" else 2)
+            if listening is not None:
+                self.link = listening.handoff(user)
+            if self.link is None:
+                with getattr(multimer, "uninterrupted", multimer.hold)():
+                    transport = medialink.UDPTransport(port)
+                    self.link = medialink.Link(transport, retries=3 if self.mode == "doorbell" else 2)
         except Exception as exc:
             close_device(transport)
             missing = "No network sockets" if isinstance(exc, ImportError) else "No network port"
