@@ -253,6 +253,11 @@ type a line and it runs in `code.py`'s namespace, with its value printed.
 `launcher.current` or `import apps.info; apps.info.stats()` answer
 while the apps keep running.
 
+CircuitPython's serial console at 115200 baud can drop characters on lines
+longer than about 200 bytes. A host sending code should pace its writes: small
+chunks (48 bytes worked) with short pauses between them. Open the serial port
+with DTR and RTS set to False so opening it doesn't reset the board.
+
 ## An app set
 
 Put each app in its own folder under `apps/`, with an `app.json` naming it:
