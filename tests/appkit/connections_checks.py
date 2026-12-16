@@ -162,6 +162,46 @@ class Lora:
         Lora.registered.append(registry)
 
 
+class EspNow:
+    def active(self, on):
+        pass
+
+    def add_peer(self, mac):
+        pass
+
+    def recv(self, timeout):
+        return None, None
+
+    def send(self, mac, data, sync):
+        pass
+
+
+class EspNowModule:
+    ESPNow = EspNow
+
+
+class OpenThread:
+    @staticmethod
+    def start():
+        pass
+
+    @staticmethod
+    def role():
+        return "disabled"
+
+    @staticmethod
+    def dataset():
+        return None
+
+    @staticmethod
+    def discover():
+        pass
+
+    @staticmethod
+    def discovered():
+        return []
+
+
 class MedialinkEndpoints:
     """medialink.endpoints, counting its registrations."""
 
@@ -447,6 +487,8 @@ connections.print = lambda *a: heard.append(" ".join(str(x) for x in a))
 # outputs, and no looking for Rokus, though castdisplay is there: Cast does
 # that when it opens.
 sys.modules["network"] = Network
+sys.modules["espnow"] = EspNowModule
+sys.modules["openthread"] = OpenThread
 sys.modules["castdisplay"] = Castdisplay
 sys.modules["board_peripherals"] = BoardPeripherals
 sys.modules["usb"] = Usb
@@ -469,8 +511,11 @@ names = connections.register(reg)
 board_names = [name for name, _ in connections.BOARD_PROVIDERS]
 check(names[:1] == ["wifinet"], "a board with Wi-Fi registers wifinet: %r" % (names,))
 check(all(name in board_names for name in names[1:]), "and nothing of a computer's: %r" % (names,))
-check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio", "medialink", "osc", "assistants"],
-      "and every sound output, MIDI link, serial port, LoRa radio, medialink peer list, OSC and assistant server its firmware has: %r" % (names,))
+check(names[1:] == ["audiodev", "usb.host", "btclassic", "midiports", "serial", "loraradio",
+                    "espnowpeers", "threadnet", "medialink", "osc", "assistants"],
+      "and every sound output, MIDI link, serial port, radio, medialink peer list, OSC and assistant server its firmware has: %r" % (names,))
+check(reg.providers("espnow.peer") and reg.providers("thread.net"),
+      "the board offers ESP-NOW peers and Thread networks")
 check(Lora.registered == [reg] and MedialinkEndpoints.registered[-1] is reg, "the LoRa radio and the medialink peers are registered")
 check(BoardMidi.registered == [reg], "the board's MIDI links are registered: %r" % BoardMidi.registered)
 check([ep.id for ep in reg.endpoints("audio.in")] == ["bt-in:sink"],
@@ -555,6 +600,7 @@ UsbCore.host = False
 del Btclassic.AudioSink
 BoardMidi.found = []
 BoardMidi.registered[:] = []
+del sys.modules["espnow"], sys.modules["openthread"]
 Lora.has_radio = False
 Lora.registered[:] = []
 BoardPeripherals.FACTORY_ROLES = frozenset()
@@ -568,6 +614,8 @@ reg = endpointkit.Registry()
 names = connections.register(reg)
 check(names == ["wifinet", "medialink", "osc", "assistants"],
       "a board without them registers wifinet, the medialink peers, OSC and its assistant servers alone: %r" % (names,))
+check(not reg.providers("espnow.peer") and not reg.providers("thread.net"),
+      "without espnow or openthread, neither kind appears in the picker")
 check(not Lora.registered, "a board config with no LoRa radio lists none, and says nothing: %r" % Lora.registered)
 check(not UsbEndpoints.registered and not UsbCore.started and not reg.endpoints("audio.out"),
       "no USB host started, no sound output listed")

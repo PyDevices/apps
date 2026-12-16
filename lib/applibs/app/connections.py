@@ -22,7 +22,10 @@ board as a speaker a phone plays to, a phone's calls and a headset
 the board as a USB-MIDI device to a USB host, BLE-MIDI a computer or a phone
 connects to, and a MIDI socket where the board config has one. Its serial
 ports are listed under ``serial``: the UARTs its board config names, and
-Bluetooth and Bluetooth LE serial links it can serve (`boardserial`). What
+Bluetooth and Bluetooth LE serial links it can serve (`boardserial`).
+Links also lists nearby ESP-NOW peers (``espnow.peer``) and Thread networks
+(``thread.net``) on boards with the corresponding radios. These providers
+start their radios only when their kinds are scanned in Links. What
 the firmware lacks is left out without a word. Its flash, SD card and a USB
 flash drive are listed under Storage (`applibs.app.storage`), what it can be to a
 connected USB host under "Keyboard to", "Network to", "Share over USB" and the rest
@@ -265,6 +268,24 @@ def _lora(registry):
     return True
 
 
+def _espnow(registry):
+    if sys.implementation.name == "circuitpython" or not _wifi():
+        return False  # CircuitPython's espnow uses a different API
+    import espnow  # noqa: F401
+    from endpointkit.providers import espnow as espnowpeers
+
+    espnowpeers.register(registry)
+    return True
+
+
+def _thread(registry):
+    import openthread  # noqa: F401
+    from endpointkit.providers import thread as threadnet
+
+    threadnet.register(registry)
+    return True
+
+
 def _medialink(registry):
     from medialink import endpoints
 
@@ -422,6 +443,8 @@ BOARD_PROVIDERS = (
     ("cameraio", _board_camera),
     ("castio", _castif),
     ("loraradio", _lora),
+    ("espnowpeers", _espnow),
+    ("threadnet", _thread),
     ("medialink", _medialink),
     ("storage", _storage),
     ("usb.device", _usb_device),
