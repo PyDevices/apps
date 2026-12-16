@@ -55,6 +55,11 @@ KNOWN = {
     "blerepl": ("applibs.bt.blerepl", "BleRepl"),
     "doorbell": ("applibs.app.linklisten", "DoorbellChime"),
     "babymonitor": ("applibs.app.linklisten", "BabyListener"),
+    "walkietalkie": ("applibs.app.linklisten", "WalkieListener"),
+    "handsfree": ("applibs.app.linklisten", "HandsFreeListener"),
+    "videodoorbell": ("applibs.app.linklisten", "VideoDoorbellListener"),
+    "videophone": ("applibs.app.linklisten", "VideophoneListener"),
+    "surveillance": ("applibs.app.linklisten", "SurveillanceListener"),
 }
 #: The services that run until someone turns them off: the board's synth,
 #: and the alarms. The rest are off until someone turns them on.

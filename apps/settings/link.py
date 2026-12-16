@@ -9,9 +9,8 @@ the names the two sides go by, an address that skips the search, the port,
 and what else that mode takes. Save keeps them, and the app reads them as it
 opens.
 
-Doorbell and Baby monitor have a listening side that keeps running with any
-app open (`applibs.app.linklisten`). Their cards start with its switch, and a
-Save while it runs starts it again with what was saved.
+Each mode's listener can run in the background (`applibs.app.linklisten`).
+Its card starts with the switch, and Save applies the new settings to the listener.
 """
 
 import lvgl as lv
@@ -24,10 +23,6 @@ from applibs.ui.setting import SettingRow
 from applibs.ui.textfield import TextField
 
 from . import pages, services
-
-#: The service that listens for each app, where it has one.
-LISTENS = {"medialink_doorbell": "doorbell", "medialink_baby_monitor": "babymonitor"}
-
 
 def _installed():
     """The configuration keys for the installed Link modes."""
@@ -115,7 +110,7 @@ def fields(scope, card, app):
             said.set_text("Not saved: %s." % (exc,))
             return False
         keys.hide()
-        listening = applibs.app.services.get(LISTENS.get(app, ""))
+        listening = applibs.app.services.get(linkapps.LISTENERS[app])
         if listening is not None:
             try:
                 listening.restart()
@@ -135,21 +130,21 @@ def fields(scope, card, app):
 def listening_card(scope, parent, name):
     """A listening service's card: its switch, then its mode's fields."""
     card = services.service_card(scope, parent, name)
-    for app, service in LISTENS.items():
+    for app, service in linkapps.LISTENERS.items():
         if service == name:
             pages.note(card, "%s's settings, on this device:" % linkapps.title(app))
             fields(scope, card, app)
     return card
 
 
-for _name in LISTENS.values():
+for _name in linkapps.LISTENERS.values():
     services.card_for(_name)(listening_card)
 
 
 def _plain():
     """The installed Link modes whose card isn't a listening service's."""
     listening = services.on_page("Link")
-    return [app for app in _installed() if LISTENS.get(app) not in listening]
+    return [app for app in _installed() if linkapps.LISTENERS[app] not in listening]
 
 
 @pages.card("Link", has=lambda: bool(_plain()))

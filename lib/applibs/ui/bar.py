@@ -52,7 +52,7 @@ import sys
 import lvgl as lv
 from applibs.ui import symbols
 
-from applibs.app import clock
+from applibs.app import clock, scope
 
 try:
     import endpointkit
@@ -269,29 +269,35 @@ def received_item(text=True):
     return Item("received", read)
 
 
-def link_item(text=True):
-    """Someone at the door, or the baby monitor's sound, from Link's
-    listening services (`applibs.app.linklisten`), whatever app is open, with
-    what happened when *text*; between those, an ear while either listens.
-    Nothing otherwise."""
+def link_item(text=True, on_click=None):
+    """A Link alert, or an ear while a listener is waiting."""
+
+    selected = None
 
     def read():
-        # Only once one is running: the bar never starts them.
+        nonlocal selected
+        selected = None
+        listeners = sys.modules.get("applibs.app.linkapps")
         services = sys.modules.get("applibs.app.services")
-        if services is None:
+        if listeners is None or services is None:
             return None
         listening = False
-        for name in ("doorbell", "babymonitor"):
+        for app, name in listeners.LISTENERS.items():
             listener = services.get(name)
             if listener is None:
                 continue
             shown = listener.notice()
             if shown is not None:
+                selected = app
                 return shown[0], (shown[1] if text else None)
             listening = listening or listener.listening()
         return ("hearing", None) if listening else None
 
-    return Item("link", read)
+    def open_mode():
+        if selected is not None:
+            on_click(selected)
+
+    return Item("link", read, on_click=open_mode if on_click is not None else None)
 
 
 def _battery_percent(source):
@@ -376,6 +382,7 @@ class Bar:
         on_picker: called with a kind or None when the connections button
             (or an item that opens the picker) is tapped.
         on_ringing: called when the ringing alarm or call is tapped.
+        on_link: called with the mode's settings key when a Link alert is tapped.
         on_quick: called when the quick settings button (`applibs.ui.quick`)
             is tapped: the chevron at the full bar's right edge, or the
             compact cap, which then opens it in place of the picker.
@@ -390,12 +397,13 @@ class Bar:
     """
 
     def __init__(self, registry=None, on_home=None, on_picker=None, compact=None, items=None, tick_ms=TICK_MS,
-                 on_ringing=None, on_quick=None, has_quick=None):
+                 on_ringing=None, on_quick=None, has_quick=None, on_link=None):
         if registry is None and endpointkit is not None:
             registry = endpointkit.registry
         self.registry = registry
         self.on_picker = on_picker
         self.on_ringing = on_ringing
+        self.on_link = on_link
         self.on_quick = on_quick
         self.has_quick = has_quick
         disp = lv.display_get_default()
@@ -432,8 +440,6 @@ class Bar:
         else:
             root.set_size(lv.pct(100), self.height)
             root.align(lv.ALIGN.TOP_MID, 0, 0)
-        from applibs.app import scope
-
         scope.keep(root)   # the program's, whichever app is running
         self.root = root
 
@@ -660,7 +666,7 @@ class Bar:
         """The built-in items this device has: the clock, and with endpointkit
         the network, Bluetooth, audio out and casting, the battery when the
         board has one, a ringing alarm or call, an armed alarm, a file
-        coming in over Bluetooth, and the door or the baby monitor."""
+        coming in over Bluetooth, and Link alerts."""
         out = [clock_item(ampm=not self.compact)]
         if self.registry is not None:
             out.append(net_item(self.registry))
@@ -674,7 +680,7 @@ class Bar:
         out.append(ringing_item(self.on_ringing, caller=not self.compact))
         out.append(alarm_item())
         out.append(received_item(text=not self.compact))
-        out.append(link_item(text=not self.compact))
+        out.append(link_item(text=not self.compact, on_click=self.on_link))
         return out
 
     def _button(self, icon_name, on_click):
@@ -719,6 +725,8 @@ class Bar:
         self.items = [i for i in self.items if i.name != name]
         shown = self._shown.pop(name, None)
         if shown is not None:
+            if name == "link" and shown[0].get_parent() == lv.layer_top():
+                scope.unkeep(shown[0])
             shown[0].delete()
 
     def status(self):
@@ -777,9 +785,14 @@ class Bar:
             print("bar: item %r failed: %r" % (item.name, exc))
             value = None
         shown = self._shown.get(item.name)
+        floating = (item.name == "link" and item.on_click is not None and value is not None
+                    and value[0] != "hearing" and not self.is_shown())
         if shown is not None and shown[3] == value and not force:
-            return
+            if item.name != "link" or (shown[0].get_parent() == lv.layer_top()) == floating:
+                return
         if shown is not None:
+            if item.name == "link" and shown[0].get_parent() == lv.layer_top():
+                scope.unkeep(shown[0])
             shown[0].delete()
             del self._shown[item.name]
         if value is None:
@@ -792,6 +805,8 @@ class Bar:
             return
         icon_name, text = value
         parent = self.left if item.name == "clock" and self.left is not None else self.right
+        if floating:
+            parent = lv.layer_top()
         box = _plain(lv.obj(parent))
         box.set_size(lv.SIZE_CONTENT, self.height)
         box.set_flex_flow(lv.FLEX_FLOW.ROW)
@@ -806,14 +821,22 @@ class Bar:
             # On the label itself: the theme gives every plain object its own
             # text colour, so the bar's wouldn't reach it.
             label.set_style_text_color(lv.color_hex(FOREGROUND), 0)
-        if item.on_click is not None and not self.compact:
+        if item.on_click is not None and (not self.compact or item.name == "link"):
             box.add_flag(lv.obj.FLAG.CLICKABLE)
             box.add_event_cb(lambda e: item.on_click(), lv.EVENT.CLICKED, None)
             self.group.add_obj(box)
         else:
             box.remove_flag(lv.obj.FLAG.CLICKABLE)
             box.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
-        self._place(item, box, parent)
+        if floating:
+            # Keep incoming Link alerts tappable over apps that hide the bar.
+            box.set_style_bg_color(lv.color_hex(BACKGROUND), 0)
+            box.set_style_bg_opa(lv.OPA.COVER, 0)
+            box.set_style_pad_hor(8, 0)
+            box.align(lv.ALIGN.TOP_MID, 0, 4)
+            scope.keep(box)
+        else:
+            self._place(item, box, parent)
         self._shown[item.name] = [box, img, label, value]
 
     def _place(self, item, box, parent):
@@ -872,8 +895,7 @@ class Bar:
         if self._listening is not None:
             self.registry.unsubscribe(self._listening)
             self._listening = None
-        from applibs.app import scope
-
+        self.remove("link")
         scope.unkeep(self.root)
         self.root.delete()
         if self.under is not None:

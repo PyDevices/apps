@@ -113,36 +113,48 @@ APPS = {
     },
     "medialink_video_doorbell": {
         "title": "Video doorbell",
-        "port": 47800,
+        "port": 47840,
         "fields": [
             _field("side", "This is", "side", "door", (("door", "The door"), ("inside", "Inside"))),
             _field("door", "Door name", "name", "front-door"),
             _field("peer_address", "Door address", "address", None, "inside"),
-            _field("port", "Port", "port", 47800),
+            _field("port", "Port", "port", 47840),
             _PIN,
         ] + _pictures("VGA"),
     },
     "medialink_videophone": {
         "title": "Videophone",
-        "port": 47800,
+        "port": 47850,
         "fields": [
             _field("name", "This one's name", "name", "phone-1"),
             _field("peer", "The other's name", "name", "phone-2"),
             _field("peer_address", "The other's address", "address", None),
-            _field("port", "Port", "port", 47800),
+            _field("port", "Port", "port", 47850),
             _PIN,
         ] + _pictures("QVGA"),
     },
     "medialink_surveillance_camera": {
         "title": "Surveillance camera",
-        "port": 47800,
+        "port": 47860,
         "fields": [
             _field("side", "This is", "side", "camera", _CAMERA),
             _field("camera", "Camera name", "name", "porch-camera"),
             _field("peer_address", "Camera address", "address", None, "watcher"),
-            _field("port", "Port", "port", 47800),
+            _field("port", "Port", "port", 47860),
         ] + _pictures("VGA"),
     },
+}
+
+
+#: The persistent service switch for each mode, in status bar order.
+LISTENERS = {
+    "medialink_doorbell": "doorbell",
+    "medialink_baby_monitor": "babymonitor",
+    "medialink_walkie_talkie": "walkietalkie",
+    "medialink_hands_free": "handsfree",
+    "medialink_video_doorbell": "videodoorbell",
+    "medialink_videophone": "videophone",
+    "medialink_surveillance_camera": "surveillance",
 }
 
 

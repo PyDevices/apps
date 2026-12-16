@@ -461,11 +461,12 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 is the first whose
+#: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 was the first whose
 #: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
-#: and audioanalysis, which the apps' MicroPython halves import. Move it with
-#: OMNIPYTHON_INTERPRETERS in tests.yml.
-DESKTOP_PIP_MINIMUM = "0.9.1rc11"
+#: and audioanalysis, which the apps' MicroPython halves import, and the apps
+#: are now tested against 0.10.0rc1. Move it with OMNIPYTHON_INTERPRETERS in
+#: tests.yml.
+DESKTOP_PIP_MINIMUM = "0.10.0rc1"
 DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
