@@ -358,7 +358,7 @@ def _view(scope, sp, config, set_calls, stopped):
               config=config if config is not None else sp.settings, pad=None)
     texts_on = {"contacts": sp.contacts, "recents": sp.recents,
                 "dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
-    st["phone"] = Phone(scope.root, scope.size, texts_on, scr.lay)
+    st["phone"] = Phone(scope, texts_on, scr.lay)
     st["card"] = text_banner(scope.root, scope.size, lambda text: st["phone"].open(text=text), scr.lay)
     jpeg = bytearray(COVER_JPEG)
     # Covers decode into two buffers made once, taking turns, so LVGL never

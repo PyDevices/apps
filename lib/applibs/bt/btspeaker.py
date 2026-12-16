@@ -66,7 +66,9 @@ TEXTS_KEPT = 5
 #: characters: what the bar and the card show before it's opened.
 TEXT_START = 160
 #: Room for a page of contacts or recent calls without their photos.
-BOOK_BYTES = 16384
+BOOK_BYTES = 4096
+#: Records requested per page, to leave room for larger cards.
+BOOK_PAGE = 2
 #: The longest a caller's name is waited for, in milliseconds, and how long
 #: the phone has to open its phone book: it asks its owner the first time.
 BOOK_MS = 3000
@@ -782,11 +784,11 @@ class Speaker(services.Service):
             print("btspeaker: the phone didn't open its contacts; allow access on the phone")
             self._close_book()
 
-    def contacts(self, offset=0, count=5):
+    def contacts(self, offset=0, count=BOOK_PAGE):
         """Read a page of contacts from the linked phone as PhoneBook records."""
         return self._page("pb", offset, count)
 
-    def recents(self, offset=0, count=5):
+    def recents(self, offset=0, count=BOOK_PAGE):
         """Read a page of received, dialed and missed calls, newest first."""
         return self._page("cch", offset, count)
 

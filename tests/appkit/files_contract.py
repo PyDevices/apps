@@ -135,9 +135,13 @@ class Scope:
         self.launcher = Launcher()
         self.closers = []
         self.switched = []
+        self.pending = []
 
     def on_close(self, fn):
         self.closers.append(fn)
+
+    def after(self, ms, fn):
+        self.pending.append(fn)
 
     def switch(self, name, at=None):
         self.switched.append((name, at))
@@ -294,14 +298,28 @@ def get_card_asks_the_selected_device():
     board, scope, v = opened()
     available, devices, pull = btsend.available, btsend.devices, btfiles.pull_card
     asked = []
+    drawn = []
+    waiting = "Asking Phone for a card..."
+
+    def receive(addr):
+        expect(drawn, "the phone was asked before the waiting note drew")
+        asked.append(addr)
+        return "/received/contact.vcf"
+
     try:
         btsend.available = lambda: True
         btsend.devices = lambda: [(b"123456", "Laptop"), (b"654321", "Phone")]
-        btfiles.pull_card = lambda addr: asked.append(addr) or "/received/contact.vcf"
+        btfiles.pull_card = receive
         v.show(None)
         _settle()
         tap(find(v.list, "Get contact card"))
-        tap(find(scope.root, "Phone"))
+        # Send the same click without advancing LVGL's clock to its next draw.
+        find(scope.root, "Phone").send_event(lv.EVENT.CLICKED, None)
+        expect(not asked and len(scope.pending) == 1, "the pull did not wait for the next turn")
+        notes = [lbl for lbl in walk(scope.root, lv.label_class) if lbl.get_text() == waiting]
+        expect(len(notes) == 1, "the waiting note is missing")
+        notes[0].add_event_cb(lambda e: drawn.append(True), lv.EVENT.DRAW_MAIN_END, None)
+        scope.pending.pop()(None)
         expect(asked == [b"654321"] and "Saved /received/contact.vcf" in texts(scope.root))
         tap(find(scope.root, "OK"))
     finally:
@@ -613,7 +631,13 @@ def _plant_first_opener():
     openwith.open = first
 
 
+def _plant_pull_before_draw():
+    # Run the pull on the click, before the next draw can show its note.
+    Scope.after = lambda self, ms, fn: fn(None)
+
+
 PLANTS = {
+    "pull-before-draw": (_plant_pull_before_draw, "get_card_asks_the_selected_device"),
     "first-opener": (_plant_first_opener, "open_asks_which_when_several_apps_take_it"),
     "utc": (_plant_utc, "info_says_the_size_and_where"),
     "under-home": (_plant_under_home, "a_corner_home_button_covers_nothing"),

@@ -59,8 +59,17 @@ class _Scope:
     header = None
     status = None
 
-    def __init__(self, root):
+    def __init__(self, root, size=None):
         self.root = root
+        self.size = size
+        self.pending = None
+
+    def after(self, ms, fn):
+        self.pending = fn
+
+    def run_pending(self):
+        fn, self.pending = self.pending, None
+        fn(None)
 
 
 def shown(obj):
@@ -181,13 +190,16 @@ for w, h, round_, switch in AREAS:
     card.show("Text from %s" % phonemod.who(TEXTS[0]), detail=TEXTS[0]["text"], item=TEXTS[0])
     look("a new text's card")
     card.hide()
-    panel = phonemod.Phone(root, (w, h), PHONE_ON, lay)
+    scope = _Scope(root, (w, h))
+    panel = phonemod.Phone(scope, PHONE_ON, lay)
     panel.number = "+1 206 555 0143 2222"
     panel.open("keypad")
     look("the keypad")
     panel.open("contacts")
+    scope.run_pending()
     look("contacts")
     panel.open("recents")
+    scope.run_pending()
     look("recent calls")
     panel.open("texts")
     look("the texts")

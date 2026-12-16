@@ -14,6 +14,7 @@ import lvgl as lv
 from multimer import ticks_diff, ticks_ms
 
 from applibs.app import keys
+from applibs.bt.btspeaker import BOOK_PAGE
 from applibs.ui.controls import glyphs
 from applibs.ui.notice import Toast
 from applibs.ui.textfield import TextField
@@ -30,7 +31,8 @@ KEYS = "123456789*0#"
 QUICK = ("OK", "On my way", "Call you later", "Can't talk now")
 #: The longest number the keypad takes.
 DIGITS = 24
-PAGE = 5
+#: The number of contacts or recent calls shown on one page.
+PAGE = BOOK_PAGE
 #: How long the card shows a new text, in milliseconds.
 CARD_MS = 15000
 #: How long the keypad waits for a call it asked for before it says the
@@ -87,12 +89,15 @@ def _icon_button(parent, icon, fn, w, h):
 
 
 class Phone:
-    """The panel, in *root* (*size* pixels), made hidden. `open` shows it
-    at a page and `close` hides it. *on* is the module's; *lay* is the
+    """The panel fills *scope* and starts hidden. `open` shows it at a page
+    and `close` hides it. *on* is the module's callbacks; *lay* is the
     screen's `Layout`, for a round screen."""
 
-    def __init__(self, root, size, on, lay=None):
+    def __init__(self, scope, on, lay=None):
+        self.scope = scope
         self.on = on
+        self.browsing = None
+        size = scope.size
         self.page = None
         self.text = None  # the text open in the reader
         self.number = ""
@@ -103,7 +108,7 @@ class Phone:
             m = lay.m if lay is not None else 8
             x, y, w, h, right = x + m, y + m, w - 2 * m, h - 2 * m, right - m
         self.small = h < 260
-        panel = self.panel = _box(root, 0, 0, size[0], size[1])
+        panel = self.panel = _box(scope.root, 0, 0, size[0], size[1])
         panel.add_flag(lv.obj.FLAG.CLICKABLE)  # nothing under it takes a touch
         panel.set_style_bg_opa(lv.OPA.COVER, 0)
         panel.set_style_bg_color(lv.color_hex(BG), 0)
@@ -114,7 +119,7 @@ class Phone:
         tabs = (("keypad", "Keypad", "dialpad"), ("texts", "Texts", "message"),
                 ("contacts", "Contacts", "contacts"), ("recents", "Recents", "history"))
         tw = min(120, (room - 4 * len(tabs)) // (len(tabs) + 1))
-        icons = tw < 84
+        icons = tw < 64
         for i, (page, word, icon) in enumerate(tabs):
             fn = lambda p=page: self.show(p)  # noqa: E731
             b = _icon_button(panel, icon, fn, tw, head) if icons else _button(panel, word, fn, tw, head, font)[0]
@@ -261,6 +266,7 @@ class Phone:
             self.show(page)
 
     def close(self):
+        self._cancel_browse()
         self.page = None
         self.text = None
         self.dialed = None
@@ -268,6 +274,7 @@ class Phone:
         keys.hide()
 
     def show(self, page):
+        self._cancel_browse()
         self.page = page
         self.say("")
         _show(self.keypad, page == "keypad")
@@ -352,9 +359,20 @@ class Phone:
         self.texts.scroll_to_y(0, False)
         _show(self.empty, False)
 
+    def _cancel_browse(self):
+        if self.browsing is not None:
+            self.browsing.deinit()
+            self.browsing = None
+
     def _browse(self, offset):
         self._clear_rows()
-        self.say("")
+        self.say("Reading contacts..." if self.page == "contacts" else "Reading recent calls...")
+        self.browsing = self.scope.after(1, lambda t: self._load_page(offset))
+
+    def _load_page(self, offset):
+        self.browsing = None
+        # Paint the status before asking the phone for the page.
+        lv.refr_now(None)
         w = self.body[2] - 4
         if offset:
             back, _ = _button(self.texts, "Previous", lambda: self._browse(offset - PAGE), w, 32, F_SMALL)
@@ -362,9 +380,11 @@ class Phone:
         try:
             records = self.on[self.page](offset, PAGE)
         except OSError as e:
+            self.say("")
             self.empty.set_text(str(e))
             _show(self.empty, True)
             return
+        self.say("")
         if not records:
             self.say("No more entries" if offset else "No entries")
         for record in records:

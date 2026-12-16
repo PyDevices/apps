@@ -259,13 +259,20 @@ def get_card(scope):
     def pull(root, addr, who):
         root.delete()
         root, card = _card(lv, scope)
-        try:
-            path = pull_card(addr)
-            message = "Saved %s" % path
-        except (OSError, MemoryError) as e:
-            message = "Couldn't get a card from %s. %s" % (who, e)
-        _note(lv, card, message)
-        _button(lv, card, "OK", root.delete)
+        words = _note(lv, card, "Asking %s for a card..." % who)
+
+        def fetch(timer):
+            # Draw the note before Bluetooth can hold the screen.
+            lv.refr_now(None)
+            try:
+                path = pull_card(addr)
+                message = "Saved %s" % path
+            except (OSError, MemoryError) as e:
+                message = "Couldn't get a card from %s. %s" % (who, e)
+            words.set_text(message)
+            _button(lv, card, "OK", root.delete)
+
+        scope.after(1, fetch)
 
     return _choose(scope, "Get contact card from", pull)
 

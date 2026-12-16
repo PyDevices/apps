@@ -307,7 +307,7 @@ def contacts_and_calls_share_the_callers_book():
     svc = services.enable("btspeaker", True)
     book = svc.st["book"] = Book()
     expect(svc.contacts(5, 3) == [("pb", 5, 3)])
-    expect(svc.recents(10) == [("cch", 10, 5)])
+    expect(svc.recents(10) == [("cch", 10, 2)])
     for book.connected, book.truncated in ((False, False), (True, True)):
         try:
             svc.contacts()
