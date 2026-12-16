@@ -5,6 +5,7 @@
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import wave
@@ -13,6 +14,49 @@ from pathlib import Path
 from test_engine import _find, audio_libs
 
 ROOT = Path(__file__).resolve().parent.parent
+
+#: A mono clip, through no pedal, a mono pedal and a stereo one, reaches both
+#: channels of the desktop output.
+DESKTOP_CHECK = """
+import sys
+from array import array
+from audiodev import pump
+from apps.stompbox import BLOCK_FRAMES, CHANNELS, effects, engine, inputs
+
+class Out:
+    sample = None
+    def play(self, sample):
+        self.sample = sample
+    def service(self):
+        pass
+    def close(self):
+        pass
+
+block = bytearray(BLOCK_FRAMES * CHANNELS * 2)
+renderer = pump.OfflineRenderer(len(block))
+for pedal in (None, "Distortion", "Reverb"):
+    out = Out()
+    eng = engine.Engine(out)
+    clip = inputs.ClipInput(sys.argv[1])
+    assert clip.channel_count == 2, clip.channel_count
+    if pedal:
+        eng.add(effects.Pedal(pedal))
+    eng.set_input(clip)
+    eng._rewire(0)  # as loading a board does
+    eng.play()
+    left, right = [], []
+    for _ in range(8):
+        renderer.pull_into(out.sample, block)
+        eng.service()
+        samples = array("h", bytes(block))
+        left.extend(samples[0::2])
+        right.extend(samples[1::2])
+    assert any(left) and any(right), pedal
+    if pedal != "Reverb":
+        assert left == right, pedal
+    eng.close()
+print("desktop passed")
+"""
 
 
 def _omnipython_lib():
@@ -57,31 +101,20 @@ class ClipMemoryTest(unittest.TestCase):
                 wavfile.read(path)
 
     def test_desktop_mono_reaches_both_output_channels(self):
-        import audiocore
-        from apps.stompbox import effects, engine, inputs
-
+        # Run as test_stompbox runs its desktop check: in a child with the
+        # audio checkouts and omnipython's lib on its path.
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "clip.wav")
             with wave.open(path, "wb") as wav:
                 wav.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
                 wav.writeframes(b"\x10\x27" * 4096)
-            for pedal in (None, "Distortion", "Reverb"):
-                with self.subTest(pedal=pedal):
-                    graph = engine.Engine(None)
-                    clip = inputs.ClipInput(path)
-                    graph.set_input(clip)
-                    graph._rewire(0)  # the app wires the board when it loads one
-                    if pedal:
-                        graph.add(effects.Pedal(pedal))
-                    self.assertEqual(graph._in.channel_count, 2)
-                    graph._in.voice[0].play(clip.source(), loop=True)
-                    blocks = [list(audiocore.get_buffer(graph._out)[1]) for _ in range(8)]
-                    left = [v for block in blocks for v in block[::2]]
-                    right = [v for block in blocks for v in block[1::2]]
-                    self.assertTrue(any(left))
-                    self.assertTrue(any(right))
-                    if pedal != "Reverb":
-                        self.assertEqual(left, right)
+            env = dict(os.environ)
+            env["PYTHONPATH"] = os.pathsep.join(
+                [str(ROOT)] + audio_libs() + [_omnipython_lib(), env.get("PYTHONPATH", "")])
+            result = subprocess.run([sys.executable, "-c", DESKTOP_CHECK, path], env=env, cwd=tmp,
+                                    capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("desktop passed", result.stdout)
 
     def test_circuitpython_mono_reaches_both_channels(self):
         exe = _find("OMNIPYTHON_CIRCUITPYTHON", "circuitpython")
