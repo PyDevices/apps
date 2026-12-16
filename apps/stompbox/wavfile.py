@@ -6,6 +6,7 @@
 
 import array
 import struct
+import sys
 
 
 def read(path):
@@ -32,7 +33,22 @@ def read(path):
             elif cid == b"data":
                 if fmt is None:
                     raise ValueError("WAV data before fmt")
+                if fmt[0] == 1 and fmt[3] == 16:
+                    if size % 2:
+                        raise ValueError("incomplete WAV sample")
+                    count = size // 2
+                    if sys.implementation.name == "micropython":
+                        # A sized range reserves the array without a second clip-sized buffer.
+                        # MicroPython truncates its values; readinto replaces them all.
+                        pcm = array.array("h", range(count))
+                    else:
+                        pcm = array.array("h", [0]) * count
+                    if f.readinto(pcm) != size:
+                        raise ValueError("truncated WAV data")
+                    return fmt[2], fmt[1], pcm
                 data = f.read(size)
+                if len(data) != size:
+                    raise ValueError("truncated WAV data")
                 break
             else:
                 f.seek(size + (size & 1), 1)
