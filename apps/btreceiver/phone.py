@@ -119,7 +119,8 @@ class Phone:
         tabs = (("keypad", "Keypad", "dialpad"), ("texts", "Texts", "message"),
                 ("contacts", "Contacts", "contacts"), ("recents", "Recents", "history"))
         tw = min(120, (room - 4 * len(tabs)) // (len(tabs) + 1))
-        icons = tw < 64
+        # "Contacts" outgrows a tab under 84 px at the 16 px label font.
+        icons = tw < 84
         for i, (page, word, icon) in enumerate(tabs):
             fn = lambda p=page: self.show(p)  # noqa: E731
             b = _icon_button(panel, icon, fn, tw, head) if icons else _button(panel, word, fn, tw, head, font)[0]
