@@ -268,7 +268,7 @@ class Shell:
         from applibs.ui import quick
 
         return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing,
-                   on_quick=self.open_quick, has_quick=quick.available)
+                   on_quick=self.open_quick, has_quick=quick.available, on_link=self.open_link)
 
     def open_ringing(self):
         """What the bar's ringing item does when tapped: bring back a ringing
@@ -283,6 +283,15 @@ class Shell:
         launcher = self.launcher
         if "btreceiver" in getattr(launcher, "names", ()):
             launcher.request("btreceiver")
+
+    def open_link(self, mode):
+        """Open the Link mode named by a tapped alert."""
+        launcher = self.launcher
+        names = getattr(launcher, "names", ())
+        if "link" in names:
+            launcher.request("link", at=mode)
+        elif mode in names:
+            launcher.request(mode)
 
     def page_name(self):
         """What the page's other tabs call this one: the running app's title,

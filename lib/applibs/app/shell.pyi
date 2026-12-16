@@ -59,6 +59,7 @@ class Shell:
         """The status bar, made once, with Home on it when there's a home screen."""
     def open_ringing(self) -> None:
         """Bring back a ringing alarm's card, or open Bluetooth Receiver for a ringing call."""
+    def open_link(self, mode: str) -> None: ...
     def page_name(self) -> str:
         """What the page's other tabs call this one: the running app's title, or "Home"."""
     def start_services(self) -> list[str]:

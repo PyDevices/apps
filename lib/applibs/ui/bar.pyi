@@ -54,8 +54,8 @@ def alarm_item() -> Item:
     """An alarm clock while an alarm is set to ring and none rings."""
 def received_item(text: bool = True) -> Item:
     """A file coming in over Bluetooth, then its name for a few seconds once it's saved."""
-def link_item(text: bool = True) -> Item:
-    """Someone at the door, or the baby monitor's sound, from the Link apps' listening services; an ear while either listens."""
+def link_item(text: bool = True, on_click: Callable[[str], object] | None = None) -> Item:
+    """A Link alert, or an ear while a listener is waiting."""
 def battery_item(source: Any) -> Item:
     """The battery from the board's `battery()`."""
 def battery_percent(source: Any) -> int | None:
@@ -69,6 +69,7 @@ class Bar:
     registry: Any
     on_picker: Callable[[str | None], object] | None
     on_ringing: Callable[[], object] | None
+    on_link: Callable[[str], object] | None
     compact: bool
     height: int
     icon: int
@@ -99,6 +100,7 @@ class Bar:
         on_ringing: Callable[[], object] | None = None,
         on_quick: Callable[[], object] | None = None,
         has_quick: Callable[[], object] | None = None,
+        on_link: Callable[[str], object] | None = None,
     ) -> None: ...
     def open(self, title: str, status: bool = True, icon: str | None = None) -> tuple[Any, Any]:
         """Set the bar up for the app being opened: its title after `icon`, and a fresh status line."""

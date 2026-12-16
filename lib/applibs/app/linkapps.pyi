@@ -11,6 +11,7 @@ NAME_MAX: int
 PASSWORD_MIN: int
 PASSWORD_MAX: int
 APPS: dict[str, dict[str, Any]]
+LISTENERS: dict[str, str]
 
 def fields(app: str) -> list[dict[str, Any]]:
     """App *app*'s fields, as Settings shows them."""

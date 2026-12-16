@@ -324,8 +324,8 @@ def _plant_alarm_hidden():
 def _plant_listening_hidden():
     real = B.link_item
 
-    def link_item(text=True):
-        item = real(text)
+    def link_item(text=True, on_click=None):
+        item = real(text, on_click)
         read = item.read
         item.read = lambda: (lambda v: None if v is not None and v[0] == "hearing" else v)(read())
         return item
@@ -593,7 +593,7 @@ check(icon_of(bar, "cast") is None, "letting it go takes the icon away")
 
 # A call ringing on the Bluetooth speaker shows whatever app is open, with
 # who's calling, and a tap opens Bluetooth Receiver.
-from applibs.app import services  # noqa: E402
+from applibs.app import linkapps, services  # noqa: E402
 
 
 class _Speaker:
