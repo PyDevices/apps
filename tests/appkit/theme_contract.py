@@ -50,6 +50,9 @@ except ImportError as e:
     sys.exit(2)
 
 import _headless
+import multimer
+from appdev import App
+from applibs.app.scope import AppScope
 
 failures = []
 checks = [0]
@@ -141,8 +144,12 @@ def coords(obj):
 
 def tap(obj):
     x, y, w, h = coords(obj)
-    _headless.touch(x + w // 2, y + h // 2, True, 50)
-    _headless.touch(x + w // 2, y + h // 2, False, 50)
+    before = settings.view
+    with multimer.hold():
+        _headless.touch(x + w // 2, y + h // 2, True, 50)
+        _headless.touch(x + w // 2, y + h // 2, False, 50)
+        check(settings.view is before and scope.timers, "a Look tap queues the redraw until the event returns")
+    multimer.sleep_ms(10)
     settle(100)
 
 
@@ -193,27 +200,10 @@ if plant == "no_redraw":
     PLANTS[plant]()
 
 
-class _Scope:
-    size = (SW, SH)
-    root = lv.screen_active()
-    at = "Device"
-
-    def __init__(self):
-        self.closing = []
-
-    def after(self, ms, callback):
-        t = lv.timer_create(lambda t: callback(t), ms, None)
-        t.set_repeat_count(1)
-        return t
-
-    def on_close(self, fn):
-        self.closing.append(fn)
-
-    def store(self, name=None):
-        return {}
-
-
-scope = _Scope()
+scope = AppScope(App(), "settings")
+scope.size = (SW, SH)
+scope.root = lv.screen_active()
+scope.at = "Device"
 settings.main(scope)
 settle()
 check(settings.view is not None and settings.view.page == "Device", "Settings opens on the Device page")
@@ -283,8 +273,7 @@ if swatches:
 check(saved() == {}, "teal and dark again leave nothing saved: %r" % (saved(),))
 check(rgb(ui.ACCENT) == 0x009688 and rgb(ui.BG) == ui.DARK["BG"], "and applibs.ui.look is back on the dark palette")
 
-for fn in scope.closing:
-    fn()
+scope.close()
 check(pages.on_look is None, "closing Settings lets the look go")
 
 # Settings' pages leave their own files in the data root: take the lot away.
