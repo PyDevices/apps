@@ -132,7 +132,7 @@ browser OAuth, or `tokens.json` in the project root.
 Suggested hardware smoke commands (with `tools/sayso` copied to the device):
 
 ```text
-micropython tools/sayso/sayso_simpletest.py
+micropython tools/sayso/sayso_profile_discovery.py
 micropython tools/sayso/sayso_playlist_discovery.py
 ```
 

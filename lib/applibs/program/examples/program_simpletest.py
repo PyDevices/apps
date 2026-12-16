@@ -14,14 +14,10 @@ computer has nothing for Press to hear, so its count stays at 0.
 
 Run it:
 
-    micropython programkit_simpletest.py
+    micropython program_simpletest.py
 
-Tested on: the unix port of MicroPython and CPython 3.12 on Linux, each in
-an SDL window.
-
-Also on OmniPython 0.8.2.dev9: micropython and circuitpython on Linux,
-micropython.exe and circuitpython.exe on Windows 11, and its MicroPython
-firmware on a Waveshare ESP32-P4-WIFI6-DEV-KIT.
+Tested on: unix MicroPython 1.30.0-preview.395.gced2dfa37c,
+unix CircuitPython 11.0.0 and CPython 3.12.3 on Linux.
 """
 
 import time
