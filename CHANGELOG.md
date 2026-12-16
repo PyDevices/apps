@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.2.1rc14 (2026-12-16)
+
+- Ostinato: tools/win_run.sh runs the README's Windows venv (#730)
+- Ostinato: read the master feed status from audioutility (#728)
+- Settings: the Look card redraws after an accent or light-mode tap (#727)
+- Ostinato: a master LowPass exports what plays live on the desktop (#726)
+- Ostinato: master_check reads a silenced part as no treble (#724)
+- Audio: keep Stompbox routing, chime fades and Bit World voices (#722)
+- Audio: keep MP3 retries and playback clocks accurate on 16-bit views (#723)
+- Stompbox: play all four Lead pedals with mono USB mics on the P4 (#721)
+- Synth Station, FM Synth, Info: count frames skipped to catch up (#720)
+- Stompbox: keep all four Lead pedals playing on the P4 USB mic (#719)
+- Roadmap: Home shows app names in full on a 170-pixel screen (#718)
+- Audio: play and meter through audiodev, and follow Audio Out (#717)
+- Home, Camera and Info: keep content inside a round screen (#715)
+- Camera: hide mode and settings buttons when no camera opens (#714)
+- Link: Videophone clears Talking... when you release the talk button (#712)
+- Link: keep answers audible while the video doorbell draws VGA frames (#711)
+
 ## v0.2.1rc13 (2026-12-15)
 
 - Link: clear Talking... when you release the doorbell button (#706)
