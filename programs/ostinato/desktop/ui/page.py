@@ -229,7 +229,7 @@ def _export_wav(frames, path):
     import engines
 
     link = engines.current
-    job = {"frames": frames, "sums": np.zeros(frames * 2, dtype=np.float32), "done": 0, "path": path,
+    job = {"frames": frames, "sums": np.zeros(frames * 2, dtype=np.int32), "done": 0, "path": path,
            "t0": time.perf_counter(), "chunks": [0] * link.count, "energy": [0.0] * link.count, "told": 0.0,
            "count": link.count, "project": json.loads(json.dumps(link.project))}
     state["export"] = job
@@ -254,12 +254,17 @@ def _on_engine(msg):
 
     i = msg.get("engine", 0)
     if t == "pcm":
+        from mastercore import with_headroom
+
         at = msg["seq"] * 96000 * 2
         pcm = np.frombuffer(msg["pcm"], dtype=np.int16)
         n = min(len(pcm), len(job["sums"]) - at)
         if n > 0:
             v = pcm[:n].astype(np.float32) / 32768.0
-            job["sums"][at:at + n] += v
+            # Rounding the sum to nearest can silence a quiet filter that
+            # still plays with the live mixer's fixed-point gain per engine.
+            scaled = with_headroom(msg["pcm"])
+            job["sums"][at:at + n] += np.frombuffer(scaled, dtype=np.int16, count=n)
             job["energy"][i] += float(np.dot(v, v))
         job["chunks"][i] += 1
         part = min(job["chunks"]) * 96000 / job["frames"]
@@ -284,7 +289,7 @@ def _finish_wav(job):
         import mastercore
 
         frames = job["frames"]
-        pcm = np.clip(np.round(job["sums"] * 16383.5), -32768, 32767).astype(np.int16)
+        pcm = np.clip(job["sums"], -32768, 32767).astype(np.int16)
         mm = mastercore.MasterMix(SR)
         mm.apply({"op": "replace", "value": job["project"]})
         back = np.frombuffer(mm.render_offline(pcm.tobytes(), frames), dtype=np.int16)
@@ -301,7 +306,7 @@ def _finish_wav(job):
         os.replace(tmp, job["path"])
         state["last_export"] = {"seconds": frames / SR, "renderMs": (time.perf_counter() - job["t0"]) * 1000,
                                 "rms": [(e / (frames * 2)) ** 0.5 for e in job["energy"]],
-                                "peak": float(np.max(np.abs(job["sums"]))) if frames else 0.0}
+                                "peak": float(np.max(np.abs(job["sums"]))) / 16383.5 if frames else 0.0}
         tell({"kind": "exported", "file": os.path.basename(job["path"])})
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
