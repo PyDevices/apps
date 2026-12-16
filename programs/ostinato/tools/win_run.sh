@@ -3,7 +3,7 @@
 # path, then run python.exe -m ostinato there.
 #   tools/win_run.sh [processes|threads|threads-ft] [ostinato args...]
 # threads-ft is the free-threaded build with the GIL off (-X gil=0).
-# processes and threads use python.exe from PATH; threads-ft wants a
+# processes and threads prefer the README's venv to python.exe on PATH. threads-ft wants a
 # free-threaded 3.15t gate venv. Override
 # with PY315=... / PY315T=... (Windows paths). STAGE moves the staging folder.
 # It runs in the foreground until the window closes; TIMEOUT (seconds) caps it.
@@ -12,7 +12,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 KIND=${1:-processes}; [ $# -gt 0 ] && shift
 WSTAGE=${STAGE:-'C:\temp\ostinato-desktop'}
 STAGE_WSL=$(wslpath -u "$WSTAGE")
-PY315=${PY315:-python.exe}
+PY315=${PY315:-}
 PY315T=${PY315T:-'C:\temp\py315\gate315t\Scripts\python.exe'}
 case $KIND in
   processes) PY=$PY315; FLAGS=""; ENG=processes ;;
@@ -27,5 +27,13 @@ ARGS=""
 for a in "$@"; do ARGS="$ARGS \"$a\""; done      # each argument quoted for cmd.exe
 # A batch file carries the command line: WSL would escape the quotes on the way
 # to cmd.exe. It starts in the staging folder, so -m finds the package there.
-printf '@echo off\r\nset PYTHONUNBUFFERED=1\r\ncd /d %s\r\n%s %s -m ostinato --engines %s%s\r\n' "$WSTAGE" "$PY" "$FLAGS" "$ENG" "$ARGS" > "$STAGE_WSL/run.cmd"
+{
+  printf '@echo off\r\nset PYTHONUNBUFFERED=1\r\ncd /d "%s"\r\n' "$WSTAGE"
+  if [ -z "$PY" ]; then
+    printf '%s\r\n' 'set "OSTINATO_PY=%USERPROFILE%\ostinato-venv\Scripts\python.exe"' \
+                    'if not exist "%OSTINATO_PY%" set "OSTINATO_PY=python.exe"'
+    PY='%OSTINATO_PY%'
+  fi
+  printf '"%s" %s -m ostinato --engines %s%s\r\n' "$PY" "$FLAGS" "$ENG" "$ARGS"
+} > "$STAGE_WSL/run.cmd"
 exec timeout "${TIMEOUT:-86400}" cmd.exe /c "$WSTAGE\\run.cmd"
