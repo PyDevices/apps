@@ -356,11 +356,12 @@ jobs:
 
       # icons draws with ttfio: on CPython, omnipython's utils/ttfio.py over
       # freetype-py, put on the path alone. Spotify and Chess draw with svgio,
-      # which on CPython needs resvg-py and Pillow.
-      - name: Install LVGL, FreeType and svgio's renderer for CPython
+      # which on CPython needs resvg-py and Pillow. Settings imports endpointkit,
+      # which lives outside omnipython's lib, so the omnipython wheel brings it.
+      - name: Install LVGL, FreeType, svgio's renderer and endpointkit for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0"
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0" "omnipython>=0.10.0rc1"
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/{ttfio,jpegio}.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
