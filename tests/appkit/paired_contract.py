@@ -94,18 +94,21 @@ class Radio:
 
 
 class Security:
-    """bledev.security: a count of bonds, and forget."""
+    """bledev.security: peer addresses and per-peer forgetting."""
 
-    def __init__(self, n):
-        self.n = n
+    def __init__(self, peers):
+        self.peers = list(peers)
         self.forgot = []
 
-    def bonds(self):
-        return self.n
+    def bond_addresses(self):
+        return self.peers[:]
 
     def forget(self, address=None):
         self.forgot.append(address)
-        self.n = 0
+        if address is None:
+            self.peers.clear()
+        else:
+            self.peers.remove(address)
 
 
 class Sink:
@@ -147,7 +150,7 @@ class Scope:
 
 def board(classic=(), le=None, speaker=None):
     """A pretend board: its Bluetooth Classic pairings, its Bluetooth LE bond
-    count (None for no BLE), and the speaker's sink (None when it's off)."""
+    addresses (None for no BLE), and the speaker's sink (None when it's off)."""
     radio = Radio(classic) if classic is not None else None
     bc = _Module()
     bc.Bluetooth = lambda: radio
@@ -284,16 +287,19 @@ def forget_forgets_that_one_only():
 
 
 @check
-def bluetooth_le_bonds_are_one_row_and_forget_forgets_them():
-    radio, sec = board(classic=[S21], le=2)
+def bluetooth_le_forgets_only_the_selected_peer():
+    radio, sec = board(classic=[S21], le=[S21, PC])
     scope = Scope()
     card = shown(scope)
-    expect(rows(card) == ["9C:5F:B0:56:67:1B", "2 Bluetooth LE devices"], "rows: %r" % (rows(card),))
+    expect(rows(card) == ["9C:5F:B0:56:67:1B", "9C:5F:B0:56:67:1B (Bluetooth LE)",
+                          "E0:8F:4C:AC:F9:FD (Bluetooth LE)"], "rows: %r" % (rows(card),))
     forgets = [b for b in walk(card, lv.button_class) if texts(b) == ["Forget"]]
     click(forgets[1])
+    expect(sec.forgot == [], "it forgot before the answer: %r" % (sec.forgot,))
     click(button(question(scope), "Forget"))
-    expect(sec.forgot == [None] and radio.unpaired == [], "forgot %r, unpaired %r" % (sec.forgot, radio.unpaired))
-    expect(rows(card) == ["9C:5F:B0:56:67:1B"], "rows: %r" % (rows(card),))
+    expect(sec.forgot == [S21] and radio.unpaired == [], "forgot %r, unpaired %r" % (sec.forgot, radio.unpaired))
+    expect(rows(card) == ["9C:5F:B0:56:67:1B", "E0:8F:4C:AC:F9:FD (Bluetooth LE)"],
+           "rows: %r" % (rows(card),))
 
 
 @check
@@ -371,7 +377,7 @@ def opened(page_title, card_title):
 
 @check
 def each_page_lists_its_own_way_to_be_a_device():
-    board(classic=[], le=0)
+    board(classic=[], le=[])
     offers("usb", "bt", "ble")
     usb = opened("USB", "What this board is to a computer")
     expect(usb == [(k, (device.provider_name("usb", k),)) for k in ("keys.out", "pointer.out", "gamepad.out")],

@@ -8,8 +8,7 @@ Paired devices lists every phone, computer, speaker or keyboard the board
 holds a Bluetooth pairing for, with Forget beside each. A forgotten device
 has to pair again before it can connect. A phone playing through the
 Bluetooth speaker shows by its name, the rest by their address. Bluetooth LE
-pairings (a BLE keyboard or controller) are one row with their count, and
-their Forget forgets them all: the board keeps their keys, not their names.
+pairings show their address with a Bluetooth LE label.
 
 Keyboards, mice and gamepads each open the picker's list for it, where a
 Bluetooth one is paired and chosen, and a computer's own are listed beside
@@ -70,9 +69,7 @@ def _names():
 
 
 def paired():
-    """What this board is paired with: ``(stack, key, title)`` for each
-    Bluetooth Classic device (*key* its address) and, when there are any,
-    one row for all the Bluetooth LE ones (*key* None)."""
+    """Return ``(stack, address, title)`` for each paired device."""
     rows = []
     bt = _classic()
     if bt is not None:
@@ -82,9 +79,8 @@ def paired():
             rows.append((CLASSIC, addr, names.get(addr) or address(addr)))
     sec = _le()
     if sec is not None:
-        n = sec.bonds()
-        if n:
-            rows.append((LE, None, "%d Bluetooth LE device%s" % (n, "" if n == 1 else "s")))
+        for addr in sec.bond_addresses():
+            rows.append((LE, addr, "%s (Bluetooth LE)" % address(addr)))
     return rows
 
 
@@ -92,15 +88,14 @@ def forget(stack, key):
     """Forget the pairing `paired` listed as *stack* and *key*.
 
     Raises:
-        ValueError: a Bluetooth Classic row without its address, which would
-            forget every device, or a stack that isn't one.
+        ValueError: a missing address or an unknown Bluetooth stack.
     """
+    if key is None:
+        raise ValueError("forget one Bluetooth device at a time")
     if stack == CLASSIC:
-        if key is None:
-            raise ValueError("forget one Bluetooth Classic device at a time")
         _classic().unpair(key)
     elif stack == LE:
-        _le().forget()
+        _le().forget(key)
     else:
         raise ValueError("no Bluetooth stack %r" % (stack,))
 
@@ -150,8 +145,7 @@ class PairedCard:
     def ask(self, stack, key, title):
         """Ask before forgetting *title*."""
         self.dismiss()
-        text = ("It has to pair again before it can connect." if stack == CLASSIC else
-                "Each has to pair again before it can connect.")
+        text = "It has to pair again before it can connect."
         self.asking = confirm("Forget %s?" % title, text, "Forget", lambda: self.answer(stack, key),
                               on_no=self.dismiss, parent=self.scope.root)
 

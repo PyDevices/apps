@@ -450,6 +450,15 @@ hf = app.state["hf"]
 scope.run()
 check("the phone's contacts open when its hands-free link comes up, before any call",
       app.state["book"] is not None and app.state["book"].connected, repr(app.state["book"]))
+phone = app.state["phone"]
+phone.open()
+tap(phone.tabs["contacts"])
+check("contacts show the phone's names and numbers", len(phone.rows) == 1
+      and text(phone.rows[0]) == "Jordan Lee\n" + demo.CALLER)
+tap(phone.tabs["recents"])
+check("recent calls show the call kind and time", len(phone.rows) == 1
+      and "missed 2026-01-01 09:15" in text(phone.rows[0]))
+phone.close()
 hf._ring()
 scope.run()
 check("a call rings with the caller's number first", shown(scr.card) and text(scr.caller) == demo.CALLER, text(scr.caller))

@@ -1,16 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Dial the phone, and read and answer its texts, from the receiver's screen.
+"""Dial the phone, browse contacts and calls, and read and answer texts.
 
-`Phone` is a panel over the whole app area with two pages: the keypad, which
-dials a number or calls the last one again, and the texts that came while
-the speaker ran, each opening to be read in full and answered.
-
-The app hands the panel *on*: ``"dial"`` (a number,
-or None to call the last one again), ``"texts"`` (returns the speaker's
-list), ``"read"`` (takes a text, returns it whole) and ``"reply"`` (a text
-and the words). Each may raise OSError, and the panel shows why.
+The app hands `Phone` a dictionary of callbacks. ``"dial"`` takes a number
+or None to call the last one again. ``"contacts"`` and ``"recents"`` take a
+page offset and count. ``"texts"`` returns the speaker's list, ``"read"`` takes
+a text and returns it whole, and ``"reply"`` takes a text and the words to
+send. Each may raise OSError, and the panel shows why.
 """
 
 import lvgl as lv
@@ -33,6 +30,7 @@ KEYS = "123456789*0#"
 QUICK = ("OK", "On my way", "Call you later", "Can't talk now")
 #: The longest number the keypad takes.
 DIGITS = 24
+PAGE = 5
 #: How long the card shows a new text, in milliseconds.
 CARD_MS = 15000
 #: How long the keypad waits for a call it asked for before it says the
@@ -113,10 +111,11 @@ class Phone:
         font = F_SMALL if self.small else F_BODY
         self.tabs = {}
         room = right - x
-        tw = min(120, (room - 8) // 3)
-        # Words where they fit, else the keypad, a text and a cross.
-        icons = tw < 64
-        for i, (page, word, icon) in enumerate((("keypad", "Keypad", "dialpad"), ("texts", "Texts", "message"))):
+        tabs = (("keypad", "Keypad", "dialpad"), ("texts", "Texts", "message"),
+                ("contacts", "Contacts", "contacts"), ("recents", "Recents", "history"))
+        tw = min(120, (room - 4 * len(tabs)) // (len(tabs) + 1))
+        icons = tw < 84
+        for i, (page, word, icon) in enumerate(tabs):
             fn = lambda p=page: self.show(p)  # noqa: E731
             b = _icon_button(panel, icon, fn, tw, head) if icons else _button(panel, word, fn, tw, head, font)[0]
             b.set_pos(x + i * (tw + 4), y)
@@ -190,7 +189,6 @@ class Phone:
         self.empty = _label(page, F_SMALL, MUTED)
         self.empty.set_width(w - 4)
         self.empty.set_long_mode(lv.label.LONG_MODE.WRAP)
-        self.empty.set_text("No texts yet. A text the phone gets while the speaker is on shows here.")
         self.rows = []
 
     def _build_reader(self):
@@ -253,7 +251,7 @@ class Phone:
         return self.page is not None
 
     def open(self, page="keypad", text=None):
-        """Show the panel at *page* ("keypad" or "texts"), or at *text* (one
+        """Show the panel at the chosen tab, or at *text* (one
         of the speaker's) in the reader."""
         self.panel.move_foreground()
         _show(self.panel, True)
@@ -273,7 +271,7 @@ class Phone:
         self.page = page
         self.say("")
         _show(self.keypad, page == "keypad")
-        _show(self.texts, page == "texts")
+        _show(self.texts, page in ("texts", "contacts", "recents"))
         _show(self.reader, page == "reader")
         for name, b in self.tabs.items():
             lit = name == page or (page == "reader" and name == "texts")
@@ -282,6 +280,8 @@ class Phone:
             self._number()
         elif page == "texts":
             self.list_texts()
+        elif page in ("contacts", "recents"):
+            self._browse(0)
 
     def say(self, words):
         self.status.set_text(words)
@@ -343,13 +343,53 @@ class Phone:
         self.dialed = (ticks_ms(), number)
         self.say("Calling %s" % number if number else "Calling the last number again")
 
-    # -- texts ----------------------------------------------------------------
+    # -- contacts, recent calls and texts -------------------------------------
 
-    def list_texts(self):
-        """Make the list again from the speaker's texts."""
+    def _clear_rows(self):
         for r in self.rows:
             r.delete()
         self.rows = []
+        self.texts.scroll_to_y(0, False)
+        _show(self.empty, False)
+
+    def _browse(self, offset):
+        self._clear_rows()
+        self.say("")
+        w = self.body[2] - 4
+        if offset:
+            back, _ = _button(self.texts, "Previous", lambda: self._browse(offset - PAGE), w, 32, F_SMALL)
+            self.rows.append(back)
+        try:
+            records = self.on[self.page](offset, PAGE)
+        except OSError as e:
+            self.empty.set_text(str(e))
+            _show(self.empty, True)
+            return
+        if not records:
+            self.say("No more entries" if offset else "No entries")
+        for record in records:
+            numbers = ", ".join(pair[0] for pair in record["numbers"])
+            lines = [record["name"] or numbers or "Unknown"]
+            if record["name"] and numbers:
+                lines.append(numbers)
+            if record.get("call"):
+                when = record.get("time") or ""
+                if len(when) >= 13 and when[8] == "T":
+                    when = "%s-%s-%s %s:%s" % (when[:4], when[4:6], when[6:8], when[9:11], when[11:13])
+                lines.append("%s %s" % (record["call"], when))
+            row = _label(self.texts, F_SMALL, TEXT)
+            row.set_width(w)
+            row.set_long_mode(lv.label.LONG_MODE.WRAP)
+            row.set_text("\n".join(lines))
+            self.rows.append(row)
+        if len(records) == PAGE:
+            more, _ = _button(self.texts, "Next", lambda: self._browse(offset + PAGE), w, 32, F_SMALL)
+            self.rows.append(more)
+
+    def list_texts(self):
+        """Make the list again from the speaker's texts."""
+        self._clear_rows()
+        self.empty.set_text("No texts yet. A text the phone gets while the speaker is on shows here.")
         texts = self.on["texts"]()
         _show(self.empty, not texts)
         w = self.body[2]

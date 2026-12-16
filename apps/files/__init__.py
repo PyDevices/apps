@@ -8,6 +8,9 @@ drive when the board has one in. On a computer they're the OmniPython folder
 in Documents, and the Music and Pictures folders apps use. Tap a place or a
 folder to go in, Back to come out, and New folder to make one where you are.
 
+On a board with Bluetooth Classic, Get contact card asks a paired device
+for its owner's card and saves it in the received folder.
+
 Tap a file for what can be done with it. Open opens it in the app that takes
 its type (an ``.mp3`` in the MP3 player), and asks which when several do; an
 app says which types it takes with ``"opens"`` in its ``app.json``
@@ -28,6 +31,7 @@ import lvgl as lv
 from applibs.app import fileactions, places
 from applibs.app import openwith
 from applibs.app.shell import is_round
+from applibs.bt import btsend
 from applibs.ui import look as ui
 from applibs.ui.choice import choose
 from applibs.ui.notice import confirm
@@ -175,6 +179,8 @@ class View:
                 else:
                     icon = lv.SYMBOL.DRIVE
                 self._row(icon, p.label, None, lambda p=p: self.show(p.path))
+            if btsend.available():
+                self._row(lv.SYMBOL.BLUETOOTH, "Get contact card", None, lambda: btsend.get_card(self.scope))
             self.status.set_text("" if self.places else "nowhere to look")
             return
         self.back.remove_flag(lv.obj.FLAG.HIDDEN)

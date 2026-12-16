@@ -16,6 +16,8 @@ MIN_BYTES: int
 KIND: str
 RADIO: str
 
+def pull_card(addr: bytes) -> str:
+    """Ask a paired device for its owner's contact card. Return the saved path."""
 def safe_name(name: str) -> str:
     """A sender's file name as one that can be saved here."""
 def free_path(folder: str, name: str) -> str:

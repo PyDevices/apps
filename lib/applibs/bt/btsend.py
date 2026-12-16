@@ -181,7 +181,9 @@ class Send:
         self.was_on = self.bt.active()
         services.take_radio(RADIO, USER, self.was_on)
         try:
-            self.push = self._object_push(bits)
+            from .btfiles import _object_push
+
+            self.push, self.own = _object_push(bits, self.bt)
             # The radio takes a copy; timeout 0 returns while it goes.
             self.push.send(self.name, data, addr=self.addr, type=_type(self.name), timeout=0)
         except OSError as e:
@@ -196,17 +198,6 @@ class Send:
 
             app = App.current() or App()
         self.timer = app.every(TICK_MS, self._tick)
-
-    def _object_push(self, bits):
-        # Receive files' Object Push when it runs: ending a second one would
-        # stop that service listening.
-        receiver = services.get("btfiles")
-        if receiver is not None and receiver.push is not None:
-            return receiver.push
-        self.own = True
-        from .btfiles import _max_bytes
-
-        return bits.ObjectPush(self.bt, max_bytes=_max_bytes())
 
     def _tick(self, t=None):
         push = self.push
@@ -256,19 +247,42 @@ def _why(e):
 def run(scope, path):
     """The file action: over the app, the paired devices to send *path* to,
     then a card that says how it went."""
+    return _choose(scope, "Send %s to" % path.rsplit("/", 1)[-1],
+                   lambda root, addr, who: _send(scope, root, path, addr, who))
+
+
+def get_card(scope):
+    """Choose a device to ask for its owner's contact card."""
+    import lvgl as lv
+    from .btfiles import pull_card
+
+    def pull(root, addr, who):
+        root.delete()
+        root, card = _card(lv, scope)
+        try:
+            path = pull_card(addr)
+            message = "Saved %s" % path
+        except (OSError, MemoryError) as e:
+            message = "Couldn't get a card from %s. %s" % (who, e)
+        _note(lv, card, message)
+        _button(lv, card, "OK", root.delete)
+
+    return _choose(scope, "Get contact card from", pull)
+
+
+def _choose(scope, prompt, action):
     import lvgl as lv
 
-    name = path.rsplit("/", 1)[-1]
     root, card = _card(lv, scope)
     title = lv.label(card)
     title.set_width(lv.pct(100))
     title.set_long_mode(lv.label.LONG_MODE.DOTS)
-    title.set_text("Send %s to" % name)
+    title.set_text(prompt)
     found = devices()
     if not found:
         _note(lv, card, "Nothing is paired yet. Pair a phone or computer in Settings, on the Bluetooth page.")
     for addr, who in found:
-        _button(lv, card, who, lambda addr=addr, who=who: _send(scope, root, path, addr, who))
+        _button(lv, card, who, lambda addr=addr, who=who: action(root, addr, who))
     _button(lv, card, "Cancel", root.delete)
     return root
 

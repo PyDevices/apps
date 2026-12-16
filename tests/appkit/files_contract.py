@@ -288,6 +288,28 @@ def the_places_come_first_and_the_card_is_mounted_read_only():
 
 
 @check
+def get_card_asks_the_selected_device():
+    from applibs.bt import btfiles, btsend
+
+    board, scope, v = opened()
+    available, devices, pull = btsend.available, btsend.devices, btfiles.pull_card
+    asked = []
+    try:
+        btsend.available = lambda: True
+        btsend.devices = lambda: [(b"123456", "Laptop"), (b"654321", "Phone")]
+        btfiles.pull_card = lambda addr: asked.append(addr) or "/received/contact.vcf"
+        v.show(None)
+        _settle()
+        tap(find(v.list, "Get contact card"))
+        tap(find(scope.root, "Phone"))
+        expect(asked == [b"654321"] and "Saved /received/contact.vcf" in texts(scope.root))
+        tap(find(scope.root, "OK"))
+    finally:
+        btsend.available, btsend.devices, btfiles.pull_card = available, devices, pull
+        closed(board, scope)
+
+
+@check
 def a_folder_lists_folders_then_files_and_back_goes_up():
     board, scope, v = opened()
     try:

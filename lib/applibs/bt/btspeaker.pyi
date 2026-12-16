@@ -74,6 +74,10 @@ class Speaker(Service):
         """Call *number* from the phone, or its last number again."""
     def ring(self) -> None:
         """Chime for a ringing call now and every RING_MS."""
+    def contacts(self, offset: int = 0, count: int = 5) -> list[dict[str, Any]]:
+        """Read a page of contacts from the linked phone."""
+    def recents(self, offset: int = 0, count: int = 5) -> list[dict[str, Any]]:
+        """Read a page of received, dialed and missed calls."""
     def follow_book(self) -> None:
         """Open the phone book once the hands-free link is up, ahead of any call, asking up to BOOK_TRIES times."""
     def open_texts(self) -> None:

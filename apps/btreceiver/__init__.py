@@ -27,7 +27,7 @@ card answers and hangs up, and you talk on the phone. A ringing call chimes
 every few seconds, whatever app is open.
 
 The keypad button beside the phone's signal opens its keypad, which dials
-a number or calls the last one again (Redial), and its texts.
+a number or calls the last one again (Redial), its contacts, recent calls and texts.
 
 A new text chimes once, over the music (but not over a call's audio on the
 board), and shows its sender and its start in a card along the bottom, with
@@ -356,7 +356,8 @@ def _view(scope, sp, config, set_calls, stopped):
     st = state = sp.st
     st.update(screen=scr, levels=None, levels_for=None, answered=None, switch=None,
               config=config if config is not None else sp.settings, pad=None)
-    texts_on = {"dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
+    texts_on = {"contacts": sp.contacts, "recents": sp.recents,
+                "dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
     st["phone"] = Phone(scope.root, scope.size, texts_on, scr.lay)
     st["card"] = text_banner(scope.root, scope.size, lambda text: st["phone"].open(text=text), scr.lay)
     jpeg = bytearray(COVER_JPEG)

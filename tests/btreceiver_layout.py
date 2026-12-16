@@ -123,7 +123,9 @@ TEXTS = [{"handle": "1", "sender": "Sam Okonkwo-Fairweather", "number": "+1 206 
           "text": "Running ten minutes late. Save me a seat near the front? " * 6, "time": ""},
          {"handle": "2", "sender": "", "number": "+1 206 555 0112", "text": "Dinner at 7 still on?", "time": "",
           "whole": False}]
-PHONE_ON = {"dial": noop, "texts": lambda: TEXTS, "read": lambda t: t, "reply": noop}
+PHONE_ON = {"contacts": lambda offset, count: [{"name": "Jordan Lee", "numbers": [("555 0143", "cell")]}],
+            "recents": lambda offset, count: [{"name": "", "numbers": [], "call": "missed"}],
+            "dial": noop, "texts": lambda: TEXTS, "read": lambda t: t, "reply": noop}
 LINK = {"codec": "SBC", "sample_rate": 44100, "channel_mode": "joint stereo", "battery": "normal",
         "rssi_delta": -12}
 
@@ -183,6 +185,10 @@ for w, h, round_, switch in AREAS:
     panel.number = "+1 206 555 0143 2222"
     panel.open("keypad")
     look("the keypad")
+    panel.open("contacts")
+    look("contacts")
+    panel.open("recents")
+    look("recent calls")
     panel.open("texts")
     look("the texts")
     panel.open(text=TEXTS[0])

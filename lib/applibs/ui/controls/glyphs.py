@@ -54,6 +54,8 @@ SVG = {
     "phone": '<path ' + _LINE % "1.6" + ' d="M8.4 2.8h7.2c.9 0 1.6.7 1.6 1.6v15.2c0 .9-.7 1.6-1.6 1.6H8.4'
     'c-.9 0-1.6-.7-1.6-1.6V4.4c0-.9.7-1.6 1.6-1.6zM10.8 18h2.4"/>',
     # A phone's keypad and its texts.
+    "contacts": '<circle ' + _LINE % "1.7" + ' cx="12" cy="7" r="4"/><path ' + _LINE % "1.7" + ' d="M4 21v-2a8 6 0 0 1 16 0v2z"/>',
+    "history": '<circle ' + _LINE % "1.7" + ' cx="12" cy="12" r="9"/><path ' + _LINE % "1.7" + ' d="M12 6v6l4 3"/>',
     "dialpad": "".join('<circle fill="#fff" cx="%d" cy="%d" r="1.7"/>' % (x, y)
                        for y in (4, 9.3, 14.6) for x in (6, 12, 18)) + '<circle fill="#fff" cx="12" cy="20" r="1.7"/>',
     "message": '<path ' + _LINE % "1.6" + ' d="M5 4.5h14c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.5 3.5v-3.5H5'
@@ -75,6 +77,8 @@ SYMBOL = {
     "hangup": "call_end",
     "mic": "mic",
     "dialpad": "dialpad",
+    "contacts": "contacts",
+    "history": "history",
     "message": "chat",
     "mic_off": "mic_off",
     "phone": "smartphone",

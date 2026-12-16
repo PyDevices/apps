@@ -45,5 +45,7 @@ class Send:
     def start(self) -> None:
         """Read the file and begin sending it."""
 
+def get_card(scope: Any) -> Any:
+    """Choose a device to ask for its owner's contact card."""
 def run(scope: Any, path: str) -> Any:
     """The file action: the paired devices to send *path* to, then how it went."""
