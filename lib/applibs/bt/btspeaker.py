@@ -65,8 +65,10 @@ TEXTS_KEPT = 5
 #: How much of a text's start the phone sends with the listing, in
 #: characters: what the bar and the card show before it's opened.
 TEXT_START = 160
-#: The phone book's replies kept: one contact's name is all it asks for.
+#: Room for a page of contacts or recent calls without their photos.
 BOOK_BYTES = 4096
+#: Records requested per page, to leave room for larger cards.
+BOOK_PAGE = 2
 #: The longest a caller's name is waited for, in milliseconds, and how long
 #: the phone has to open its phone book: it asks its owner the first time.
 BOOK_MS = 3000
@@ -781,6 +783,25 @@ class Speaker(services.Service):
         if not book.connected and ticks_diff(ticks_ms(), st["book_asked"]) >= BOOK_WAIT_MS:
             print("btspeaker: the phone didn't open its contacts; allow access on the phone")
             self._close_book()
+
+    def contacts(self, offset=0, count=BOOK_PAGE):
+        """Read a page of contacts from the linked phone as PhoneBook records."""
+        return self._page("pb", offset, count)
+
+    def recents(self, offset=0, count=BOOK_PAGE):
+        """Read a page of received, dialed and missed calls, newest first."""
+        return self._page("cch", offset, count)
+
+    def _page(self, name, offset, count):
+        book = self.st["book"]
+        if book is None or not book.connected:
+            raise OSError("Turn on phone calls and allow contacts on the phone.")
+        if count < 1 or offset < 0:
+            raise ValueError("Choose a positive count and a nonnegative offset")
+        records = book.pull(name, offset=offset, count=count, timeout=BOOK_MS)
+        if book.truncated:
+            raise OSError("The phone sent too much data for one page.")
+        return records
 
     def _look_up(self):
         """The ringing caller's name from the phone's contacts, once per

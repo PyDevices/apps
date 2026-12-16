@@ -32,7 +32,7 @@ import os
 
 from multimer import ticks_add, ticks_ms
 
-from applibs.bt import btsend
+from applibs.bt import btfiles, btsend
 from applibs.app import data, services
 
 TESTS = []
@@ -115,6 +115,14 @@ class Push:
         if timeout == 0:
             raise OSError(errno.ETIMEDOUT, "ETIMEDOUT")  # it goes on
         self.step(99)
+
+    def pull(self, *, addr, timeout):
+        if addr != PHONE:
+            raise OSError("no card")
+        if self.truncated:
+            self.truncated = False
+            return b"BEGIN:VCARD"
+        return b"BEGIN:VCARD\r\nEND:VCARD\r\n"
 
     def step(self, n=1):
         """The far end's answer, after *n* of the radio's moments."""
@@ -306,6 +314,38 @@ def with_receive_files_on_it_sends_through_that_service():
     expect(listening.listening and not listening.stopped, "sending stopped Receive files listening")
     services.enable("btfiles", False)
     expect(not svc.running, "Receive files didn't stop")
+
+
+@check
+def pull_saves_a_card_without_replacing_one_or_stopping_receive():
+    bc, app = board()
+    folder = btfiles.places.write_folder
+    btfiles.places.write_folder = lambda kind: ROOT
+    try:
+        original = make("contact.vcf", b"keep")
+        path = btfiles.pull_card(PHONE)
+        with open(original, "rb") as f:
+            expect(f.read() == b"keep")
+        with open(path, "rb") as f:
+            expect(f.read() == b"BEGIN:VCARD\r\nEND:VCARD\r\n")
+        expect(not bc.radio.on and bc.pushes[-1].stopped)
+        svc = services.enable("btfiles", True)
+        push = svc.push
+        btfiles.pull_card(PHONE)
+        expect(len(bc.pushes) == 2 and push.listening and not push.stopped)
+        before = sorted(os.listdir(ROOT))
+        for addr in (PC, PHONE):
+            push.truncated = addr == PHONE
+            try:
+                btfiles.pull_card(addr)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("saved a refused or incomplete card")
+        expect(sorted(os.listdir(ROOT)) == before and push.listening)
+        services.enable("btfiles", False)
+    finally:
+        btfiles.places.write_folder = folder
 
 
 @check

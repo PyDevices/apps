@@ -100,6 +100,7 @@ class Scope:
         self.size = (SW, SH - ui.HEADER)
         self.rect = (0, ui.HEADER, SW, SH - ui.HEADER)
         self.timers = []
+        self.pending = []
         self.closers = []
 
     def screen(self):
@@ -108,6 +109,18 @@ class Scope:
     def every(self, ms, cb):
         self.timers.append(cb)
         return _Timer(self, cb)
+
+    def after(self, ms, cb):
+        timer = _Timer(self, cb)
+        self.pending.append(timer)
+        return timer
+
+    def run_pending(self):
+        pending, self.pending = self.pending, []
+        for timer in pending:
+            if timer.running:
+                timer.deinit()
+                timer.cb(None)
 
     def on_close(self, fn):
         self.closers.append(fn)
@@ -450,6 +463,49 @@ hf = app.state["hf"]
 scope.run()
 check("the phone's contacts open when its hands-free link comes up, before any call",
       app.state["book"] is not None and app.state["book"].connected, repr(app.state["book"]))
+phone = app.state["phone"]
+phone.open()
+drawn = []
+phone.status.add_event_cb(lambda e: drawn.append(text(phone.status)), lv.EVENT.DRAW_MAIN_END, None)
+contacts = phone.on["contacts"]
+recents = phone.on["recents"]
+asked = []
+
+
+def read_contacts(offset, count):
+    asked.append((offset, count, drawn[-1] if drawn else None))
+    return contacts(0, count) * count if offset == 0 else []
+
+
+def read_recents(offset, count):
+    asked.append((offset, count, drawn[-1] if drawn else None))
+    return recents(offset, count)
+
+
+phone.on["contacts"] = read_contacts
+phone.on["recents"] = read_recents
+tap(phone.tabs["contacts"])
+check("opening contacts leaves the request for the next turn", not asked)
+scope.run_pending()
+check("the contacts note draws before the first pull", asked == [(0, 2, "Reading contacts...")], repr(asked))
+check("contacts show the phone's names and numbers", text(phone.rows[0]) == "Jordan Lee\n" + demo.CALLER)
+del drawn[:]
+find(phone.texts, "Next").send_event(lv.EVENT.CLICKED, None)
+scope.run_pending()
+check("Next pulls the next page after drawing the note", asked[-1] == (2, 2, "Reading contacts..."), repr(asked))
+del drawn[:]
+find(phone.texts, "Previous").send_event(lv.EVENT.CLICKED, None)
+scope.run_pending()
+check("Previous asks for the first page again", asked[-1] == (0, 2, "Reading contacts..."), repr(asked))
+tap(phone.tabs["recents"])
+scope.run_pending()
+check("the recent calls note draws before the first pull", asked[-1] == (0, 2, "Reading recent calls..."), repr(asked))
+check("recent calls show the call kind and time", len(phone.rows) == 1
+      and "missed 2026-01-01 09:15" in text(phone.rows[0]))
+tap(phone.tabs["contacts"])
+phone.close()
+scope.run_pending()
+check("closing the phone panel cancels its waiting request", len(asked) == 4, repr(asked))
 hf._ring()
 scope.run()
 check("a call rings with the caller's number first", shown(scr.card) and text(scr.caller) == demo.CALLER, text(scr.caller))

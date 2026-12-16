@@ -295,6 +295,31 @@ def on_starts_it_and_keeps_only_that():
 
 
 @check
+def contacts_and_calls_share_the_callers_book():
+    class Book:
+        connected = True
+        truncated = False
+
+        def pull(self, name, *, offset, count, timeout):
+            return [(name, offset, count)]
+
+    board()
+    svc = services.enable("btspeaker", True)
+    book = svc.st["book"] = Book()
+    expect(svc.contacts(5, 3) == [("pb", 5, 3)])
+    expect(svc.recents(10) == [("cch", 10, 2)])
+    for book.connected, book.truncated in ((False, False), (True, True)):
+        try:
+            svc.contacts()
+        except OSError:
+            pass
+        else:
+            raise AssertionError("listed an unavailable or partial page")
+    svc.st["book"] = None
+    services.enable("btspeaker", False)
+
+
+@check
 def it_takes_the_sink_connections_runs():
     bc, reg, provider, app = board()
     reg.select("audio.in", "bt-in:sink")

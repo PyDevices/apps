@@ -59,8 +59,17 @@ class _Scope:
     header = None
     status = None
 
-    def __init__(self, root):
+    def __init__(self, root, size=None):
         self.root = root
+        self.size = size
+        self.pending = None
+
+    def after(self, ms, fn):
+        self.pending = fn
+
+    def run_pending(self):
+        fn, self.pending = self.pending, None
+        fn(None)
 
 
 def shown(obj):
@@ -123,7 +132,9 @@ TEXTS = [{"handle": "1", "sender": "Sam Okonkwo-Fairweather", "number": "+1 206 
           "text": "Running ten minutes late. Save me a seat near the front? " * 6, "time": ""},
          {"handle": "2", "sender": "", "number": "+1 206 555 0112", "text": "Dinner at 7 still on?", "time": "",
           "whole": False}]
-PHONE_ON = {"dial": noop, "texts": lambda: TEXTS, "read": lambda t: t, "reply": noop}
+PHONE_ON = {"contacts": lambda offset, count: [{"name": "Jordan Lee", "numbers": [("555 0143", "cell")]}],
+            "recents": lambda offset, count: [{"name": "", "numbers": [], "call": "missed"}],
+            "dial": noop, "texts": lambda: TEXTS, "read": lambda t: t, "reply": noop}
 LINK = {"codec": "SBC", "sample_rate": 44100, "channel_mode": "joint stereo", "battery": "normal",
         "rssi_delta": -12}
 
@@ -179,10 +190,17 @@ for w, h, round_, switch in AREAS:
     card.show("Text from %s" % phonemod.who(TEXTS[0]), detail=TEXTS[0]["text"], item=TEXTS[0])
     look("a new text's card")
     card.hide()
-    panel = phonemod.Phone(root, (w, h), PHONE_ON, lay)
+    scope = _Scope(root, (w, h))
+    panel = phonemod.Phone(scope, PHONE_ON, lay)
     panel.number = "+1 206 555 0143 2222"
     panel.open("keypad")
     look("the keypad")
+    panel.open("contacts")
+    scope.run_pending()
+    look("contacts")
+    panel.open("recents")
+    scope.run_pending()
+    look("recent calls")
     panel.open("texts")
     look("the texts")
     panel.open(text=TEXTS[0])

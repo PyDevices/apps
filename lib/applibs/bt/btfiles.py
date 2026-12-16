@@ -90,6 +90,51 @@ def free_path(folder, name):
         n += 1
 
 
+def _object_push(bits, bt):
+    # Ending a second Object Push would stop Receive files listening.
+    receiver = services.get("btfiles")
+    if receiver is not None and receiver.push is not None:
+        return receiver.push, False
+    return bits.ObjectPush(bt, max_bytes=_max_bytes()), True
+
+
+def pull_card(addr):
+    """Ask a paired device for its owner's contact card. Return the saved path.
+
+    Object Push can request only this file. A phone may decline to share it.
+    """
+    try:
+        import btclassic
+    except ImportError:
+        raise OSError("This board has no Bluetooth Classic")
+    bt = btclassic.Bluetooth()
+    was_on = bt.active()
+    services.take_radio(RADIO, "pull_card", was_on)
+    try:
+        push, own = _object_push(btclassic, bt)
+        try:
+            card = push.pull(addr=addr, timeout=5000)
+            # On some radios taking the card clears the truncation flag.
+            if push.truncated or not card or card[-32:].rstrip()[-9:].upper() != b"END:VCARD":
+                raise OSError("No complete contact card received")
+        finally:
+            if own:
+                push.deinit()
+    finally:
+        if services.give_radio(RADIO, "pull_card", was_on):
+            bt.active(False)
+    path = free_path(places.write_folder(KIND), "contact.vcf")
+    f = open(path, "wb")
+    try:
+        with f:
+            if f.write(card) != len(card):
+                raise OSError("Not enough space for the contact card")
+    except OSError:
+        os.remove(path)
+        raise
+    return path
+
+
 class FileReceiver(services.Service):
     """The Receive files service. `services` makes and starts it.
 

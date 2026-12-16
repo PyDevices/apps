@@ -22,6 +22,7 @@ BOOK_BYTES: int
 BOOK_MS: int
 BOOK_WAIT_MS: int
 BOOK_TRIES: int
+BOOK_PAGE: int
 IDLE_MS: int
 OUT_RETRY_MS: int
 AHEAD_MS: int
@@ -74,6 +75,10 @@ class Speaker(Service):
         """Call *number* from the phone, or its last number again."""
     def ring(self) -> None:
         """Chime for a ringing call now and every RING_MS."""
+    def contacts(self, offset: int = 0, count: int = 2) -> list[dict[str, Any]]:
+        """Read a page of contacts from the linked phone."""
+    def recents(self, offset: int = 0, count: int = 2) -> list[dict[str, Any]]:
+        """Read a page of received, dialed and missed calls."""
     def follow_book(self) -> None:
         """Open the phone book once the hands-free link is up, ahead of any call, asking up to BOOK_TRIES times."""
     def open_texts(self) -> None:

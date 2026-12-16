@@ -593,6 +593,15 @@ class DemoBook:
     def connect(self, addr=None, *, timeout=30000):
         self.connected = True
 
+    truncated = False
+
+    def pull(self, book, *, offset, count, timeout):
+        rows = [{"name": name, "numbers": [(number, "cell")]} for number, name in CONTACTS.items()]
+        if book == "cch":
+            for row in rows:
+                row.update(call="missed", time="20260101T091500")
+        return rows[offset:offset + count]
+
     def lookup(self, number, *, timeout=10000):
         if not self.connected:
             raise OSError("not connected")
