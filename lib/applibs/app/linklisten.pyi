@@ -22,6 +22,9 @@ class _Listener(Service):
     finder: Any
     setup: dict[str, Any] | None
     paused: str | None
+    plays_audio: bool
+    side: str | None
+    side_label: str | None
     def notice(self) -> tuple[str, str] | None: ...
     def handoff(self, user: str) -> Any:
         """Pause for the app and give it the live link when there is an alert."""
@@ -43,14 +46,30 @@ class DoorbellChime(_Listener):
 class BabyListener(_Listener):
     """Baby monitor's listener side, as a service."""
 
+    peer_key: str
     def sound(self) -> bool:
         """Whether the monitor's sound is playing now."""
     def notice(self) -> tuple[str, str] | None:
         """``(icon, text)`` for the bar while the room's sound plays, else None."""
 
+class WalkieListener(_Listener):
+    icon: str
+    message: str
 
-class WalkieListener(_Listener): ...
-class HandsFreeListener(_Listener): ...
-class VideoDoorbellListener(_Listener): ...
-class VideophoneListener(_Listener): ...
-class SurveillanceListener(_Listener): ...
+class HandsFreeListener(_Listener):
+    icon: str
+    message: str
+
+class VideoDoorbellListener(_Listener):
+    icon: str
+    message: str
+    peer_key: str
+
+class VideophoneListener(_Listener):
+    icon: str
+    message: str
+
+class SurveillanceListener(_Listener):
+    icon: str
+    message: str
+    name_key: str
