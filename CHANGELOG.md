@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1rc15 (2026-12-16)
+
+- Bluetooth: phone contacts and recent calls, a contact card from Files, and Forget for each BLE device (#737)
+- Link: listen in the background in all seven modes (#736)
+- Connections: ESP-NOW peers and Thread networks under Links (#735)
+- applibs and sayso: a simpletest for every module, under the module's name (#734)
+- Engine tests: load audio checkouts before frozen modules (#732)
+
 ## v0.2.1rc14 (2026-12-16)
 
 - Ostinato: tools/win_run.sh runs the README's Windows venv (#730)
