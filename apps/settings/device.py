@@ -109,7 +109,7 @@ RING = 3
 def _restyle(scope):
     # Not inside the tap's own event: the redraw deletes what was tapped.
     if pages.on_look is not None:
-        scope.after(0, lambda *a: pages.on_look())
+        scope.after(1, lambda *a: pages.on_look())
 
 
 @pages.card("Device")
