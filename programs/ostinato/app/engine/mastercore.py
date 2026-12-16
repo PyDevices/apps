@@ -32,6 +32,12 @@ from engine import BLOCK, BLOCK_BYTES, Puller, StereoMeter, gain_buffer
 
 HEADROOM = 0.5            # the sum enters the rack 6 dB down
 DELAY = BLOCK             # frames the feed runs ahead of the rack
+_HEAD = gain_buffer(HEADROOM)
+
+
+def with_headroom(pcm):
+    """Lower one engine's whole blocks by 6 dB before summing, live or offline."""
+    return _audiodsp.multiply_s16(pcm, _HEAD * (len(pcm) // BLOCK_BYTES), 1.0, 2)
 
 
 def now_ms():
@@ -108,20 +114,18 @@ class MasterMix:
             self.render_blocks += 1
 
     def _mix(self, blocks):
-        mul, mix = _audiodsp.multiply_s16, _audiodsp.mix_s16
         acc = None
-        head = gain_buffer(HEADROOM)
         for block in blocks:
             if block is None:
                 continue
-            block = mul(block, head, 1.0, 2)
-            acc = block if acc is None else mix(acc, block)
+            block = with_headroom(block)
+            acc = block if acc is None else _audiodsp.mix_s16(acc, block)
         out = acc if acc is not None else bytes(BLOCK_BYTES)
         if self.puller is not None:
             self.feed.push(bytes(out))
             out = self.puller.block()
         if self.level < 0.9999:
-            out = mul(out, gain_buffer(self.level), 1.0, 2)
+            out = _audiodsp.multiply_s16(out, gain_buffer(self.level), 1.0, 2)
         self.meter.feed(out)
         self.frame += BLOCK
         return bytes(out)
