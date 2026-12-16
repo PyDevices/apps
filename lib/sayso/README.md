@@ -137,10 +137,10 @@ print(playlist.name, track.name, artist.name, album.name)
 ## Discovery Scripts
 
 Run from the project root after `sayso.local.json` is configured. Each script
-adds `os.getcwd()` to `sys.path` and calls `SpotifyClient()` with no arguments.
+adds the repository’s `lib` folder to `sys.path` and calls `SpotifyClient()` with no arguments.
 
 ```powershell
-python tools\sayso\sayso_simpletest.py
+python tools\sayso\sayso_profile_discovery.py
 python tools\sayso\sayso_playlist_discovery.py
 python tools\sayso\sayso_album_discovery.py
 python tools\sayso\sayso_saved_discovery.py
@@ -148,7 +148,7 @@ python tools\sayso\sayso_saved_discovery.py
 
 | Script | Object graph exercised |
 |--------|------------------------|
-| `sayso_simpletest.py` | `PrivateUser` via `me()` |
+| `sayso_profile_discovery.py` | `PrivateUser` via `me()` |
 | `sayso_playlist_discovery.py` | Owned playlist → `items` → track → artist → `artist.albums[0]` |
 | `sayso_album_discovery.py` | Saved track → album → `tracks` paging and lazy album fields |
 | `sayso_saved_discovery.py` | `SavedTrack` / `SavedAlbum` wrappers and `next_page()` |
