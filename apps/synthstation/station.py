@@ -696,7 +696,25 @@ class Station:
         inst.fill()
         inst.all_notes_off()
         inst.fill()
+        if name in _pads.KIT_PADS and inst.engine == "graph":
+            self._settle_kit(inst)
         return adapter
+
+    def _settle_kit(self, inst):
+        """Render the warm-up hits to silence before the graph reaches the mix."""
+        from audiocore import get_buffer
+
+        # A graph only renders when pulled. Keep the startup work bounded
+        # if a voice fails to park.
+        samples = 2 * self.output.rate * self.output.channels
+        while samples > 0 and inst.awake:
+            status, block = get_buffer(inst.output)
+            if status != 1 or not len(block):
+                break
+            samples -= len(block)
+            inst.fill()
+        if inst.awake:
+            inst.reset()
 
     def _add(self, channel, name):
         """Create instrument *name* as *channel*'s part, on the patch it was left on."""

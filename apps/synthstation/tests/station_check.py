@@ -771,6 +771,9 @@ def check_channels(app, scope):
           "the channels' instruments come back when the app opens again (%r)" % (sorted(app.parts),))
     check(app.channel == 0 and app.name == "poly106", "it opens on channel 1")
     check(app.parts[1].adapter.patch_index == want, "channel 2 comes back on its patch")
+    kit = app.parts[9].adapter.instrument
+    if kit.engine == "graph":
+        check(kit.awake == 0, "the restored kit is silent before its first pull")
     got, peak = held(0x91, 60)
     check(got == {0: 0, 1: 1, 9: 0} and peak > 0, "and channel 2 still plays its own (%r, peak %d)" % (got, peak))
 
