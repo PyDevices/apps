@@ -35,7 +35,10 @@ def _join(*parts):
 _HERE = _up(__file__)
 _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
-_LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
+sys.path.insert(0, _HERE)
+import _omnilib  # noqa: E402
+
+_LIB = _omnilib.find(_ROOT)
 _OMNI = _up(_LIB)
 _PATHS = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "endpointkit"), _LIB]
 if sys.implementation.name != "micropython":

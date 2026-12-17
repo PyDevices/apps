@@ -13,7 +13,10 @@ import sys
 _HERE = __file__.rsplit("/", 1)[0]
 # lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_HERE + "/../lib", _HERE + "/..", _HERE]
-_PYDEVICES = os.getenv("OMNIPYTHON_LIB") or _HERE + "/../../omnipython/lib"
+sys.path.insert(0, _HERE + "/appkit")
+import _omnilib  # noqa: E402
+
+_PYDEVICES = _omnilib.find(_HERE + "/..")
 sys.path.append(_PYDEVICES)
 
 

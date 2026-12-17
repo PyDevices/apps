@@ -6,7 +6,8 @@
     python assistants_checks.py          # from tests/appkit, with the harness's paths
 
 Each part works in its own folder under ``$APPKIT_TEST_DIR`` as the data
-root, with a registry of its own. Exit status 0 when every check passes.
+root (a fresh temporary folder, removed at the end, when that isn't set),
+with a registry of its own. Exit status 0 when every check passes.
 ``ASSISTANTS_PLANT`` breaks it one known way first, and a check must then
 fail; test_assistants.py runs each plant.
 """
@@ -27,7 +28,10 @@ def _join(*parts):
 _HERE = _up(__file__)
 _TESTS = _up(_HERE)
 _ROOT = _up(_TESTS)
-_LIB = os.getenv("OMNIPYTHON_LIB") or _join(_ROOT, "..", "omnipython", "lib")
+sys.path.insert(0, _HERE)
+import _omnilib  # noqa: E402
+
+_LIB = _omnilib.find(_ROOT)
 _OMNI = _up(_LIB)
 # lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _join(_OMNI, "packages", "endpointkit"), _LIB]
@@ -36,7 +40,38 @@ import endpointkit  # noqa: E402
 from applibs.app import assistants, connections, data  # noqa: E402
 
 FAILS = []
-TMP = os.getenv("APPKIT_TEST_DIR") or "."
+
+
+def _rmtree(path):
+    """Remove *path* and all under it: MicroPython has no shutil."""
+    for entry in os.listdir(path):
+        child = _join(path, entry)
+        if os.stat(child)[0] & 0x4000:
+            _rmtree(child)
+        else:
+            os.remove(child)
+    os.rmdir(path)
+
+
+def _scratch():
+    """``($APPKIT_TEST_DIR, False)``, or a fresh temporary folder and True: the
+    caller removes it. CPython has ``tempfile``; MicroPython makes its own in
+    ``/tmp``."""
+    explicit = os.getenv("APPKIT_TEST_DIR")
+    if explicit:
+        return explicit, False
+    try:
+        import tempfile
+    except ImportError:
+        import time
+
+        path = "/tmp/assistants-checks-%d" % time.ticks_us()
+        os.mkdir(path)
+        return path, True
+    return tempfile.mkdtemp(prefix="assistants-checks-"), True
+
+
+TMP, _OWN_TMP = _scratch()
 
 
 def check(cond, what):
@@ -267,5 +302,7 @@ root = folder("nothing")
 assistants.register(endpointkit.Registry(), root)
 check(got(root, "assistants.json") == {"servers": []}, "with nothing to move, the file is made with no servers")
 
+if _OWN_TMP:
+    _rmtree(TMP)
 print("assistants: %d failed on %s" % (len(FAILS), sys.implementation.name))
 sys.exit(1 if FAILS else 0)
