@@ -38,7 +38,7 @@ class _Rig:
         self.pool = types.SimpleNamespace(sounding=lambda: self.sounding)
         self.sounding = 0
         self.inst = types.SimpleNamespace(voices=voices, voice_pool=self.pool)
-        part = types.SimpleNamespace(adapter=types.SimpleNamespace(instrument=self.inst), most=most)
+        part = types.SimpleNamespace(adapter=types.SimpleNamespace(instrument=self.inst), most=most, down={})
         station = _station()
         self.station = station.__new__(station)
         self.station.__dict__.update(
@@ -52,6 +52,10 @@ class _Rig:
             _raised=False,
             _read=None,
             _refused=None,
+            _calm=0,
+            _wait=40,
+            _tried=None, _trial=0,
+            _mix=None,
         )
 
     def read(self, sounding, cost):
@@ -134,6 +138,12 @@ class OwnWireStarvedTest(_OnEachInterpreter, unittest.TestCase):
     """The starved count on a board's own I2S wire is the driver's."""
 
     check = "synthstation_starved_check.py"
+
+
+class HeldCapTest(_OnEachInterpreter, unittest.TestCase):
+    """The cap with keys held through a spike, and the retries a load that keeps coming back gets."""
+
+    check = "synthstation_held_cap_check.py"
 
 
 class SharedCapTest(_OnEachInterpreter, unittest.TestCase):

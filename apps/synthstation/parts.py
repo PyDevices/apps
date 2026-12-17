@@ -44,6 +44,9 @@ class Part:
         self.pad_notes = None
         self.pad_patch = None
         self.struck = {}
+        #: The keys held down, by note, with their velocity: what sounds again
+        #: when the voice cap gives back a voice it took.
+        self.down = {}
         self._listeners = []
         adapter.on_external_change(self._relay)
         adapter.on_external_change = self._listeners.append

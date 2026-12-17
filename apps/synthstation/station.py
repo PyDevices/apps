@@ -37,6 +37,16 @@ GOVERN_EVERY = 5
 BUDGET = 0.85
 #: Reads to skip after changing the cap, while the stolen voices ring out.
 SETTLE = 4
+#: A count the blocks went over budget on is tried again, with keys still
+#: held, after this many reads in a row with room to spare: 40 reads is about
+#: two seconds. Each failed try doubles the wait, up to `CALM_MAX` (about 32
+#: seconds), and a count that holds, or every key coming up, starts over.
+CALM_READS = 40
+CALM_MAX = 640
+#: The load that counts as calm, as a share of `BUDGET`. It sits well under
+#: the budget a try has to fit in, so a load hovering at the edge never
+#: starts one. Not the load with a voice added: the first voice reads dear.
+CALM_LOAD = 0.75
 #: How often the load readout and the MIDI device names are refreshed.
 STATUS_MS = 500
 #: How often the load is printed to the console while an instrument
@@ -60,6 +70,8 @@ PATCH_CCS = {16: -1, 17: 1}
 INSTRUMENT_CCS = {18: -1, 19: 1}
 #: MIDI channel 10, counted from 0: where a keyboard's pads send.
 PAD_CHANNEL = 9
+#: The controllers that let go of every note: all sound off, all notes off.
+ALL_NOTES_OFF_CCS = (120, 123)
 #: How long to wait for a USB keyboard before opening the first instrument,
 #: whose pads play notes if there isn't one.
 KEYBOARD_WAIT_MS = 10000
@@ -156,6 +168,10 @@ class Station:
         self._raised = False
         self._read = None
         self._refused = None
+        self._calm = 0
+        self._wait = CALM_READS
+        self._tried = None
+        self._trial = 0
         self._timers = []
         self._meters = None
         self._volume = None
@@ -452,6 +468,8 @@ class Station:
                 return  # a pad past the kit's last sound is silent
             # Kept for the release: a SoundFont's next kit lays out differently.
             part.struck[note] = note = part.pad_notes[pad]
+        else:
+            part.down[note] = velocity
         if self._mix is not None:
             self._mix.wake(part.adapter.instrument)
         part.adapter.note_on(note, velocity)
@@ -459,6 +477,9 @@ class Station:
 
     def note_off(self, note, channel=0):
         part = self._part(channel)
+        if part is not None and not (channel == PAD_CHANNEL and part.pad_notes is not None):
+            # Even while loading: a key let go then must not be played again.
+            part.down.pop(note, None)
         if part is None or self.loading:
             return
         if channel == PAD_CHANNEL and part.pad_notes is not None:
@@ -472,6 +493,8 @@ class Station:
         if part is None or self.loading:
             return
         adapter = part.adapter
+        if controller in ALL_NOTES_OFF_CCS:
+            part.down.clear()
         if controller == VOLUME_CC and channel == 0:
             # Like the knobs: the codec is across I2C, so only the last value.
             self._volume = value
@@ -798,6 +821,10 @@ class Station:
         self._raised = False
         self._read = None
         self._refused = None
+        self._calm = 0
+        self._wait = CALM_READS
+        self._tried = None
+        self._trial = 0
         self.adapter = adapter
         self.notice.set_text("")
         self.splash.add_flag(lv.obj.FLAG.HIDDEN)
@@ -818,6 +845,9 @@ class Station:
             self._timers.append(self.scope.every(METER_MS, self._meter_tick))
 
     def _reloaded(self, new, old):
+        for part in self.parts.values():
+            if part.adapter.instrument is new:
+                part.down.clear()
         # Every adapter already holds its newest instrument.
         self._play()
         old.deinit()
@@ -913,8 +943,13 @@ class Station:
         over budget. A cap it just raised stays up until a chord has used it
         or the blocks go over budget: the keys already held can't take the
         new voice, so their reads say nothing about it. A count that went
-        over budget isn't tried again until the keys are up, because each
-        try steals a note.
+        over budget isn't tried again on a hunch, because each try steals a
+        note. It is tried again when the keys are up, or, with a key always
+        held, once the load has stayed under `CALM_LOAD` of the budget for
+        `CALM_READS` reads. A try that goes over budget again doubles that
+        wait, so a load that keeps going over steals a note every half minute
+        at most. The notes a cut took from keys still held
+        sound again as the cap gives voices back, one at a time.
 
         A drum machine's sounds are outside the cap, and what they cost
         counts against the other instruments' voices.
@@ -936,6 +971,10 @@ class Station:
         if sounding == 0:
             self._idle_us = cost if self._idle_us is None else min(self._idle_us, cost)
             self._refused = None
+            self._calm = 0
+            self._wait = CALM_READS
+            self._tried = None
+            self._trial = 0
             self._share(parts, counts)
             return
         idle = self._idle_us or 0
@@ -953,9 +992,27 @@ class Station:
             if settled and sounding > self._fitted:
                 self._fitted = sounding
             fit = max(fit, self._fitted)
+        if settled and self._refused is not None:
+            if cost <= CALM_LOAD * budget:
+                self._calm += 1
+            else:
+                self._calm = 0
+            if cost <= budget and self._tried is not None and sounding >= self._tried:
+                self._trial += 1
+                if self._trial >= CALM_READS:
+                    # The count that went over has held: it's allowed again.
+                    self._refused = None
+                    self._tried = None
+                    self._wait = CALM_READS
+        raised = False
         if fit < voices and (cost > budget or sounding >= voices or not self._raised):
             if cost > budget:
                 self._refused = sounding
+                if self._tried is not None and sounding >= self._tried:
+                    self._wait = min(2 * self._wait, CALM_MAX)
+                self._tried = None
+                self._calm = 0
+                self._trial = 0
             self._cap = fit
             self._raised = False
             self._settle = SETTLE
@@ -963,7 +1020,7 @@ class Station:
             settled
             and sounding >= voices
             and voices < sum(part.most for part in parts)
-            and (self._refused is None or voices + 1 < self._refused)
+            and (self._refused is None or voices + 1 < self._refused or self._calm >= self._wait)
         ):
             step = per_voice
             read = self._read
@@ -973,10 +1030,52 @@ class Station:
                 self._cap = voices + 1
                 self._raised = True
                 self._settle = SETTLE
+                raised = True
+                if self._refused is not None and voices + 1 >= self._refused:
+                    self._tried = voices + 1
+                    self._calm = 0
+                    self._trial = 0
         if settled:
             self._read = (sounding, cost)
         if self._share(parts, counts):
             self._settle = SETTLE
+        if raised and self._revoice(parts):
+            self._settle = SETTLE
+            self._played = 2
+
+    def _revoice(self, parts):
+        """Sound one key that's held and was cut, in a part with a voice to spare.
+
+        A key is cut when the cap comes down, and nothing sounds it again
+        by itself. Like any other key it starts on its own attack, so a chord
+        filling back in doesn't click. A voice whose pitch isn't the key's
+        (a transposing instrument) can't be matched to keys, and then no key
+        is sounded: a key that still sounds mustn't start over. Returns True
+        when it sounded one.
+        """
+        for part in parts:
+            if not part.down:
+                continue
+            inst = part.adapter.instrument
+            # The graph engines' pool keeps its notes in an allocator.
+            pool = getattr(inst.voice_pool, "alloc", inst.voice_pool)
+            state = getattr(pool, "state", None)
+            pitch = getattr(pool, "pitch", None)
+            if state is None or pitch is None:
+                continue
+            # 1 is a voice whose key is down, 2 one the pedal holds.
+            held = [pitch[v] for v in range(len(state)) if state[v] == 1 or state[v] == 2]
+            if len(held) >= inst.voices:
+                continue
+            if any(state[v] == 1 for v in range(len(state))) and not any(n in held for n in part.down):
+                continue
+            for note in part.down:
+                if note not in held:
+                    if self._mix is not None:
+                        self._mix.wake(inst)
+                    part.adapter.note_on(note, part.down[note])
+                    return True
+        return False
 
     def _share(self, parts, counts):
         """Hand the cap out between *parts*, sounding *counts* voices now.
