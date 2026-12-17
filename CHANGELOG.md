@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1rc17 (2026-12-17)
+
+- Synth Station: voices the governor cut come back while keys are held (#747)
+- Contract checks: find omnipython's lib in a worktree, keep fixtures out of the cwd (#749)
+- Releases: stop asking for an all-apps page build (#746)
+- Synth Station: a restored drum kit settles before playback starts (#744)
+- CI: each package install stops below its next minor series (#743)
+
 ## v0.2.1rc16 (2026-12-17)
 
 - Stompbox: load a mono clip once, in seconds, on boards (#741)
