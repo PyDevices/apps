@@ -671,7 +671,10 @@ def browser():
     print("ok  a browser's microphone: silent until allowed, then heard, no underruns, a stall's backlog let go")
 
 
-if sys.implementation.name == "circuitpython" and not pump.available("OfflineRenderer"):
+# CircuitPython's pump-less builds still render offline (pump.OfflineRenderer
+# is there) but have no pump to attach a tap to, so the checks that read the
+# tap can't run: take the pump-less path unless both are there.
+if sys.implementation.name == "circuitpython" and not (pump.available("OfflineRenderer") and pump.available("tap")):
     without_pump()
 else:
     block = bytearray(BLOCK_FRAMES * CHANNELS * 2)
