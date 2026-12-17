@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc16 (2026-12-17)
+
+- Stompbox: load a mono clip once, in seconds, on boards (#741)
+- Huey and applibs.app docs: pick the server at the REPL; pace CircuitPython console writes (#739)
+
 ## v0.2.1rc15 (2026-12-16)
 
 - Bluetooth: phone contacts and recent calls, a contact card from Files, and Forget for each BLE device (#737)
