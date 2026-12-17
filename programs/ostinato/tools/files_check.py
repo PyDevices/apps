@@ -165,8 +165,16 @@ def run(s):
         rx, ry, rw, rh = roll["rect"]
         row = roll["low"] + roll["rows"] - 1 - 60
         app.click(rx + 8.5 * rw / roll["steps"], ry + (row + 0.5) * rh / roll["rows"])
-    time.sleep(3.5)                        # autosave waits for 1.5 s of quiet
+    # Autosave waits for 1.5 s of quiet and then for the next of its 2 s ticks, so
+    # the save lands 1.5 to 3.5 s after the edit: wait for it, don't guess.
+    time.sleep(0.5)
     edited = app.project()
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        saved_json = s.page.evaluate("localStorage.getItem('ostinato.autosave')")
+        if saved_json and json.loads(saved_json)["tracks"] == edited["tracks"]:
+            break
+        time.sleep(0.25)
     # Start again, not fresh (a reload at the plain address; the desktop app
     # quits and starts). The one restart in the checks: surviving it is the point.
     s.restart()

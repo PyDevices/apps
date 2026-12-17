@@ -42,8 +42,9 @@ PORT = 8770
 
 
 class Session:
-    def __init__(self, cdp="", port=PORT, size=None, dpr=None):
+    def __init__(self, cdp="", port=PORT, size=None, dpr=None, warm=0):
         self.cdp = cdp
+        self.warm = warm       # seconds a page must have been up before boot() returns, 0 for no wait
         self.port = port
         self.size = size       # "WxH": the headless browser's window, instead of 1920x1080
         self.dpr = dpr         # device pixels to a CSS pixel (a phone's is 2 or 3), instead of 1
@@ -67,15 +68,19 @@ class Session:
         stack.callback(self.server.terminate)  # before Popen waits for it
         time.sleep(1)
         self.pw = stack.enter_context(sync_playwright())
+        # A page size of our own, not the window's: a real Chrome's window is wherever its
+        # owner left it, on a screen with its own scaling (1610x831 at 1, later 1283x643 at
+        # 1.5), and the checks click by coordinates. A real Chrome gets the size its window
+        # has had when they were last proved; the layouts at other sizes (1920x1080) move rows
+        # and lists the checks look for.
+        width, height = (int(n) for n in (self.size or ("1610x831" if self.cdp else "1920x1080")).split("x"))
         if self.cdp:
             self.browser = self.pw.chromium.connect_over_cdp(self.cdp)
-            self.ctx = self.browser.new_context(no_viewport=True)
         else:
             self.browser = self.pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
             stack.callback(self.browser.close)
-            width, height = (int(n) for n in (self.size or "1920x1080").split("x"))
-            self.ctx = self.browser.new_context(viewport={"width": width, "height": height},
-                                                device_scale_factor=self.dpr or 1)
+        self.ctx = self.browser.new_context(viewport={"width": width, "height": height},
+                                            device_scale_factor=self.dpr or 1)
         stack.callback(self.ctx.close)
         for script in ("fake_webmidi.js", "fake_pickers.js"):
             self.ctx.add_init_script(path=str(ROOT / "tools" / script))
@@ -105,10 +110,21 @@ class Session:
         err = pg.evaluate("window.__appError || null")
         if err:
             raise RuntimeError("the app didn't start: %s" % err)
-        vw, vh = pg.evaluate("[innerWidth, innerHeight]")
-        pg.mouse.click(vw // 2, vh // 2)
+        # The click that starts the sound is for the page's gate. Chrome started with
+        # --autoplay-policy=no-user-gesture-required has no gate, and then the same
+        # click lands on the app: on a restored project it adds a note.
+        if pg.evaluate("!document.getElementById('gate').hidden"):
+            vw, vh = pg.evaluate("[innerWidth, innerHeight]")
+            pg.mouse.click(vw // 2, vh // 2)
         self.app = App(pg)
         self.settle()
+        # The first minute or two of a page is rough: Chrome is still compiling the wasm
+        # modules, and a dense piano roll edited in that time drops audio (1 to 8 dropouts in
+        # 12 s, none from 150 s on, with the same load). The checks that count dropouts or
+        # compare a live take's level wait it out: --warm.
+        wait = self.warm - pg.evaluate("performance.now() / 1000")
+        if wait > 0:
+            time.sleep(wait)
         return self.app
 
     # -- the app ------------------------------------------------------------------
@@ -248,13 +264,18 @@ class Session:
     def resize(self, frac):
         pg = self.page
         w, h = pg.evaluate("[innerWidth, innerHeight]")
+        self._size = (w, h)
         self._cdp = self.ctx.new_cdp_session(pg)
         self._cdp.send("Emulation.setDeviceMetricsOverride", {"width": int(w * frac), "height": int(h * frac),
                                                               "deviceScaleFactor": self.app.dpr, "mobile": False})
         time.sleep(1.5)
 
     def unresize(self):
-        self._cdp.send("Emulation.clearDeviceMetricsOverride")
+        # Not clearDeviceMetricsOverride: that also clears the page size the session set (the
+        # browser falls back to its real window, whatever size and scaling that has).
+        w, h = self._size
+        self._cdp.send("Emulation.setDeviceMetricsOverride", {"width": w, "height": h,
+                                                              "deviceScaleFactor": self.app.dpr, "mobile": False})
         time.sleep(1.0)
 
     def window(self):
@@ -276,12 +297,14 @@ def assemble(chunks):
     return x, first
 
 
-def add_session_args(ap):
+def add_session_args(ap, warm=0):
     ap.add_argument("--cdp", default="", help="drive this Chrome (tools/win_chrome.sh) instead of headless Chromium")
     ap.add_argument("--desktop", default="", choices=("", "processes", "threads", "threads-ft", "split"),
                     help="run against the desktop app (python -m ostinato) with this runner instead of a browser")
     ap.add_argument("--size", default=None,
                     help="a WxH window: on the desktop instead of maximised, in the headless browser instead of 1920x1080")
+    ap.add_argument("--warm", type=float, default=warm,
+                    help="the browser: seconds a page has been up before the checks start (default %g)" % warm)
     ap.add_argument("--dpr", type=float, default=None,
                     help="the headless browser's device pixels to a CSS pixel (a phone's is 2 or 3), instead of 1")
 
@@ -292,7 +315,7 @@ def session(a):
         from desktopkit import DesktopSession
 
         return DesktopSession(a.desktop, size=getattr(a, "size", None))
-    return Session(a.cdp, size=getattr(a, "size", None), dpr=getattr(a, "dpr", None))
+    return Session(a.cdp, size=getattr(a, "size", None), dpr=getattr(a, "dpr", None), warm=getattr(a, "warm", 0))
 
 
 def report(name, results):

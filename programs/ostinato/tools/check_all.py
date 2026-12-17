@@ -13,7 +13,8 @@ another in the same page; against the desktop app, input and offline too
 reload, so the app boots once. --long exports the whole demo song (about
 two minutes more). Results are printed as each part finishes, then a
 summary with how long each check took; the exit status is 0 only if
-everything passed.
+everything passed. Each boot waits until the page has been up --warm seconds (120):
+a page drops audio while Chrome is still compiling it, and the checks count dropouts.
 """
 
 import argparse
@@ -53,7 +54,7 @@ DESKTOP_ONLY = ("input", "offline")
 
 def main():
     ap = argparse.ArgumentParser()
-    add_session_args(ap)
+    add_session_args(ap, warm=120)
     ap.add_argument("--long", action="store_true", help="export the whole demo song")
     ap.add_argument("--only", default="", help="comma-separated checks to run")
     a = ap.parse_args()
