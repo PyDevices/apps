@@ -81,6 +81,15 @@ def label(parent, text, colour=TEXT, font=None):
     return lb
 
 
+def line(parent, text, colour=TEXT):
+    """A line of small print as wide as its row; a long one ends in dots."""
+    lb = label(parent, text, colour)
+    lb.set_width(lv.pct(100))
+    lb.set_long_mode(lv.label.LONG_MODE.DOTS)
+    lb.set_height(kit.small.line_height)  # dots, never a second line
+    return lb
+
+
 def flow(parent, wrap=True):
     """A row that wraps, its children centred on the line."""
     parent.set_flex_flow(lv.FLEX_FLOW.ROW_WRAP if wrap else lv.FLEX_FLOW.ROW)
@@ -532,10 +541,10 @@ class Screen:
         self.master_label = label(p, "", TEXT)
         s.add_event_cb(lambda e: self.app.set_master(s.get_value() / 100),
                        lv.EVENT.VALUE_CHANGED, None)
-        self.route_label = label(p, "", MUTED)
-        self.lat_label = label(p, "", ACCENT)
         self.chain_label = label(p, "", MUTED)
-        self.out_label = label(p, "", MUTED)
+        self.route_label = line(p, "", MUTED)
+        self.lat_label = line(p, "", ACCENT)
+        self.out_label = line(p, "", MUTED)
 
     def _meter(self, parent):
         """The level before the master, and a light for a clip."""
