@@ -283,11 +283,6 @@ class ScaledMirror:
         # Its touches are counted in the stream's pixels: they land on the
         # panel through the box the picture sits in, and outside it they miss.
         self.uibc = UibcInput(width, height, box=self._box, panel=(display.width, display.height))
-        from appdev import App
-
-        app = App.current()    # the Shell's, where there is one
-        if app is not None and kind == "windows":
-            self.uibc.attach(app)
         self.audio = None
         self.url = None
         self.sessions = 0
@@ -311,6 +306,18 @@ class ScaledMirror:
             self.out = castio.Cast(width, height, fps=fps, bitrate=bitrate,
                                    audio=self.audio is not None, yuv420=True)
             self._start()
+        # Last, so a cast that fails to open leaves the app's input alone.
+        from appdev import App
+
+        app = App.current()    # the Shell's, where there is one
+        if app is not None and kind == "windows":
+            try:
+                self.uibc.attach(app)
+            except BaseException:
+                self._stop = True
+                self.uibc.detach()
+                self.out.close()
+                raise
         self._dirty = True
         self._saved = _watch(display, self._changed)
         # Scaling waits on the scaler about 25 ms a frame, with the

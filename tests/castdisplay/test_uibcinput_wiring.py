@@ -208,6 +208,34 @@ class NoTouchTest(unittest.TestCase):
         self.assertEqual(len(app.registered), 1)
 
 
+class DrawOnAttachTest(unittest.TestCase):
+    """attach() draws the cursor where the app draws with LVGL: appdev's LVGL
+    driver loaded. The firmware's own lvgl is not in sys.modules."""
+
+    def setUp(self):
+        self.saved = {k: sys.modules.get(k) for k in ("appdev.lvgl", "lvgl")}
+        lv = types.ModuleType("lvgl")
+        lv.display_get_default = lambda: "the display"
+        sys.modules["lvgl"] = lv
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    def test_it_is_drawn_when_the_app_uses_lvgl(self):
+        sys.modules["appdev.lvgl"] = types.ModuleType("appdev.lvgl")
+        u = uibcinput.UibcInput(1280, 720)
+        u.attach(FakeApp())
+        self.assertEqual(u._disp, "the display")
+
+    def test_it_is_not_drawn_when_the_app_does_not(self):
+        sys.modules.pop("appdev.lvgl", None)
+        u = uibcinput.UibcInput(1280, 720)
+        u.attach(FakeApp())
+        self.assertIsNone(u._disp)
 
 
 class FakeCursor:

@@ -552,8 +552,11 @@ class UibcInput:
             self._attached.append(("touch", touch, poll))
         # The cursor is drawn where the app draws with LVGL; an app that
         # doesn't still gets the touches and keys.
-        lv = sys.modules.get("lvgl")
-        if lv is not None:
+        # lvgl is built into the firmware, which never lists it in
+        # sys.modules: appdev's LVGL driver being loaded is the sign.
+        if "appdev.lvgl" in sys.modules:
+            import lvgl as lv
+
             self.draw_on(lv.display_get_default())
         keyboard = Keyboard(read=self.key_events)
         app.register(keyboard)

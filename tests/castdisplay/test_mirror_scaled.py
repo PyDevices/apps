@@ -190,6 +190,45 @@ class InputTest(unittest.TestCase):
             micecast.Session = real
             del sys.modules["castdisplay.castfast"]
 
+    def test_a_failed_attach_closes_the_cast_and_leaves_the_app_alone(self):
+        import appdev
+        from castdisplay import micecast, uibcinput
+
+        opened = []
+
+        class Cast(FakeOut):
+            def __init__(self, *a, **kw):
+                FakeOut.__init__(self, *a, **kw)
+                opened.append(self)
+
+        class Session:
+            def __init__(self, sink, **kw):
+                pass
+
+            def run(self, make, **kw):
+                return "done"
+
+        detached = []
+
+        def attach(self, app):
+            raise RuntimeError("no touch device")
+
+        saved = (castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach)
+        castio.Cast, micecast.Session = Cast, Session
+        appdev.App.current = staticmethod(lambda: object())
+        uibcinput.UibcInput.attach = attach
+        uibcinput.UibcInput.detach = lambda self: detached.append(self)
+        sys.modules["castdisplay.castfast"] = types.ModuleType("castdisplay.castfast")
+        try:
+            with self.assertRaises(RuntimeError):
+                mirror.mirror_scaled(Panel(720, 720), "192.0.2.7", kind="windows", fps=50)
+        finally:
+            castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach = saved
+            del sys.modules["castdisplay.castfast"]
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].closed)
+        self.assertEqual(len(detached), 1)
+
 
 class OpenTest(unittest.TestCase):
     def test_unknown_type(self):
