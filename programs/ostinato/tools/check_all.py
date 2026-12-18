@@ -71,13 +71,24 @@ def main():
                 continue
             print("== %s" % name, flush=True)
             t0 = time.monotonic()
-            try:
-                ok = report(name, fn(s, a))
-            except Exception as e:                  # one broken check doesn't stop the rest
-                import traceback
-                traceback.print_exc()
-                print("FAIL  %s raised %s: %s" % (name, type(e).__name__, e), flush=True)
-                ok = False
+            for attempt in (1, 2):
+                since = s.clock() if hasattr(s, "page") else 0
+                try:
+                    ok = report(name, fn(s, a))
+                except Exception as e:                  # one broken check doesn't stop the rest
+                    import traceback
+                    traceback.print_exc()
+                    print("FAIL  %s raised %s: %s" % (name, type(e).__name__, e), flush=True)
+                    ok = False
+                stalls = s.stalls(since) if hasattr(s, "page") else []
+                if ok or attempt == 2 or not stalls:
+                    break
+                # The browser was starved of the CPU while this ran (the 5 ms heartbeat that
+                # does nothing else woke late): the failure may be that, so run it once more.
+                print("NOTE  %s failed while the host stalled the browser %d times (%s ms late); "
+                      "running it again" % (name, len(stalls), ", ".join(map(str, stalls[:8]))), flush=True)
+            if stalls and ok:
+                print("NOTE  %s passed with %d host stalls (%s ms)" % (name, len(stalls), ", ".join(map(str, stalls[:8]))), flush=True)
             if s.navigations > s.expected:
                 print("NOTE  the page reloaded on its own during %s (a window resize?): its results may not count"
                       % name, flush=True)

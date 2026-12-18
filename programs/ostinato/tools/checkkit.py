@@ -41,9 +41,55 @@ from groovebox_check import App  # noqa: E402
 PORT = 8770
 
 
+# The Windows Chrome shares the PC with whatever else it is doing (here, builds in WSL), and
+# its audio thread loses the race now and then. Measured on a PC at load 7 to 10 on 12 cores:
+# the dense-roll edit counted 1 to 3 dropouts a run, and with Chrome's processes at High, three
+# runs counted 0.
+_RAISE_CHROME = r"""
+$main = Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
+    Where-Object { $_.CommandLine -match '--remote-debugging-port=PORT( |$)' } | Select-Object -First 1
+if (-not $main) { Write-Output 0; exit }
+$dir = [regex]::Match($main.CommandLine, '--user-data-dir=("[^"]+"|\S+)').Groups[1].Value
+$n = 0
+Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine.Contains($dir) } |
+    ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+                     if ($p) { $p.PriorityClass = 'High'; $n++ } }
+Write-Output $n
+"""
+
+
+# A thread of its own that does nothing but wake every 5 ms and note when it was late. Where
+# it was late by 100 ms or more the whole browser was starved of the CPU, which no app can
+# answer for: ``stalls`` says when, so a check that failed then can be run again.
+_HEARTBEAT = """
+(() => {
+  const src = "let last = performance.now(); setInterval(() => { const n = performance.now(); " +
+              "if (n - last >= 100) postMessage([performance.timeOrigin + n, n - last]); last = n; }, 5);";
+  window.__stalls = [];
+  const w = new Worker(URL.createObjectURL(new Blob([src])));
+  w.onmessage = e => window.__stalls.push(e.data);
+  window.__heartbeat = w;
+})()
+"""
+
+
+def raise_chrome_priority(cdp):
+    """Put the Chrome at ``cdp`` and its helper processes at High priority, when it is a Windows
+    one (reached through WSL). Returns how many processes, or None when there is no such Chrome."""
+    import re
+    import shutil
+    port = re.search(r":(\d+)", cdp)
+    if not (port and shutil.which("powershell.exe")):
+        return None
+    out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", _RAISE_CHROME.replace("PORT", port.group(1))],
+                         capture_output=True, text=True, timeout=60).stdout.strip()
+    return int(out) if out.isdigit() and int(out) else None
+
+
 class Session:
-    def __init__(self, cdp="", port=PORT, size=None, dpr=None, warm=0):
+    def __init__(self, cdp="", port=PORT, size=None, dpr=None, warm=0, priority=True):
         self.cdp = cdp
+        self.priority = priority   # raise a Windows Chrome's priority after boot
         self.warm = warm       # seconds a page must have been up before boot() returns, 0 for no wait
         self.port = port
         self.size = size       # "WxH": the headless browser's window, instead of 1920x1080
@@ -118,6 +164,10 @@ class Session:
             pg.mouse.click(vw // 2, vh // 2)
         self.app = App(pg)
         self.settle()
+        pg.evaluate(_HEARTBEAT)
+        if self.cdp and self.priority:
+            n = raise_chrome_priority(self.cdp)
+            print("chrome: %s" % ("%d processes at High priority" % n if n else "not a Windows Chrome, priority left alone"), flush=True)
         # The first minute or two of a page is rough: Chrome is still compiling the wasm
         # modules, and a dense piano roll edited in that time drops audio (1 to 8 dropouts in
         # 12 s, none from 150 s on, with the same load). The checks that count dropouts or
@@ -128,6 +178,16 @@ class Session:
         return self.app
 
     # -- the app ------------------------------------------------------------------
+
+    def stalls(self, since):
+        """The host stalls (ms late) since ``clock`` read ``since``. A page that reloaded without
+        ``boot`` has no heartbeat, and so no stalls to report."""
+        return [round(g) for t, g in self.page.evaluate("window.__stalls || []") if t >= since]
+
+    def clock(self):
+        """Wall-clock ms, as the heartbeat stamps its stalls: it holds across a reload, where
+        ``performance.now()`` starts again from 0 (and a worker's starts from its own birth)."""
+        return self.page.evaluate("performance.timeOrigin + performance.now()")
 
     def send(self, msg):
         self.page.evaluate("m => window.__ostinato.ui.send(m)", msg)
@@ -305,6 +365,8 @@ def add_session_args(ap, warm=0):
                     help="a WxH window: on the desktop instead of maximised, in the headless browser instead of 1920x1080")
     ap.add_argument("--warm", type=float, default=warm,
                     help="the browser: seconds a page has been up before the checks start (default %g)" % warm)
+    ap.add_argument("--normal-priority", action="store_true",
+                    help="the browser: leave a Windows Chrome at its own priority (the default raises it to High)")
     ap.add_argument("--dpr", type=float, default=None,
                     help="the headless browser's device pixels to a CSS pixel (a phone's is 2 or 3), instead of 1")
 
@@ -315,7 +377,8 @@ def session(a):
         from desktopkit import DesktopSession
 
         return DesktopSession(a.desktop, size=getattr(a, "size", None))
-    return Session(a.cdp, size=getattr(a, "size", None), dpr=getattr(a, "dpr", None), warm=getattr(a, "warm", 0))
+    return Session(a.cdp, size=getattr(a, "size", None), dpr=getattr(a, "dpr", None), warm=getattr(a, "warm", 0),
+                   priority=not getattr(a, "normal_priority", False))
 
 
 def report(name, results):

@@ -26,15 +26,19 @@ def run(s):
     g = app.geom()
     app.click_rect(g["play"]); time.sleep(3)
     before = s.stats()
+    steps = []                                  # the dropouts counted after each change
     for name in ("poly8", "poly5", "string_ensemble", "mono_synth"):
         s.send({"kind": "instrument", "index": 3, "name": name})
-        time.sleep(2.5)
+        time.sleep(0.5)
+        steps.append((name, "+0.5s", sum(x["underruns"] - y["underruns"] for x, y in zip(s.stats()["streams"], before["streams"]))))
+        time.sleep(2.0)
+        steps.append((name, "+2.5s", sum(x["underruns"] - y["underruns"] for x, y in zip(s.stats()["streams"], before["streams"]))))
     after = s.stats()
     app.click_rect(g["stop"])
     lead = app.project()["tracks"][3]["instrument"]
     d = [x["underruns"] - y["underruns"] for x, y in zip(after["streams"], before["streams"])]
-    return [(sum(d) == 0 and lead == "mono_synth",
-             "dropouts per stream during four instrument changes: %s; Lead ended on %s" % (d, lead))]
+    return [(lead == "mono_synth", "Lead ends on mono_synth (it is %s)" % lead),
+            (sum(d) == 0, "no dropouts on any stream during four instrument changes: %s %s" % (d, steps))]
 
 
 def main():
