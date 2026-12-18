@@ -472,6 +472,7 @@ class Engine:
     def play(self, at_frame, tick=0.0):
         self.transport = {"playing": True, "anchor_frame": at_frame, "anchor_tick": tick}
         self.resequence()
+        self.sequenced_to = at_frame      # from the start of the play, not from now
         self.sequence_ahead()
         if DEBUG:
             print("play", self.index, "at", at_frame, "now", self.frame + (self.offset or 0), "mine", self.mine,
@@ -506,8 +507,11 @@ class Engine:
         if not self.transport["playing"] or self.offset is None:
             return
         start = self.frame + self.offset
-        if self.sequenced_to is not None and self.sequenced_to > start:
-            start = self.sequenced_to
+        if self.sequenced_to is not None:
+            # Carry on from where the last call stopped, even when this worker is behind:
+            # a play that reaches it late still sounds its first notes (late), instead of
+            # losing them. Never reach back more than a quarter second.
+            start = max(self.sequenced_to, start - self.sample_rate // 4)
         if until <= start:
             return
         self._schedule(start, until)

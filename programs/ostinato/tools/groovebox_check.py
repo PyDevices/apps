@@ -230,7 +230,10 @@ def run(sess):
     strength = step_strength(x, ons[0], 32) if ons else []
     even = [strength[k] for k in range(0, 32, 2)]
     odd = [strength[k] for k in range(1, 32, 2)]
-    ok = bool(strength) and min(even) > 0.06 and max(odd) < 0.03
+    # A hit is the hat alone on steps 2, 6, 10 and 14: its rise is 0.06 to 0.10 of the
+    # kick's (the kick's tail from the Rhythm808 hit before it moves that, see
+    # audioinstruments#223), and the odd steps measure 0.0. Half of 0.06 sits between.
+    ok = bool(strength) and min(even) > 0.03 and max(odd) < 0.03
     results["grid"] = {"pass": ok, "weakest_hit": round(min(even), 2) if even else None,
                        "strongest_gap": round(max(odd), 2) if odd else None}
 
@@ -356,7 +359,7 @@ def run(sess):
     # The first seconds of a play can drop out: measured on a page two minutes old, every
     # dropout fell in the first two seconds of a play, then none in the next ten, and
     # repeated plays dropped less each time. The edits are judged after that start.
-    start = timeline[min(3, len(timeline)) - 1] if timeline else 0
+    start = timeline[min(3, len(timeline) - 1)] if timeline else 0     # the count at the 3 s mark
     results["busy"] = {"pass": after - before - start == 0, "start_underruns": start, "edits": k, "lvgl_pass_ms_p50": float(np.percentile(arr, 50)),
                        "p99": float(np.percentile(arr, 99)), "max": float(arr.max()), "underruns": after - before - start,
                        "underruns_by_second": timeline}

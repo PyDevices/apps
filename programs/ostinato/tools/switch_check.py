@@ -33,8 +33,8 @@ def run(s):
     app.click_rect(g["stop"])
     lead = app.project()["tracks"][3]["instrument"]
     d = [x["underruns"] - y["underruns"] for x, y in zip(after["streams"], before["streams"])]
-    return [(sum(d) == 0 and lead == "mono_synth",
-             "dropouts per stream during four instrument changes: %s; Lead ended on %s" % (d, lead))]
+    return [(lead == "mono_synth", "Lead ends on mono_synth (it is %s)" % lead),
+            (sum(d) == 0, "no dropouts on any stream during four instrument changes: %s" % d)]
 
 
 def main():
