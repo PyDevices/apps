@@ -333,7 +333,12 @@ class App:
         """The starter boards, then the saved ones: what the menu lists."""
         starters = presets.starters()
         # A saved board can also be called Lead. Only the starter opts in.
-        self._lead = next((b for b in starters if b["name"] == "Lead"), None)
+        # Not next(iter, default): some MicroPython builds leave that form out.
+        self._lead = None
+        for b in starters:
+            if b["name"] == "Lead":
+                self._lead = b
+                break
         self._boards = starters + presets.saved()
         if self.screen is not None:
             self.screen.show_boards([b["name"] for b in self._boards])
