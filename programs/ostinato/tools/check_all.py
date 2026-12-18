@@ -12,8 +12,10 @@ another in the same page; against the desktop app, input and offline too
 (its keyboard, and a start with no network: tools/desktop_*_check.py). Each starts from a fresh project rather than a
 reload, so the app boots once. --long exports the whole demo song (about
 two minutes more). Results are printed as each part finishes, then a
-summary with how long each check took; the exit status is 0 only if
-everything passed. Each boot waits until the page has been up --warm seconds (120):
+summary with how long each check took. A part that failed on every attempt
+while the host starved the browser is STARVED, not FAIL: the run can't say
+whether the app is at fault. The exit status is 0 if everything passed, 1 if
+something failed, and 2 if nothing failed but something was starved. Each boot waits until the page has been up --warm seconds (120):
 a page drops audio while Chrome is still compiling it, and the checks count dropouts.
 """
 
@@ -93,25 +95,32 @@ def main():
                     print("NOTE  %s: the host kept the browser waiting %d ms (%d stalls of 100 ms or more%s)"
                           % (name, starved, len(stalls), ": %s" % ", ".join(map(str, stalls[:8])) if stalls else ""),
                           flush=True)
-                if ok or attempt == ATTEMPTS or starved < STARVED_MS:
+                if ok or starved < STARVED_MS:
                     break
-                # The dropouts may be the host's, not the app's: run it again. A fault of the
-                # app's own fails every time, so this can't hide one.
+                # The dropouts may be the host's, not the app's. A fault of the app's own fails
+                # every attempt, so a pass after a rerun can't hide one.
+                if attempt == ATTEMPTS:
+                    print("STARVED  %s failed on all %d attempts while the browser was starved (%d ms on the last, "
+                          "stalls %s): inconclusive" % (name, ATTEMPTS, starved, stalls[:8] or "none of 100 ms"),
+                          flush=True)
+                    break
                 print("NOTE  %s failed while the browser was starved; running it again" % name, flush=True)
             if s.navigations > s.expected:
                 print("NOTE  the page reloaded on its own during %s (a window resize?): its results may not count"
                       % name, flush=True)
                 s.expected = s.navigations
-            summary.append((name, ok, time.monotonic() - t0, starved))
+            outcome = "PASS" if ok else "STARVED" if starved >= STARVED_MS else "FAIL"
+            summary.append((name, outcome, time.monotonic() - t0, starved))
         if s.log:
             print("page errors:", s.log[:6])
     total = time.monotonic() - t_all
-    print("\n%-10s %-5s %-8s %s" % ("check", "", "seconds", "starved ms"))
-    for name, ok, secs, starved in summary:
-        print("%-10s %-5s %-8.0f %d" % (name, "PASS" if ok else "FAIL", secs, starved))
-    passed = bool(summary) and all(ok for _, ok, _, _ in summary)
-    print("%-10s %-5s %.0f (boot %.0f)" % ("all", "PASS" if passed else "FAIL", total, boot_s))
-    sys.exit(0 if passed else 1)
+    print("\n%-10s %-7s %-8s %s" % ("check", "", "seconds", "starved ms"))
+    for name, outcome, secs, starved in summary:
+        print("%-10s %-7s %-8.0f %d" % (name, outcome, secs, starved))
+    outcomes = {outcome for _, outcome, _, _ in summary}
+    overall = "FAIL" if "FAIL" in outcomes or not summary else "STARVED" if "STARVED" in outcomes else "PASS"
+    print("%-10s %-7s %.0f (boot %.0f)" % ("all", overall, total, boot_s))
+    sys.exit({"PASS": 0, "FAIL": 1, "STARVED": 2}[overall])
 
 
 if __name__ == "__main__":
