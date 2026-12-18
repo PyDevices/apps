@@ -63,7 +63,7 @@ def live_available():
 class BoardInput:
     """The board's microphone or line input: the RX half of the speaker's own
     I2S channel, so the two share a clock and the graph reads it directly.
-    The output has to be open first; Engine.set_effect opens it."""
+    The output has to be open first; App.make_output opens it, before go_live."""
 
     kind = "live"
     clock = "device"
