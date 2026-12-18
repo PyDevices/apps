@@ -29,6 +29,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/calculator",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/camera",
       "main"
     ],

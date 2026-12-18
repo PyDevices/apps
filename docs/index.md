@@ -11,6 +11,7 @@ through the sound module.
 [give Backline its drums](guides/give-backline-its-drums.md),
 [put a clock and the weather on your desk](guides/put-a-clock-on-your-desk.md),
 [set an alarm](guides/set-an-alarm.md),
+[use the calculator](guides/use-the-calculator.md),
 [share the board's files with your computer](guides/share-files-over-usb.md),
 [play through a Bluetooth speaker](guides/play-through-a-bluetooth-speaker.md), and
 [cast an app to a TV](guides/cast-to-a-tv.md) with castdisplay.
