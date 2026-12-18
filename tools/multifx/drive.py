@@ -11,8 +11,8 @@
         [--shot T:OUT.raw ...] [--live ID] [--out ID] [--quit-after SECONDS]
         [--size WxH]
 
---tone feeds the app a generated guitar-like tone when the computer has no
-input to open. --chain puts those pedals on the board in that order, in place of the one the
+--tone feeds the app a generated guitar-like tone in place of its input,
+whether or not the computer has one to open. --chain puts those pedals on the board in that order, in place of the one the
 app opens with; --board loads a starter or saved board by name. --turn moves
 knob "knob" (its label, as the screen shows it) on the pedal in slot SLOT,
 counted from 0, T seconds after start, through the same path a hand takes;
@@ -162,8 +162,8 @@ def begin(a):
     if opts["board"]:
         names = [b["name"] for b in a._boards]
         a.load_board(names.index(opts["board"]))
-    if opts["tone"] and a.engine.input is None:
-        a.engine.set_input(ToneInput())
+    if opts["tone"]:
+        a.engine.set_input(ToneInput())  # closes a live input it replaces
         a.screen.show_live("test tone  %s  %s" % (lv.SYMBOL.RIGHT, a.output.describe()), "generated, looped")
         a.engine.play()
     if opts["record"]:

@@ -25,16 +25,15 @@ On a computer, each kind lives in the person's own folders
 
 ================  =============================================
 ``music``         Music
-``guitar-clips``  Music/guitar-clips
 ``photos``        Pictures/OmniPython
 ``videos``        Videos/OmniPython (Movies/OmniPython on macOS)
 anything else     Documents/OmniPython/<kind>
 ================  =============================================
 
 A computer also reads, but never writes, the folders apps used before:
-the data root's ``<kind>`` folder, and ``~/music``, ``~/midi``,
-``~/soundfonts`` and ``~/music/guitar-clips``. Files left there keep
-working; new ones go to the folder above.
+the data root's ``<kind>`` folder, and ``~/music``, ``~/midi`` and
+``~/soundfonts``. Files left there keep working; new ones go to the folder
+above.
 
 In a browser page the files live in the page's own filesystem:
 ``/<kind>``, then ``/data/<kind>``.
@@ -68,12 +67,11 @@ BROWSERS = ("webassembly", "emscripten", "wasi")
 #: here goes in Documents/OmniPython/<kind>.
 COMPUTER = {
     "music": ("music", ""),
-    "guitar-clips": ("music", "guitar-clips"),
     "photos": ("pictures", "OmniPython"),
     "videos": ("videos", "OmniPython"),
 }
 #: A computer's older folders for a kind, under the home folder, still read.
-OLD_HOME = {"music": "music", "midi": "midi", "soundfonts": "soundfonts", "guitar-clips": "music/guitar-clips"}
+OLD_HOME = {"music": "music", "midi": "midi", "soundfonts": "soundfonts"}
 
 
 def host(platform=None):

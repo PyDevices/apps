@@ -155,7 +155,6 @@ on Windows says `C:\Users\ana\Music` and one on a board says
 | Kind | Windows | Linux | macOS | Android |
 |---|---|---|---|---|
 | `music` | Music | Music | Music | Music |
-| `guitar-clips` | Music\guitar-clips | Music/guitar-clips | Music/guitar-clips | Music/guitar-clips |
 | `photos` | Pictures\OmniPython | Pictures/OmniPython | Pictures/OmniPython | Pictures/OmniPython |
 | `videos` | Videos\OmniPython | Videos/OmniPython | Movies/OmniPython | Movies/OmniPython |
 | anything else (`midi`, `soundfonts`, `models`) | Documents\OmniPython\<kind> | Documents/OmniPython/<kind> | Documents/OmniPython/<kind> | Documents/OmniPython/<kind> |
@@ -164,7 +163,7 @@ Each column is the system's own folder, wherever it keeps it: Windows' known
 folders (one moved into OneDrive is found there), the XDG user folders on
 Linux (`~/Music` when `user-dirs.dirs` names none), and on Android the shared
 storage in `$EXTERNAL_STORAGE`. Apps used other folders on a computer before:
-`~/music`, `~/midi`, `~/soundfonts`, `~/music/guitar-clips` and the data
+`~/music`, `~/midi`, `~/soundfonts` and the data
 root's `<kind>`. Those are still read, after the folder above, and never
 written, so files left there keep working.
 

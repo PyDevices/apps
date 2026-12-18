@@ -11,7 +11,7 @@ A computer can set these in its environment; a board needs none of them:
     MULTIFX_CLOCK    auto, same or two: whether input and speaker share a clock
     MULTIFX_TARGET   the frames a drift resampler holds between two clocks
     MULTIFX_MIDI     the MIDI input the foot controller is on, such as
-                      windows:FootCtrl (see `footswitch.open_input`)
+                     windows:FootCtrl (see `footswitch.open_input`)
 
 A live input and a speaker on one device share a clock and pass straight
 through. On different devices a drift resampler holds a ring between them.
