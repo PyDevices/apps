@@ -21,6 +21,6 @@
 
 ## From a worktree
 
-- Install and test against the apps version the index lists now (`https://lib.omnipython.org/index.json`). It keeps the finals and only the newest pre-release of `apps`, so a pin to an older rc fails to resolve.
+- Install and test against the apps version the index lists now (`https://lib.omnipython.org/index.json`). For the `apps` package it keeps the finals, the newest .dev and the newest rc only, so a pin to an older rc fails to resolve.
 - A worktree outside the usual layout has no `../omnipython`, so `tools/app_packages.py --check` skips the app icon check ("app icons not checked"): point `ICONS_LIB` at an omnipython checkout's `packages/icons`, or pass `--omnipython <checkout>`.
 - To check what an old final shipped, install that version from the index, which still serves it, rather than rebuilding its tag: an old tag can stop building against today's dependency pins (v0.2.0 has).
