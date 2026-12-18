@@ -1,4 +1,4 @@
-![Stompbox playing live through Overdrive: a green pedal with seven knobs and a large chrome footswitch, the level meter and master below](docs/images/stompbox.png)
+![Stompbox playing live through Overdrive: a green pedal with seven knobs and a large chrome footswitch, a patch picker above it, and the level meter, master and audio route below](docs/images/stompbox.png)
 
 # Stompbox
 
