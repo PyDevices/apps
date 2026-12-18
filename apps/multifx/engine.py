@@ -29,7 +29,7 @@ except ImportError:
     audiotone = None
 
 from . import CHANNELS, SAMPLE_RATE
-from .effects import mixer, pedal_channels
+from .effects import graph_changed, mixer, pedal_channels
 from .meter import Level
 
 #: The most pedals a board holds.
@@ -174,6 +174,7 @@ class Engine:
                 p.effect = None
             tail = p.build(tail)
         self._out.voice[0].play(tail)
+        graph_changed()
         for fx in old:
             fx.deinit()
 

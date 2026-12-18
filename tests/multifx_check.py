@@ -671,6 +671,47 @@ def browser():
     print("ok  a browser's microphone: silent until allowed, then heard, no underruns, a stall's backlog let go")
 
 
+def measure_shares_the_pump():
+    """Timing a copy while the pump plays leaves out the pump's share."""
+
+    class Pump:
+        def __init__(self, duty):
+            self.duty = duty
+            self.on = True
+            self.busy = self.audio = 0
+
+        def available(self, feature=None):
+            return self.on
+
+        def health(self):
+            # Every look is a tenth of a second on.
+            self.audio += 100000
+            self.busy += int(100000 * self.duty)
+            return {"running": self.on, "busy_us": self.busy, "audio_us": self.audio}
+
+    real = effects.pump
+    try:
+        fake = effects.pump = Pump(0.4)
+        fake.on = False
+        check(effects._pump_share() == 0.0, "no pump playing, nothing to leave out")
+        fake.on = True
+        effects.graph_changed()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a pump that takes 0.4 leaves out 0.4 (%r)" % got)
+        # A copy ran: the pump's busy time over it counts the moments the copy
+        # held the processor, so that stretch is not what it takes.
+        fake.duty = 0.9
+        effects._pump_mark()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a stretch with a copy in it doesn't move it (%r)" % got)
+        fake.duty = 1.0
+        effects.graph_changed()
+        check(effects._pump_share() <= 0.95, "a pump that takes it all still leaves some")
+    finally:
+        effects.pump = real
+    print("ok  a copy is timed without the pump's own share")
+
+
 # CircuitPython's pump-less builds still render offline (pump.OfflineRenderer
 # is there) but have no pump to attach a tap to, so the checks that read the
 # tap can't run: take the pump-less path unless both are there.
@@ -683,6 +724,7 @@ else:
     chain()
     switches()
     browser()
+    measure_shares_the_pump()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

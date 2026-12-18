@@ -36,6 +36,7 @@ PLANTS = (
     "readsboards",  # the old four-pedal boards are read for the effect
     "forgets",    # a rebuilt effect starts from its patch, not its knobs
     "leaks",      # a replaced effect is never let go
+    "countspump",  # a copy is timed with the pump's share left in
 )
 
 plant = None
@@ -60,6 +61,8 @@ if plant == "nobypass":
     rig.Rig.toggle_bypass = lambda self: self.engine.bypassed
 elif plant == "nomidi":
     footswitch.Switches.handle = lambda self, status, d1, d2, now=None: None
+elif plant == "countspump":
+    effects._pump_share = lambda: 0.0
 elif plant == "noknob":
     effects.Pedal.set = lambda self, key, value: None
 elif plant == "nosave":
@@ -428,6 +431,47 @@ def too_much():
     print("ok  an effect too heavy for the board is refused")
 
 
+def measure_shares_the_pump():
+    """Timing a copy while the pump plays leaves out the pump's share."""
+
+    class Pump:
+        def __init__(self, duty):
+            self.duty = duty
+            self.on = True
+            self.busy = self.audio = 0
+
+        def available(self, feature=None):
+            return self.on
+
+        def health(self):
+            # Every look is a tenth of a second on.
+            self.audio += 100000
+            self.busy += int(100000 * self.duty)
+            return {"running": self.on, "busy_us": self.busy, "audio_us": self.audio}
+
+    real = effects.pump
+    try:
+        fake = effects.pump = Pump(0.4)
+        fake.on = False
+        check(effects._pump_share() == 0.0, "no pump playing, nothing to leave out")
+        fake.on = True
+        effects.graph_changed()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a pump that takes 0.4 leaves out 0.4 (%r)" % got)
+        # A copy ran: the pump's busy time over it counts the moments the copy
+        # held the processor, so that stretch is not what it takes.
+        fake.duty = 0.9
+        effects._pump_mark()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a stretch with a copy in it doesn't move it (%r)" % got)
+        fake.duty = 1.0
+        effects.graph_changed()
+        check(effects._pump_share() <= 0.95, "a pump that takes it all still leaves some")
+    finally:
+        effects.pump = real
+    print("ok  a copy is timed without the pump's own share")
+
+
 def nothing_fits():
     """A board that can't keep up with even the first effect still opens,
     with the effect bypassed and a note saying why."""
@@ -454,6 +498,7 @@ else:
     kept()
     old_boards()
     too_much()
+    measure_shares_the_pump()
     nothing_fits()
 if failures:
     print("%d failed" % len(failures))
