@@ -6,7 +6,9 @@
     python tests/calculator_shots.py OUT_DIR [WxH ...] [--light]
 
 Needs LVGL (CPython's or MicroPython's) and Pillow for the PNG. Each size
-gets a screen with ``1234.5 + 67`` typed, and a second with an error.
+gets a shot of every mode that screen has: Standard typed, in an error and
+with its history and menu open, then Scientific, Programmer and the
+converters.
 """
 
 import os
@@ -20,8 +22,40 @@ import lvgl as lv  # noqa: E402
 
 
 def keys(text):
+    """One key a character; a word in braces is a key by name."""
     names = {"c": "C", "e": "CE", "n": "NEG", "s": "SQR", "q": "SQRT", "r": "INV", "%": "PCT"}
-    return [names.get(c, c) for c in text]
+    out = []
+    i = 0
+    while i < len(text):
+        if text[i] == "{":
+            j = text.index("}", i)
+            out.append(text[i + 1:j])
+            i = j + 1
+        else:
+            out.append(names.get(text[i], text[i]))
+            i += 1
+    return out
+
+
+# (label, mode, keys, what to do with the screen after the keys)
+SHOTS = (
+    ("standard-typed", "standard", "1234.5+67{MS}", None),
+    ("standard-error", "standard", "c1/0=", None),
+    ("standard-history", "standard", "c2*3%=c12*12=", "history"),
+    ("standard-menu", "standard", "c5+3=", "menu"),
+    ("scientific", "scientific", "2*{PI}{DEG}{2ND}", None),
+    ("scientific-sin", "scientific", "30{SIN}", None),
+    ("scientific-expr", "scientific", "(2+3){POW}2{SQRT}", None),
+    ("scientific-hyp", "scientific", "5{HYP}{2ND}{FE}", None),
+    ("scientific-history", "scientific", "2+3=2*{PI}=9{SQRT}=", "history"),
+    ("programmer", "programmer", "{HEX}ff{AND}f0=", None),
+    ("programmer-byte", "programmer", "{BYTE}{DEC}127+1=", None),
+    ("programmer-bin", "programmer", "{BIN}1011{LSH}10=", None),
+    ("length", "length", "12.5", None),
+    ("temperature", "temperature", "100", None),
+    ("data", "data", "1500", None),
+    ("data-units", "data", "1500", "units"),
+)
 
 
 def save_png(path, w, h):
@@ -50,28 +84,41 @@ def shoot(out, w, h, light):
     memory = os.path.join(out, "calculator-shots-memory.json")
     if os.path.exists(memory):
         os.remove(memory)
-    screen = Screen(scr, w, h, modes=engine.tier(w, h) == "full", path=memory)
-    for label, seq in (("typed", "1234.5+67"), ("error", "c1/0="), ("menu", "c5+3="), ("history", "c2*3%=c12*12=")):
+    full = engine.tier(w, h) == "full"
+    screen = Screen(scr, w, h, modes=full, path=memory)
+    for label, mode, seq, after in SHOTS:
+        if mode != "standard" and not full:
+            continue
+        if after == "menu" and not full:
+            continue
+        if mode != screen.mode:
+            screen.press("mode " + mode)
+        screen.press("C")
+        while mode == "scientific" and screen.calc.label("DEG") != "DEG":
+            screen.press("DEG")
+        for toggle in ("2ND", "HYP", "FE"):
+            if screen.calc.toggled(toggle):
+                screen.press(toggle)
         for k in keys(seq):
             screen.press(k)
-        if label == "typed":
-            screen.press("MS")
-        if label == "menu":
-            if not screen.modes:
-                continue
-            screen.press("mode standard")
-        if label == "history":
+        if after == "history":
             screen.press("history")
+        elif after == "menu":
+            screen.press("mode standard")
+        elif after == "units":
+            screen.fields[0][0].open()
         for _ in range(5):
             _headless.advance(20)
         _headless.refresh()
         name = "%s/calculator-%dx%d-%s%s.png" % (out, w, h, label, "-light" if light else "")
         save_png(name, w, h)
         print(name)
-        if label == "menu":
-            screen.press("mode standard")
-        if label == "history":
+        if after == "history":
             screen.press("history")
+        elif after == "menu":
+            screen.press("mode standard")
+        elif after == "units":
+            screen.fields[0][0].close()
     os.remove(memory)
 
 

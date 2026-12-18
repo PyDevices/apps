@@ -336,15 +336,21 @@ class Mode:
     layout = ()
     memory_keys = ()
     lines = ()  # (name, text, active) rows the screen shows under the display
+    fields = ()  # a converter's (text, unit, active) fields, which the screen shows in place of the display
     keyboard = {}  # keyboard keys this mode adds or changes: name -> key
     extra_keys = ()  # keys that work but aren't in the layout
     error = None
     memory = None
     history = ()
+    has_history = True
 
     def label(self, key):
         """The markup a key shows (see `LABELS`)."""
         return LABELS.get(key, key)
+
+    def short_label(self, key):
+        """A shorter face for *key*, for a key too narrow for `label`'s."""
+        return self.label(key)
 
     def enabled(self, key):
         """False for a key that does nothing now (everything but C, in an error)."""
@@ -1464,6 +1470,11 @@ class Programmer(Infix):
     def word(self):
         return [n for n, b in WORDS if b == self.bits][0]
 
+    def short_label(self, key):
+        if key == "SIZE":
+            return {"QWORD": "QW", "DWORD": "DW", "WORD": "W", "BYTE": "B"}[self.word]
+        return self.label(key)
+
     def label(self, key):
         if key == "SIZE":
             return self.word
@@ -1722,6 +1733,7 @@ class Converter(Mode):
     extra_keys = ("FIELD", "FIELD0", "FIELD1")
     kind = "length"
     max_entry = DIGITS
+    has_history = False
 
     def __init__(self):
         title, defaults, units = CONVERTERS[self.kind]
