@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Backline's MIDI pedal and Stompbox's footswitch read the links chosen for
+"""Backline's MIDI pedal and MultiFX's footswitch read the links chosen for
 MIDI in in Connections, open no Bluetooth or USB-device link of their own, and
 leave the board's shared port with the USB host using it.
 
@@ -27,7 +27,7 @@ def _load(name, *path):
 
 
 midipedal = _load("backline_midipedal", "programs", "backline", "midipedal.py")
-footswitch = _load("stompbox_footswitch", "apps", "stompbox", "footswitch.py")
+footswitch = _load("multifx_footswitch", "apps", "multifx", "footswitch.py")
 
 
 class Links:
@@ -108,7 +108,7 @@ class BacklinePedal(unittest.TestCase):
             self.assertEqual(links.host, ["all_ports"])
 
 
-class StompboxSwitches(unittest.TestCase):
+class MultiFXSwitches(unittest.TestCase):
     def test_the_links_chosen_are_read(self):
         with Links(["MIDI socket"], True) as links:
             ports, names = footswitch.open_input()
@@ -117,7 +117,7 @@ class StompboxSwitches(unittest.TestCase):
     def test_no_bluetooth_of_its_own(self):
         with Links([], True) as links:
             with self.assertRaises(ValueError):
-                footswitch.open_input("ble:Stompbox")
+                footswitch.open_input("ble:MultiFX")
             self.assertEqual(links.made, [])
 
     def test_a_busy_usb_port_reports_the_refusal(self):

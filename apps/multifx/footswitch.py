@@ -149,7 +149,7 @@ class Switches:
             with open(self.path, "w") as f:
                 json.dump({"switches": self.slots}, f)
         except OSError as e:
-            print("stompbox: couldn't keep the MIDI switches:", e)
+            print("multifx: couldn't keep the MIDI switches:", e)
 
     def learn(self, first=0, last=SLOTS - 1):
         """Learn the switches for pedals *first* to *last*, one press each,
@@ -245,15 +245,15 @@ def open_input(spec=None):
     """``(ports, names)``: the MIDI inputs the switches come in on, or
     ``([], "")`` where there are none.
 
-    *spec*, else ``$STOMPBOX_MIDI``, names one, as ``windows:NAME`` or
+    *spec*, else ``$MULTIFX_MIDI``, names one, as ``windows:NAME`` or
     ``linux:NAME`` (a computer's port whose name holds NAME) or ``usb_host``
     (every USB MIDI device on the board, where the board's USB host is the
     app's to start). Without one: the inputs chosen in the device picker,
     else every input there is. A board's Bluetooth MIDI is a link chosen in
-    the picker: Stompbox opens none of its own, which would fight it for the
+    the picker: MultiFX opens none of its own, which would fight it for the
     radio.
     """
-    spec = spec or _getenv("STOMPBOX_MIDI")
+    spec = spec or _getenv("MULTIFX_MIDI")
     if spec:
         return _named(spec)
     try:
@@ -288,7 +288,7 @@ def _named(spec):
         from midiports import usb_host
 
         return [usb_host.all_ports()[0]], "USB MIDI"
-    raise ValueError("STOMPBOX_MIDI is windows:NAME, linux:NAME or usb_host, not %r "
+    raise ValueError("MULTIFX_MIDI is windows:NAME, linux:NAME or usb_host, not %r "
                      "(Bluetooth MIDI is chosen in Connections)" % (spec,))
 
 
@@ -301,7 +301,7 @@ def _start_host():
 
     if not connections.usb_host_ours():
         raise OSError(connections.usb_host_status()
-                      or "the USB host isn't Stompbox's to start here: choose it in Connections")
+                      or "the USB host isn't MultiFX's to start here: choose it in Connections")
     if not connections.start_usb_host():
         raise OSError(connections.usb_host_status())
 

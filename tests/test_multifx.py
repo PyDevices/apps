@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 PyDevices
 #
 # SPDX-License-Identifier: MIT
-"""Stompbox's level meter, clip light and pedal chain (``stompbox_check.py``)
+"""MultiFX's level meter, clip light and pedal chain (``multifx_check.py``)
 on CPython and unix MicroPython, then once per planted fault. CircuitPython
 checks playback without a pump.
 
-    python -m unittest tests.test_stompbox
+    python -m unittest tests.test_multifx
 
 The interpreters and the audioeffects checkout are found as ``test_engine.py``
 finds them, and both interpreters need audiodsp. applibs.app needs multimer, from
@@ -22,7 +22,7 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 ROOT = str(TESTS.parent)
-CHECK = str(TESTS / "stompbox_check.py")
+CHECK = str(TESTS / "multifx_check.py")
 OMNI_LIB = os.path.join(os.getenv("OMNIPYTHON_DIR") or os.path.join(ROOT, "..", "omnipython"), "lib")
 OMNI = [OMNI_LIB] if os.path.isdir(OMNI_LIB) else []
 sys.path.insert(0, str(TESTS))
@@ -38,7 +38,7 @@ NEEDS_LVGL = ("nosave",)
 SKIPPED_BOARDS = "SKIP saved and starter boards"
 
 
-class StompboxMeterTest(unittest.TestCase):
+class MultiFXMeterTest(unittest.TestCase):
     def _run(self, kind, plant=None):
         env = dict(os.environ)
         if kind == "cpython":
@@ -47,7 +47,7 @@ class StompboxMeterTest(unittest.TestCase):
         else:
             exe = _find("OMNIPYTHON_" + kind.upper(), kind)
             if exe is None:
-                message = f"no {kind}: Stompbox's meter check did NOT run on it"
+                message = f"no {kind}: MultiFX's meter check did NOT run on it"
                 sys.stderr.write("\n*** %s ***\n" % message)
                 self.skipTest(message)
             env["MICROPYPATH"] = ":".join([ROOT] + audio_libs() + OMNI + [".frozen"])
@@ -93,13 +93,13 @@ class StompboxMeterTest(unittest.TestCase):
             self._run("micropython", plant)
 
 
-class StompboxUsbTest(unittest.TestCase):
+class MultiFXUsbTest(unittest.TestCase):
     def test_live_matches_the_chain_used_for_timing(self):
         from types import SimpleNamespace
         from unittest import mock
 
         with mock.patch.object(sys, "path", [ROOT] + OMNI + sys.path):
-            from apps.stompbox import inputs
+            from apps.multifx import inputs
 
         # Platform, USB id, native channels, requested channels, chain width.
         for p4, ids, native, request, width in (
@@ -133,14 +133,14 @@ class StompboxUsbTest(unittest.TestCase):
                     inputs.open_live()
 
 
-class StompboxNoSpeakerTest(unittest.TestCase):
+class MultiFXNoSpeakerTest(unittest.TestCase):
     """A board with no speaker gets a screen saying so, not a trip back Home."""
 
     def test_no_speaker_is_said(self):
         try:
             import lvgl  # noqa: F401
         except ImportError as e:
-            if os.environ.get("STOMPBOX_REQUIRE"):
+            if os.environ.get("MULTIFX_REQUIRE"):
                 self.fail("no LVGL: %s" % e)
             self.skipTest("no LVGL for CPython: the no-speaker check did NOT run")
         for p in (ROOT, os.path.join(ROOT, "lib")):
@@ -148,7 +148,7 @@ class StompboxNoSpeakerTest(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from apps.stompbox import app
+        from apps.multifx import app
 
         # A routed audio_out with nowhere to play raises OSError; a board
         # without any audio transport, ImportError from audiodev.auto.

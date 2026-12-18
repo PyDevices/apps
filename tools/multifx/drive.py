@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Run Stompbox on a computer and script it, to prove it from a recording.
+"""Run MultiFX on a computer and script it, to prove it from a recording.
 
-    micropython -X heapsize=128M tools/stompbox/drive.py [--clips DIR]
+    micropython -X heapsize=128M tools/multifx/drive.py [--clips DIR]
         [--clip NAME] [--chain NAME,NAME,...] [--board NAME] [--play]
         [--record OUT.wav] [--turn T:SLOT:knob=value ...] [--switch T:SLOT ...]
         [--select T:SLOT ...] [--master T:LEVEL ...] [--meter]
@@ -46,7 +46,7 @@ argv = sys.argv[1:]
 while argv:
     a = argv.pop(0)
     if a == "--clips":
-        setenv("STOMPBOX_CLIPS", argv.pop(0))
+        setenv("MULTIFX_CLIPS", argv.pop(0))
     elif a == "--clip":
         opts["clip"] = argv.pop(0)
     elif a == "--chain":
@@ -76,10 +76,10 @@ while argv:
         t, path = argv.pop(0).split(":", 1)
         opts["shots"].append((float(t), path))
     elif a == "--live":
-        setenv("STOMPBOX_LIVE", "1")
-        setenv("STOMPBOX_INPUT", argv.pop(0))
+        setenv("MULTIFX_LIVE", "1")
+        setenv("MULTIFX_INPUT", argv.pop(0))
     elif a == "--out":
-        setenv("STOMPBOX_OUT", argv.pop(0))
+        setenv("MULTIFX_OUT", argv.pop(0))
     elif a == "--quit-after":
         opts["quit"] = float(argv.pop(0))
     elif a == "--size":
@@ -143,7 +143,7 @@ def begin(a):
 
 
 def poll(_):
-    mod = sys.modules.get("apps.stompbox.app")
+    mod = sys.modules.get("apps.multifx.app")
     a = mod.current if mod is not None else None
     if a is None:
         return
@@ -185,4 +185,4 @@ def poll(_):
 
 
 keep = lv.timer_create(poll, 20, None)
-applibs.app.run("stompbox")
+applibs.app.run("multifx")

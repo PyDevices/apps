@@ -1,6 +1,6 @@
-![Stompbox playing a clip through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, with the distortion's knobs in the editor below](docs/images/stompbox.png)
+![MultiFX playing a clip through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, with the distortion's knobs in the editor below](docs/images/multifx.png)
 
-# Stompbox
+# MultiFX
 
 Play a guitar or a WAV clip through a board of up to four pedals, each an
 [audioeffects](https://github.com/PyDevices/audioeffects) effect drawn in a
@@ -11,13 +11,13 @@ here: from the launcher, on a board, on a desktop interpreter or in a browser.
 
 You need audioeffects, and a firmware or interpreter built with audiodsp.
 Without them, the app says so and goes no further. Copy this folder to
-`/apps/stompbox` on a board and open Stompbox from Home. On a computer, run the
+`/apps/multifx` on a board and open MultiFX from Home. On a computer, run the
 launcher from this repository's root:
 
 ```python
 import applibs.app
 
-applibs.app.run("stompbox")
+applibs.app.run("multifx")
 ```
 
 ## The board
@@ -46,7 +46,7 @@ switch in turn, for pedals 1 to 4: a controller change (momentary or latching),
 a note or a program change. The app keeps what it learned.
 
 It listens on every MIDI input the computer has, the USB MIDI devices on a
-board, or the browser's Web MIDI. `STOMPBOX_MIDI` names one instead:
+board, or the browser's Web MIDI. `MULTIFX_MIDI` names one instead:
 `windows:NAME` or `linux:NAME` (a port whose name holds NAME) or `usb_host`.
 On a board it hears the links chosen for MIDI in in Connections (a paired
 device over Bluetooth, a connected USB host), and opens no Bluetooth or USB
@@ -57,7 +57,7 @@ you choose it there.
 
 On a computer the clips are in the Music folder's `guitar-clips`
 (`%USERPROFILE%\Music\guitar-clips` on Windows), or the folder
-`STOMPBOX_CLIPS` names. On a board they're in `/usb/guitar-clips` on a USB
+`MULTIFX_CLIPS` names. On a board they're in `/usb/guitar-clips` on a USB
 flash drive, `/sd/guitar-clips`, `/guitar-clips` and `/data/guitar-clips`, all
 in one list, and the drive and card are mounted read-only while the app is
 open. The rest of the platforms are in
@@ -68,7 +68,7 @@ sets how long one can be.
 
 Live appears where there's an input to open, and plays it through the board. On
 a board, choose the USB microphone and headphones in Connections before opening
-Stompbox. Without a USB microphone selected, Live uses the board's own input,
+MultiFX. Without a USB microphone selected, Live uses the board's own input,
 such as the ES7210 microphones on an ESP32-P4 panel. Turn Master down before
 using a microphone near a speaker to avoid feedback.
 
@@ -83,16 +83,16 @@ clips keep the default oversampling.
 
 On Windows two settings choose the devices.
 
-- `STOMPBOX_INPUT` is the capture endpoint's ID. The default input if unset.
-- `STOMPBOX_OUT` is the speaker's. The default output if unset.
+- `MULTIFX_INPUT` is the capture endpoint's ID. The default input if unset.
+- `MULTIFX_OUT` is the speaker's. The default output if unset.
 
-`STOMPBOX_LIVE`, set to anything, opens the app on Live. When the input and
+`MULTIFX_LIVE`, set to anything, opens the app on Live. When the input and
 output are one device they share a clock and the audio passes straight through.
 On two devices, a drift resampler holds a ring buffer between them, and the
 screen shows the latency.
 
 In a browser, Live is the only input: there are no clips. Tap the page once and
-the browser asks whether Stompbox may use your microphone.
+the browser asks whether MultiFX may use your microphone.
 
 ## Level
 
@@ -103,7 +103,7 @@ Master down doesn't hide a clip: turn down a pedal's own level or gain.
 
 ## Measure it
 
-[`tools/stompbox`](../../tools/stompbox) holds the desktop tools. `drive.py` runs
+[`tools/multifx`](../../tools/multifx) holds the desktop tools. `drive.py` runs
 the app from a script: it builds a board, turns knobs, presses footswitches,
 records what it plays, prints the level meter and saves the screen.
 `chain_depth.py` measures what the software path holds, `roundtrip.py` sends a

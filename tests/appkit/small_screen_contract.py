@@ -119,7 +119,7 @@ la = TouchLauncher(App(), home="clock")
 app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings")
 if W == H:
     # Enough Audio tiles for a second page on the watch.
-    app_names += ("info", "card", "mp3", "spotify", "stompbox", "synthstation", "midiengine", "midicontroller")
+    app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
 for name in app_names:
     la.add(name, "apps." + name)
     with open(_ROOT + "/apps/" + name + "/app.json") as manifest:

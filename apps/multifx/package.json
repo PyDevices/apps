@@ -1,6 +1,6 @@
 {
-  "description": "Stompbox, an app for Home",
-  "target": "apps/stompbox",
+  "description": "MultiFX, an app for Home",
+  "target": "apps/multifx",
   "urls": [
     [
       "__init__.py",

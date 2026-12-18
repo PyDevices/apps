@@ -6,13 +6,13 @@
 
 A computer can set these in its environment; a board needs none of them:
 
-    STOMPBOX_CLIPS    the folder of WAV clips
-    STOMPBOX_INPUT    the capture endpoint ID Live opens (Windows)
-    STOMPBOX_OUT      the speaker's endpoint ID (Windows)
-    STOMPBOX_LIVE     set to anything: open on Live
-    STOMPBOX_CLOCK    auto, same or two: whether input and speaker share a clock
-    STOMPBOX_TARGET   the frames a drift resampler holds between two clocks
-    STOMPBOX_MIDI     the MIDI input the foot controller is on, such as
+    MULTIFX_CLIPS    the folder of WAV clips
+    MULTIFX_INPUT    the capture endpoint ID Live opens (Windows)
+    MULTIFX_OUT      the speaker's endpoint ID (Windows)
+    MULTIFX_LIVE     set to anything: open on Live
+    MULTIFX_CLOCK    auto, same or two: whether input and speaker share a clock
+    MULTIFX_TARGET   the frames a drift resampler holds between two clocks
+    MULTIFX_MIDI     the MIDI input the foot controller is on, such as
                       windows:FootCtrl (see `footswitch.open_input`)
 
 A live input and a speaker on one device share a clock and pass straight
@@ -58,11 +58,11 @@ def _env(name):
 
 
 def clips_folders():
-    """``$STOMPBOX_CLIPS`` on a computer when it is set, else where
+    """``$MULTIFX_CLIPS`` on a computer when it is set, else where
     `applibs.app.places` keeps ``guitar-clips``: a computer's Music/guitar-clips,
     or a board's ``/usb/guitar-clips``, ``/sd/guitar-clips``,
     ``/guitar-clips`` and ``/data/guitar-clips``."""
-    chosen = _env("STOMPBOX_CLIPS") if appdata.desktop() else None
+    chosen = _env("MULTIFX_CLIPS") if appdata.desktop() else None
     if chosen:
         return [chosen.replace("\\", "/")]
     return places.folders(FOLDER)
@@ -124,7 +124,7 @@ class App:
         self._lead = None
         self.desktop = appdata.desktop()
         self.can_go_live = inputs.live_available()
-        self.speaker = _env("STOMPBOX_OUT")
+        self.speaker = _env("MULTIFX_OUT")
         # A live input wants the pump-driven speaker: through audiodev's
         # player it would sit behind two Python-fed queues.
         self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
@@ -153,14 +153,14 @@ class App:
         #: The foot controller: one learned switch per pedal.
         self.switches = footswitch.Switches(
             on_press=self._switch_pressed, on_learn=self._switch_learned,
-            path=appdata.join(appdata.app_dir("stompbox"), "midi.json"))
+            path=appdata.join(appdata.app_dir("multifx"), "midi.json"))
         self.midi_ports = []
         self.midi_names = ""
 
     def make_output(self, device=None):
         """The speaker: the pump's own WASAPI one where there is one, else
         the board's output or the computer's *device*. WASAPI is opened by an
-        endpoint ID, which the picker doesn't list, so only STOMPBOX_OUT
+        endpoint ID, which the picker doesn't list, so only MULTIFX_OUT
         picks one there."""
         if outputs.WasapiOutput.available():
             return outputs.WasapiOutput(self.speaker)
@@ -170,7 +170,7 @@ class App:
         """Another sound output was chosen: play on it from here."""
         device = connections.device(endpoints)
         if outputs.WasapiOutput.available() and device is not None:
-            self.status("WASAPI speakers are picked with STOMPBOX_OUT here")
+            self.status("WASAPI speakers are picked with MULTIFX_OUT here")
             return
         try:
             self.output = self.make_output(device)
@@ -214,10 +214,10 @@ class App:
         """The input through the effect, from now on."""
         self._clip = self.engine.input if self.engine.input is not None \
             and self.engine.input.kind == "clip" else self._clip
-        target = _env("STOMPBOX_TARGET")
+        target = _env("MULTIFX_TARGET")
         try:
-            inp = inputs.open_live(_env("STOMPBOX_INPUT"), self.speaker,
-                                   _env("STOMPBOX_CLOCK") or "auto",
+            inp = inputs.open_live(_env("MULTIFX_INPUT"), self.speaker,
+                                   _env("MULTIFX_CLOCK") or "auto",
                                    int(target) if target else None)
         except (OSError, ImportError, ValueError, TypeError, RuntimeError) as e:
             self.status("Can't open the live input: %s" % e)
@@ -393,9 +393,9 @@ class App:
             self.midi_ports, self.midi_names = footswitch.open_input()
         except (OSError, ImportError, ValueError, IndexError) as e:
             self.midi_ports, self.midi_names = [], ""
-            print("stompbox: no MIDI in:", e)
+            print("multifx: no MIDI in:", e)
         if self.midi_names:
-            print("stompbox: MIDI in from", self.midi_names)
+            print("multifx: MIDI in from", self.midi_names)
         if self.screen is not None:
             self.screen.show_midi(self.midi_names, self.switches.learned(), False)
 
@@ -416,7 +416,7 @@ class App:
         if msg is None:
             self.status("Press the switch for pedal %d" % (slot + 1), good=True)
             return
-        print("stompbox: pedal %d's switch is %s" % (slot + 1, footswitch.describe(msg)))
+        print("multifx: pedal %d's switch is %s" % (slot + 1, footswitch.describe(msg)))
         if self.switches.learning is None:
             self.status("Learned all four switches", good=True)
             if self.screen is not None:
@@ -679,8 +679,8 @@ class App:
             self.go_live()
             inp = self.engine.input
             if inp is not None and inp.kind == "live":
-                self.status("Tap the page to let Stompbox hear your microphone")
-        elif self.can_go_live and _env("STOMPBOX_LIVE"):
+                self.status("Tap the page to let MultiFX hear your microphone")
+        elif self.can_go_live and _env("MULTIFX_LIVE"):
             self.screen.show_live_button(True)
             self.go_live()
         self.scope.every(10, lambda t: self.tick())
@@ -698,7 +698,7 @@ def start(scope):
         current = App(scope)
     except (OSError, ImportError) as e:  # no speaker: a remote display, none chosen, or no audio transport
         current = None
-        look.missing(scope, "missing: speaker", "Stompbox needs a speaker: %s" % e)
+        look.missing(scope, "missing: speaker", "MultiFX needs a speaker: %s" % e)
         return
     scope.on_close(current.close)
     current.begin()

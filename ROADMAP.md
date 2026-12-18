@@ -36,9 +36,9 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 - [Synth Station's roadmap](apps/synthstation/ROADMAP.md).
 
-## Stompbox
+## MultiFX
 
-- A tuner on the board, so you can tune without leaving Stompbox.
+- A tuner on the board, so you can tune without leaving MultiFX.
 
 ## Bluetooth Receiver
 

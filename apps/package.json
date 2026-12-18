@@ -93,6 +93,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/multifx",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/perch",
       "main"
     ],
@@ -126,10 +130,6 @@
     ],
     [
       "github:PyDevices/apps/apps/steps",
-      "main"
-    ],
-    [
-      "github:PyDevices/apps/apps/stompbox",
       "main"
     ],
     [

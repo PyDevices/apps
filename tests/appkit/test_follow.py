@@ -26,7 +26,7 @@ PLANTS = (
     "midiengine_midi_deaf",
     "midiengine_board_deaf",
     "midiengine_takes_port",
-    "stompbox_deaf",
+    "multifx_deaf",
     "spotify_deaf",
     "spotify_leaks",
     "walkie_talkie_deaf",
@@ -46,7 +46,7 @@ PLANTS = (
 )
 #: The plants whose checks need no LVGL: every other one skips without it.
 PLAIN_PLANTS = ("forgets_to_unfollow", "every_event", "synth_deaf", "midi_deaf", "synthstation_unpinned", "weather_deaf",
-                "pick_ignored", "stompbox_deaf", "spotify_deaf", "spotify_leaks")
+                "pick_ignored", "multifx_deaf", "spotify_deaf", "spotify_leaks")
 SCREEN_PLANTS = tuple(p for p in PLANTS if p not in PLAIN_PLANTS)
 
 
@@ -67,11 +67,11 @@ class FollowCPython(unittest.TestCase):
     def test_each_plant_fails_it(self):
         out = _run(self, [sys.executable]).stdout
         screens = "SKIPPED: the" not in out
-        stompbox = "SKIPPED: Stompbox" not in out  # needs audiodsp's audiocore
+        multifx = "SKIPPED: MultiFX" not in out  # needs audiodsp's audiocore
         for plant in PLANTS:
             if plant in SCREEN_PLANTS and not screens:
                 continue
-            if plant == "stompbox_deaf" and not stompbox:
+            if plant == "multifx_deaf" and not multifx:
                 continue
             with self.subTest(plant=plant):
                 r = _run(self, [sys.executable], plant)
