@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc22 (2026-12-18)
+
+- Wireless Display: Ctrl+Alt gives the pointer back and turns the cast's mouse off (#763)
+
 ## v0.2.1rc21 (2026-12-18)
 
 - Ostinato: checks measure how long the host starved the browser (#764)
