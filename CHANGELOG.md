@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc23 (2026-12-18)
+
+- Wireless Display: a cast ended by minimizing the window comes back on its own (#773)
+- AGENTS.md: tips for working from a separate worktree (#772)
+
 ## v0.2.1rc22 (2026-12-18)
 
 - Wireless Display: Ctrl+Alt gives the pointer back and turns the cast's mouse off (#763)
