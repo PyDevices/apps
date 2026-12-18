@@ -283,17 +283,13 @@ class ScaledMirror:
         # Its touches are counted in the stream's pixels: they land on the
         # panel through the box the picture sits in, and outside it they miss.
         self.uibc = UibcInput(width, height, box=self._box, panel=(display.width, display.height))
-        from appdev import App
-
-        app = App.current()    # the Shell's, where there is one
-        if app is not None and kind == "windows":
-            self.uibc.attach(app)
         self.audio = None
         self.url = None
         self.sessions = 0
         self._session = None
         self._stop = False
         self._running = False
+        self._framing = False
         if kind == "rtsp":
             self.out = castio.Rtsp(width, height, fps=fps, bitrate=bitrate, port=port, yuv420=True)
             self.out.start()
@@ -311,8 +307,20 @@ class ScaledMirror:
             self.out = castio.Cast(width, height, fps=fps, bitrate=bitrate,
                                    audio=self.audio is not None, yuv420=True)
             self._start()
+        # Watching the display comes first so that `close` has it to undo if
+        # the attach below fails; the attach is last of the things that can
+        # fail, so a cast that fails to open leaves the app's input alone.
         self._dirty = True
         self._saved = _watch(display, self._changed)
+        from appdev import App
+
+        app = App.current()    # the Shell's, where there is one
+        if app is not None and kind == "windows":
+            try:
+                self.uibc.attach(app)
+            except BaseException:
+                self.close()
+                raise
         # Scaling waits on the scaler about 25 ms a frame, with the
         # interpreter free: on a thread of its own, the app runs meanwhile.
         self._period = max(1, 1000 // fps)
@@ -377,6 +385,10 @@ class ScaledMirror:
                 s = Session(self.sink, name=self.name, log=self.log, on_input=self.uibc.feed)
                 s.session_request = 0 if self.kind == "roku" else None
                 s.hidc_caps = HIDC_ALL
+                # Ctrl+Alt has Windows let go of the laptop's pointer, and the
+                # mouse stays off until here: a new session has it on again
+                self.uibc.released = False
+                self.uibc.on_release = s.let_go_of_pointer if self.kind == "windows" else None
                 self.sessions += 1
                 self._session = s
 
