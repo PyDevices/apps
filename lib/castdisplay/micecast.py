@@ -260,7 +260,7 @@ class Session:
         ls.bind(("0.0.0.0", self.rtsp_port))
         ls.listen(1)
         mc = socket.socket()
-        mc.settimeout(10)
+        mc.settimeout(2)
         mc.connect(sink_addr)
         mc.setblocking(False)
         if self.session_request is not None:

@@ -198,6 +198,7 @@ class CastDisplay(FBDisplay):
         _thread.start_new_thread(self._run, ())
 
     def _run(self):
+        quick_until = 0
         try:
             while not self._stop:
                 if self.kind == "roku":
@@ -227,12 +228,16 @@ class CastDisplay(FBDisplay):
                 try:
                     result = s.run(make, seconds=24 * 3600, idle_after_done=2, stop=lambda: self._stop)
                     self.log("cast session ended:", result)
+                    if result == "teardown":
+                        # a window that was minimized ends its session when it comes
+                        # back, and listens again within seconds: knock until it does
+                        quick_until = time.time() + 20
                 except Exception as e:
                     self.log("cast session:", repr(e))
                 self._idr_before += s.idr_requests
                 self._session = None
                 # the sink went away (closed, asleep, out of range): try again
-                for _ in range(30):
+                for _ in range(3 if time.time() < quick_until else 30):
                     if self._stop:
                         break
                     time.sleep(0.1)
