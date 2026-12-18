@@ -224,16 +224,17 @@ too: then Home is never started, and the Home button comes back to the app.
 Pass `version=` to install a specific release from the OmniPython index.
 The app, its shared libraries, and the apps folder's `__init__.py` all come
 from that release while the index still carries it. The index keeps
-the newest final, pre-release and development release of each package.
-Older index entries published before release pins can still select the
-latest shared libraries.
+every release of the apps and their shared libraries from 0.2.1rc10 on.
+Older index entries, published before release pins, select the latest
+shared libraries.
 
 With a `github:` address, pass the tag including its `v` prefix. The app and
 apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
 comes from the index at the version the tag requires. The index keeps the
-bundle of every release from 0.2.1rc10 on. For an earlier tag, omip reports
-`Package not found: applibs` with the requested version before changing any
-files. Tags without a pin still take the latest bundle. Leave out `version=` to
+bundle of every release from 0.2.1rc10 on. Tags before v0.2.1rc10 have no
+pin and take the latest bundle. If a pinned bundle has left the index, omip
+reports `Package not found: applibs` with the requested version before
+changing any files. Leave out `version=` to
 follow the default branch, which uses the last release's bundle between
 releases. When the next release changes `VERSION`, its bundle must reach the
 index before you can install it from GitHub.
