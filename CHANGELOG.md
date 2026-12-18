@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc21 (2026-12-18)
+
+- Ostinato: checks measure how long the host starved the browser (#764)
+
 ## v0.2.1rc20 (2026-12-18)
 
 - MultiFX, Stompbox: effect loads measured as the board runs them (#766)
