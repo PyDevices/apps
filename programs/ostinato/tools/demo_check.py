@@ -34,6 +34,21 @@ from files_check import export, menu
 SHORT = (10, 13)        # scenes 11 to 13: the first stretch with all four tracks playing
 
 
+def settled_scenes(app, tries=60):
+    """The scene list's geometry once it has stopped moving: a dragged list keeps
+    coasting for a while, longer when the page is starved of CPU, and a click on
+    a row read before it stops lands on another row."""
+    last = None
+    for _ in range(tries):
+        time.sleep(0.3)
+        sc = app.geom()["scenes"]
+        top = sc["rows"][0][1]
+        if top == last:
+            return sc
+        last = top
+    return sc
+
+
 def run(s, long=False):
     app = s.app
     out = []
@@ -67,15 +82,20 @@ def run(s, long=False):
     s.mouse.move((lx + lw * 0.85) / dpr, (ly + lh * 0.8) / dpr); s.mouse.down()
     for k in range(1, 11):
         s.mouse.move((lx + lw * 0.85) / dpr, (ly + lh * (0.8 - 0.06 * k)) / dpr); time.sleep(0.03)
-    s.mouse.up(); time.sleep(0.8)
-    sc = app.geom()["scenes"]
+    s.mouse.up()
+    sc = settled_scenes(app)
     scrolled = top0 - sc["rows"][0][1]
     check(scrolled > lh * 0.3, "the scene list scrolls (%d px)" % scrolled)
     visible = [i for i, r in enumerate(sc["rows"]) if ly <= r[1] and r[1] + r[3] <= ly + lh]
     i = visible[-1]
     old = app.project()["song"][i]["patterns"]
-    app.click_rect(sc["letters"][i][0]); time.sleep(0.4)          # the Drums letter: its picker
-    picker = app.geom().get("picker")
+    app.click_rect(sc["letters"][i][0])                            # the Drums letter: its picker
+    picker = None
+    for _ in range(20):
+        time.sleep(0.25)
+        picker = app.geom().get("picker")
+        if picker:
+            break
     pick = 2 if old.get(str(app.project()["tracks"][0]["id"])) != 2 else 3
     if picker:
         app.click_rect(picker[pick]); time.sleep(0.5)
