@@ -406,15 +406,19 @@ class App:
         self.rig.start(first)
         self._redraw()
         self.set_master(self.engine.master)
+        # A refused effect's note leads the one line of status, and never
+        # hides what the user must do next or why there is no sound.
+        note = self.rig.note
+        lead = note + ". " if note else ""
         if self.can_go_live:
             self.go_live()
             inp = self.engine.input
             if self.browser and inp is not None:
-                self.status("Tap the page to let Stompbox hear your microphone")
+                self.status(lead + "Tap the page to let Stompbox hear your microphone")
+            elif note and inp is not None:
+                self.status(note)
         else:
-            self.status("This device has no audio input for Stompbox to play")
-        if self.rig.note:
-            self.status(self.rig.note)
+            self.status(lead + "This device has no audio input for Stompbox to play")
         self.scope.every(10, lambda t: self.tick())
 
 
