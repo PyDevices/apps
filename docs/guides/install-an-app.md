@@ -233,10 +233,10 @@ apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
 comes from the index at the version the tag requires. The index keeps the
 bundle of every release from 0.2.1rc10 on. For an earlier tag, omip reports
 `Package not found: applibs` with the requested version before changing any
-files. Tags without a pin still take the latest bundle. Leave out `version=` to follow the default branch, which
-uses the last release's bundle between releases. When the next release
-changes `VERSION`, its bundle must reach the index before you can install it
-from GitHub.
+files. Tags without a pin still take the latest bundle. Leave out `version=` to
+follow the default branch, which uses the last release's bundle between
+releases. When the next release changes `VERSION`, its bundle must reach the
+index before you can install it from GitHub.
 
 Plain `mip` can install an old release too, but only when you name the
 OmniPython index, because its default index has no `applibs`:
