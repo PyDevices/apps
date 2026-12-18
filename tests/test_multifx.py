@@ -160,7 +160,6 @@ class MultiFXNoSpeakerTest(unittest.TestCase):
                 raise exc
 
             with mock.patch.object(app, "App", no_speaker), \
-                    mock.patch.object(app.places, "hold", lambda scope: None), \
                     mock.patch.object(app.look, "missing", lambda scope, short, text: said.append(short)):
                 app.start(SimpleNamespace(on_close=lambda fn: None))  # raised before
             self.assertEqual(said, ["missing: speaker"], type(exc).__name__)

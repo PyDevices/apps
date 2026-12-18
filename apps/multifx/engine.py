@@ -4,7 +4,7 @@
 
 """The engine: input -> up to four pedals -> master -> output.
 
-    clip or live --> input mixer (loop) --> pedal 1 --> ... --> pedal 4
+    live input --> input mixer (loop) --> pedal 1 --> ... --> pedal 4
         --> master mixer --> DC blocker --> output
 
 Every node is an audiodsp node; Python builds the graph and moves knobs. A
@@ -204,11 +204,6 @@ class Engine:
     def stop(self):
         self._in.voice[0].stop()
         self.playing = False
-
-    def set_loop(self, on):
-        self.loop = bool(on)
-        if self.playing:
-            self.play()
 
     def set_master(self, level):
         self.master = max(0.0, min(1.0, float(level)))

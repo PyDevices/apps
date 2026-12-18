@@ -5,28 +5,21 @@
 """Input adapters. Each reports its rate, channel count and clock, and hands
 the engine an audiocore source at the engine's rate and channel count.
 
-ClipInput is a WAV clip. LiveInput is the board's microphone or line input, or
-a Windows capture device, read by the pump's own thread (audioif's `Input`), so
-a guitar goes through the effect with no Python in the path. On a board,
+LiveInput is the board's microphone or line input, or a Windows capture
+device, read by the pump's own thread (audioif's `Input`), so a guitar goes
+through the effect with no Python in the path. On a board,
 UsbInput is the USB sound card chosen under the picker's sound input, which
 the bus writes straight into a ring the pump plays. In a browser,
 BrowserInput is the page's microphone, which the app's loop moves into the
 graph.
 """
 
-import array
 import os
 import sys
 
-import audiocore
 from audiodev import pump
 
-from . import CHANNELS, SAMPLE_RATE, wavfile
-
-try:
-    import audiospeed
-except ImportError:  # a build without it plays clips at their own rate only
-    audiospeed = None
+from . import CHANNELS, SAMPLE_RATE
 
 
 #: The platforms that are a browser page.
@@ -68,47 +61,6 @@ def live_available():
     return getattr(wire, "sd_in", None) is not None
 
 
-class ClipInput:
-    """A WAV file, held in memory, played from the start or looped."""
-
-    kind = "clip"
-    clock = "file"
-
-    def __init__(self, path):
-        self.path = path
-        rate, ch, pcm = wavfile.read(path)
-        if ch not in (1, 2):
-            raise ValueError("clips must have one or two channels")
-        if ch == 1 and sys.implementation.name == "cpython":
-            # The desktop mixer takes no mono voice; there a stereo copy is
-            # cheap. Boards keep the clip mono and their mixer spreads it.
-            stereo = array.array("h", [0]) * (2 * len(pcm))
-            stereo[0::2] = pcm
-            stereo[1::2] = pcm
-            pcm, ch = stereo, 2
-        self.file_rate = rate
-        self.sample_rate = SAMPLE_RATE
-        self.channel_count = ch
-        self.frames = len(pcm) // ch
-        self.seconds = self.frames / rate
-        self._pcm = pcm
-
-    def source(self):
-        """A fresh source at the engine's rate, from the clip's first frame."""
-        raw = audiocore.RawSample(self._pcm, channel_count=self.channel_count,
-                                  sample_rate=self.file_rate)
-        if self.file_rate == SAMPLE_RATE:
-            return raw
-        if audiospeed is None:
-            raise ValueError("this build has no resampler for a %d Hz clip"
-                             % self.file_rate)
-        return audiospeed.Resampler(raw)
-
-    def name(self):
-        p = self.path.replace("\\", "/")
-        return p[p.rfind("/") + 1:]
-
-
 class BoardInput:
     """The board's microphone or line input: the RX half of the speaker's own
     I2S channel, so the two share a clock and the graph reads it directly.
@@ -132,8 +84,6 @@ class BoardInput:
         self._power = power
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self._mic = _audioif.Input(sample_rate=SAMPLE_RATE,
                                    channel_count=CHANNELS, frames=frames)
 
@@ -195,8 +145,6 @@ class LiveInput:
         self.device = device
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self.name_in = _endpoint_name(_audioif, device, True)
         if clock == "auto":
             clock = "same" if _same_clock(_audioif, speaker, device) else "two"
@@ -296,7 +244,7 @@ def usb_channels():
             try:
                 return _usb_stream(usb[0])[1]
             except (ImportError, OSError, ValueError) as e:
-                # Clips can still play. Live reports the error on screen.
+                # Live reports the error on screen.
                 print("Can't check the USB microphone: %s" % e)
     return CHANNELS
 
@@ -326,8 +274,6 @@ class UsbInput:
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
         self._mic, self.channel_count = _usb_stream(dev)
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
                               channel_count=self._mic.channels,
                               frames=self.RING_BLOCK,
@@ -392,8 +338,6 @@ class BrowserInput:
 
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         _require_resampler()
         self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16))
         self._mic.open()

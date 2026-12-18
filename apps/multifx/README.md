@@ -1,8 +1,8 @@
-![MultiFX playing a clip through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, with the distortion's knobs in the editor below](docs/images/multifx.png)
+![MultiFX playing live input through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, with the distortion's knobs in the editor below](docs/images/multifx.png)
 
 # MultiFX
 
-Play a guitar or a WAV clip through a board of up to four pedals, each an
+Play a guitar through a board of up to four pedals, each an
 [audioeffects](https://github.com/PyDevices/audioeffects) effect drawn in a
 style that evokes the kind of pedal it models. It runs like the other apps
 here: from the launcher, on a board, on a desktop interpreter or in a browser.
@@ -53,20 +53,10 @@ device over Bluetooth, a connected USB host), and opens no Bluetooth or USB
 device link of its own. On an ESP32-S2 or S3 the USB host is left alone unless
 you choose it there.
 
-## Clips
-
-On a computer the clips are in the Music folder's `guitar-clips`
-(`%USERPROFILE%\Music\guitar-clips` on Windows), or the folder
-`MULTIFX_CLIPS` names. On a board they're in `/usb/guitar-clips` on a USB
-flash drive, `/sd/guitar-clips`, `/guitar-clips` and `/data/guitar-clips`, all
-in one list, and the drive and card are mounted read-only while the app is
-open. The rest of the platforms are in
-[where files go](../../lib/applibs/app/README.md#where-files-go). Each clip is read into memory, so a board's RAM
-sets how long one can be.
-
 ## Live
 
-Live appears where there's an input to open, and plays it through the board. On
+MultiFX plays a live input through the board. It opens on that input, and where
+there is none to open it says so on the screen. On
 a board, choose the USB microphone and headphones in Connections before opening
 MultiFX. Without a USB microphone selected, Live uses the board's own input,
 such as the ES7210 microphones on an ESP32-P4 panel. Turn Master down before
@@ -78,21 +68,20 @@ Delay. The 1620:0B21 adapter also uses this path because its two channels
 carry the same microphone. Distortion runs at twice the sample rate.
 Reverb uses three taps per side in stereo, with the same patches and
 controls. The input holds about 21 ms of audio to cover gaps between
-packet batches. Other boards, stereo inputs, saved presets and stereo
-clips keep the default oversampling.
+packet batches. Other boards, stereo inputs and saved presets keep the
+default oversampling.
 
 On Windows two settings choose the devices.
 
 - `MULTIFX_INPUT` is the capture endpoint's ID. The default input if unset.
 - `MULTIFX_OUT` is the speaker's. The default output if unset.
 
-`MULTIFX_LIVE`, set to anything, opens the app on Live. When the input and
-output are one device they share a clock and the audio passes straight through.
-On two devices, a drift resampler holds a ring buffer between them, and the
-screen shows the latency.
+When the input and output are one device they share a clock and the audio
+passes straight through. On two devices, a drift resampler holds a ring buffer
+between them, and the screen shows the latency.
 
-In a browser, Live is the only input: there are no clips. Tap the page once and
-the browser asks whether MultiFX may use your microphone.
+In a browser the input is the page's microphone. Tap the page once and the
+browser asks whether MultiFX may use your microphone.
 
 ## Level
 
