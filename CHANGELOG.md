@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc19 (2026-12-18)
+
+- Calculator: a Windows-style calculator app for Home (#765)
+- MultiFX: live input only, no clip player (#756)
+
 ## v0.2.1rc18 (2026-12-18)
 
 - Ostinato: the master stops waiting for a lagging engine; demo check waits for the list (#759)
