@@ -224,9 +224,10 @@ too: then Home is never started, and the Home button comes back to the app.
 Pass `version=` to install a specific release from the OmniPython index.
 The app, its shared libraries, and the apps folder's `__init__.py` all come
 from that release while the index still carries it. The index keeps
-every release of the apps and their shared libraries from 0.2.1rc10 on.
-Older index entries, published before release pins, select the latest
-shared libraries.
+the newest final, pre-release and development release of each app, and
+every release of the shared libraries from 0.2.1rc10 on. For an older app,
+install its tag from GitHub, as below. Older index entries, published
+before release pins, select the latest shared libraries.
 
 With a `github:` address, pass the tag including its `v` prefix. The app and
 apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
