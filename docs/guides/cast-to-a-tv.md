@@ -101,6 +101,11 @@ the next click takes the pointer. That's Windows' limit: Wireless Display takes 
 pointer only on a cast's first click, so a mouse after Ctrl+Alt would steer
 the board's arrow while Windows' own pointer wanders off on its own.
 
+Minimizing the Wireless Display window ends the cast: Windows drops the
+session when you restore it. The board casts again by itself as soon as
+Windows listens, usually within a few seconds but sometimes 15, and the new
+cast starts over, so the next click takes the pointer again.
+
 Receivers with no input channel can't do this: a Roku over Miracast, HLS in
 VLC, RTSP and DLNA only show the picture.
 
