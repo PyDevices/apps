@@ -183,10 +183,10 @@ class RacingTap:
         return self._tap.readinto(buf)
 
 
-class Clip:
-    """An input that loops *frames* of stereo samples."""
+class Tone:
+    """A stand-in input that loops *frames* of stereo samples."""
 
-    kind = "clip"
+    kind = "test"
 
     def __init__(self, left, right=None):
         right = left if right is None else right
@@ -222,7 +222,7 @@ def without_pump():
     """CircuitPython plays the graph itself and has no output tap."""
     out = Out()
     eng = engine.Engine(out)
-    eng.set_input(Clip(tone(QUIET)))
+    eng.set_input(Tone(tone(QUIET)))
     eng.play()
     eng.service()
     check(out.sample is not None, "the graph reaches the output without a pump")
@@ -267,38 +267,38 @@ def main():
         eng.set_master(master)
         at = "master at %d%%" % (master * 100)
         # Under a low master a quiet tone is under a hundred steps tall, so it reads within a decibel.
-        level, clipped = play(eng, out, Clip(tone(QUIET)))
+        level, clipped = play(eng, out, Tone(tone(QUIET)))
         check(near(level, -39, 1.0) and not clipped, "%s: a quiet tone reads -39 dB and no clip (%.1f dB, %r)" % (at, db(level), clipped))
         check(meter.steps(level) == 4, "%s: that lights 4 of the bar's %d steps (%d)" % (at, meter.STEPS, meter.steps(level)))
-        level, clipped = play(eng, out, Clip(tone(LOUD)))
+        level, clipped = play(eng, out, Tone(tone(LOUD)))
         check(near(level, -5) and not clipped, "%s: a loud tone reads -5 dB and no clip (%.1f dB, %r)" % (at, db(level), clipped))
         check(meter.steps(level) == 21, "%s: that lights 21 steps (%d)" % (at, meter.steps(level)))
-        level, clipped = play(eng, out, Clip(tone(0.9)))
+        level, clipped = play(eng, out, Tone(tone(0.9)))
         check(near(level, -0.9) and not clipped, "%s: a tone 0.9 dB under full scale doesn't clip (%.1f dB, %r)" % (at, db(level), clipped))
-        level, clipped = play(eng, out, Clip(tone(1.5)))
+        level, clipped = play(eng, out, Tone(tone(1.5)))
         check(clipped and near(level, 0), "%s: a tone flattened at full scale clips (%.1f dB, %r)" % (at, db(level), clipped))
         check(meter.steps(level) == meter.STEPS, "%s: and fills the bar (%d)" % (at, meter.steps(level)))
         print("ok  %-14s quiet, loud, nearly full and flattened tones read right" % at)
 
     eng.set_master(0.8)
-    level, clipped = play(eng, out, Clip(SILENCE, tone(1.5)))
+    level, clipped = play(eng, out, Tone(SILENCE, tone(1.5)))
     check(clipped, "a clip on the right channel alone lights the light (%.1f dB, %r)" % (db(level), clipped))
-    level, clipped = play(eng, out, Clip(tone(1.5), [-v for v in tone(1.5)]))
+    level, clipped = play(eng, out, Tone(tone(1.5), [-v for v in tone(1.5)]))
     check(clipped, "a clip with the two channels out of phase lights it (%.1f dB, %r)" % (db(level), clipped))
     one = list(SILENCE)
     one[1237] = 32767
-    level, clipped = play(eng, out, Clip(one))
+    level, clipped = play(eng, out, Tone(one))
     check(clipped, "one sample at full scale lights it (%.1f dB, %r)" % (db(level), clipped))
-    level, clipped = play(eng, out, Clip(SILENCE))
+    level, clipped = play(eng, out, Tone(SILENCE))
     check(level == 0.0 and not clipped, "silence reads nothing again (%r, %r)" % (level, clipped))
     check(eng.level() == (0.0, False), "a read with nothing new played reads nothing")
     eng.set_master(0.0)
-    check(play(eng, out, Clip(tone(1.5))) == (0.0, False), "with the master at 0 the meter reads nothing")
+    check(play(eng, out, Tone(tone(1.5))) == (0.0, False), "with the master at 0 the meter reads nothing")
     eng.set_master(0.8)
     print("ok  one channel, out of phase, a single sample, silence")
 
     # A tick that comes late brings more than the tap holds: the meter reads the newest.
-    eng.set_input(Clip(tone(1.5)))
+    eng.set_input(Tone(tone(1.5)))
     eng.play()
     for _ in range(4 * engine.METER_FRAMES // BLOCK_FRAMES):
         renderer.pull_into(out.sample, block)
@@ -308,7 +308,7 @@ def main():
 
     # The recorder and the meter share the tap, and neither takes the other's audio.
     path = "multifx_check.wav"
-    eng.set_input(Clip(tone(LOUD)))
+    eng.set_input(Tone(tone(LOUD)))
     eng.play()
     eng.service()
     eng.level()
@@ -321,11 +321,11 @@ def main():
     frames = eng.stop_recording()
     check(frames == blocks * BLOCK_FRAMES, "a recording holds every frame played (%r of %d)" % (frames, blocks * BLOCK_FRAMES))
     check(near(level, -5) and not clipped, "the meter reads while a recording runs (%.1f dB)" % db(level))
-    level, clipped = play(eng, out, Clip(tone(1.5)))
+    level, clipped = play(eng, out, Tone(tone(1.5)))
     check(clipped, "and after it stops (%.1f dB, %r)" % (db(level), clipped))
 
     # The pump adds a block between the count and the read: the take runs on unbroken.
-    eng.set_input(Clip(tone(LOUD)))
+    eng.set_input(Tone(tone(LOUD)))
     eng.play()
     eng.service()
     eng.record(path)
@@ -359,7 +359,7 @@ def main():
     tap = eng._tap
     eng.close()
     seen = tap.stats()[0]
-    renderer.pull_into(Clip(SILENCE[:BLOCK_FRAMES]).source(), block)
+    renderer.pull_into(Tone(SILENCE[:BLOCK_FRAMES]).source(), block)
     check(tap.stats()[0] == seen, "close lets go of the pump's tap")
 
 
@@ -386,7 +386,7 @@ def render(pedals, inp, blocks=60):
 
 def chain():
     """The pedals: bypass, order, knobs, the board's size and saved boards."""
-    guitar = Clip(tone(LOUD))
+    guitar = Tone(tone(LOUD))
 
     check(effects.pedal_channels("Distortion", 1) == 1 and
           effects.pedal_channels("Reverb", 1) == 2 and
@@ -417,8 +417,8 @@ def chain():
         eng.set_on(1, False)
         check(eng.pedals[3].effect.output.channel_count == 1, "bypassing Reverb keeps the delay mono")
         eng.set_input(guitar)
-        check(eng.pedals[0].effect.output.channel_count == 2, "switching to a clip restores stereo")
-        check(eng.pedals[0].effect._oversample == regular, "stereo clips use the default drive")
+        check(eng.pedals[0].effect.output.channel_count == 2, "switching to a stereo input restores stereo")
+        check(eng.pedals[0].effect._oversample == regular, "stereo inputs use the default drive")
         eng.play()
         check(out.sample is not None, "playing starts the output")
         eng.close()

@@ -160,11 +160,97 @@ class MultiFXNoSpeakerTest(unittest.TestCase):
                 raise exc
 
             with mock.patch.object(app, "App", no_speaker), \
-                    mock.patch.object(app.places, "hold", lambda scope: None), \
                     mock.patch.object(app.look, "missing", lambda scope, short, text: said.append(short)):
                 app.start(SimpleNamespace(on_close=lambda fn: None))  # raised before
             self.assertEqual(said, ["missing: speaker"], type(exc).__name__)
             self.assertIsNone(app.current)
+
+
+class MultiFXFormatsTest(unittest.TestCase):
+    """The recorder's WAV module reads what it writes, and what other tools save."""
+
+    def test_formats_and_truncated_data(self):
+        import struct
+        import tempfile
+        from unittest import mock
+
+        with mock.patch.object(sys, "path", [ROOT] + sys.path):
+            from apps.multifx import wavfile
+
+        cases = ((1, 8, b"\x00\xff", [-32768, 32512]),
+                 (1, 16, b"\x00\x80\xff\x7f", [-32768, 32767]),
+                 (1, 24, b"\x00\x00\x80\x00\xff\x7f", [-32768, 32767]),
+                 (1, 32, b"\x00\x00\x00\x80\x00\x00\xff\x7f", [-32768, 32767]),
+                 (3, 32, struct.pack("<ff", -1.0, 1.0), [-32767, 32767]))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "take.wav")
+            for tag, bits, data, expected in cases:
+                for channels in (1, 2):
+                    with self.subTest(bits=bits, tag=tag, channels=channels):
+                        header = (b"RIFF" + struct.pack("<I", 36 + len(data)) +
+                                  b"WAVEfmt " + struct.pack("<IHHIIHH", 16, tag, channels,
+                                  48000, 48000 * channels * bits // 8,
+                                  channels * bits // 8, bits) + b"data" +
+                                  struct.pack("<I", len(data)))
+                        with open(path, "wb") as f:
+                            f.write(header + data)
+                        rate, ch, original = wavfile.read(path)
+                        self.assertEqual((rate, ch, list(original)), (48000, channels, expected))
+            with open(path, "wb") as f:
+                f.write(header + data[:-1])
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                wavfile.read(path)
+
+
+class MultiFXBeginTest(unittest.TestCase):
+    """What the app does about its input when it opens."""
+
+    def _begin(self, can_go_live):
+        try:
+            import lvgl  # noqa: F401
+        except ImportError as e:
+            if os.environ.get("MULTIFX_REQUIRE"):
+                self.fail("no LVGL: %s" % e)
+            self.skipTest("no LVGL for CPython: the input check did NOT run")
+        for p in (ROOT, os.path.join(ROOT, "lib")):
+            sys.path.insert(0, p)
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.multifx import app
+
+        a = object.__new__(app.App)
+        a.scope = mock.Mock()
+        a.browser = False
+        a.can_go_live = can_go_live
+        a.guitar = []
+        a.all_effects = []
+        a.engine = mock.Mock(master=0.8, input=None)
+        a.engine.channels_before.return_value = 2
+        a.status = mock.Mock()
+        screen = mock.Mock()
+        a.output = SimpleNamespace(describe=lambda: "out")
+        with mock.patch.object(app.ui, "Screen", return_value=screen), \
+                mock.patch.object(app.App, "boards"), mock.patch.object(app.App, "open_midi"), \
+                mock.patch.object(app.App, "_redraw"), mock.patch.object(app.App, "set_master"), \
+                mock.patch.object(app.App, "go_live") as go_live:
+            try:
+                a.begin()
+            finally:
+                for p in (ROOT, os.path.join(ROOT, "lib")):
+                    sys.path.remove(p)
+        return a, screen, go_live
+
+    def test_no_input_is_said_on_the_screen(self):
+        a, screen, go_live = self._begin(False)
+        said = "No audio input here: MultiFX plays a live input only"
+        screen.show_no_input.assert_called_once_with(said)
+        go_live.assert_not_called()
+
+    def test_an_input_opens_without_any_setting(self):
+        a, screen, go_live = self._begin(True)
+        go_live.assert_called_once_with()
+        screen.show_no_input.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -4,14 +4,15 @@
 
 """Run MultiFX on a computer and script it, to prove it from a recording.
 
-    micropython -X heapsize=128M tools/multifx/drive.py [--clips DIR]
-        [--clip NAME] [--chain NAME,NAME,...] [--board NAME] [--play]
+    micropython -X heapsize=128M tools/multifx/drive.py [--tone]
+        [--chain NAME,NAME,...] [--board NAME]
         [--record OUT.wav] [--turn T:SLOT:knob=value ...] [--switch T:SLOT ...]
         [--select T:SLOT ...] [--master T:LEVEL ...] [--meter]
         [--shot T:OUT.raw ...] [--live ID] [--out ID] [--quit-after SECONDS]
         [--size WxH]
 
---chain puts those pedals on the board in that order, in place of the one the
+--tone feeds the app a generated guitar-like tone in place of its input,
+whether or not the computer has one to open. --chain puts those pedals on the board in that order, in place of the one the
 app opens with; --board loads a starter or saved board by name. --turn moves
 knob "knob" (its label, as the screen shows it) on the pedal in slot SLOT,
 counted from 0, T seconds after start, through the same path a hand takes;
@@ -39,22 +40,18 @@ def setenv(name, value):
         os.environ[name] = value
 
 
-opts = {"clip": None, "chain": None, "board": None, "play": False, "record": None, "turns": [],
+opts = {"tone": False, "chain": None, "board": None, "record": None, "turns": [],
         "quit": None, "meter": False, "shots": []}
 size = "800x480"
 argv = sys.argv[1:]
 while argv:
     a = argv.pop(0)
-    if a == "--clips":
-        setenv("MULTIFX_CLIPS", argv.pop(0))
-    elif a == "--clip":
-        opts["clip"] = argv.pop(0)
+    if a == "--tone":
+        opts["tone"] = True
     elif a == "--chain":
         opts["chain"] = argv.pop(0).split(",")
     elif a == "--board":
         opts["board"] = argv.pop(0)
-    elif a == "--play":
-        opts["play"] = True
     elif a == "--record":
         opts["record"] = argv.pop(0)
     elif a == "--turn":
@@ -76,7 +73,6 @@ while argv:
         t, path = argv.pop(0).split(":", 1)
         opts["shots"].append((float(t), path))
     elif a == "--live":
-        setenv("MULTIFX_LIVE", "1")
         setenv("MULTIFX_INPUT", argv.pop(0))
     elif a == "--out":
         setenv("MULTIFX_OUT", argv.pop(0))
@@ -120,6 +116,40 @@ def shot(path):
         free(snap)
 
 
+class ToneInput:
+    """A looped, picked-string-like tone, played the way a live input is: an
+    input the engine takes a source from. It is no file player."""
+
+    kind = "test"
+    clock = "device"
+    clocks = 1
+    drift = None
+    name_in = "test tone"
+    sample_rate = 48000
+    channel_count = 2
+
+    def __init__(self):
+        import array
+        import math
+
+        n = 48000
+        pcm = array.array("h", bytes(4 * n))
+        for i in range(n):
+            t = i / 48000
+            # A 110 Hz note and its overtones, one second, so the loop is exact.
+            v = sum(math.sin(2 * math.pi * 110 * k * t) / k for k in (1, 2, 3, 4, 5))
+            pcm[2 * i] = pcm[2 * i + 1] = int(v * 2000 * (1 - 0.5 * t))
+        self._pcm = pcm
+
+    def source(self):
+        import audiocore
+
+        return audiocore.RawSample(self._pcm, channel_count=2, sample_rate=48000)
+
+    def name(self):
+        return "test tone"
+
+
 def begin(a):
     if opts["chain"]:
         while a.engine.pedals:
@@ -132,14 +162,12 @@ def begin(a):
     if opts["board"]:
         names = [b["name"] for b in a._boards]
         a.load_board(names.index(opts["board"]))
-    if opts["clip"]:
-        for i, name in enumerate(a.clip_names()):
-            if name == opts["clip"]:
-                a.pick_clip(i)
+    if opts["tone"]:
+        a.engine.set_input(ToneInput())  # closes a live input it replaces
+        a.screen.show_live("test tone  %s  %s" % (lv.SYMBOL.RIGHT, a.output.describe()), "generated, looped")
+        a.engine.play()
     if opts["record"]:
         a.engine.record(opts["record"])
-    if opts["play"]:
-        a.toggle_play()
 
 
 def poll(_):

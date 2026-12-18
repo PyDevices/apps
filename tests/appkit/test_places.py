@@ -272,7 +272,6 @@ class WhereTest(unittest.TestCase):
         with mock.patch.object(places, "_home", lambda: self.home):
             self.assertEqual(places.folders("music"), [self.home + "/Music"])
             self.assertEqual(places.folders("photos"), [self.home + "/Pictures/OmniPython"])
-            self.assertEqual(places.folders("guitar-clips"), [self.home + "/Music/guitar-clips"])
             self.assertEqual(places.folders("soundfonts"), [self.home + "/Documents/OmniPython/soundfonts"])
             self.assertNotIn("/sd", places.where_text("music"))
 

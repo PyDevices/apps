@@ -1289,7 +1289,7 @@ if stomp_app is not None:
             self.outputs.append(output)
 
     class Probe(stomp_app.App):
-        """MultiFX's output handling, without its clips, effects and screen."""
+        """MultiFX's output handling, without its input, effects and screen."""
 
         def __init__(self, scope):
             self.speaker = None

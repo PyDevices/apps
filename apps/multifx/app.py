@@ -6,14 +6,12 @@
 
 A computer can set these in its environment; a board needs none of them:
 
-    MULTIFX_CLIPS    the folder of WAV clips
     MULTIFX_INPUT    the capture endpoint ID Live opens (Windows)
     MULTIFX_OUT      the speaker's endpoint ID (Windows)
-    MULTIFX_LIVE     set to anything: open on Live
     MULTIFX_CLOCK    auto, same or two: whether input and speaker share a clock
     MULTIFX_TARGET   the frames a drift resampler holds between two clocks
     MULTIFX_MIDI     the MIDI input the foot controller is on, such as
-                      windows:FootCtrl (see `footswitch.open_input`)
+                     windows:FootCtrl (see `footswitch.open_input`)
 
 A live input and a speaker on one device share a clock and pass straight
 through. On different devices a drift resampler holds a ring between them.
@@ -25,14 +23,11 @@ import os
 
 from applibs.app import connections
 from applibs.app import data as appdata
-from applibs.app import places
 from applibs.ui import look
 from audiodev import pump
 from multimer import ticks_diff, ticks_ms
 
 from . import SAMPLE_RATE, effects, engine, footswitch, inputs, meter, outputs, presets, ui
-
-FOLDER = "guitar-clips"  # the kind of file, for applibs.app.places
 
 # A board can't run every chain in real time. Nothing fails, the sound just
 # arrives in fragments, so the app measures each pedal as it goes on the board,
@@ -45,7 +40,7 @@ KEEPS_UP = 0.9
 FIRST_PEDAL = "Overdrive"
 
 # The meter's bar is drawn ten times a second and falls a step each time, 20 dB
-# a second, and the clip light stays on for a second after the last clip.
+# a second, and the CLIP light stays on for a second after the last clip.
 METER_MS = 100
 CLIP_HOLD_MS = 1000
 
@@ -57,60 +52,10 @@ def _env(name):
     return (fn(name) or None) if fn is not None else None
 
 
-def clips_folders():
-    """``$MULTIFX_CLIPS`` on a computer when it is set, else where
-    `applibs.app.places` keeps ``guitar-clips``: a computer's Music/guitar-clips,
-    or a board's ``/usb/guitar-clips``, ``/sd/guitar-clips``,
-    ``/guitar-clips`` and ``/data/guitar-clips``."""
-    chosen = _env("MULTIFX_CLIPS") if appdata.desktop() else None
-    if chosen:
-        return [chosen.replace("\\", "/")]
-    return places.folders(FOLDER)
-
-
-def clips_where(folders):
-    """Where the clips go, for a message."""
-    if len(folders) == 1:
-        return places.shown(folders[0])
-    return places.where_text(FOLDER)
-
-
-def is_dir(path):
-    try:
-        return (os.stat(path)[0] & 0x4000) != 0
-    except OSError:
-        return False
-
-
-def find_clips(folder):
-    """Every WAV in the folder and the folders under it, by name."""
-    found = []
-    stack = [folder]
-    while stack:
-        d = stack.pop()
-        try:
-            names = os.listdir(d)
-        except OSError:
-            continue
-        for n in names:
-            p = d + "/" + n
-            if is_dir(p):
-                stack.append(p)
-            elif n.lower().endswith(".wav"):
-                found.append(p)
-    found.sort(key=lambda p: p.lower())
-    return found
-
-
 class App:
     def __init__(self, scope):
         self.scope = scope
-        #: In a browser the page's microphone is the only input: no clips.
         self.browser = inputs.in_browser()
-        self.folders = [] if self.browser else clips_folders()
-        self.clips = []
-        for folder in self.folders:
-            self.clips.extend(find_clips(folder))
         self._heard_mic = False
         self.all_effects = effects.names()
         self.guitar = effects.guitar_set()
@@ -130,8 +75,6 @@ class App:
         self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
         self.engine = engine.Engine(self.output, channels=inputs.usb_channels())
         self.screen = None
-        self._clip = None       # the clip Live took over from
-        self._play_t = None
         self._lat = []          # the last second of latency samples
         # None, not 0: ticks_diff against 0 is meaningless where ticks_ms
         # starts near the top of its range (the Windows port does).
@@ -181,50 +124,18 @@ class App:
         if self.screen is not None:
             self.screen.out_label.set_text(self.output.describe())
 
-    # -- names for the screen ------------------------------------------------
-
-    def clip_names(self):
-        roots = [f.rstrip("/") + "/" for f in self.folders]
-        names = []
-        for p in self.clips:
-            for root in roots:
-                if p.startswith(root):
-                    p = p[len(root):]
-                    break
-            names.append(p)
-        return names
-
     # -- what the screen asks for --------------------------------------------
-
-    def pick_clip(self, index):
-        if not (0 <= index < len(self.clips)):
-            return
-        path = self.clips[index]
-        try:
-            inp = inputs.ClipInput(path)
-        except (OSError, ValueError, MemoryError) as e:
-            self.status("Can't play that clip: %s" % e)
-            return
-        self.engine.set_input(inp)
-        if self.engine.playing:
-            self._play_t = ticks_ms()
-        self.status("%s, %d Hz, %.1f s" % (inp.name(), inp.file_rate, inp.seconds))
 
     def go_live(self):
         """The input through the effect, from now on."""
-        self._clip = self.engine.input if self.engine.input is not None \
-            and self.engine.input.kind == "clip" else self._clip
         target = _env("MULTIFX_TARGET")
         try:
             inp = inputs.open_live(_env("MULTIFX_INPUT"), self.speaker,
                                    _env("MULTIFX_CLOCK") or "auto",
                                    int(target) if target else None)
         except (OSError, ImportError, ValueError, TypeError, RuntimeError) as e:
-            self.status("Can't open the live input: %s" % e)
-            if self.screen is not None:
-                self.screen.show_live_button(False)
+            self.no_input("Can't open the live input: %s" % e)
             return
-        self._play_t = None
         self.engine.set_input(inp)
         out = getattr(self.output, "name", "the output")
         if inp.clocks == 1:
@@ -244,21 +155,11 @@ class App:
         self.engine.play()
         self._watch_t = None
 
-    def go_clips(self):
-        """Back to the clip Live took over from, stopped."""
-        self.engine.stop()
-        self.engine.set_input(self._clip)
-        self._lat = []
+    def no_input(self, why):
+        """Say on the screen that nothing is feeding the pedals."""
         if self.screen is not None:
-            self.screen.show_clips()
-            self.screen.show_playing(False)
-        self.status("Live is off")
-
-    def set_live(self, on):
-        if on:
-            self.go_live()
-        else:
-            self.go_clips()
+            self.screen.show_no_input(why)
+        self.status(why)
 
     # -- the board ---------------------------------------------------------------
 
@@ -432,7 +333,12 @@ class App:
         """The starter boards, then the saved ones: what the menu lists."""
         starters = presets.starters()
         # A saved board can also be called Lead. Only the starter opts in.
-        self._lead = next((b for b in starters if b["name"] == "Lead"), None)
+        # Not next(iter, default): some MicroPython builds leave that form out.
+        self._lead = None
+        for b in starters:
+            if b["name"] == "Lead":
+                self._lead = b
+                break
         self._boards = starters + presets.saved()
         if self.screen is not None:
             self.screen.show_boards([b["name"] for b in self._boards])
@@ -483,23 +389,6 @@ class App:
         self.boards()
         self.status("Saved the board as %s" % name, good=True)
 
-    def toggle_play(self):
-        if self.engine.playing:
-            self.engine.stop()
-            self._play_t = None
-        else:
-            self.engine.play()
-            self._play_t = ticks_ms()
-        if self.screen is not None:
-            self.screen.show_playing(self.engine.playing)
-
-    def set_loop(self, on):
-        self.engine.set_loop(on)
-        if self.engine.playing:
-            self._play_t = ticks_ms()
-        if self.screen is not None:
-            self.screen.show_loop(on)
-
     def set_master(self, level):
         self.engine.set_master(level)
         if self.screen is not None:
@@ -538,22 +427,9 @@ class App:
             if not getattr(self, "_lat_err", False):
                 self._lat_err = True
                 print("latency readout failed:", repr(e))
-        s = self.screen
-        if s is not None:
-            if not self.engine.playing and self._play_t is not None:
-                self._play_t = None
-                s.show_playing(False)
-            inp = self.engine.input
-            if self._play_t is not None and inp is not None:
-                at = ticks_diff(ticks_ms(), self._play_t) / 1000
-                if self.engine.loop and inp.seconds:
-                    at = at % inp.seconds
-                s.show_position("%s / %s" % (_clock(at), _clock(inp.seconds)))
-            elif inp is not None and inp.kind == "clip":
-                s.show_position("-- / %s" % _clock(inp.seconds))
 
     def _meter(self):
-        """Move the level bar and the clip light, ten times a second."""
+        """Move the level bar and the CLIP light, ten times a second."""
         now = ticks_ms()
         if self._meter_t is not None and ticks_diff(now, self._meter_t) < METER_MS:
             return
@@ -666,34 +542,19 @@ class App:
             self.add_pedal(first)
         else:
             self._redraw()
-        if self.browser:
-            pass
-        elif self.clips:
-            self.screen.clip_dd.set_selected(0)
-            self.pick_clip(0)
-        else:
-            self.status("No WAV files in %s" % clips_where(self.folders))
-        self.set_loop(True)
         self.set_master(self.engine.master)
-        if self.browser:
+        if self.browser or self.can_go_live:
             self.go_live()
             inp = self.engine.input
-            if inp is not None and inp.kind == "live":
+            if self.browser and inp is not None and inp.kind == "live":
                 self.status("Tap the page to let MultiFX hear your microphone")
-        elif self.can_go_live and _env("MULTIFX_LIVE"):
-            self.screen.show_live_button(True)
-            self.go_live()
+        else:
+            self.no_input("No audio input here: MultiFX plays a live input only")
         self.scope.every(10, lambda t: self.tick())
-
-
-def _clock(seconds):
-    s = int(seconds)
-    return "%d:%02d" % (s // 60, s % 60)
 
 
 def start(scope):
     global current
-    places.hold(scope)  # read-only, while the app is open
     try:
         current = App(scope)
     except (OSError, ImportError) as e:  # no speaker: a remote display, none chosen, or no audio transport

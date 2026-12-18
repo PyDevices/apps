@@ -25,7 +25,7 @@ TEXT = 0xE8E6E1
 MUTED = 0x8C9096
 ACCENT = 0xF2A33A      # amber, like a pedal's LED
 GOOD = 0x63C27A
-CLIP = 0xE5484D        # the clip light
+CLIP = 0xE5484D        # the CLIP light
 
 NARROW = 600           # below this width, the smaller knobs and buttons
 SWITCH = 0xC8CCD0      # a footswitch's chrome
@@ -79,6 +79,15 @@ def label(parent, text, colour=TEXT, font=None):
     lb.set_text(text)
     lb.set_style_text_color(c(colour), 0)
     lb.set_style_text_font(font or kit.small, 0)
+    return lb
+
+
+def line(parent, text, colour=TEXT):
+    """A line of small print as wide as its row; a long one ends in dots."""
+    lb = label(parent, text, colour)
+    lb.set_width(lv.pct(100))
+    lb.set_long_mode(lv.label.LONG_MODE.DOTS)
+    lb.set_height(kit.small.line_height)  # dots, never a second line
     return lb
 
 
@@ -454,31 +463,12 @@ class Screen:
         self._editor()
         self._footer()
 
-    # -- the clip or the live input, and the boards ----------------------------
+    # -- the live input, and the boards ----------------------------------------
 
     def _source(self):
         p = panel(self.scr)
         p.set_style_pad_all(6, 0)
         flow(p)
-        self.live_btn, _ = button(
-            p, "Live", self.btn_h,
-            lambda: self.app.set_live(self.live_btn.has_state(lv.STATE.CHECKED)),
-            checkable=True)
-        # In a browser Live is the only input, so there's nothing to switch.
-        show(self.live_btn, self.app.can_go_live and not self.app.browser)
-        names = self.app.clip_names() or ["(no clips found)"]
-        self.clip_dd = dropdown(p, names, self.app.pick_clip, self.list_h)
-        # It takes what the row has left over, so a long clip name doesn't push
-        # the buttons after it onto a second row.
-        self.clip_dd.set_width(100)
-        self.clip_dd.set_style_min_width(100, 0)
-        self.play_btn, self.play_text = button(p, lv.SYMBOL.PLAY + "  Play", self.btn_h,
-                                               self.app.toggle_play)
-        self.loop_btn, _ = button(p, lv.SYMBOL.LOOP, self.btn_h,
-                                  lambda: self.app.set_loop(self.loop_btn.has_state(lv.STATE.CHECKED)),
-                                  checkable=True)
-        self.pos_label = label(p, "", MUTED)
-        self.pos_label.set_width(84)  # the same width playing or stopped
         self.live_box = lv.obj(p)
         self.live_box.set_flex_grow(1)
         # Never narrower than a line of text: on a small screen it wraps to
@@ -499,7 +489,6 @@ class Screen:
             # One line each, ending in dots, so the pedals keep their room.
             lb.set_height(lb.get_style_text_font(0).line_height)
             lb.set_long_mode(lv.label.LONG_MODE.DOTS)
-        show(self.live_box, False)
         self.board_dd = dropdown(p, ["Boards"], self._board_picked, self.list_h)
         self.board_dd.set_flex_grow(0)
         self.board_dd.set_width(116)
@@ -567,27 +556,19 @@ class Screen:
             pass
         self.app.save_board(name)
 
-    def _clip_controls(self, on):
-        for o in (self.clip_dd, self.play_btn, self.loop_btn, self.pos_label):
-            show(o, on)
-        show(self.live_box, not on)
-
-    def show_live_button(self, on):
-        set_checked(self.live_btn, on)
-
     def show_live(self, route, clock):
         """Where a live input comes from and goes, and whether the two ends
         share a clock."""
-        self._clip_controls(False)
-        self.show_live_button(True)
         self.live_route.set_text(route)
         self.live_clock.set_text(clock)
         self._clock_text = clock
         self.lat_value.set_text("")
 
-    def show_clips(self):
-        self._clip_controls(True)
-        self.show_live_button(False)
+    def show_no_input(self, why):
+        """Say there is no input to play, where the live route would be."""
+        self.live_route.set_text(why)
+        self.live_clock.set_text("")
+        self.lat_value.set_text("")
 
     def show_latency(self, total, held, periods, extra=""):
         """The latency figure: the software hold plus the device periods.
@@ -597,17 +578,6 @@ class Screen:
                                 % (total, held, periods))
         if extra:
             self.live_clock.set_text(self._clock_text + extra)
-
-    def show_playing(self, on):
-        txt = (lv.SYMBOL.STOP + "  Stop") if on else (lv.SYMBOL.PLAY + "  Play")
-        self.play_text.set_text(txt)
-        set_checked(self.play_btn, on)
-
-    def show_loop(self, on):
-        set_checked(self.loop_btn, on)
-
-    def show_position(self, text):
-        self.pos_label.set_text(text)
 
     # -- the board -------------------------------------------------------------
 
@@ -763,7 +733,7 @@ class Screen:
         s.add_event_cb(lambda e: self.app.set_master(s.get_value() / 100),
                        lv.EVENT.VALUE_CHANGED, None)
         self.chain_label = label(p, "", MUTED)
-        self.out_label = label(p, "", MUTED)
+        self.out_label = line(p, "", MUTED)
 
     def _meter(self, parent):
         """The level before the master, and a light for a clip."""
