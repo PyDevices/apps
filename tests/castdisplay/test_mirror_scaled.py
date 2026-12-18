@@ -196,7 +196,7 @@ class InputTest(unittest.TestCase):
             micecast.Session = real
             del sys.modules["castdisplay.castfast"]
 
-    def test_a_failed_attach_closes_the_cast_and_leaves_the_app_alone(self):
+    def test_a_failed_attach_closes_the_sound_and_waits_for_the_session(self):
         import appdev
         from castdisplay import micecast, uibcinput
 
@@ -218,8 +218,31 @@ class InputTest(unittest.TestCase):
                 pass
 
         detached = []
+        feeds = []
+
+        class Feed:
+            def __init__(self, **kw):
+                feeds.append(self)
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+        started = []
+        ended = []
+
+        class Session(Session):
+            def run(self, make, stop=None, **kw):
+                started.append(True)
+                while not stop():
+                    time.sleep(0.01)
+                ended.append(True)
+                return "stopped"
 
         def attach(self, app):
+            give_up = time.time() + 2       # the session is up before the attach fails
+            while not started and time.time() < give_up:
+                time.sleep(0.01)
             raise RuntimeError("no touch device")
 
         saved = (castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach)
@@ -227,16 +250,20 @@ class InputTest(unittest.TestCase):
         appdev.App.current = staticmethod(lambda: object())
         uibcinput.UibcInput.attach = attach
         uibcinput.UibcInput.detach = lambda self: detached.append(self)
-        sys.modules["castdisplay.castfast"] = types.ModuleType("castdisplay.castfast")
+        fake = types.ModuleType("castdisplay.castfast")
+        fake.TapFeed = Feed
+        sys.modules["castdisplay.castfast"] = fake
         try:
             with self.assertRaises(RuntimeError):
-                mirror.mirror_scaled(Panel(720, 720), "192.0.2.7", kind="windows", fps=50)
+                mirror.mirror_scaled(Panel(720, 720), "192.0.2.7", kind="windows", fps=50, audio=True)
         finally:
             castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach = saved
             del sys.modules["castdisplay.castfast"]
         self.assertEqual(len(opened), 1)
         self.assertTrue(opened[0].closed)
         self.assertEqual(len(detached), 1)
+        self.assertTrue(feeds[0].closed)
+        self.assertEqual(ended, [True])    # close waited for the session thread
 
 
 class LetGoTest(unittest.TestCase):
