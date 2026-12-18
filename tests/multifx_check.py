@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 PyDevices
 #
 # SPDX-License-Identifier: MIT
-"""Stompbox's level meter, clip light and pedal chain, on the real engine and
+"""MultiFX's level meter, clip light and pedal chain, on the real engine and
 the real pump.
 
-    python tests/stompbox_check.py [--plant NAME]
+    python tests/multifx_check.py [--plant NAME]
 
 Runs on CPython and unix MicroPython with audiodsp, audioeffects, audiodev
 and this repository's root on the path. CircuitPython checks the graph and
@@ -29,10 +29,10 @@ import audiocore
 from audiodev import pump
 
 # lib/ goes ahead of this folder, whose applibs.app tests would hide the real
-# applibs.app that Stompbox reads its guitar set through.
+# applibs.app that MultiFX reads its guitar set through.
 sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/lib")
 
-from apps.stompbox import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, inputs, meter, presets, wavfile
+from apps.multifx import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE, effects, engine, footswitch, inputs, meter, presets, wavfile
 
 #: Each fault a check here has to catch.
 PLANTS = (
@@ -307,7 +307,7 @@ def main():
     check(clipped, "after a late tick the meter reads what played last (%.1f dB, %r)" % (db(level), clipped))
 
     # The recorder and the meter share the tap, and neither takes the other's audio.
-    path = "stompbox_check.wav"
+    path = "multifx_check.wav"
     eng.set_input(Clip(tone(LOUD)))
     eng.play()
     eng.service()
@@ -370,7 +370,7 @@ def render(pedals, inp, blocks=60):
     eng.set_board(pedals)
     eng.set_input(inp)
     eng.play()
-    path = "stompbox_chain.wav"
+    path = "multifx_chain.wav"
     eng.record(path)
     for _ in range(blocks):
         renderer.pull_into(out.sample, block)
@@ -496,7 +496,7 @@ def chain():
         # A board saved and read back is the same board.
         from applibs.app import data as appdata
 
-        appdata.set_root("stompbox_check_data")
+        appdata.set_root("multifx_check_data")
         presets.save("Check board", eng.pedals)
         back = [b for b in presets.saved() if b["name"] == "Check board"]
         check(len(back) == 1, "the saved board is listed")
@@ -512,11 +512,11 @@ def chain():
             check(not missing, "starter board %s has every pedal (%r)" % (board["name"], missing))
         import os
 
-        for name in os.listdir("stompbox_check_data/stompbox/boards"):
-            os.remove("stompbox_check_data/stompbox/boards/" + name)
-        os.rmdir("stompbox_check_data/stompbox/boards")
-        os.rmdir("stompbox_check_data/stompbox")
-        os.rmdir("stompbox_check_data")
+        for name in os.listdir("multifx_check_data/multifx/boards"):
+            os.remove("multifx_check_data/multifx/boards/" + name)
+        os.rmdir("multifx_check_data/multifx/boards")
+        os.rmdir("multifx_check_data/multifx")
+        os.rmdir("multifx_check_data")
     eng.close()
     print("ok  bypass, order, knobs, four pedals and saved boards")
 
@@ -575,7 +575,7 @@ def switches():
     eng.close()
 
     # The map is kept.
-    path = "stompbox_check_midi.json"
+    path = "multifx_check_midi.json"
     a = footswitch.Switches(path=path)
     a.learn(0, 1)
     a.feed(b"\xb0\x14\x7f", 0)

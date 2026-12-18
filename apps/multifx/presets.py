@@ -33,7 +33,7 @@ FOLDER = "boards"
 def folder():
     """The folder saved boards live in, made on first use."""
     appdata = _appdata()
-    path = appdata.join(appdata.app_dir("stompbox"), FOLDER)
+    path = appdata.join(appdata.app_dir("multifx"), FOLDER)
     appdata.makedirs(path)
     return path
 

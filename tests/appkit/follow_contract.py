@@ -96,7 +96,7 @@ PLANTS = (
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
-    "stompbox_deaf",  # Stompbox ignores a new audio.out
+    "multifx_deaf",  # MultiFX ignores a new audio.out
     "walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
     "baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
@@ -1273,11 +1273,11 @@ if lv is not None:
         boarddev.pcm_in, boarddev.pcm_out = real_pcm
         R.unregister(mics)
 
-# Stompbox: a computer's speaker moves to the chosen device and the engine plays on there.
+# MultiFX: a computer's speaker moves to the chosen device and the engine plays on there.
 try:
-    from apps.stompbox import app as stomp_app
+    from apps.multifx import app as stomp_app
 except ImportError as e:
-    print("SKIPPED: Stompbox's output, since it won't import here:", e)
+    print("SKIPPED: MultiFX's output, since it won't import here:", e)
     stomp_app = None
 if stomp_app is not None:
 
@@ -1289,7 +1289,7 @@ if stomp_app is not None:
             self.outputs.append(output)
 
     class Probe(stomp_app.App):
-        """Stompbox's output handling, without its clips, effects and screen."""
+        """MultiFX's output handling, without its clips, effects and screen."""
 
         def __init__(self, scope):
             self.speaker = None
@@ -1302,16 +1302,16 @@ if stomp_app is not None:
             self.said.append(text)
 
     R.select("audio.out", None)
-    stomp_scope = app_scope("stompbox")
+    stomp_scope = app_scope("multifx")
     opened = len(bp.opened)
     probe = Probe(stomp_scope)
-    check(len(bp.opened) == opened + 1 and bp.opened[-1].device is None, "Stompbox opens the default speaker first")
+    check(len(bp.opened) == opened + 1 and bp.opened[-1].device is None, "MultiFX opens the default speaker first")
     R.select("audio.out", "host-out:usb")
-    check(bp.opened[-1].device == "USB Headset", "Stompbox opens the chosen device: %r" % (bp.opened[-1].device,))
+    check(bp.opened[-1].device == "USB Headset", "MultiFX opens the chosen device: %r" % (bp.opened[-1].device,))
     check(probe.engine.outputs and probe.engine.outputs[-1].player is bp.opened[-1], "the engine is handed the new speaker")
     stomp_scope.close()
     R.select("audio.out", "host-out:spk")
-    check(len(probe.engine.outputs) == 1, "a closed Stompbox doesn't follow")
+    check(len(probe.engine.outputs) == 1, "a closed MultiFX doesn't follow")
     R.select("audio.out", None)
 
 _clean_up()

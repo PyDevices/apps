@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class AudioChoices(unittest.TestCase):
-    def test_stompbox_sinks(self):
+    def test_multifx_sinks(self):
         class Opened(Exception):
             pass
 
@@ -36,10 +36,10 @@ class AudioChoices(unittest.TestCase):
                             patch.object(sys, "argv", [path, "out=test"]):
                         with self.assertRaises(Opened):
                             if path == "app":
-                                from apps.stompbox.outputs import WasapiOutput
+                                from apps.multifx.outputs import WasapiOutput
                                 WasapiOutput("test")
                             else:
-                                runpy.run_path(str(ROOT / "tools/stompbox" / (path + ".py")))
+                                runpy.run_path(str(ROOT / "tools/multifx" / (path + ".py")))
                     driver.assert_called_once_with(0, 1, 2, sample_rate=48000,
                                                    sink="wasapi:48000:2:10:20@test")
 

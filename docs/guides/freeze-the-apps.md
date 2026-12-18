@@ -48,7 +48,7 @@ on the build's import path, and stops when it's in neither.
 
 A freeze carries Python, not files. The index of every app's `app.json` is
 frozen as a module, and so are the other files an app reads beside its code,
-such as Stompbox's saved boards. An app reads those through
+such as MultiFX's saved boards. An app reads those through
 [`applibs.app.assets`](../../lib/applibs/app/assets.py), which finds them frozen when
 they aren't on the filesystem. An app of your own that opens a file beside
 its code with `open()` needs the same change before it can be frozen.

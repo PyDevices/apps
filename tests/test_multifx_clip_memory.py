@@ -21,7 +21,7 @@ DESKTOP_CHECK = """
 import sys
 from array import array
 from audiodev import pump
-from apps.stompbox import BLOCK_FRAMES, CHANNELS, effects, engine, inputs
+from apps.multifx import BLOCK_FRAMES, CHANNELS, effects, engine, inputs
 
 class Out:
     sample = None
@@ -74,7 +74,7 @@ def _omnipython_lib():
 class ClipMemoryTest(unittest.TestCase):
     def test_formats_and_truncated_data(self):
         import struct
-        from apps.stompbox import wavfile
+        from apps.multifx import wavfile
 
         cases = ((1, 8, b"\x00\xff", [-32768, 32512]),
                  (1, 16, b"\x00\x80\xff\x7f", [-32768, 32767]),
@@ -101,7 +101,7 @@ class ClipMemoryTest(unittest.TestCase):
                 wavfile.read(path)
 
     def test_desktop_mono_reaches_both_output_channels(self):
-        # Run as test_stompbox runs its desktop check: in a child with the
+        # Run as test_multifx runs its desktop check: in a child with the
         # audio checkouts and omnipython's lib on its path.
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "clip.wav")
@@ -125,7 +125,7 @@ class ClipMemoryTest(unittest.TestCase):
             with wave.open(path, "wb") as wav:
                 wav.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
                 wav.writeframes(b"\x10\x27" * 4096)
-            code = ("from apps.stompbox import inputs, engine; import audiocore,array; "
+            code = ("from apps.multifx import inputs, engine; import audiocore,array; "
                     "clip=inputs.ClipInput(%r); assert clip.channel_count == 1; "
                     "graph=engine.Engine(None); graph.set_input(clip); "
                     "graph._in.voice[0].play(clip.source(), loop=True); "
@@ -153,7 +153,7 @@ class ClipMemoryTest(unittest.TestCase):
                 wav.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
                 for _ in range(303100):
                     wav.writeframesraw(pattern)
-            code = ("from apps.stompbox import inputs, engine; "
+            code = ("from apps.multifx import inputs, engine; "
                     "clip = inputs.ClipInput(%r); "
                     "assert (clip.channel_count, clip.frames) == (1, 1212400); "
                     "assert list(clip._pcm[:4]) == [-32768, 32767, 4660, -4660]; "
