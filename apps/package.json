@@ -137,6 +137,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/stompbox",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/synthstation",
       "main"
     ],

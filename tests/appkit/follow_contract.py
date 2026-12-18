@@ -97,6 +97,7 @@ PLANTS = (
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
     "midiengine_takes_port",  # midiEngine starts the USB host on an ESP32-S3's one port
     "multifx_deaf",  # MultiFX ignores a new audio.out
+    "stompbox_deaf",  # Stompbox ignores a new audio.out
     "walkie_talkie_deaf",  # Walkie-talkie ignores a new audio.out and audio.in
     "sound_keeps_old",  # a talking app leaves the sound device it moved from open
     "baby_monitor_deaf",  # Baby monitor ignores a new audio.out and audio.in
@@ -1312,6 +1313,51 @@ if stomp_app is not None:
     stomp_scope.close()
     R.select("audio.out", "host-out:spk")
     check(len(probe.engine.outputs) == 1, "a closed MultiFX doesn't follow")
+    R.select("audio.out", None)
+
+# Stompbox: the same, for its one effect.
+try:
+    from apps.stompbox import app as sb_app
+except ImportError as e:
+    print("SKIPPED: Stompbox's output, since it won't import here:", e)
+    sb_app = None
+if sb_app is not None:
+
+    class SbEngine:
+        def __init__(self):
+            self.outputs = []
+
+        def set_output(self, output):
+            self.outputs.append(output)
+
+    class SbRig:
+        def __init__(self):
+            self.engine = SbEngine()
+
+    class SbProbe(sb_app.App):
+        """Stompbox's output handling, without its effect and screen."""
+
+        def __init__(self, scope):
+            self.speaker = None
+            self.screen = None
+            self.rig = SbRig()
+            self.said = []
+            self.output = self.make_output(connections.device(scope.follow("audio.out", self._moved)))
+
+        def status(self, text, good=False):
+            self.said.append(text)
+
+    R.select("audio.out", None)
+    sb_scope = app_scope("stompbox")
+    opened = len(bp.opened)
+    sb_probe = SbProbe(sb_scope)
+    check(len(bp.opened) == opened + 1 and bp.opened[-1].device is None, "Stompbox opens the default speaker first")
+    R.select("audio.out", "host-out:usb")
+    check(bp.opened[-1].device == "USB Headset", "Stompbox opens the chosen device: %r" % (bp.opened[-1].device,))
+    check(sb_probe.engine.outputs and sb_probe.engine.outputs[-1].player is bp.opened[-1], "the engine is handed the new speaker")
+    sb_scope.close()
+    R.select("audio.out", "host-out:spk")
+    check(len(sb_probe.engine.outputs) == 1, "a closed Stompbox doesn't follow")
     R.select("audio.out", None)
 
 _clean_up()

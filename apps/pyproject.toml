@@ -79,6 +79,7 @@ packages = [
     "apps.snake",
     "apps.spotify",
     "apps.steps",
+    "apps.stompbox",
     "apps.synthstation",
     "apps.terminal",
     "apps.touchcal",
@@ -123,6 +124,7 @@ packages = [
 "apps.snake" = ["app.json"]
 "apps.spotify" = ["app.json"]
 "apps.steps" = ["app.json"]
+"apps.stompbox" = ["app.json", "pedals.txt"]
 "apps.synthstation" = ["app.json"]
 "apps.terminal" = ["app.json"]
 "apps.touchcal" = ["app.json"]
