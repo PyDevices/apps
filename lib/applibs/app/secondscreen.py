@@ -187,6 +187,28 @@ def _wired_display(local_id):
     return entry
 
 
+def _bind_input(disp, sink):
+    """Give the cast's LVGL display the laptop's pointer and keys, where the
+    sink hears them (a Miracast `CastDisplay`): a touch where the cursor or a
+    finger is, and a keyboard for the app on the TV. Returns what to hand to
+    `_unbind` when the cast closes."""
+    if not hasattr(sink, "touch_read"):
+        return ()
+    from appdev import Keyboard, Touch, lvgl
+
+    devices = [Touch(sink.touch_read, display=sink), Keyboard(read=sink.uibc.key_events)]
+    lvgl.create_devices(devices, disp)
+    sink.uibc.draw_on(disp)
+    return devices
+
+
+def _unbind(dev):
+    indev = getattr(dev, "user_data", None)
+    if indev is not None:
+        indev.delete()
+        dev.user_data = None
+
+
 def _drop(d, area, px):
     d.flush_ready()
 
@@ -235,6 +257,7 @@ class SecondScreen(services.Service):
         self.target = None
         self.sink = None  # what sends: a mirror, or the display of its own
         self.display = None
+        self._inputs = ()  # the laptop's pointer and keys on the cast display
         self.home = None
         self.status = ""
         self._board = None
@@ -400,6 +423,11 @@ class SecondScreen(services.Service):
         self.target = None
         self.held = 0
         disp, self.display = self.display, None
+        inputs, self._inputs = self._inputs, ()
+        for dev in inputs:
+            _unbind(dev)
+        if inputs and self.sink is not None:
+            self.sink.uibc.detach()
         wired, self._wired = self._wired, None
         if wired is not None:
             self.home = None
@@ -479,6 +507,7 @@ class SecondScreen(services.Service):
 
         disp.set_flush_cb(flush)
         self.display = disp
+        self._inputs = _bind_input(disp, sink)
         from . import shell
 
         board = lv.display_get_default()

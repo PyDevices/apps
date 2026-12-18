@@ -34,6 +34,8 @@ import time
 
 from multimer import every, ticks_diff, ticks_ms
 
+from .uibcinput import UibcInput
+
 try:
     import castio
 except ImportError:
@@ -277,6 +279,15 @@ class ScaledMirror:
         self._box = fit(display.width, display.height, width, height)
         self._black = bytearray(16 * 16 * 2)
         self._cleared = []
+        # The laptop's mouse, keys and touchscreen drive the app on the panel.
+        # Its touches are counted in the stream's pixels: they land on the
+        # panel through the box the picture sits in, and outside it they miss.
+        self.uibc = UibcInput(width, height, box=self._box, panel=(display.width, display.height))
+        from appdev import App
+
+        app = App.current()    # the Shell's, where there is one
+        if app is not None and kind == "windows":
+            self.uibc.attach(app)
         self.audio = None
         self.url = None
         self.sessions = 0
@@ -351,7 +362,7 @@ class ScaledMirror:
         _thread_start(self._run, 32)
 
     def _run(self):
-        from .micecast import Session
+        from .micecast import HIDC_ALL, Session
 
         castfast = self._castfast
         try:
@@ -363,8 +374,9 @@ class ScaledMirror:
                         RokuScreen(self.sink, name=self.name, log=self.log).on()
                     except Exception as e:
                         self.log("roku power-on:", repr(e))
-                s = Session(self.sink, name=self.name, log=self.log)
+                s = Session(self.sink, name=self.name, log=self.log, on_input=self.uibc.feed)
                 s.session_request = 0 if self.kind == "roku" else None
+                s.hidc_caps = HIDC_ALL
                 self.sessions += 1
                 self._session = s
 
@@ -399,6 +411,7 @@ class ScaledMirror:
                 break
             time.sleep(0.1)
         _unwatch(self.display, self._saved)
+        self.uibc.detach()
         if self.audio is not None:
             self.audio.close()
         self.out.close()

@@ -18,7 +18,7 @@ displays take, and how each way of casting does on each runtime.
 | `castdisplay.micecast` | `Session`: the Wi-Fi Display session over MS-MICE and RTSP | MicroPython, CPython |
 | `castdisplay.castfast` | the `castio` task's Python side: `make_caster`, `CastifStreamer`, `PumpFeed`, `TapFeed`, `pump_out` | ESP32-P4 with `castio` |
 | `castdisplay.pycast` | `castio` on CPython: `FfmpegCaster`, `FfmpegStreamer`, `TsMux`, `CastAudio`, `CastAudioOut` | CPython with ffmpeg |
-| `castdisplay.uibcinput` | `UibcInput`: a laptop's mouse, keys, touchscreen and remote as touches and keys | MicroPython, CPython |
+| `castdisplay.uibcinput` | `UibcInput`: a laptop's mouse, keys, touchscreen and remote as touches and keys, with a drawn mouse cursor | MicroPython, CPython |
 
 ## CastDisplay
 
@@ -44,6 +44,15 @@ audio_format=(24000, 2), audio_loop=False)`
 a speaker on the cast, `touch_read()` and `keypad_read()` are the laptop's
 input, and `close()` ends the cast and gives the encoder back. The session
 rejoins by itself when the sink goes away.
+
+Input comes back only from Windows Wireless Display, in Mirror and in Cast
+only. In Mirror, `UibcInput.attach(app)` hands the running `appdev.App` the
+laptop's touches and keys, and in Cast only and Split the cast display has a
+pointer and a keyboard of its own. `UibcInput.draw_on(display)` draws the mouse
+cursor: Windows' mouse is relative, so the board keeps its own cursor,
+clamped to the picture, and shows it while the mouse moves. `box` and `panel`
+map the laptop's picture back onto a scaled panel. Receivers with no input
+channel (a Roku's Miracast, HLS, RTSP, DLNA) send nothing.
 
 ## HlsDisplay
 

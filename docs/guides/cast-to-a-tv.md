@@ -31,7 +31,7 @@ environment variable.
 | Method | The screen | What the screen needs | Sound | Input back | Boards | From a desktop |
 |---|---|---|---|---|---|---|
 | [Miracast to a Roku](#miracast-to-a-roku-tv) | Roku TV | Screen mirroring on, nothing installed | yes, 48 kHz, in sync | no | ESP32-P4 | CPython with ffmpeg |
-| [Miracast to Windows](#miracast-to-a-windows-laptop) | Windows laptop | the Wireless Display app open | yes | the laptop's mouse and keyboard | ESP32-P4 | CPython with ffmpeg, from another PC |
+| [Miracast to Windows](#miracast-to-a-windows-laptop) | Windows laptop | the Wireless Display app open | yes | the laptop's mouse, keyboard and touchscreen, in Mirror and Cast only | ESP32-P4 | CPython with ffmpeg, from another PC |
 | [HLS video](#hls-video-to-vlc) | VLC or any HLS player | nothing | no | none | ESP32-P4 | CPython with ffmpeg |
 | [DLNA](#play-on-a-dlna-tv-or-speaker) | a smart TV, speaker or Kodi that's a DLNA renderer | nothing | the file's, or none for a live screen | none | any with Wi-Fi | CPython, MicroPython |
 | [A media server](#offer-files-to-a-tvs-media-player) | Roku Media Player, or any TV or player that browses DLNA servers | nothing | the file's | the TV's own remote | any with Wi-Fi | CPython, MicroPython |
@@ -82,11 +82,20 @@ this PC) and use `kind="windows"`. The sink can be the laptop's name, such as
 `windows:my-laptop`, where the runtime's resolver knows it (Windows'
 `python.exe` does; WSL doesn't, so give it the address).
 
-This one talks back. Windows sends the laptop's mouse and keyboard to the
-board (Miracast's UIBC), and `CastDisplay` turns them into touch and key
-events. An app can't tell them from its own touch screen. The Wireless
-Display window has to have focus: it then takes the mouse pointer and the
-keys, and the Windows key gives them back.
+This one talks back. Windows sends the laptop's mouse, keyboard and
+touchscreen to the board (Miracast's UIBC), and the cast turns them into touch
+and key events. An app can't tell them from its own touch screen. A click is a
+touch where the pointer is, held while the button is, so you can drag. Windows
+sends only how far the mouse moved, so the board draws its own small arrow,
+which shows while you move the mouse and hides a few seconds later. Keys
+reach the app's key events. It works in Mirror, where the app is on the
+board's own screen, and in Cast only. The Wireless Display window has to have
+focus: it then holds the mouse pointer and the keys, and moving to the
+window's edge doesn't let go. To get the pointer back, press the Windows key
+and click the Start menu that opens over the window.
+
+Receivers with no input channel can't do this: a Roku over Miracast, HLS in
+VLC, RTSP and DLNA only show the picture.
 
 Expect glitches on a busy 2.4 GHz network. Miracast sends its video over UDP,
 so a packet Wi-Fi loses is gone, and Windows draws the damage until the next
