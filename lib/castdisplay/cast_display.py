@@ -210,6 +210,10 @@ class CastDisplay(FBDisplay):
                 s = Session(self.sink, name=self.name, log=self.log, on_input=self.uibc.feed)
                 s.session_request = 0 if self.kind == "roku" else None
                 s.hidc_caps = HIDC_ALL
+                # Ctrl+Alt has Windows let go of the laptop's pointer, and the
+                # mouse stays off until here: a new session has it on again
+                self.uibc.released = False
+                self.uibc.on_release = s.let_go_of_pointer if self.kind == "windows" else None
                 self.sessions += 1
                 self._session = s
 

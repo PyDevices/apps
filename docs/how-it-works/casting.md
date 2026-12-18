@@ -51,6 +51,15 @@ when the mouse moves and hides after a few idle seconds. When Windows homes its
 pointer with a burst of full-size moves, the cursor goes to the picture's
 top-left corner.
 
+Wireless Display captures the pointer on a session's first click, and lets go
+when the session switches input off (`wfd_uibc_setting: disable`). It never
+captures it again in that session, whatever the board sends. So Ctrl+Alt,
+pressed together and let go with no other key between, has the session switch
+input off and straight back on: Windows lets go of the pointer and keeps
+sending keys and touches. Its mouse reports keep coming too, but they now move
+Windows' own pointer as well, so the board ignores them, and hides its arrow,
+until the next session.
+
 In Mirror, the app on the board's own screen takes the input as if it came
 from the panel. Its touches arrive on the panel's touch device, and its keys
 on a keyboard the cast adds while it runs. The panel's picture sits scaled and

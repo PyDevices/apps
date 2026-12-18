@@ -208,6 +208,140 @@ class NoTouchTest(unittest.TestCase):
         self.assertEqual(len(app.registered), 1)
 
 
+class ReleaseKeyTest(unittest.TestCase):
+    CTRL, ALT, SHIFT = 0x01, 0x04, 0x02
+
+    def setUp(self):
+        self.u = uibcinput.UibcInput(1280, 720, box=BOX, panel=PANEL)
+        self.released = []
+        self.u.on_release = lambda: self.released.append(1)
+
+    def press(self, *steps):
+        for mods, usages in steps:
+            self.u.feed("hid_keyboard", keyboard(*usages, mods=mods))
+
+    def test_ctrl_and_alt_pressed_together_and_let_go_release(self):
+        self.press((self.CTRL, ()), (self.CTRL | self.ALT, ()), (self.ALT, ()), (0, ()))
+        self.assertEqual(self.released, [1])
+        self.assertTrue(self.u.released)
+
+    def test_the_first_key_up_is_enough(self):
+        # what Windows sends: Ctrl, Ctrl+Alt, Alt, and never the report with both up
+        self.press((self.CTRL, ()), (self.CTRL | self.ALT, ()), (self.ALT, ()))
+        self.assertEqual(self.released, [1])
+
+    def test_the_key_windows_still_reports_held_is_left_out(self):
+        self.press((self.CTRL, ()), (self.CTRL | self.ALT, ()), (self.ALT, ()))
+        self.u.key_events()
+        self.press((self.ALT, (0x04,)), (self.ALT, ()))
+        self.assertEqual([(e.type, e.key, e.mod) for e in self.u.key_events()],
+                         [(events.KEYDOWN, keys.K_a, 0), (events.KEYUP, keys.K_a, 0)])
+        self.assertEqual(self.u.keys, set())
+
+    def test_once_windows_reports_it_up_it_counts_again(self):
+        self.press((self.CTRL, ()), (self.CTRL | self.ALT, ()), (self.ALT, ()), (0, ()))
+        self.u.key_events()
+        self.press((self.ALT, (0x04,)))
+        self.assertEqual([e.key for e in self.u.key_events()], [keys.K_LALT, keys.K_a])
+
+    def test_the_right_hand_keys_count_too(self):
+        self.press((0x10, ()), (0x10 | 0x40, ()), (0, ()))
+        self.assertEqual(self.released, [1])
+
+    def test_it_waits_for_the_keys_to_come_up(self):
+        self.press((self.CTRL | self.ALT, ()))
+        self.assertEqual(self.released, [])
+
+    def test_ctrl_alt_with_another_key_is_the_apps(self):
+        self.press((self.CTRL | self.ALT, ()), (self.CTRL | self.ALT, (0x07,)), (self.CTRL | self.ALT, ()), (0, ()))
+        self.assertEqual(self.released, [])
+
+    def test_ctrl_or_alt_alone_does_nothing(self):
+        self.press((self.CTRL, ()), (0, ()), (self.ALT, ()), (0, ()), (self.CTRL | self.SHIFT, ()), (0, ()))
+        self.assertEqual(self.released, [])
+
+    def test_ctrl_alt_shift_is_not_it(self):
+        self.press((self.CTRL | self.ALT | self.SHIFT, ()), (0, ()))
+        self.assertEqual(self.released, [])
+
+    def test_letting_go_lifts_a_held_click(self):
+        self.u.feed("hid_mouse", mouse(1))
+        self.press((self.CTRL | self.ALT, ()), (0, ()))
+        self.assertEqual(self.u.buttons, 0)
+        self.assertEqual(self.u.read_points(), ())
+
+    def test_it_lets_go_once(self):
+        self.press((self.CTRL | self.ALT, ()), (0, ()), (self.CTRL | self.ALT, ()), (0, ()))
+        self.assertEqual(self.released, [1])
+
+
+class MouseOffTest(unittest.TestCase):
+    """After Ctrl+Alt the mouse is off until a new session; the rest still works."""
+
+    def setUp(self):
+        self.u = uibcinput.UibcInput(1280, 720, box=BOX, panel=PANEL)
+        self.u.feed("hid_multi_touch_descriptor", uibcinput_touch())
+        self.u.feed("hid_mouse", mouse(0, 10, 10))
+        self.u.feed("hid_keyboard", keyboard(mods=0x05))
+        self.u.feed("hid_keyboard", keyboard())
+        self.u.key_events()
+
+    def test_moves_are_ignored(self):
+        at = (self.u.cx, self.u.cy)
+        self.u.feed("hid_mouse", mouse(0, 40, -30))
+        self.u.feed("hid_mouse", mouse(0, -128, -128))   # Windows' homing burst too
+        self.assertEqual((self.u.cx, self.u.cy), at)
+
+    def test_clicks_are_not_touches(self):
+        self.u.feed("hid_mouse", mouse(1))
+        self.assertEqual(self.u.read_points(), ())
+        self.u.feed("hid_mouse", mouse(0))
+        self.assertEqual(self.u.read_points(), ())
+
+    def test_keys_still_arrive(self):
+        self.u.feed("hid_keyboard", keyboard(0x04))
+        self.u.feed("hid_keyboard", keyboard())
+        self.assertEqual([(e.type, e.key) for e in self.u.key_events()],
+                         [(events.KEYDOWN, keys.K_a), (events.KEYUP, keys.K_a)])
+
+    def test_the_touchscreen_still_touches(self):
+        self.u.feed("hid_multi_touch", finger_report(1, 0x4000, 0x4000))
+        self.assertEqual(len(self.u.read_points()), 1)
+
+    def test_a_new_session_turns_it_back_on(self):
+        self.u.released = False
+        self.u.feed("hid_mouse", mouse(1))
+        self.assertEqual(len(self.u.read_points()), 1)
+
+
+class DrawOnAttachTest(unittest.TestCase):
+    """attach() draws the cursor where the app draws with LVGL: appdev's LVGL
+    driver loaded. The firmware's own lvgl is not in sys.modules."""
+
+    def setUp(self):
+        self.saved = {k: sys.modules.get(k) for k in ("appdev.lvgl", "lvgl")}
+        lv = types.ModuleType("lvgl")
+        lv.display_get_default = lambda: "the display"
+        sys.modules["lvgl"] = lv
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    def test_it_is_drawn_when_the_app_uses_lvgl(self):
+        sys.modules["appdev.lvgl"] = types.ModuleType("appdev.lvgl")
+        u = uibcinput.UibcInput(1280, 720)
+        u.attach(FakeApp())
+        self.assertEqual(u._disp, "the display")
+
+    def test_it_is_not_drawn_when_the_app_does_not(self):
+        sys.modules.pop("appdev.lvgl", None)
+        u = uibcinput.UibcInput(1280, 720)
+        u.attach(FakeApp())
+        self.assertIsNone(u._disp)
 
 
 class FakeCursor:
@@ -264,6 +398,17 @@ class CursorTest(unittest.TestCase):
         self.u.feed("hid_mouse", mouse(0, 5, 5))
         self.u.laptop_points()
         self.assertTrue(c.shown)
+
+    def test_letting_go_hides_it_and_moves_do_not_bring_it_back(self):
+        self.u.feed("hid_mouse", mouse(0, 5, 5))
+        self.u.laptop_points()
+        (c,) = FakeCursor.made
+        self.u.release()
+        self.u.laptop_points()
+        self.assertFalse(c.shown)
+        self.u.feed("hid_mouse", mouse(0, 5, 5))
+        self.u.laptop_points()
+        self.assertFalse(c.shown)
 
     def test_no_display_means_no_cursor(self):
         u = uibcinput.UibcInput(1280, 720)

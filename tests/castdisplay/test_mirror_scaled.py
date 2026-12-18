@@ -172,6 +172,9 @@ class InputTest(unittest.TestCase):
             def run(self, make, **kw):
                 return "done"
 
+            def let_go_of_pointer(self):
+                pass
+
         real, micecast.Session = micecast.Session, Session
         sys.modules["castdisplay.castfast"] = types.ModuleType("castdisplay.castfast")
         try:
@@ -184,11 +187,66 @@ class InputTest(unittest.TestCase):
                 self.assertEqual(kw["on_input"], m.uibc.feed)
                 self.assertEqual(s.hidc_caps, micecast.HIDC_ALL)
                 self.assertEqual(s.hidc_caps.count("/USB"), 5)
+                while m.uibc.on_release is None and time.time() < give_up:
+                    time.sleep(0.01)
+                self.assertEqual(m.uibc.on_release, s.let_go_of_pointer)   # Ctrl+Alt reaches Windows
             finally:
                 m.close()
         finally:
             micecast.Session = real
             del sys.modules["castdisplay.castfast"]
+
+    def test_a_failed_attach_closes_the_cast_and_leaves_the_app_alone(self):
+        import appdev
+        from castdisplay import micecast, uibcinput
+
+        opened = []
+
+        class Cast(FakeOut):
+            def __init__(self, *a, **kw):
+                FakeOut.__init__(self, *a, **kw)
+                opened.append(self)
+
+        class Session:
+            def __init__(self, sink, **kw):
+                pass
+
+            def run(self, make, **kw):
+                return "done"
+
+            def let_go_of_pointer(self):
+                pass
+
+        detached = []
+
+        def attach(self, app):
+            raise RuntimeError("no touch device")
+
+        saved = (castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach)
+        castio.Cast, micecast.Session = Cast, Session
+        appdev.App.current = staticmethod(lambda: object())
+        uibcinput.UibcInput.attach = attach
+        uibcinput.UibcInput.detach = lambda self: detached.append(self)
+        sys.modules["castdisplay.castfast"] = types.ModuleType("castdisplay.castfast")
+        try:
+            with self.assertRaises(RuntimeError):
+                mirror.mirror_scaled(Panel(720, 720), "192.0.2.7", kind="windows", fps=50)
+        finally:
+            castio.Cast, micecast.Session, appdev.App.current, uibcinput.UibcInput.attach, uibcinput.UibcInput.detach = saved
+            del sys.modules["castdisplay.castfast"]
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].closed)
+        self.assertEqual(len(detached), 1)
+
+
+class LetGoTest(unittest.TestCase):
+    def test_letting_go_waits_for_the_session_loop(self):
+        from castdisplay import micecast
+
+        s = micecast.Session("192.0.2.7", name="board")
+        self.assertFalse(s._let_go)
+        s.let_go_of_pointer()
+        self.assertTrue(s._let_go)
 
 
 class OpenTest(unittest.TestCase):

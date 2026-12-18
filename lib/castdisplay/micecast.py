@@ -158,6 +158,7 @@ class Session:
         self.uibc_port = uibc_port
         self.on_input = on_input
         self.hidc_caps = "Keyboard/USB, Mouse/USB"
+        self._let_go = False        # let_go_of_pointer() asked, and the loop hasn't sent it yet
         self.session_request = None   # None, or a Security Options byte to send a Session Request first
         self.uibc_packets = 0
         self.sink_uibc = None
@@ -173,6 +174,13 @@ class Session:
         self.log = log
         self.idr_requests = 0
         self.streamer = None
+
+    def let_go_of_pointer(self):
+        """Have Windows let go of the laptop's pointer, and keep its keys and
+        touches coming: input is switched off and straight back on. Windows
+        takes the pointer only on a session's first click, so it stays the
+        laptop's until a new session. Safe to call from another thread."""
+        self._let_go = True
 
     def _uibc_packet(self, p):
         """One UIBC packet: header (version/timestamp flag, category, length), then
@@ -297,6 +305,11 @@ class Session:
                 if stop is not None and stop():
                     log("stop requested")
                     return "stopped"
+                if self._let_go and r is not None and r.session:
+                    self._let_go = False
+                    for setting in ("disable", "enable"):
+                        r.request("SET_PARAMETER", "rtsp://localhost/wfd1.0", "M14", extra="Session: %s\r\n" % r.session,
+                                  body="wfd_uibc_setting: %s\r\n" % setting)
                 if streamer and not streamer.done:
                     tp = ticks_ms()
                     streamer.pump(4000)

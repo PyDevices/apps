@@ -308,6 +308,11 @@ class UibcInput:
         self._cursor = None
         self._moved_at = None       # when the mouse last moved; None once the cursor is hidden
         self._drawn = None
+        self.on_release = None      # called to have Windows let go of the laptop's pointer
+        self.released = False       # the mouse is off until the next cast session
+        self._mods_armed = False    # Ctrl and Alt are down together and nothing else is
+        self._mods_spent = False    # another key joined them: this chord isn't the release
+        self._stale_mods = 0        # the chord's modifier Windows still reports held
 
     def _rect(self):
         return self.box if self.box else (0, 0, self.w, self.h)
@@ -318,7 +323,11 @@ class UibcInput:
 
     def feed(self, kind, data):
         """One decoded UIBC report from micecast.Session's on_input."""
-        if kind == "hid_mouse" and len(data) >= 4:
+        if kind == "hid_mouse" and self.released:
+            # Windows still sends the mouse once it has let go of the pointer,
+            # with its own pointer showing too: two pointers would disagree.
+            self.reports += 1
+        elif kind == "hid_mouse" and len(data) >= 4:
             # report ID 0x28: buttons, dx, dy, wheel, pan; the deltas are signed bytes
             dx = data[2] - 256 if data[2] > 127 else data[2]
             dy = data[3] - 256 if data[3] > 127 else data[3]
@@ -329,8 +338,10 @@ class UibcInput:
                 self._moved_at = _ms()
             elif dx or dy:
                 x, y, bw, bh = self._rect()
-                self.cx = min(max(self.cx + dx * _GAIN_NUM // _GAIN_DEN, x), x + bw - 1)
-                self.cy = min(max(self.cy + dy * _GAIN_NUM // _GAIN_DEN, y), y + bh - 1)
+                nx = self.cx + dx * _GAIN_NUM // _GAIN_DEN
+                ny = self.cy + dy * _GAIN_NUM // _GAIN_DEN
+                self.cx = min(max(nx, x), x + bw - 1)
+                self.cy = min(max(ny, y), y + bh - 1)
                 self.moved += 1
                 self._moved_at = _ms()
             if data[1] & 1 and not self.buttons & 1:
@@ -339,6 +350,12 @@ class UibcInput:
             self.reports += 1
         elif kind == "hid_keyboard" and len(data) >= 9:
             # report ID 0x29: modifiers, reserved, six usages
+            if self._stale_mods:
+                self._stale_mods &= data[1]
+                data = bytes([data[0], data[1] & ~self._stale_mods]) + bytes(data[2:])
+            self._release_key(data)
+            if self._stale_mods:
+                data = bytes([data[0], data[1] & ~self._stale_mods]) + bytes(data[2:])
             pressed = set()
             for u in data[3:9]:
                 if u:
@@ -357,6 +374,43 @@ class UibcInput:
             self._touch(data)
         elif kind == "hid_remote" and "remote" in self.layouts:
             self._remote(data)
+
+    def release(self):
+        """Give the laptop its pointer back and turn the mouse off until the
+        next cast session. on_release has Windows let go; keys and touches
+        keep coming. Windows takes the pointer only on a session's first click,
+        so the mouse stays off rather than steering an arrow the laptop's own
+        pointer no longer matches."""
+        if self.released:
+            return
+        self.released = True
+        self.buttons = 0
+        self._tapped = None
+        self._moved_at = None       # the arrow hides at the next read
+        self._mods_armed = False
+        if self.on_release is not None:
+            self.on_release()
+
+    def _release_key(self, data):
+        """Ctrl and Alt pressed together, with no other key between, release
+        when either comes up. Windows doesn't send the report with both up:
+        it goes on reporting the other key held, so that one is left out
+        until Windows reports it up."""
+        mods = data[1]
+        both = bool(mods & 0x11) and bool(mods & 0x44)
+        other = bool(mods & ~0x55) or any(data[3:9])
+        if other:
+            self._mods_spent = True         # the chord was for something else
+            self._mods_armed = False
+        elif both:
+            self._mods_armed = not self._mods_spent
+        else:
+            armed, self._mods_armed = self._mods_armed, False
+            if not mods:
+                self._mods_spent = False
+            if armed:
+                self._stale_mods = mods
+                self.release()
 
     def _layout(self, kind, data):
         reports, colls = self.layouts[kind]
@@ -552,8 +606,11 @@ class UibcInput:
             self._attached.append(("touch", touch, poll))
         # The cursor is drawn where the app draws with LVGL; an app that
         # doesn't still gets the touches and keys.
-        lv = sys.modules.get("lvgl")
-        if lv is not None:
+        # lvgl is built into the firmware, which never lists it in
+        # sys.modules: appdev's LVGL driver being loaded is the sign.
+        if "appdev.lvgl" in sys.modules:
+            import lvgl as lv
+
             self.draw_on(lv.display_get_default())
         keyboard = Keyboard(read=self.key_events)
         app.register(keyboard)

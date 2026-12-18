@@ -90,9 +90,16 @@ sends only how far the mouse moved, so the board draws its own small arrow,
 which shows while you move the mouse and hides a few seconds later. Keys
 reach the app's key events. It works in Mirror, where the app is on the
 board's own screen, and in Cast only. The Wireless Display window has to have
-focus: it then holds the mouse pointer and the keys, and moving to the
-window's edge doesn't let go. To get the pointer back, press the Windows key
-and click the Start menu that opens over the window.
+focus, and once you click in it, it holds the mouse pointer.
+
+To get the pointer back, press Ctrl and Alt together and let go. The pointer is
+yours again, and the board's mouse is off for the rest of that cast: its arrow
+goes, and moves and clicks in the window do nothing. The keyboard and the
+touchscreen keep working. To use the mouse on the board again, close
+Wireless Display and open it again: the board casts to it again by itself, and
+the next click takes the pointer. That's Windows' limit: Wireless Display takes the
+pointer only on a cast's first click, so a mouse after Ctrl+Alt would steer
+the board's arrow while Windows' own pointer wanders off on its own.
 
 Receivers with no input channel can't do this: a Roku over Miracast, HLS in
 VLC, RTSP and DLNA only show the picture.
