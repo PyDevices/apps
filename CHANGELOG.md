@@ -2,6 +2,7 @@
 
 ## v0.2.1rc18 (2026-12-18)
 
+- Ostinato: the master stops waiting for a lagging engine; demo check waits for the list (#759)
 - Synth Station: held keys get their voices back whenever the load has room for one (#757)
 - castdisplay: Windows Wireless Display's mouse, keyboard and touch reach the app in Mirror and Cast only (#760)
 - Rename Stompbox to MultiFX (#754)
