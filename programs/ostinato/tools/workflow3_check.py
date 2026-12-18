@@ -90,8 +90,12 @@ def run(s):
     s.send({"kind": "instrument", "index": 1, "name": "mono_synth"}); time.sleep(0.3)
     s.settle()
     s.send({"kind": "cc", "chan": 0, "cc": 30, "value": 127}); time.sleep(0.3)      # Cutoff open
+    # Cutoff 40, not lower: mono_synth's filter closes on the note below about 20 (at 5 the held
+    # note is 49 dB down, 0.0002 against 0.057, so there is no tone left to measure the darkening
+    # of; audioinstruments 0.5.6rc5 and rc6 render the same). At 40 the note is still 6 dB down
+    # and its centroid falls from 2390 Hz to about 340 Hz.
     x = app.record(2.6, before=lambda: app.play_midi([
-        [200, [0x90, 45, 100]], [1300, [0xB0, 30, 5]], [2400, [0x80, 45, 0]]]))
+        [200, [0x90, 45, 100]], [1300, [0xB0, 30, 40]], [2400, [0x80, 45, 0]]]))
     sr = 48000
     on = int(np.argmax(np.abs(x) > 0.01))
 
