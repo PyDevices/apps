@@ -162,6 +162,7 @@ class Session:
         self.session_request = None   # None, or a Security Options byte to send a Session Request first
         self.uibc_packets = 0
         self.sink_uibc = None
+        self.uibc_enabled = False     # wfd_uibc_setting: enable went out once; Windows refuses it again
         if name is None:              # what the sink lists: the board's name
             import boarddev
             name = boarddev.name()
@@ -435,9 +436,18 @@ class Session:
                                     streamer = make_streamer(addr[0], r.client_port, self.server_port)
                                     self.streamer = streamer
                                     last_keepalive = ticks_ms()
-                                if self.sink_uibc and self.sink_uibc != "none":
+                                if self.sink_uibc and self.sink_uibc != "none" and not self.uibc_enabled:
+                                    # Windows answers a second enable with 400.
+                                    self.uibc_enabled = True
                                     r.request("SET_PARAMETER", "rtsp://localhost/wfd1.0", "M14", extra="Session: %s\r\n" % r.session,
                                               body="wfd_uibc_setting: enable\r\n")
+                            elif method == "PAUSE":
+                                # The sink's window is minimized: stop sending, and let the
+                                # next PLAY start the stream again as the first one did.
+                                r.respond(cseq, extra="Session: %s\r\n" % r.session)
+                                if streamer:
+                                    streamer.close()
+                                    streamer = self.streamer = None
                             elif method == "TEARDOWN":
                                 r.respond(cseq, extra="Session: %s\r\n" % r.session)
                                 log("sink tore down")
