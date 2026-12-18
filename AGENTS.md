@@ -12,6 +12,7 @@
 - To test sayso without a network, replace `sayso.transport.requests` with a mock that has `get`/`post` (and `put`/`delete` for writes) before you build `SpotifyClient`.
 - Spotify's Dev Mode removed `GET /users/{id}` and the legacy playlist track endpoints ([PORTABILITY.md](lib/sayso/PORTABILITY.md)). Don't add `fetch_method` on `User`.
 - MultiFX's check (`tests/multifx_check.py`) runs real audioeffects pedals on CPython and unix MicroPython; It needs audioeffects importable: an interpreter that carries it, or `$AUDIOEFFECTS_DIR` (else a checkout beside this one) for its `lib/`. `tools/multifx/drive.py` runs the app itself from a script (`--board Lead --tone --record out.wav --switch 4:0 --shot 5:out.raw`).
+- Stompbox's check (`tests/stompbox_check.py`, run by `tests/test_stompbox.py` with its planted faults) needs the same audioeffects; `tools/stompbox/drive.py --tone` runs the app headless with a synthetic input.
 - tests/ has an `applibs.app` folder, which hides the real `applibs.app` when `tests/` is first on the path: put `lib/` before it.
 - The MIDI Controller app's screen test runs `tests/midicontroller_contract.py` against `midiports` and `icons` from an omnipython checkout (`$OMNIPYTHON_DIR`, or one beside this one), and skips without it. CI sets `MIDICONTROLLER_REQUIRE=1`.
 - The Gamepad app's screen test runs `tests/gamepad_contract.py` against `usb_hid` and `usbdev-host-hid` from an omnipython checkout (`$OMNIPYTHON_DIR`, or one beside this one), and skips without them. CI sets `GAMEPAD_REQUIRE=1`.

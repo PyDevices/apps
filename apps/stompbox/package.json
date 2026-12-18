@@ -1,0 +1,103 @@
+{
+  "description": "Stompbox, an app for Home",
+  "target": "apps/stompbox",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ],
+    [
+      "app.py",
+      "app.py"
+    ],
+    [
+      "effects.py",
+      "effects.py"
+    ],
+    [
+      "engine.py",
+      "engine.py"
+    ],
+    [
+      "footswitch.py",
+      "footswitch.py"
+    ],
+    [
+      "inputs.py",
+      "inputs.py"
+    ],
+    [
+      "meter.py",
+      "meter.py"
+    ],
+    [
+      "outputs.py",
+      "outputs.py"
+    ],
+    [
+      "pedals.txt",
+      "pedals.txt"
+    ],
+    [
+      "rig.py",
+      "rig.py"
+    ],
+    [
+      "styles.py",
+      "styles.py"
+    ],
+    [
+      "ui.py",
+      "ui.py"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "0.2.1rc17"
+    ],
+    [
+      "audioeffects",
+      ">=0.5.4rc4"
+    ],
+    [
+      "bledev",
+      ">=0.9.1rc6"
+    ],
+    [
+      "endpointkit",
+      ">=0.9.1rc4"
+    ],
+    [
+      "midiports",
+      ">=0.9.1rc4"
+    ],
+    [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
+    ]
+  ],
+  "applibs": [
+    "applibs.app",
+    "applibs.bt",
+    "applibs.time",
+    "applibs.ui"
+  ],
+  "upstream": [
+    [
+      "requests",
+      "latest"
+    ]
+  ],
+  "circuitpython": [
+    [
+      "adafruit_requests",
+      "latest"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

@@ -1,0 +1,276 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+
+"""The pedal: one audioeffects effect, behind the small shape the screen and
+the engine use.
+
+A pedal knows its effect's name, its knobs and patches.
+Its knobs are the effect's macros on the 0 to 127 scale, and each describes
+itself for the screen::
+
+    {"key": 0, "label": "Drive", "min": 0, "max": 127, "default": 64,
+     "mode": "UNIPOLAR", "unit": ""}
+
+An effect is wired to its source when it is built, so the engine builds the
+effect again whenever what feeds it changes, and the pedal carries its patch
+and knob values across.
+"""
+
+import array
+import time
+
+import audiocore
+import audiomixer
+
+from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
+
+try:
+    import audioeffects
+except ImportError:  # main() says so; this module still imports
+    audioeffects = None
+
+
+# Units as a knob's face has room for them.
+_SHORT = {"cents": "ct", "degrees": "deg", "semitones": "st", "dBFS": "dB"}
+
+
+# These effects process the two sides identically, so a mono input can stay
+# mono through them. The rest need a stereo image, such as Reverb.
+_MONO_PEDALS = ("Distortion", "CabinetSim", "DigitalDelay")
+
+
+def mixer(channels=CHANNELS):
+    """One voice and a block of signed 16-bit frames."""
+    return audiomixer.Mixer(voice_count=1, sample_rate=SAMPLE_RATE,
+                            channel_count=channels, bits_per_sample=16,
+                            samples_signed=True, buffer_size=BLOCK_FRAMES * channels * 2)
+
+
+def pedal_channels(name, channels):
+    """How many channels to feed this effect from the preceding stage."""
+    return channels if name in _MONO_PEDALS else CHANNELS
+
+
+def _create(name, source):
+    # Use the same graph when timing an effect and when playing it.
+    if source.channel_count == 1 and pedal_channels(name, 1) == CHANNELS:
+        stereo = mixer()
+        stereo.voice[0].play(source)
+        source = stereo
+    return audioeffects.create(name, source, SAMPLE_RATE)
+
+
+def names():
+    """Every effect this build carries, by name."""
+    if audioeffects is None:
+        return []
+    return sorted(audioeffects.ALL, key=lambda n: n.lower())
+
+
+def effect_class(name):
+    return getattr(audioeffects, name)
+
+
+def category(name):
+    """The effect's own category: "Distortion", "Delay", "Reverb"."""
+    cats = getattr(effect_class(name), "CATEGORIES", ()) or ("",)
+    if cats[0] == "Effect Rack" and len(cats) > 1:
+        return cats[1]
+    return cats[0]
+
+
+def display_name(name):
+    cls = effect_class(name)
+    return getattr(cls, "DISPLAY_NAME", None) or name
+
+
+class Pedal:
+    """One effect, with its knobs and patch. The engine leaves it out of the
+    signal path while it is bypassed, and it keeps its knobs for when it comes
+    back."""
+
+    def __init__(self, name, patch=0, macros=None):
+        cls = effect_class(name)
+        self.name = name
+        self.title = getattr(cls, "DISPLAY_NAME", None) or name
+        self.effect = None
+        #: The share of real time it took when measured, or None.
+        self.load = None
+        labels = tuple(cls.MACRO_LABELS)
+        modes = getattr(cls, "MACRO_MODES", {})
+        units = getattr(cls, "_MACRO_UNITS", {})
+        patches = getattr(cls, "PATCHES", None) or {}
+        self.patch_names = [patches[i][0] for i in sorted(patches)]
+        first = patches[0][1] if 0 in patches else (64,) * len(labels)
+        self._params = [
+            {"key": i, "label": labels[i], "min": 0, "max": 127,
+             "default": first[i] if i < len(first) else 64,
+             "mode": modes.get(i, "UNIPOLAR"), "unit": units.get(i, "")}
+            for i in range(len(labels))]
+        self.patch = patch if patch in patches else (0 if patches else None)
+        if macros is None:
+            macros = patches[self.patch][1] if self.patch is not None else first
+        self.macros = [float(v) for v in macros][:len(labels)]
+        while len(self.macros) < len(labels):
+            self.macros.append(64.0)
+
+    # -- the effect --------------------------------------------------------
+
+    def build(self, source):
+        """Build the effect on *source* with this pedal's patch and knobs,
+        and return its output. An effect built before is let go first."""
+        self.release()
+        fx = _create(self.name, source)
+        if self.patch:
+            fx.program_change(self.patch)
+        for i, v in enumerate(self.macros):
+            if abs(fx.get_macro(i) - v) > 1e-6:
+                fx.set_macro(i, v)
+        self.effect = fx
+        return fx.output
+
+    def release(self):
+        if self.effect is not None:
+            fx, self.effect = self.effect, None
+            fx.deinit()
+
+    # -- knobs and patches ---------------------------------------------------
+
+    def parameters(self):
+        return self._params
+
+    def set(self, key, value):
+        value = max(0.0, min(127.0, float(value)))
+        self.macros[key] = value
+        if self.effect is not None:
+            self.effect.set_macro(key, value)
+
+    def get(self, key):
+        return self.macros[key]
+
+    def text(self, key):
+        """What knob *key* stands for, in its own units: "720 Hz", "0.35"."""
+        p = self._params[key]
+        if p["mode"] == "TOGGLE":
+            return "on" if self.macros[key] >= 64 else "off"
+        if self.effect is None:
+            return "%d" % int(self.macros[key])
+        v = self.effect.macro(key)
+        unit = _SHORT.get(p["unit"], p["unit"])
+        a = abs(v)
+        if unit == "Hz" and a >= 1000:
+            return "%.1f kHz" % (v / 1000)
+        if unit == "ms" and a >= 1000:
+            return "%.2f s" % (v / 1000)
+        if a >= 100 or (unit == "dB" and a >= 10):
+            s = "%d" % int(round(v))
+        elif a >= 10:
+            s = "%.1f" % v
+        else:
+            s = "%.2f" % v
+        return s + (" " + unit if unit else "")
+
+    def set_patch(self, index):
+        """Choose a patch: every knob moves to it."""
+        if not (0 <= index < len(self.patch_names)):
+            return
+        self.patch = index
+        self.macros = [float(v) for v in effect_class(self.name).PATCHES[index][1]]
+        if self.effect is not None:
+            self.effect.program_change(index)
+
+    # -- keeping -------------------------------------------------------------
+
+    def state(self):
+        return {"name": self.name, "patch": self.patch,
+                "macros": [round(v, 2) for v in self.macros]}
+
+    @classmethod
+    def from_state(cls, d):
+        return cls(d["name"], patch=d.get("patch", 0), macros=d.get("macros"))
+
+
+def _test_tone(frames, channels):
+    """A 110 Hz saw at about -9 dBFS: loud enough that drives drive and gates
+    open."""
+    tone = array.array("h", bytes(frames * channels * 2))
+    period = SAMPLE_RATE // 110
+    for i in range(frames):
+        v = (i % period) * 24000 // period - 12000
+        for ch in range(channels):
+            tone[i * channels + ch] = v
+    return audiocore.RawSample(tone, sample_rate=SAMPLE_RATE,
+                               channel_count=channels)
+
+
+def _now_s():
+    if hasattr(time, "ticks_us"):
+        return time.ticks_us()
+    return time.perf_counter()
+
+
+def _since_s(t0):
+    if hasattr(time, "ticks_us"):
+        return time.ticks_diff(time.ticks_us(), t0) / 1e6
+    return time.perf_counter() - t0
+
+
+def measure(name, blocks=24, channels=CHANNELS):
+    """The share of real time *name* takes here: a copy of it renders
+    *blocks* blocks of a test tone, timed. 0.3 is a third of each block's
+    time; above 1.0 it can't keep up. None where the build can't pull a
+    source by hand."""
+    try:
+        from audioutility import get_buffer
+    except ImportError:
+        if not hasattr(audiocore, "get_buffer"):
+            return None
+
+        def get_buffer(sample):
+            result, buf = audiocore.get_buffer(sample)
+            return result, bytes(buf)
+
+    fx = _create(name, _test_tone(4096, channels))
+    try:
+        get_buffer(fx.output)  # a lazy effect builds on its first pull
+        frame_bytes = 2 * fx.output.channel_count
+        got = 0
+        t0 = _now_s()
+        for _ in range(blocks):
+            _, buf = get_buffer(fx.output)
+            got += len(buf) // frame_bytes
+        spent = _since_s(t0)
+    finally:
+        fx.deinit()
+    if not got:
+        return None
+    return spent * SAMPLE_RATE / got
+
+
+def _app_file(name):
+    here = __file__.replace("\\", "/")
+    return here[:here.rfind("/") + 1] + name
+
+
+def guitar_set(path=None):
+    """The curated pedals from pedals.txt, in its order, as (group, name)
+    pairs. Names this build doesn't carry are left out."""
+    # Imported here: applibs.app brings the screen with it, and the engine that
+    # imports this module runs without one in the audio checks.
+    from applibs.app import assets
+
+    carried = set(names())
+    found = []
+    group = ""
+    try:
+        text = assets.read(path or _app_file("pedals.txt"))
+    except OSError:
+        return found
+    for line in text.split("\n"):
+        line = line.strip()
+        if line.startswith("##"):
+            group = line[2:].strip()
+        elif line and not line.startswith("#") and line in carried:
+            found.append((group, line))
+    return found

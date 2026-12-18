@@ -1,0 +1,45 @@
+# The guitar set: the effects the pedal picker shows first. "Show all" adds
+# the rest. One effect name per line, as audioeffects spells it; a line
+# starting with "##" names the group the next ones are in. Names a build
+# doesn't carry are skipped.
+
+## Dynamics
+Compressor
+NoiseGate
+
+## Drive and fuzz
+Overdrive
+Distortion
+Fuzz
+Saturation
+
+## Amp and cabinet
+CabinetSim
+
+## EQ and filter
+GraphicEQ
+ParametricEQ
+LadderFilter
+
+## Pitch
+Octaver
+PitchShifter
+Harmonizer
+
+## Modulation
+Chorus
+Phaser
+Flanger
+Tremolo
+Vibrato
+
+## Delay
+DigitalDelay
+AnalogDelay
+TapeDelay
+SlapbackDelay
+
+## Reverb
+Reverb
+ShimmerHall
+AirSpace
