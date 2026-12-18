@@ -171,8 +171,10 @@ fake = types.ModuleType("appdev.lvgl")
 fake.on_key = heard.append
 fake.off_key = heard.remove
 sys.modules["appdev.lvgl"] = fake
-import appdev
+# A stand-in package too, so the check doesn't depend on an installed appdev.
+appdev = types.ModuleType("appdev")
 appdev.lvgl = fake
+sys.modules["appdev"] = appdev
 chords = app.Screen(lv.obj(None), W, H, modes=False, path=None)
 chords.wire_keyboard()
 if len(heard) != 1:
