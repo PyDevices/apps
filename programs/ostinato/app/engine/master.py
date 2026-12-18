@@ -58,6 +58,7 @@ class Lane:
         self.played = 0           # frames of this engine mixed so far
         self.started = False
         self.paused = False
+        self.lagging = False      # the master played on without it, and it hasn't caught up
         self.offset = None
         port.onmessage = create_proxy(self.on_message)
 
@@ -67,6 +68,7 @@ class Lane:
         if pause is not None:
             self.paused = bool(pause)
             if not self.paused:
+                self.lagging = False
                 self.queue = bytearray()
                 self.requested = 0
                 self.started = False
@@ -93,6 +95,15 @@ class Lane:
             self.port.postMessage(to_js({"need": blocks, "asked": asked}, dict_converter=Object.fromEntries))
 
     def ready(self):
+        """Whether the master may mix this engine's next block now. A lagging engine isn't
+        waited for: one that fell behind would otherwise hold every block back by LATE_MS
+        in turn, 40 ms for each 5 ms of audio, until it caught up, and the output would
+        run dry for all the tracks, not just that one."""
+        if self.lagging:
+            if len(self.queue) >= 2 * BLOCK_BYTES:
+                self.lagging = False
+            else:
+                return True
         return self.paused or len(self.queue) >= BLOCK_BYTES or not self.started
 
     def take(self, master_frame, out_offset):
@@ -159,6 +170,9 @@ class Master:
                 if performance_now() - self.pending_since < LATE_MS:
                     break
                 self.late += 1            # an engine is stuck: play on without it
+                for lane in self.lanes:
+                    if not lane.ready():
+                        lane.lagging = True
             sent += self.mix_block()
             self.pending -= 1
             self.pending_since = performance_now()
