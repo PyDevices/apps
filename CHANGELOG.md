@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.1rc18 (2026-12-18)
+
+- Synth Station: held keys get their voices back whenever the load has room for one (#757)
+- castdisplay: Windows Wireless Display's mouse, keyboard and touch reach the app in Mirror and Cast only (#760)
+- Rename Stompbox to MultiFX (#754)
+- Ostinato: a late play keeps its first notes; checks at priority, with host stalls (#753)
+- Ostinato checks: own page size, gate click only with a gate, warm-up (#750)
+- install-an-app: install an old release with mip or omip (#752)
+
 ## v0.2.1rc17 (2026-12-17)
 
 - Synth Station: voices the governor cut come back while keys are held (#747)
