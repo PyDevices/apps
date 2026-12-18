@@ -15,6 +15,11 @@ sends first, so they are decoded by reading it (``parse_descriptor``).
 """
 from omnipython import keys
 
+try:
+    from omnipython import events
+except ImportError:  # a keys table alone: key_events needs the real thing
+    events = None
+
 _HID_CHARS = {0x28: 13, 0x29: 27, 0x2A: 8, 0x2B: 9, 0x2C: 32, 0x2D: 45, 0x2E: 61, 0x2F: 91, 0x30: 93,
               0x31: 92, 0x33: 59, 0x34: 39, 0x35: 96, 0x36: 44, 0x37: 46, 0x38: 47}
 
@@ -183,12 +188,109 @@ def parse_descriptor(desc):
     return reports, colls
 
 
+_MAX_QUEUED_KEYS = 64
+_GAIN_NUM, _GAIN_DEN = 3, 2     # Windows counts its pointer in window pixels; the picture is bigger
+_HIDE_MS = 3000                 # the cursor hides after this long without a move
+
+# "#" is the white arrow, "." its black outline, a space nothing.
+_ARROW = (
+    ".           ",
+    "..          ",
+    ".#.         ",
+    ".##.        ",
+    ".###.       ",
+    ".####.      ",
+    ".#####.     ",
+    ".######.    ",
+    ".#######.   ",
+    ".########.  ",
+    ".#####....  ",
+    ".##.##.     ",
+    ".#. .##.    ",
+    "..  .##.    ",
+    ".    .##.   ",
+    "     .##.   ",
+    "      ..    ",
+)
+
+
+def _ms():
+    import time
+
+    f = getattr(time, "ticks_ms", None)
+    return f() if f else int(time.monotonic() * 1000)
+
+
+def _since(then):
+    import time
+
+    f = getattr(time, "ticks_diff", None)
+    return f(_ms(), then) if f else _ms() - then
+
+
+class Cursor:
+    """A small arrow on an LVGL display's system layer, over everything the
+    app draws, so it shows on the panel and in the cast of it."""
+
+    def __init__(self, disp):
+        import lvgl as lv
+
+        w, h = len(_ARROW[0]), len(_ARROW)
+        self._buf = bytearray(w * h * 4)
+        c = lv.canvas(disp.get_layer_sys())
+        c.set_buffer(self._buf, w, h, lv.COLOR_FORMAT.ARGB8888)
+        c.fill_bg(lv.color_black(), lv.OPA.TRANSP)
+        for y, row in enumerate(_ARROW):
+            for x, ch in enumerate(row):
+                if ch != " ":
+                    c.set_px(x, y, lv.color_white() if ch == "#" else lv.color_black(), lv.OPA.COVER)
+        c.remove_flag(lv.obj.FLAG.CLICKABLE)
+        c.add_flag(lv.obj.FLAG.HIDDEN)
+        self.obj = c
+        self.shown = False
+
+    def move(self, x, y):
+        import lvgl as lv
+
+        self.obj.set_pos(x, y)
+        if not self.shown:
+            self.obj.remove_flag(lv.obj.FLAG.HIDDEN)
+            self.shown = True
+
+    def hide(self):
+        import lvgl as lv
+
+        if self.shown:
+            self.obj.add_flag(lv.obj.FLAG.HIDDEN)
+            self.shown = False
+
+    def delete(self):
+        self.obj.delete()
+
+
 class UibcInput:
-    def __init__(self, width, height, local_touch=None, local_keys=None):
+    """The laptop's input, as a board's own touch and keys.
+
+    Args:
+        width, height: The size of the picture the laptop shows, in the pixels
+            its touches and cursor are counted in.
+        local_touch, local_keys: The board's own ``touch_read`` and
+            ``keypad_read``, which come first.
+        box: ``(x, y, w, h)`` where the board's picture sits inside that
+            picture, when it doesn't fill it (`castdisplay.mirror.fit`).
+        panel: ``(width, height)`` of the board's picture. With ``box``,
+            touches are given in its pixels, and those outside ``box`` are
+            dropped.
+    """
+
+    def __init__(self, width, height, local_touch=None, local_keys=None, box=None, panel=None):
         self.w = width
         self.h = height
-        self.cx = width // 2
-        self.cy = height // 2
+        self.box = box
+        self.panel = panel
+        bx, by, bw, bh = box if box else (0, 0, width, height)
+        self.cx = bx + bw // 2
+        self.cy = by + bh // 2
         self.buttons = 0
         self.keys = set()
         self.local_touch = local_touch
@@ -198,6 +300,21 @@ class UibcInput:
         self.layouts = {}           # HID type -> parse_descriptor() of what the sender described
         self.fingers = {}           # contact id -> (x, y) of each finger down on a touchscreen
         self.remote_keys = set()
+        self._tapped = None         # a click that came and went between two reads
+        self._sent = set()          # the keys key_events has already reported
+        self._queued = []           # key events waiting for key_events
+        self._attached = []
+        self._disp = None           # the LVGL display the cursor is drawn on
+        self._cursor = None
+        self._moved_at = None       # when the mouse last moved; None once the cursor is hidden
+        self._drawn = None
+
+    def _rect(self):
+        return self.box if self.box else (0, 0, self.w, self.h)
+
+    def _home(self):
+        x, y, _, _ = self._rect()
+        self.cx, self.cy = x, y
 
     def feed(self, kind, data):
         """One decoded UIBC report from micecast.Session's on_input."""
@@ -205,10 +322,19 @@ class UibcInput:
             # report ID 0x28: buttons, dx, dy, wheel, pan; the deltas are signed bytes
             dx = data[2] - 256 if data[2] > 127 else data[2]
             dy = data[3] - 256 if data[3] > 127 else data[3]
-            if dx or dy:
-                self.cx = min(max(self.cx + dx, 0), self.w - 1)
-                self.cy = min(max(self.cy + dy, 0), self.h - 1)
+            if dx <= -127 and dy <= -127:
+                # Windows homes its pointer with a saturated burst: the corner is a known place
+                self._home()
                 self.moved += 1
+                self._moved_at = _ms()
+            elif dx or dy:
+                x, y, bw, bh = self._rect()
+                self.cx = min(max(self.cx + dx * _GAIN_NUM // _GAIN_DEN, x), x + bw - 1)
+                self.cy = min(max(self.cy + dy * _GAIN_NUM // _GAIN_DEN, y), y + bh - 1)
+                self.moved += 1
+                self._moved_at = _ms()
+            if data[1] & 1 and not self.buttons & 1:
+                self._tapped = (self.cx, self.cy)
             self.buttons = data[1]
             self.reports += 1
         elif kind == "hid_keyboard" and len(data) >= 9:
@@ -223,6 +349,7 @@ class UibcInput:
                 if data[1] & (1 << i):
                     pressed.add(0x400000E0 + i)   # K_LCTRL .. K_RGUI, the HID modifier usages
             self.keys = pressed
+            self._queue_keys()
             self.reports += 1
         elif kind.endswith("_descriptor"):
             self.layouts[kind[4:-11]] = parse_descriptor(data)
@@ -300,22 +427,153 @@ class UibcInput:
             if code is not None:
                 pressed.add(code)
         self.remote_keys = pressed
+        self._queue_keys()
         self.reports += 1
 
+    def _to_panel(self, x, y):
+        if self.box is None:
+            return (x, y)
+        bx, by, bw, bh = self.box
+        if not (bx <= x < bx + bw and by <= y < by + bh):
+            return None
+        pw, ph = self.panel
+        return ((x - bx) * pw // bw, (y - by) * ph // bh)
+
+    def draw_on(self, disp):
+        """Draw the laptop's mouse cursor on *disp*, an LVGL display, while the
+        mouse moves. Drawn from `laptop_points`, in LVGL's own thread."""
+        self._disp = disp
+
+    def _show_cursor(self):
+        if self._disp is None:
+            return
+        if self._moved_at is None or _since(self._moved_at) > _HIDE_MS:
+            if self._cursor is not None:
+                self._cursor.hide()
+            self._moved_at = None
+            return
+        if self._cursor is None:
+            self._cursor = Cursor(self._disp)
+        at = (self.cx, self.cy)
+        if self._drawn != at or not self._cursor.shown:
+            p = self._to_panel(self.cx, self.cy)
+            if p is not None:
+                self._cursor.move(*p)
+            self._drawn = at
+
+    def laptop_points(self):
+        """The laptop's touches: fingers on its touchscreen, else the cursor
+        while the left button is held, in the board's pixels. A click too
+        quick for a read still gives one. Also draws the mouse cursor."""
+        self._show_cursor()
+        tapped, self._tapped = self._tapped, None
+        if self.fingers:
+            raw = tuple(self.fingers.values())
+        elif self.buttons & 1:
+            raw = ((self.cx, self.cy),)
+        elif tapped is not None:
+            raw = (tapped,)
+        else:
+            raw = ()
+        mapped = (self._to_panel(x, y) for x, y in raw)
+        return tuple(p for p in mapped if p is not None)
+
     def read_points(self):
-        """A touch_read: the panel's own touches first, else fingers on the
-        laptop's touchscreen, else the cursor while the left button is held."""
+        """A touch_read: the panel's own touches first, else the laptop's."""
         pts = self.local_touch() if self.local_touch else ()
         if pts:
             return pts
-        if self.fingers:
-            return tuple(self.fingers.values())
-        return ((self.cx, self.cy),) if self.buttons & 1 else ()
+        return self.laptop_points()
 
     def read_keys(self):
         """A keypad_read: the panel's keys plus the laptop's."""
         local = set(self.local_keys() or ()) if self.local_keys else set()
         return local | self.keys | self.remote_keys
+
+    def _queue_keys(self):
+        # Each change is kept, so a key pressed and released between two
+        # reads still types.
+        if events is None:
+            return
+        now = self.keys | self.remote_keys
+        mods = {code: mask for mask, code in keys.HID_MODIFIERS}
+        held = 0
+        for code in self._sent & now:
+            held |= mods.get(code, 0)
+        out = []
+        for code in sorted(self._sent - now):
+            out.append(events.Key(events.KEYUP, keys.keyname(code), code, held, 0, None))
+        for code in sorted(now - self._sent, key=lambda c: (c not in mods, c)):
+            held |= mods.get(code, 0)
+            out.append(events.Key(events.KEYDOWN, keys.keyname(code), code, held, 0, None))
+        self._sent = now
+        self._queued.extend(out)
+        del self._queued[:-_MAX_QUEUED_KEYS]
+
+    def key_events(self):
+        """The laptop's key presses and releases since the last call, as
+        ``omnipython.events.Key`` records: a ``Keyboard``'s ``read``."""
+        out, self._queued = self._queued, []
+        return out
+
+    def attach(self, app):
+        """Give a running ``appdev.App`` the laptop's touches and keys, as if
+        they came from the board: a touch lands on the board's own touch
+        screen device, and the keys arrive on a keyboard of their own, which
+        LVGL reads too. `detach` undoes it.
+
+        Args:
+            app: The ``appdev.App`` the board's program runs on.
+
+        Returns:
+            bool: Whether the touch screen was reached. A board without one
+            still gets the keys.
+        """
+        from appdev import Keyboard
+
+        reached = False
+        touch = getattr(app, "touch_dev", None)
+        if touch is not None:
+            poll = touch.poll
+            state = {"injected": False}
+
+            def laptop_poll(*args):
+                pts = self.laptop_points()
+                if pts:
+                    touch.inject_points(pts)
+                    state["injected"] = True
+                elif state["injected"]:
+                    touch.inject_point(None)
+                    state["injected"] = False
+                return poll(*args)
+
+            touch.poll = laptop_poll
+            reached = True
+            self._attached.append(("touch", touch, poll))
+        import lvgl as lv
+
+        self.draw_on(lv.display_get_default())
+        keyboard = Keyboard(read=self.key_events)
+        app.register(keyboard)
+        self._attached.append(("keys", keyboard, app))
+        return reached
+
+    def detach(self):
+        """Take back what `attach` gave the app."""
+        if self._cursor is not None:
+            self._cursor.delete()
+            self._cursor = None
+        for kind, dev, was in self._attached:
+            if kind == "touch":
+                del dev.poll        # the class's own poll again
+                dev.inject_clear()
+            else:
+                was.unregister(dev)
+                indev = getattr(dev, "user_data", None)
+                if indev is not None:
+                    indev.delete()
+                    dev.user_data = None
+        self._attached = []
 
     def install(self, board_config):
         """Make the board read this device: touch_read and keypad_read now include it."""

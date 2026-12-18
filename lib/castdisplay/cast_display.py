@@ -37,7 +37,7 @@ except ImportError:  # CPython: pygraphics has the same FrameBuffer
     import pygraphics as framebuf
 from displaydev.fbdisplay import FBDisplay
 
-from .micecast import Session
+from .micecast import HIDC_ALL, Session
 from .uibcinput import UibcInput
 
 try:
@@ -209,9 +209,7 @@ class CastDisplay(FBDisplay):
                         self.log("roku power-on:", repr(e))
                 s = Session(self.sink, name=self.name, log=self.log, on_input=self.uibc.feed)
                 s.session_request = 0 if self.kind == "roku" else None
-                # Windows forwards input only when offered its whole list, and
-                # touch arrives as MultiTouch
-                s.hidc_caps = "Keyboard/USB, Mouse/USB, MultiTouch/USB, Gesture/USB, RemoteControl/USB"
+                s.hidc_caps = HIDC_ALL
                 self.sessions += 1
                 self._session = s
 

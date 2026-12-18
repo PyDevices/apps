@@ -145,6 +145,52 @@ class ScaledMirrorTest(unittest.TestCase):
             mirror.mirror_scaled(Panel(720, 720), kind="roku")
 
 
+class InputTest(unittest.TestCase):
+    """The laptop's mouse and keys reach the app on the panel."""
+
+    def test_clicks_land_on_the_panel_through_the_box(self):
+        m = mirror.mirror_scaled(Panel(800, 480), kind="rtsp", fps=50)
+        try:
+            self.assertEqual((m.uibc.box, m.uibc.panel), ((40, 0, 1200, 720), (800, 480)))
+            m.uibc.cx, m.uibc.cy = 40 + 600, 360        # the middle of the picture
+            m.uibc.feed("hid_mouse", bytes([0x28, 1, 0, 0, 0, 0]))
+            self.assertEqual(m.uibc.read_points(), ((400, 240),))
+            m.uibc.cx = 10                              # in the black bar
+            self.assertEqual(m.uibc.read_points(), ())
+        finally:
+            m.close()
+
+    def test_a_windows_session_takes_input_and_is_offered_all_of_it(self):
+        from castdisplay import micecast
+
+        made = []
+
+        class Session:
+            def __init__(self, sink, **kw):
+                made.append((self, kw))
+
+            def run(self, make, **kw):
+                return "done"
+
+        real, micecast.Session = micecast.Session, Session
+        sys.modules["castdisplay.castfast"] = types.ModuleType("castdisplay.castfast")
+        try:
+            m = mirror.mirror_scaled(Panel(720, 720), "192.0.2.7", kind="windows", fps=50)
+            try:
+                give_up = time.time() + 2
+                while not made and time.time() < give_up:
+                    time.sleep(0.01)
+                s, kw = made[0]
+                self.assertEqual(kw["on_input"], m.uibc.feed)
+                self.assertEqual(s.hidc_caps, micecast.HIDC_ALL)
+                self.assertEqual(s.hidc_caps.count("/USB"), 5)
+            finally:
+                m.close()
+        finally:
+            micecast.Session = real
+            del sys.modules["castdisplay.castfast"]
+
+
 class OpenTest(unittest.TestCase):
     def test_unknown_type(self):
         with self.assertRaises(ValueError):

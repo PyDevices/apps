@@ -91,12 +91,32 @@ sys.modules["board_config"] = board_config
 sys.modules["castio"] = _Board()  # only an ESP32-P4 has it: here it's there
 
 
+class _Uibc:
+    drawn_on = None
+    detached = 0
+
+    def key_events(self):
+        return []
+
+    def draw_on(self, disp):
+        self.drawn_on = disp
+
+    def detach(self):
+        self.detached += 1
+
+
 class Sink:
     """What castdisplay sends: a frame of its own in Cast only."""
 
     def __init__(self, how, caps, size=None):
         self.how, self.caps = how, caps
         self._buf = bytearray(size[0] * size[1] * 2) if size else None
+        if size:
+            # a Miracast CastDisplay hears the laptop's mouse and keys
+            self.width, self.height = size
+            self.pressed = []
+            self.touch_read = lambda: tuple(self.pressed)
+            self.uibc = _Uibc()
         self.shown = 0
         self.closed = False
 
@@ -191,6 +211,8 @@ elif PLANT == "home_on_tv":
     Shell.make_home_button = _on_tv
 elif PLANT == "home_not_told":
     SS.SecondScreen.changed = lambda self, key, value: (self._close(), self._follow()) if key == "mode" else None
+elif PLANT == "no_cast_input":
+    SS._bind_input = lambda disp, sink: ()
 elif PLANT == "browser_target":
     SS.SecondScreen.sends_to = staticmethod(lambda ep: True)
 elif PLANT not in (None, ""):
@@ -275,6 +297,20 @@ check(same(seen["tv"].root.get_display(), board), "in Mirror an app stays on the
 check(sink.closed is False and tv.target is not None, "switching apps leaves the mirror running")
 la.switch("home")
 
+def _indevs():
+    # LVGL lists the newest first: a probe made now is ahead of all of them
+    probe = lv.indev_create()
+    out = []
+    i = probe.get_next()
+    while i is not None:
+        out.append(i)
+        i = i.get_next()
+    probe.delete()
+    return out
+
+
+board_indevs = _indevs()
+
 # Cast only: a 1280 x 720 display of its own, with the TV's home on it.
 tv.set("mode", SS.CAST)
 cast = Endpoints.opened[-1]
@@ -290,6 +326,12 @@ check(disp is not None and disp.get_horizontal_resolution() == SS.WIDTH and disp
       "Cast only lays out on a 1280 x 720 display")
 check(same(lv.display_get_default(), board), "the board's display stays the default")
 check(disp is not None and disp.get_screen_active() == tv.home, "the TV shows its own home while the board is Home")
+mine = [i for i in _indevs() if same(i.get_display(), disp)]
+check(sorted(i.get_type() for i in mine) == sorted([lv.INDEV_TYPE.POINTER, lv.INDEV_TYPE.KEYPAD]),
+      "the cast's display has a pointer and a keypad of its own: %r" % ([i.get_type() for i in mine],))
+check(not [i for i in _indevs() if same(i.get_display(), board) and i not in board_indevs] and len(_indevs()) == len(board_indevs) + 2,
+      "and the board's own inputs are untouched")
+check(same(tv.sink.uibc.drawn_on, disp), "the laptop's cursor is drawn on the cast's display")
 shown = cast.shown
 tv._tick()
 check(cast.shown > shown, "a still picture goes out again each second, for a receiver that joins late")
@@ -354,6 +396,7 @@ la.switch("tv")
 wait()
 reg.select("cast.target", None)
 check(tv.target is None and cast.closed, "choosing nothing stops the cast")
+check(len(_indevs()) == len(board_indevs), "and the cast's pointer and keypad go with it: %d, was %d" % (len(_indevs()), len(board_indevs)))
 check(("target", None) in heard, "and listeners hear it")
 for _ in range(20):
     wait(20)

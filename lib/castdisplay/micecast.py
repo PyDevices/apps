@@ -142,6 +142,10 @@ class Rtsp:
         self.send_raw(msg + "\r\n" + body)
 
 
+# What a sink gets offered to send back. Windows forwards input only when it
+# is offered its whole list; touches arrive as MultiTouch.
+HIDC_ALL = "Keyboard/USB, Mouse/USB, MultiTouch/USB, Gesture/USB, RemoteControl/USB"
+
 GENERIC_IE = {0: "touch_down", 1: "touch_up", 2: "touch_move", 3: "key_down", 4: "key_up", 5: "zoom", 6: "vscroll", 7: "hscroll", 8: "rotate"}
 HID_TYPES = {0: "keyboard", 1: "mouse", 2: "single_touch", 3: "multi_touch", 4: "joystick", 5: "camera", 6: "gesture", 7: "remote"}
 

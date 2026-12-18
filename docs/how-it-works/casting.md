@@ -35,7 +35,33 @@ Windows sends the laptop's mouse, keyboard, touchscreen and remote over
 Miracast's back channel (UIBC) as HID reports. `castdisplay.uibcinput` reads
 each device's report descriptor, integrates the mouse's relative moves into a
 cursor, turns clicks and fingers into touches and keys into `omnipython.keys` codes, and
-merges them into the board's own `touch_read` and `keypad_read`.
+merges them into the board's own touch and key input.
+
+Windows sends input only when the board offers its whole list of devices
+(keyboard, mouse, multi-touch, gesture and remote control), so every session
+offers all five. A mouse click is a touch at the cursor, held while the button
+is: a drag drags. Fingers on a touchscreen are touches where they land, and
+keys go to the app's key events, not the REPL.
+
+Windows Wireless Display sends its mouse as relative moves only, so the board
+can't see where Windows' pointer is. It keeps a cursor of its own, steered by
+those moves (scaled up, because Windows counts them in window pixels), held
+inside the picture, and drawn as a small arrow over the app. The arrow shows
+when the mouse moves and hides after a few idle seconds. When Windows homes its
+pointer with a burst of full-size moves, the cursor goes to the picture's
+top-left corner.
+
+In Mirror, the app on the board's own screen takes the input as if it came
+from the panel. Its touches arrive on the panel's touch device, and its keys
+on a keyboard the cast adds while it runs. The panel's picture sits scaled and
+centred in the 1280x720 stream, so a point in the window is mapped back through
+that placement. A point in the black bars misses. In Cast only and Split, the
+cast display has a pointer and a keypad of its own, so the app on the TV
+hears them.
+
+Only Windows Wireless Display sends input back. A Roku's Miracast answers
+without an input channel, and HLS, RTSP and DLNA are one-way streams, so
+none of them can drive the app.
 
 ## Sound with the picture
 
