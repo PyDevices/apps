@@ -30,6 +30,7 @@ class EngineHost:
         self.on_assign = on_assign        # the first assign: the host may start streaming
         self.render_ms = 0.0
         self.render_blocks = 0
+        self.built = 0                    # the last assign (its seq) this engine has finished building
 
     # -- audio --------------------------------------------------------------------
 
@@ -64,7 +65,7 @@ class EngineHost:
         e = self.engine
         frame = e.asked
         msg = {"t": "status", "frame": frame, "tick": e.tick_at(frame) if e.transport["playing"] else None,
-               "load": self.load(), "voices": len(e.voices), "offset": e.offset,
+               "load": self.load(), "voices": len(e.voices), "built": self.built, "offset": e.offset,
                "meters": {str(tid): v.meter.read() for tid, v in e.voices.items()}}
         msg.update(extra)
         self.post(msg)
@@ -85,6 +86,7 @@ class EngineHost:
             e.pads = {int(k): v for k, v in msg["pads"].items()}
         elif t == "assign":
             e.assign(msg["tracks"])
+            self.built = msg.get("seq", 0)
             if self.on_assign is not None:
                 self.on_assign()
         elif t == "transport":
