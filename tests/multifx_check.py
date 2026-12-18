@@ -52,6 +52,7 @@ PLANTS = (
     "nolearn",   # learning keeps the first switch for every pedal
     "nodefault", # no switch works until one is learned
     "nomic",     # a browser's microphone is never moved into the graph
+    "keepsshare",  # measure() leaves the pump's share in what it returns
     "lags",      # a stall's backlog is kept, so the delay grows behind the guitar
 )
 
@@ -142,6 +143,12 @@ elif plant == "lags":
         self.limit = 1 << 30
 
     inputs.BrowserInput.__init__ = _keeps_all
+elif plant == "keepsshare":
+    # measure() itself, with the pump's share left in what it returns.
+    _src = open(effects.__file__).read()
+    _fn = _src[_src.index("def measure("):_src.index("\ndef _app_file")]
+    assert "(1 - shared)" in _fn
+    exec(_fn.replace("(1 - shared)", "1"), effects.__dict__)
 elif plant == "nodefault":
     footswitch.DEFAULT = [None] * footswitch.SLOTS
 
@@ -707,6 +714,27 @@ def measure_shares_the_pump():
         fake.duty = 1.0
         effects.graph_changed()
         check(effects._pump_share() <= 0.95, "a pump that takes it all still leaves some")
+        # measure() itself, with the clock held still so nothing depends on
+        # how fast this machine is: a copy that "takes" two seconds of real
+        # time reads as 0.6 of what it does with no pump, for a pump at 0.4.
+        real_clock = effects._now_s, effects._since_s
+        try:
+            effects._now_s = lambda: 0
+            effects._since_s = lambda t0: 2.0
+            fake.duty = 0.4
+            fake.on = False
+            effects.graph_changed()
+            alone = effects.measure(effects.names()[0])
+            fake.on = True
+            effects.graph_changed()
+            beside = effects.measure(effects.names()[0])
+        finally:
+            effects._now_s, effects._since_s = real_clock
+        if alone is None or beside is None:
+            print("skip  this build can't pull a source by hand")
+        else:
+            check(abs(beside / alone - 0.6) < 0.01,
+                  "measure() leaves the pump's 0.4 out of a copy's time (%r beside, %r alone)" % (beside, alone))
     finally:
         effects.pump = real
     print("ok  a copy is timed without the pump's own share")

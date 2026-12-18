@@ -252,9 +252,10 @@ def _pump_share():
     """The share of the processor the pump takes while it plays, from what
     its own busy time grew by over a stretch no copy ran in. The pump's busy
     time counts the moments a copy held the processor in the middle of a
-    block, so a stretch with a copy in it would read high. Waits, a quarter
-    of a second at most, when the graph has just changed, and takes what the
-    pump has done so far if it plays no faster than that."""
+    block, so a stretch with a copy in it would read high. Waits, up to
+    _TRIES sleeps of 20 ms (half a second) and the health calls between them,
+    when the graph has just changed, and takes what the pump has done so far
+    if it plays no faster than that."""
     for tries in range(_TRIES + 1):
         now = _pump_now()
         if now is None:
