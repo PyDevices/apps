@@ -208,8 +208,6 @@ class NoTouchTest(unittest.TestCase):
         self.assertEqual(len(app.registered), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class FakeCursor:
@@ -278,3 +276,7 @@ class CursorTest(unittest.TestCase):
         self.u.laptop_points()
         self.u.detach()
         self.assertTrue(FakeCursor.made[0].gone)
+
+
+if __name__ == "__main__":
+    unittest.main()

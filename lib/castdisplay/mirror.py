@@ -283,12 +283,9 @@ class ScaledMirror:
         # Its touches are counted in the stream's pixels: they land on the
         # panel through the box the picture sits in, and outside it they miss.
         self.uibc = UibcInput(width, height, box=self._box, panel=(display.width, display.height))
-        try:
-            from appdev import App
-        except ImportError:
-            app = None
-        else:
-            app = App.current()    # the Shell's, where there is one
+        from appdev import App
+
+        app = App.current()    # the Shell's, where there is one
         if app is not None and kind == "windows":
             self.uibc.attach(app)
         self.audio = None

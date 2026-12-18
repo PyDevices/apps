@@ -13,12 +13,11 @@ own touch and keys.
 Touch and remote reports are laid out by the report descriptor the sender
 sends first, so they are decoded by reading it (``parse_descriptor``).
 """
-from omnipython import keys
+import sys
 
-try:
-    from omnipython import events
-except ImportError:  # a keys table alone: key_events needs the real thing
-    events = None
+import _thread
+
+from omnipython import events, keys
 
 _HID_CHARS = {0x28: 13, 0x29: 27, 0x2A: 8, 0x2B: 9, 0x2C: 32, 0x2D: 45, 0x2E: 61, 0x2F: 91, 0x30: 93,
               0x31: 92, 0x33: 59, 0x34: 39, 0x35: 96, 0x36: 44, 0x37: 46, 0x38: 47}
@@ -303,6 +302,7 @@ class UibcInput:
         self._tapped = None         # a click that came and went between two reads
         self._sent = set()          # the keys key_events has already reported
         self._queued = []           # key events waiting for key_events
+        self._queue_lock = _thread.allocate_lock()
         self._attached = []
         self._disp = None           # the LVGL display the cursor is drawn on
         self._cursor = None
@@ -493,8 +493,6 @@ class UibcInput:
     def _queue_keys(self):
         # Each change is kept, so a key pressed and released between two
         # reads still types.
-        if events is None:
-            return
         now = self.keys | self.remote_keys
         mods = {code: mask for mask, code in keys.HID_MODIFIERS}
         held = 0
@@ -507,13 +505,15 @@ class UibcInput:
             held |= mods.get(code, 0)
             out.append(events.Key(events.KEYDOWN, keys.keyname(code), code, held, 0, None))
         self._sent = now
-        self._queued.extend(out)
-        del self._queued[:-_MAX_QUEUED_KEYS]
+        with self._queue_lock:  # feed's thread adds, LVGL's thread takes
+            self._queued.extend(out)
+            del self._queued[:-_MAX_QUEUED_KEYS]
 
     def key_events(self):
         """The laptop's key presses and releases since the last call, as
         ``omnipython.events.Key`` records: a ``Keyboard``'s ``read``."""
-        out, self._queued = self._queued, []
+        with self._queue_lock:
+            out, self._queued = self._queued, []
         return out
 
     def attach(self, app):
@@ -550,9 +550,11 @@ class UibcInput:
             touch.poll = laptop_poll
             reached = True
             self._attached.append(("touch", touch, poll))
-        import lvgl as lv
-
-        self.draw_on(lv.display_get_default())
+        # The cursor is drawn where the app draws with LVGL; an app that
+        # doesn't still gets the touches and keys.
+        lv = sys.modules.get("lvgl")
+        if lv is not None:
+            self.draw_on(lv.display_get_default())
         keyboard = Keyboard(read=self.key_events)
         app.register(keyboard)
         self._attached.append(("keys", keyboard, app))
