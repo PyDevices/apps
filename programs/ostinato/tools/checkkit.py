@@ -58,20 +58,23 @@ Write-Output $n
 """
 
 
-# A thread of its own that does nothing but wake every 5 ms and note when it was late. Where
-# it was late by 100 ms or more the whole browser was starved of the CPU, which no app can
-# answer for: ``stalls`` says when, so a check that failed then can be run again.
+# A thread of its own that does nothing but wake every 5 ms and note when it was late by 20 ms
+# or more. The audio drops when the host starves the whole browser of the CPU, and it can do
+# that in many short bites that no app can answer for: on a PC at load 8 to 24 on 12 cores,
+# 20 rounds of the switch check dropped audio in step with the summed lateness here
+# (correlation 0.97), as much in rounds that changed nothing as in rounds that changed
+# instruments, while the load average told nothing (-0.21). ``starved`` sums that lateness and
+# ``stalls`` lists the waits of 100 ms or more, so a check that failed then can be run again.
 _HEARTBEAT = """
 (() => {
   const src = "let last = performance.now(); setInterval(() => { const n = performance.now(); " +
-              "if (n - last >= 100) postMessage([performance.timeOrigin + n, n - last]); last = n; }, 5);";
+              "if (n - last >= 25) postMessage([performance.timeOrigin + n, n - last - 5]); last = n; }, 5);";
   window.__stalls = [];
   const w = new Worker(URL.createObjectURL(new Blob([src])));
   w.onmessage = e => window.__stalls.push(e.data);
   window.__heartbeat = w;
 })()
 """
-
 
 def raise_chrome_priority(cdp):
     """Put the Chrome at ``cdp`` and its helper processes at High priority, when it is a Windows
@@ -180,9 +183,14 @@ class Session:
     # -- the app ------------------------------------------------------------------
 
     def stalls(self, since):
-        """The host stalls (ms late) since ``clock`` read ``since``. A page that reloaded without
-        ``boot`` has no heartbeat, and so no stalls to report."""
-        return [round(g) for t, g in self.page.evaluate("window.__stalls || []") if t >= since]
+        """The host stalls (ms late, 100 or more) since ``clock`` read ``since``. A page that
+        reloaded without ``boot`` has no heartbeat, and so no stalls to report."""
+        return [round(g) for t, g in self.page.evaluate("window.__stalls || []") if t >= since and g >= 100]
+
+    def starved(self, since):
+        """How long the host kept the browser waiting since ``clock`` read ``since``: the ms the
+        heartbeat woke late, summed over every wake 20 ms late or more."""
+        return round(sum(g for t, g in self.page.evaluate("window.__stalls || []") if t >= since))
 
     def clock(self):
         """Wall-clock ms, as the heartbeat stamps its stalls: it holds across a reload, where

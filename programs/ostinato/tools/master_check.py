@@ -138,8 +138,11 @@ def run(s):
     s.load(demo)
     g = app.geom()
     under_now = lambda: s.stats()["underruns"]
-    s0 = under_now()
+    s_play = under_now()
     app.click_rect(g["play"]); time.sleep(2)
+    # Counted from here: the start of play drops audio of its own (groovebox_check reports
+    # it apart), and the switches are what this part is about.
+    s0 = under_now()
     steps = [("bypass %s" % ("on" if k % 2 == 0 else "off"),
               {"op": "set", "path": ["master", "rack", 0, "bypass"], "value": k % 2 == 0}) for k in range(4)]
     steps.append(("add LowPass", {"op": "insert", "path": ["master", "rack", -1], "value": dict(LOWPASS)}))
@@ -152,8 +155,8 @@ def run(s):
         per.append("%s %d" % (name, now - at))
         at = now
     app.click_rect(g["stop"])
-    check(at - s0 == 0, "toggle: 4 bypass switches and an added effect while playing, %d dropouts (%s)"
-          % (at - s0, ", ".join(per)))
+    check(at - s0 == 0, "toggle: 4 bypass switches and an added effect while playing, %d dropouts (%s; %d as play started)"
+          % (at - s0, ", ".join(per), s0 - s_play))
 
     # -- ui: the Master row shows the master rack
     rows = app.geom()["tracks"]
