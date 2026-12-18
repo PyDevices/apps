@@ -23,6 +23,8 @@ import time
 import audiocore
 import audiomixer
 
+from audiodev import pump
+
 from . import BLOCK_FRAMES, CHANNELS, SAMPLE_RATE
 
 try:
@@ -226,11 +228,79 @@ def _since_s(t0):
     return time.perf_counter() - t0
 
 
+# The pump's busy and audio microseconds where the last stretch began.
+_seen = [None, None]
+# The share of real time the pump takes while it plays, or None while that
+# is not known: nothing has been learned since the graph last changed.
+_share = [0.0]
+
+# A stretch shorter than this, in microseconds of audio, is too few blocks to
+# say how much of the processor the pump takes.
+_SETTLE_US = 250000
+_MOST = 0.95
+_TRIES = 25
+
+
+def _pump_now():
+    if not pump.available():
+        return None
+    h = pump.health()
+    if not h["running"]:
+        return None
+    return h["busy_us"], h["audio_us"]
+
+
+def graph_changed():
+    """Say that what the pump plays has changed, so the share it takes is
+    learned afresh the next time a copy is timed."""
+    now = _pump_now()
+    _seen[:] = [None, None] if now is None else [now[0], now[1]]
+    _share[0] = 0.0 if now is None else None
+
+
+def _pump_share():
+    """The share of the processor the pump takes while it plays, from what
+    its own busy time grew by over a stretch no copy ran in. The pump's busy
+    time counts the moments a copy held the processor in the middle of a
+    block, so a stretch with a copy in it would read high. Waits, up to
+    _TRIES sleeps of 20 ms (half a second) and the health calls between them,
+    when the graph has just changed, and takes what the pump has done so far
+    if it plays no faster than that."""
+    for tries in range(_TRIES + 1):
+        now = _pump_now()
+        if now is None:
+            _seen[:] = [None, None]
+            _share[0] = 0.0
+            return 0.0
+        if _seen[0] is None or now[0] < _seen[0] or now[1] < _seen[1]:
+            # The pump started since the last look.
+            _seen[:] = [now[0], now[1]]
+            _share[0] = None
+        elif now[1] - _seen[1] >= _SETTLE_US or (tries == _TRIES and now[1] > _seen[1]):
+            _share[0] = (now[0] - _seen[0]) / (now[1] - _seen[1])
+            _seen[:] = [now[0], now[1]]
+        if _share[0] is not None:
+            return min(_share[0], _MOST)
+        if tries < _TRIES:
+            time.sleep_ms(20) if hasattr(time, "sleep_ms") else time.sleep(0.02)
+    return 0.0
+
+
+def _pump_mark():
+    """Start the next stretch after the copy that just ran."""
+    now = _pump_now()
+    _seen[:] = [None, None] if now is None else [now[0], now[1]]
+
+
 def measure(name, blocks=24, channels=CHANNELS, live_lead=False):
     """The share of real time *name* takes here: a copy of it renders
     *blocks* blocks of a test tone, timed. 0.3 is a third of each block's
     time; above 1.0 it can't keep up. None where the build can't pull a
-    source by hand."""
+    source by hand.
+
+    A pump that is playing shares the processor with the copy, so the clock
+    runs while the pump renders its own blocks. The share it takes is left
+    out, which makes the figure what *name* takes once it is the one playing."""
     try:
         from audioutility import get_buffer
     except ImportError:
@@ -246,6 +316,7 @@ def measure(name, blocks=24, channels=CHANNELS, live_lead=False):
         get_buffer(fx.output)  # a lazy effect builds on its first pull
         frame_bytes = 2 * fx.output.channel_count
         got = 0
+        shared = _pump_share()
         t0 = _now_s()
         for _ in range(blocks):
             _, buf = get_buffer(fx.output)
@@ -253,9 +324,10 @@ def measure(name, blocks=24, channels=CHANNELS, live_lead=False):
         spent = _since_s(t0)
     finally:
         fx.deinit()
+        _pump_mark()
     if not got:
         return None
-    return spent * SAMPLE_RATE / got
+    return spent * (1 - shared) * SAMPLE_RATE / got
 
 
 def _app_file(name):

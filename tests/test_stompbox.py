@@ -28,7 +28,7 @@ sys.path.insert(0, str(TESTS))
 
 from test_engine import _find, audio_libs  # noqa: E402
 
-PLANTS = ("nobypass", "nomidi", "noknob", "nosave", "readsboards", "forgets", "leaks")
+PLANTS = ("nobypass", "nomidi", "noknob", "nosave", "readsboards", "forgets", "leaks", "countspump", "keepsshare")
 
 
 class StompboxTest(unittest.TestCase):

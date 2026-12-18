@@ -29,7 +29,7 @@ except ImportError:
     audiotone = None
 
 from . import CHANNELS, SAMPLE_RATE
-from .effects import mixer
+from .effects import graph_changed, mixer
 from .meter import Level
 
 # A high-pass this low is inaudible on a guitar (its lowest string is 82 Hz)
@@ -126,6 +126,7 @@ class Engine:
             if not self.bypassed:
                 tail = p.build(tail)
         self._out.voice[0].play(tail)
+        graph_changed()
         for fx in old:
             fx.deinit()
 

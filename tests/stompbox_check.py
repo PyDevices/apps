@@ -36,6 +36,8 @@ PLANTS = (
     "readsboards",  # the old four-pedal boards are read for the effect
     "forgets",    # a rebuilt effect starts from its patch, not its knobs
     "leaks",      # a replaced effect is never let go
+    "countspump",  # a copy is timed with the pump's share left in
+    "keepsshare",  # measure() itself leaves the pump's share in what it returns
 )
 
 plant = None
@@ -60,6 +62,14 @@ if plant == "nobypass":
     rig.Rig.toggle_bypass = lambda self: self.engine.bypassed
 elif plant == "nomidi":
     footswitch.Switches.handle = lambda self, status, d1, d2, now=None: None
+elif plant == "countspump":
+    effects._pump_share = lambda: 0.0
+elif plant == "keepsshare":
+    # measure() itself, with the pump's share left in what it returns.
+    _src = open(effects.__file__).read()
+    _fn = _src[_src.index("def measure("):_src.index("\ndef _app_file")]
+    assert "(1 - shared)" in _fn
+    exec(_fn.replace("(1 - shared)", "1"), effects.__dict__)
 elif plant == "noknob":
     effects.Pedal.set = lambda self, key, value: None
 elif plant == "nosave":
@@ -428,6 +438,68 @@ def too_much():
     print("ok  an effect too heavy for the board is refused")
 
 
+def measure_shares_the_pump():
+    """Timing a copy while the pump plays leaves out the pump's share."""
+
+    class Pump:
+        def __init__(self, duty):
+            self.duty = duty
+            self.on = True
+            self.busy = self.audio = 0
+
+        def available(self, feature=None):
+            return self.on
+
+        def health(self):
+            # Every look is a tenth of a second on.
+            self.audio += 100000
+            self.busy += int(100000 * self.duty)
+            return {"running": self.on, "busy_us": self.busy, "audio_us": self.audio}
+
+    real = effects.pump
+    try:
+        fake = effects.pump = Pump(0.4)
+        fake.on = False
+        check(effects._pump_share() == 0.0, "no pump playing, nothing to leave out")
+        fake.on = True
+        effects.graph_changed()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a pump that takes 0.4 leaves out 0.4 (%r)" % got)
+        # A copy ran: the pump's busy time over it counts the moments the copy
+        # held the processor, so that stretch is not what it takes.
+        fake.duty = 0.9
+        effects._pump_mark()
+        got = effects._pump_share()
+        check(abs(got - 0.4) < 0.01, "a stretch with a copy in it doesn't move it (%r)" % got)
+        fake.duty = 1.0
+        effects.graph_changed()
+        check(effects._pump_share() <= 0.95, "a pump that takes it all still leaves some")
+        # measure() itself, with the clock held still so nothing depends on
+        # how fast this machine is: a copy that "takes" two seconds of real
+        # time reads as 0.6 of what it does with no pump, for a pump at 0.4.
+        real_clock = effects._now_s, effects._since_s
+        try:
+            effects._now_s = lambda: 0
+            effects._since_s = lambda t0: 2.0
+            fake.duty = 0.4
+            fake.on = False
+            effects.graph_changed()
+            alone = effects.measure(effects.names()[0])
+            fake.on = True
+            effects.graph_changed()
+            beside = effects.measure(effects.names()[0])
+        finally:
+            effects._now_s, effects._since_s = real_clock
+        if alone is None or beside is None:
+            print("skip  this build can't pull a source by hand")
+        else:
+            check(abs(beside / alone - 0.6) < 0.01,
+                  "measure() leaves the pump's 0.4 out of a copy's time (%r beside, %r alone)" % (beside, alone))
+    finally:
+        effects.pump = real
+    print("ok  a copy is timed without the pump's own share")
+
+
 def nothing_fits():
     """A board that can't keep up with even the first effect still opens,
     with the effect bypassed and a note saying why."""
@@ -454,6 +526,7 @@ else:
     kept()
     old_boards()
     too_much()
+    measure_shares_the_pump()
     nothing_fits()
 if failures:
     print("%d failed" % len(failures))

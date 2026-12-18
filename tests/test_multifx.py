@@ -31,7 +31,7 @@ from test_engine import _find, audio_libs  # noqa: E402
 
 PLANTS = ("noclip", "nomaster", "sparse", "mono", "stays", "keeps_old",
           "nobypass", "forgets", "fifth", "leaks", "nosave", "nolatch", "doubles", "nolearn",
-          "nodefault", "nomic", "lags")
+          "nodefault", "nomic", "lags", "keepsshare")
 #: Plants the saved-boards section catches, which an interpreter without LVGL
 #: for applibs.app skips.
 NEEDS_LVGL = ("nosave",)
