@@ -224,19 +224,37 @@ too: then Home is never started, and the Home button comes back to the app.
 Pass `version=` to install a specific release from the OmniPython index.
 The app, its shared libraries, and the apps folder's `__init__.py` all come
 from that release while the index still carries it. The index keeps
-the newest final, pre-release and development release of each package.
-Older index entries published before release pins can still select the
-latest shared libraries.
+the newest final, pre-release and development release of each app, and
+every release of the shared libraries from 0.2.1rc10 on. For an older app,
+install its tag from GitHub, as below. Older index entries, published
+before release pins, select the latest shared libraries.
 
 With a `github:` address, pass the tag including its `v` prefix. The app and
 apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
-comes from the index at the version the tag requires. If that version has
-left the index, omip reports `Package not found: applibs` with the requested
-version before changing any files. Earlier tags without a pin still take
-the latest bundle. Leave out `version=` to follow the default branch, which
-uses the last release's bundle between releases. When the next release
-changes `VERSION`, its bundle must reach the index before you can install it
-from GitHub.
+comes from the index at the version the tag requires. The index keeps the
+bundle of every release from 0.2.1rc10 on. Tags before v0.2.1rc10 have no
+pin and take the latest bundle. If a pinned bundle has left the index, omip
+reports `Package not found: applibs` with the requested version before
+changing any files. Leave out `version=` to
+follow the default branch, which uses the last release's bundle between
+releases. When the next release changes `VERSION`, its bundle must reach the
+index before you can install it from GitHub.
+
+Plain `mip` can install an old release too, but only when you name the
+OmniPython index, because its default index has no `applibs`:
+
+```python
+import mip
+mip.install("github:PyDevices/apps/apps/home", version="v0.2.1rc14", index="https://lib.omnipython.org")
+```
+
+Use omip, not `mip`, for 0.2.1rc10 to 0.2.1rc12. In those releases `applibs.app`
+needs `applibs.bt`, which needs `applibs.app` again, and `mip` never finishes
+following the loop. omip installs them:
+
+```python
+omip.install("github:PyDevices/apps/apps/home", version="v0.2.1rc11")
+```
 
 Use `omip.update("app-clock")` for an app installed from the index. Its
 shared libraries update with it, along with installed apps whose new
