@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc20 (2026-12-18)
+
+- MultiFX, Stompbox: effect loads measured as the board runs them (#766)
+- Stompbox: one effect, live, with a bypass switch (#758)
+
 ## v0.2.1rc19 (2026-12-18)
 
 - Calculator: a Windows-style calculator app for Home (#765)
