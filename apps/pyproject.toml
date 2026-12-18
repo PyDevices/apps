@@ -50,6 +50,7 @@ packages = [
     "apps.battery",
     "apps.bitworld",
     "apps.btreceiver",
+    "apps.calculator",
     "apps.camera",
     "apps.card",
     "apps.chess",
@@ -93,6 +94,7 @@ packages = [
 "apps.battery" = ["app.json"]
 "apps.bitworld" = ["app.json"]
 "apps.btreceiver" = ["app.json"]
+"apps.calculator" = ["app.json"]
 "apps.camera" = ["app.json"]
 "apps.card" = ["app.json"]
 "apps.chess" = ["NOTICE", "app.json"]

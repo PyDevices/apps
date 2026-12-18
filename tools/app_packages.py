@@ -552,7 +552,7 @@ SMALL_LIMIT = 100 * 1024
 SMALL_ANYWAY = ("chess", "spotify")
 #: The apps in apps-small: every app under SMALL_LIMIT, and SMALL_ANYWAY.
 SMALL = (
-    "alarms", "battery", "camera", "card", "chess", "clock", "files",
+    "alarms", "battery", "calculator", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "midicontroller", "mp3",
     "photos", "roku", "rokucam", "settings", "showapps", "snake",
