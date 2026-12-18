@@ -230,7 +230,9 @@ def run(s):
     # -- tooltips (hover needs omnipython's appdev.lvgl to pass a released mouse on)
     s.reset()
     g = app.geom()
-    away = (10 / dpr, (g["tracks"][-1][1] + g["tracks"][-1][3] + 40) / dpr)
+    # Below the tracks, but inside the window: Chrome's window may be shorter than 1080.
+    below = g["tracks"][-1][1] + g["tracks"][-1][3]
+    away = (10 / dpr, min(below + 40, (below + s.page.evaluate("innerHeight") * dpr) / 2) / dpr)
     s.mouse.move(*away); time.sleep(0.3)
     s.mouse.move(*centre(g["metronome"])); time.sleep(0.9)
     over = app.geom()

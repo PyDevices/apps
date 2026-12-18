@@ -119,7 +119,8 @@ def run(s):
     wl = [float(np.sqrt(np.mean(seg(wmono, o) ** 2))) for o in w_ons[:3]]
     db = max(abs(20 * math.log10(b / a)) for a, b in zip(lv, wl)) if lv and wl else None
     results["wav"] = {"pass": w_ps == live_ps == [45, 52, 57] and db is not None and db <= 1.0,
-                      "live": live_ps, "wav": w_ps, "level_diff_db": round(db, 2) if db is not None else None,
+                      "live": live_ps, "wav": w_ps, "live_rms": [round(v, 4) for v in lv], "wav_rms": [round(v, 4) for v in wl],
+                      "live_onsets": [round(o / SR, 3) for o in live_ons[:3]], "wav_onsets": [round(o / SR, 3) for o in w_ons[:3]], "level_diff_db": round(db, 2) if db is not None else None,
                       "seconds": speed and round(speed["seconds"], 2),
                       "x_realtime": speed and round(speed["seconds"] / (speed["renderMs"] / 1000), 1)}
     soundfile.write(str(ROOT / "runs" / "export.wav"), wav, wsr)
@@ -165,8 +166,16 @@ def run(s):
         rx, ry, rw, rh = roll["rect"]
         row = roll["low"] + roll["rows"] - 1 - 60
         app.click(rx + 8.5 * rw / roll["steps"], ry + (row + 0.5) * rh / roll["rows"])
-    time.sleep(3.5)                        # autosave waits for 1.5 s of quiet
+    # Autosave waits for 1.5 s of quiet and then for the next of its 2 s ticks, so
+    # the save lands 1.5 to 3.5 s after the edit: wait for it, don't guess.
+    time.sleep(0.5)
     edited = app.project()
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        saved_json = s.page.evaluate("localStorage.getItem('ostinato.autosave')")
+        if saved_json and json.loads(saved_json)["tracks"] == edited["tracks"]:
+            break
+        time.sleep(0.25)
     # Start again, not fresh (a reload at the plain address; the desktop app
     # quits and starts). The one restart in the checks: surviving it is the point.
     s.restart()

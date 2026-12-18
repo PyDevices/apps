@@ -342,6 +342,7 @@ class Engine:
         self._pause = pause           # tell the worklet to wait for this stream
         self.streaming = False        # the worklet is playing this stream
         self.offline = False          # rendering a file, not playing
+        self.fresh = False            # the project just loaded wants instruments built new (see rebuild)
         self.project = model.new_project()
         self.mine = []                # track ids this worker renders
         self.voices = {}              # track id -> TrackVoice
@@ -388,6 +389,7 @@ class Engine:
             model.apply(self.project, op)
             if op["op"] == "replace":
                 model.migrate(self.project)
+                self.fresh = self.fresh or bool(op.get("fresh"))
         self.notes_changed = any(op["op"] == "replace" or "patterns" in op.get("path", ()) for op in ops)
         self.resequence()
         self.sync()
@@ -410,6 +412,9 @@ class Engine:
         self.mine = list(ids)
         self.resequence()
         self.sync()
+        if self.fresh:
+            self.fresh = False
+            self.rebuild()
         self.sequence_ahead()
 
     def sync(self):
@@ -427,6 +432,26 @@ class Engine:
                 self.voices[tid] = TrackVoice(self, t, slot)
             else:
                 v.sync(t)
+
+    def rebuild(self, announce=True):
+        """Build every track's instrument new, as if the app had just opened.
+
+        An instrument remembers its hits: the Rhythm808 bass drum plays alternate hits
+        about 1.3 dB apart, and which one comes first depends on how many it has played
+        since it was built (and ``reset()`` doesn't clear that). A song that plays or
+        exports from new instruments sounds the same every time.
+        """
+        if announce:
+            self.busy(True)      # building blocks this worker for longer than the audio queue lasts
+        try:
+            for tid, v in self.voices.items():
+                track = model.find_track(self.project, tid)
+                if track is not None:
+                    v.instrument_name = None
+                    v._sync(track)
+        finally:
+            if announce:
+                self.busy(False)
 
     def plug(self, voice):
         voice.puller = Puller(voice.output)
@@ -681,6 +706,7 @@ class Engine:
         self.resequence()
         self.offline = True
         try:
+            self.rebuild(announce=False)       # the file starts like a first play of the song, whatever played before
             for v in self.voices.values():
                 v.inst.all_notes_off()
             self.frame, self.offset, self.pending, self.recording = 0, 0, [], False

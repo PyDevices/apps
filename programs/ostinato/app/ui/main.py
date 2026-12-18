@@ -96,10 +96,10 @@ class Ostinato:
         self.message = text
         self.message_until = time.monotonic() + seconds
 
-    def load_project(self, project):
+    def load_project(self, project, fresh=False):
         """Replace the project (New, Open, a restored autosave)."""
         self.stop()
-        self.engines.load(project)
+        self.engines.load(project, fresh)
         self.history.undo_steps.clear()
         self.history.redo_steps.clear()
         self.saved_version = self.history.version     # nothing to lose yet

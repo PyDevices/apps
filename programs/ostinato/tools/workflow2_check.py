@@ -179,7 +179,8 @@ def run(s):
     app.select(0)
     grid = app.geom()["grid"]
     gx, gy, gw, gh = grid["rect"]
-    cx, cy = (gx + 0.5 * gw / grid["steps"]) / dpr, (gy + 0.5 * gh / len(grid["rows"])) / dpr
+    kick = grid["rows"].index(36)       # the drum machine may list lower pads above the kick
+    cx, cy = (gx + 0.5 * gw / grid["steps"]) / dpr, (gy + (kick + 0.5) * gh / len(grid["rows"])) / dpr
     s.keyboard.down("Shift"); time.sleep(0.2)
     s.mouse.click(cx, cy); time.sleep(0.3)
     still = len(app.project()["tracks"][0]["patterns"][0]["notes"]) == 1

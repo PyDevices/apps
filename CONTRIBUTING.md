@@ -58,11 +58,15 @@ bank at the end. The gate's docstring lists what it needs on Windows.
 
 ## Ostinato's checks
 
-From `programs/ostinato`, run them all in one app session, about four minutes, against a real Chrome:
+From `programs/ostinato`, run them all in one app session, about ten minutes, against a real Chrome:
 
 ```bash
 .venv/bin/python tools/check_all.py --cdp http://127.0.0.1:9222
 ```
 
 `tools/win_chrome.sh` starts the Chrome the tools drive. `--long` adds the
-whole demo song's export, and `--only master,demo` picks checks.
+whole demo song's export, and `--only master,demo` picks checks. The checks
+give the page a size of their own (1610x831 at 1x), so where the Chrome window
+sits doesn't matter. A page's first two minutes drop audio under a heavy edit,
+so each boot waits until the page has been up 120 s (`--warm 0` skips that,
+and then a dropout count in the first minute means nothing).

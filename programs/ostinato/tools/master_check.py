@@ -164,7 +164,7 @@ def run(s):
 
 def main():
     from checkkit import add_session_args, report, session
-    ap = argparse.ArgumentParser(); add_session_args(ap); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); add_session_args(ap, warm=120); a = ap.parse_args()
     with session(a) as s:
         ok = report("master", run(s))
     print("(the inspector: runs/master_inspector.png)")

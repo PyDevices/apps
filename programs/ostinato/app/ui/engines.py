@@ -22,6 +22,7 @@ class Engines:
     def __init__(self, count, project):
         self.count = count
         self.project = project
+        self.assigns = 0              # how many times the tracks were assigned; an engine reports the last it built
         self.status = [None] * count
         self.status_at = [0.0] * count
         self.listeners = []           # fn(msg) for every message from an engine
@@ -96,9 +97,10 @@ class Engines:
         for fn in self.on_change:
             fn()
 
-    def load(self, project):
+    def load(self, project, fresh=False):
+        """Replace the project. ``fresh`` has the engines build their instruments new too."""
         model.migrate(project)
-        self.op({"op": "replace", "value": project})
+        self.op({"op": "replace", "value": project, "fresh": fresh})
         self.assign()
         self.loaded_at = float(performance.now())
 
@@ -109,13 +111,14 @@ class Engines:
         for i in range(self.count):
             st = self.status[i]
             mine = sum(1 for e in self.assignment.values() if e == i)
-            if not st or self.status_at[i] <= at or st.get("voices") != mine:
+            if not st or self.status_at[i] <= at or st.get("voices") != mine or st.get("built") != self.assigns:
                 return False
         return True
 
     def assign(self):
         """Spread tracks over the engines: each track goes where it adds least."""
         load = [0.0] * self.count
+        self.assigns += 1
         self.assignment = {}
         for t in self.project["tracks"]:
             i = min(range(self.count), key=lambda k: load[k])
@@ -123,7 +126,7 @@ class Engines:
             load[i] += 1.0
         for i in range(self.count):
             mine = [tid for tid, e in self.assignment.items() if e == i]
-            self.send(i, {"t": "assign", "tracks": mine})
+            self.send(i, {"t": "assign", "tracks": mine, "seq": self.assigns})
         self.send_pads()
 
     def send_pads(self):

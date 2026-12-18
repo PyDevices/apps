@@ -139,9 +139,10 @@ class Engines:
         for fn in self.on_change:
             fn()
 
-    def load(self, project):
+    def load(self, project, fresh=False):
+        """Replace the project. ``fresh`` has the engines build their instruments new too."""
         model.migrate(project)
-        self.op({"op": "replace", "value": project})
+        self.op({"op": "replace", "value": project, "fresh": fresh})
         self.assign()
         self.loaded_at = now_ms()
 

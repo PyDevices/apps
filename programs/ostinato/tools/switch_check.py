@@ -39,7 +39,7 @@ def run(s):
 
 def main():
     from checkkit import add_session_args, report, session
-    ap = argparse.ArgumentParser(); add_session_args(ap); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); add_session_args(ap, warm=120); a = ap.parse_args()
     with session(a) as s:
         ok = report("switch", run(s))
     sys.exit(0 if ok else 1)
