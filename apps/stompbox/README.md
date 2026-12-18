@@ -6,7 +6,7 @@ Play a live input through one [audioeffects](https://github.com/PyDevices/audioe
 effect, drawn large as a pedal, with a big footswitch that takes the effect out
 of the signal path. It runs like the other apps here: from the launcher, on a
 board, on a desktop interpreter or in a browser. For a board of up to four
-pedals, and clips to play through them, see MultiFX.
+pedals, see [MultiFX](../multifx).
 
 ## Run it
 

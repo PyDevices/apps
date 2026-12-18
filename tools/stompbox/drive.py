@@ -108,7 +108,6 @@ class Tone:
     name_in = "a test tone"
     sample_rate = 48000
     channel_count = 2
-    seconds = 0
 
     def __init__(self):
         period = self.sample_rate // 110

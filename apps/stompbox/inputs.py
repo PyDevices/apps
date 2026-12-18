@@ -83,8 +83,6 @@ class BoardInput:
         self._power = power
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self._mic = _audioif.Input(sample_rate=SAMPLE_RATE,
                                    channel_count=CHANNELS, frames=frames)
 
@@ -146,8 +144,6 @@ class LiveInput:
         self.device = device
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self.name_in = _endpoint_name(_audioif, device, True)
         if clock == "auto":
             clock = "same" if _same_clock(_audioif, speaker, device) else "two"
@@ -240,14 +236,14 @@ def _usb_stream(dev):
 
 
 def usb_channels():
-    """Size the chain for the selected mic before timing the starter pedals."""
+    """Size the chain for the selected mic before timing the effect."""
     if _p4():
         usb = _usb_mic()
         if usb is not None:
             try:
                 return _usb_stream(usb[0])[1]
             except (ImportError, OSError, ValueError) as e:
-                # Clips can still play. Live reports the error on screen.
+                # Live reports the error on screen.
                 print("Can't check the USB microphone: %s" % e)
     return CHANNELS
 
@@ -277,8 +273,6 @@ class UsbInput:
         self.name_in = label
         self.sample_rate = SAMPLE_RATE
         self._mic, self.channel_count = _usb_stream(dev)
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
                               channel_count=self._mic.channels,
                               frames=self.RING_BLOCK,
@@ -343,8 +337,6 @@ class BrowserInput:
 
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
-        self.seconds = 0
-        self.file_rate = SAMPLE_RATE
         _require_resampler()
         self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16))
         self._mic.open()

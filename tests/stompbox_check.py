@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 PyDevices
+# SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
 """Stompbox's one effect, its bypass, its MIDI switch and what it keeps, on the
