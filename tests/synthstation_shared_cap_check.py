@@ -149,7 +149,8 @@ class Rig(Station):
         self._cap = None
         self._fitted = 0
         self._raised = False
-        self._read = None
+        self._step = None
+        self._costs = None
         self._refused = None
         self._mix = None
 

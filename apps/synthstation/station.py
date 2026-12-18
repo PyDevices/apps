@@ -43,10 +43,12 @@ SETTLE = 4
 #: seconds), and a count that holds, or every key coming up, starts over.
 CALM_READS = 40
 CALM_MAX = 640
-#: The load that counts as calm, as a share of `BUDGET`. It sits well under
-#: the budget a try has to fit in, so a load hovering at the edge never
-#: starts one. Not the load with a voice added: the first voice reads dear.
-CALM_LOAD = 0.75
+#: A read is calm when the load plus this many voices' worth of cost still fits
+#: in the budget, so a load hovering at the edge never starts a try. A voice's
+#: cost is what the reads of the chord so far showed one more voice adding.
+#: Not a share of the budget: a heavy base load (Bluetooth, drums) can sit above
+#: any fixed share with one voice sounding and still have room for the next.
+STEP_MARGIN = 1.5
 #: How often the load readout and the MIDI device names are refreshed.
 STATUS_MS = 500
 #: How often the load is printed to the console while an instrument
@@ -166,7 +168,8 @@ class Station:
         self._cap = None
         self._fitted = 0
         self._raised = False
-        self._read = None
+        self._step = None
+        self._costs = None
         self._refused = None
         self._calm = 0
         self._wait = CALM_READS
@@ -819,7 +822,8 @@ class Station:
         self._cap = None
         self._fitted = 0
         self._raised = False
-        self._read = None
+        self._step = None
+        self._costs = None
         self._refused = None
         self._calm = 0
         self._wait = CALM_READS
@@ -945,11 +949,12 @@ class Station:
         new voice, so their reads say nothing about it. A count that went
         over budget isn't tried again on a hunch, because each try steals a
         note. It is tried again when the keys are up, or, with a key always
-        held, once the load has stayed under `CALM_LOAD` of the budget for
-        `CALM_READS` reads. A try that goes over budget again doubles that
-        wait, so a load that keeps going over steals a note every half minute
-        at most. The notes a cut took from keys still held
-        sound again as the cap gives voices back, one at a time.
+        held, once `CALM_READS` reads have had room for one more voice, with
+        `STEP_MARGIN` to spare, without a read going over the budget between.
+        A try that goes over budget again doubles that wait, so a load that
+        keeps going over steals a note every half minute at most. The notes a
+        cut took from keys still held sound again as the cap gives voices
+        back, one at a time.
 
         A drum machine's sounds are outside the cap, and what they cost
         counts against the other instruments' voices.
@@ -975,6 +980,8 @@ class Station:
             self._wait = CALM_READS
             self._tried = None
             self._trial = 0
+            self._step = None
+            self._costs = None
             self._share(parts, counts)
             return
         idle = self._idle_us or 0
@@ -992,10 +999,15 @@ class Station:
             if settled and sounding > self._fitted:
                 self._fitted = sounding
             fit = max(fit, self._fitted)
+        step = self._voice_cost(sounding, cost) if settled else self._step
+        if step is None:
+            step = per_voice
         if settled and self._refused is not None:
-            if cost <= CALM_LOAD * budget:
+            if cost + STEP_MARGIN * step <= budget:
                 self._calm += 1
-            else:
+            elif cost > budget:
+                # A read that merely lacks room is jitter, and doesn't undo the
+                # calm so far; one over the budget is the load coming back.
                 self._calm = 0
             if cost <= budget and self._tried is not None and sounding >= self._tried:
                 self._trial += 1
@@ -1022,10 +1034,6 @@ class Station:
             and voices < sum(part.most for part in parts)
             and (self._refused is None or voices + 1 < self._refused or self._calm >= self._wait)
         ):
-            step = per_voice
-            read = self._read
-            if read is not None and read[0] < sounding and cost > read[1]:
-                step = (cost - read[1]) / (sounding - read[0])
             if cost + step <= budget:
                 self._cap = voices + 1
                 self._raised = True
@@ -1035,13 +1043,30 @@ class Station:
                     self._tried = voices + 1
                     self._calm = 0
                     self._trial = 0
-        if settled:
-            self._read = (sounding, cost)
         if self._share(parts, counts):
             self._settle = SETTLE
         if raised and self._revoice(parts):
             self._settle = SETTLE
             self._played = 2
+
+    def _voice_cost(self, sounding, cost):
+        """What one more voice adds, from the dearest and cheapest counts read.
+
+        The lowest cost seen at each count leaves out the drums and anything
+        else that came and went, so the slope between the fewest and the most
+        voices that have sounded is what a voice itself costs. Returns None
+        until two counts have been read.
+        """
+        costs = self._costs
+        if costs is None:
+            costs = self._costs = {}
+        if sounding not in costs or cost < costs[sounding]:
+            costs[sounding] = cost
+        low = min(costs)
+        high = max(costs)
+        if high > low and costs[high] > costs[low]:
+            self._step = (costs[high] - costs[low]) / (high - low)
+        return self._step
 
     def _revoice(self, parts):
         """Sound one key that's held and was cut, in a part with a voice to spare.
