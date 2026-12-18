@@ -205,7 +205,7 @@ class MultiFXFormatsTest(unittest.TestCase):
 class MultiFXBeginTest(unittest.TestCase):
     """What the app does about its input when it opens."""
 
-    def _begin(self, can_go_live, live_env=None):
+    def _begin(self, can_go_live):
         try:
             import lvgl  # noqa: F401
         except ImportError as e:
@@ -228,13 +228,9 @@ class MultiFXBeginTest(unittest.TestCase):
         a.engine = mock.Mock(master=0.8, input=None)
         a.engine.channels_before.return_value = 2
         a.status = mock.Mock()
-        env = {k: v for k, v in os.environ.items() if k != "MULTIFX_LIVE"}
-        if live_env:
-            env["MULTIFX_LIVE"] = live_env
         screen = mock.Mock()
         a.output = SimpleNamespace(describe=lambda: "out")
-        with mock.patch.dict(os.environ, env, clear=True), \
-                mock.patch.object(app.ui, "Screen", return_value=screen), \
+        with mock.patch.object(app.ui, "Screen", return_value=screen), \
                 mock.patch.object(app.App, "boards"), mock.patch.object(app.App, "open_midi"), \
                 mock.patch.object(app.App, "_redraw"), mock.patch.object(app.App, "set_master"), \
                 mock.patch.object(app.App, "go_live") as go_live:
