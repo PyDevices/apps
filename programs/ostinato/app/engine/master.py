@@ -98,9 +98,11 @@ class Lane:
         """Whether the master may mix this engine's next block now. A lagging engine isn't
         waited for: one that fell behind would otherwise hold every block back by LATE_MS
         in turn, 40 ms for each 5 ms of audio, until it caught up, and the output would
-        run dry for all the tracks, not just that one."""
+        run dry for all the tracks, not just that one. It has caught up once it has sent
+        everything it was asked for: the master asks only for what it owes the worklet, so
+        an engine that keeps up never gets further ahead than that."""
         if self.lagging:
-            if len(self.queue) >= 2 * BLOCK_BYTES:
+            if self.requested == 0:
                 self.lagging = False
             else:
                 return True

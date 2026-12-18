@@ -76,10 +76,12 @@ def load_master():
     return mod, ports
 
 
-def run(stall_ms, seconds=4.0, stall_at=1.0, engines=4):
-    """Four engines, one of which stops answering for ``stall_ms``. The worklet plays a block
-    every 5.33 ms from a queue it starts with 16 of, and asks for one more each time. Returns
-    (the blocks it found missing, the times the master gave up waiting)."""
+def run(stall_ms, seconds=4.0, stall_at=1.0, engines=4, rate=2.0):
+    """Four engines, one of which stops answering for ``stall_ms`` and then renders at
+    ``rate`` times realtime until it has caught up. The worklet plays a block every 5.33 ms
+    from a queue it starts with 16 of, and asks for one more each time. Returns (the blocks
+    it found missing, the times the master gave up waiting, whether the stalled engine is
+    still marked lagging at the end)."""
     Clock.now = 0.0
     mod, ports = load_master()
     master = mod.master
@@ -98,7 +100,7 @@ def run(stall_ms, seconds=4.0, stall_at=1.0, engines=4):
             lane.port.sent.clear()
             if i == 2 and stall_at * 1000 <= t < stall_at * 1000 + stall_ms:
                 continue
-            credit[i] = min(credit[i] + step / 2.67, 2.0)   # at most twice realtime
+            credit[i] = min(credit[i] + step * rate / BLOCK_MS, 2.0)
             while owed[i] and credit[i] >= 1:
                 credit[i] -= 1
                 owed[i] -= 1
@@ -115,7 +117,7 @@ def run(stall_ms, seconds=4.0, stall_at=1.0, engines=4):
             queued += msg["pcm"].n * 2 // BLOCK_BYTES
         ports.audio.sent.clear()
         t += step
-    return dry, master.late
+    return dry, master.late, master.lanes[2].lagging
 
 
 STUBS = ("js", "pyodide", "pyodide.ffi", "engine", "mastercore")
@@ -128,16 +130,27 @@ def tearDownModule():
 
 class MasterLagTest(unittest.TestCase):
     def test_no_stall_no_dropouts(self):
-        self.assertEqual(run(0), (0, 0))
+        self.assertEqual(run(0), (0, 0, False))
 
     def test_an_engine_300_ms_late_costs_the_output_nothing_but_that_engine(self):
-        dry, late = run(300)
+        dry, late, lagging = run(300)
         self.assertEqual(dry, 0, "the output ran dry %d blocks" % dry)
         self.assertGreater(late, 0)          # the master did give up waiting for it
+        self.assertFalse(lagging)
 
     def test_a_second_long_stall(self):
-        dry, _ = run(1000)
+        dry, _, lagging = run(1000)
         self.assertEqual(dry, 0)
+        self.assertFalse(lagging)
+
+    def test_an_engine_that_comes_back_at_realtime_is_waited_for_again(self):
+        # An engine that resumes at just over realtime never gets ahead of what the master
+        # asks for, so it never holds a spare block. It is caught up once it owes nothing,
+        # and from then on a short delay of its own is waited for, not played as silence.
+        for stall in (100, 300, 1000):
+            dry, _, lagging = run(stall, rate=1.03)
+            self.assertEqual(dry, 0, "stall %d ms: the output ran dry %d blocks" % (stall, dry))
+            self.assertFalse(lagging, "stall %d ms: the engine is still marked lagging" % stall)
 
 
 if __name__ == "__main__":
