@@ -136,12 +136,6 @@ def _display_x(panel):
 class Station:
     """The whole app on *scope*. ``main(scope)`` makes one."""
 
-    #: What one more voice adds to a block's cost, and the lowest cost read at
-    #: each count of voices it's worked out from; None until two counts have
-    #: been read.
-    _step = None
-    _costs = None
-
     def __init__(self, scope):
         self.scope = scope
         self.root = scope.root
@@ -174,7 +168,6 @@ class Station:
         self._cap = None
         self._fitted = 0
         self._raised = False
-        self._read = None
         self._step = None
         self._costs = None
         self._refused = None
@@ -829,7 +822,6 @@ class Station:
         self._cap = None
         self._fitted = 0
         self._raised = False
-        self._read = None
         self._step = None
         self._costs = None
         self._refused = None
@@ -958,10 +950,11 @@ class Station:
         over budget isn't tried again on a hunch, because each try steals a
         note. It is tried again when the keys are up, or, with a key always
         held, once `CALM_READS` reads have had room for one more voice, with
-        `STEP_MARGIN` to spare, without a read going over the budget between. A try that goes over budget again doubles that
-        wait, so a load that keeps going over steals a note every half minute
-        at most. The notes a cut took from keys still held
-        sound again as the cap gives voices back, one at a time.
+        `STEP_MARGIN` to spare, without a read going over the budget between.
+        A try that goes over budget again doubles that wait, so a load that
+        keeps going over steals a note every half minute at most. The notes a
+        cut took from keys still held sound again as the cap gives voices
+        back, one at a time.
 
         A drum machine's sounds are outside the cap, and what they cost
         counts against the other instruments' voices.
@@ -1050,8 +1043,6 @@ class Station:
                     self._tried = voices + 1
                     self._calm = 0
                     self._trial = 0
-        if settled:
-            self._read = (sounding, cost)
         if self._share(parts, counts):
             self._settle = SETTLE
         if raised and self._revoice(parts):
