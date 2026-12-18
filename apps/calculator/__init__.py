@@ -11,7 +11,8 @@ display.
 
 The keyboard works as it does on a computer: digits, ``+ - * / . =``, Enter,
 Backspace, Esc for ``C``, Delete for ``CE``, ``%``, ``R`` for 1/x, ``Q`` for
-x squared, ``@`` for the square root, and Ctrl+L, R, P and Q for the memory.
+x squared, ``@`` for the square root, F9 for the sign, and Ctrl+M, L, R, P and Q
+for the memory.
 Scientific adds ``S``, ``O`` and ``T`` for sin, cos and tan, ``L`` and ``N``
 for log and ln, ``P`` for pi, ``!``, ``^`` and brackets; Programmer types
 ``A`` to ``F`` and has ``& | ^ ~ < >`` for the logic keys and F5 to F8 for the
@@ -89,6 +90,7 @@ class Screen:
         self.modes = modes
         self.path = path
         self.saved = None
+        self.save_failed = False
         self.menu = None
         self.shown = None  # the history list, open over the display
         self.listening = None
@@ -134,8 +136,14 @@ class Screen:
             with open(self.path, "w") as f:
                 f.write(text)
             self.saved = text
-        except OSError:
-            pass  # a read-only card shouldn't stop the arithmetic
+        except OSError as e:
+            # A read-only card shouldn't stop the arithmetic, but say once
+            # that memory and history won't be there next time.
+            if not self.save_failed:
+                self.save_failed = True
+                expr = getattr(self, "expr", None)
+                if expr is not None:
+                    expr.set_text("Can't save memory and history: %s" % (e,))
 
     # -- building -------------------------------------------------------------
 

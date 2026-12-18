@@ -48,7 +48,9 @@ type.
 
 **MC**, **MR**, **M+**, **M-** and **MS** clear, recall, add to, subtract from
 and store to the memory. Each mode has its own memory and its own history, and
-both are saved on the board, so they're there when you open Calculator again.
+both are saved on the board, so they're there when you open Calculator again. If
+the board can't write the file (a read-only card, say), the line above the
+result says so once, and the arithmetic carries on.
 Tap a line in the history to bring its result back to the display. **Clear**
 empties the history.
 

@@ -18,6 +18,11 @@ CHILD = r"""
 import os, sys, types, tempfile
 root = %(root)r
 sys.path[:0] = [root + "/lib", root + "/tests", root]
+# applibs.app brings multimer, from an omnipython checkout's lib.
+for lib in (os.environ.get("OMNIPYTHON_LIB"), os.environ.get("HMILINK_PATH"),
+            os.path.join(os.path.dirname(root), "omnipython", "lib")):
+    if lib and os.path.isdir(os.path.join(lib, "multimer")):
+        sys.path.append(lib)
 import lvgl as lv
 import _headless
 W, H = %(w)d, %(h)d

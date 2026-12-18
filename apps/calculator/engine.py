@@ -383,11 +383,11 @@ class Mode:
         try:
             mem = data.get("memory")
             self.memory = self._unpack(mem) if mem else None
-        except Exception:
+        except (ValueError, TypeError, KeyError, IndexError):
             self.memory = None
         try:
             self.history = [(str(a), str(b)) for a, b in data.get("history", ())][-HISTORY_MAX:]
-        except Exception:
+        except (ValueError, TypeError):
             self.history = []
 
     def _pack(self, mem):
@@ -1849,7 +1849,7 @@ class Converter(Mode):
         try:
             for field, name in enumerate(data.get("units", ())[:2]):
                 self.set_unit(field, name)
-        except Exception:
+        except (ValueError, TypeError, KeyError, IndexError):
             pass
 
 
