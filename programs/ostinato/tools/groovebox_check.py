@@ -361,7 +361,7 @@ def main():
     import argparse
     from checkkit import add_session_args, report, session
     ap = argparse.ArgumentParser()
-    add_session_args(ap)
+    add_session_args(ap, warm=120)       # the busy part counts dropouts
     a = ap.parse_args()
     with session(a) as s:
         results = run(s)
