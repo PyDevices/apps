@@ -957,8 +957,8 @@ class Station:
         new voice, so their reads say nothing about it. A count that went
         over budget isn't tried again on a hunch, because each try steals a
         note. It is tried again when the keys are up, or, with a key always
-        held, once the blocks have had room for one more voice, with
-        `STEP_MARGIN` to spare, for `CALM_READS` reads in a row. A try that goes over budget again doubles that
+        held, once `CALM_READS` reads have had room for one more voice, with
+        `STEP_MARGIN` to spare, without a read going over the budget between. A try that goes over budget again doubles that
         wait, so a load that keeps going over steals a note every half minute
         at most. The notes a cut took from keys still held
         sound again as the cap gives voices back, one at a time.
@@ -1012,7 +1012,9 @@ class Station:
         if settled and self._refused is not None:
             if cost + STEP_MARGIN * step <= budget:
                 self._calm += 1
-            else:
+            elif cost > budget:
+                # A read that merely lacks room is jitter, and doesn't undo the
+                # calm so far; one over the budget is the load coming back.
                 self._calm = 0
             if cost <= budget and self._tried is not None and sounding >= self._tried:
                 self._trial += 1
