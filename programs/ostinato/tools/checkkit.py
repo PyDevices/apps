@@ -64,7 +64,7 @@ Write-Output $n
 _HEARTBEAT = """
 (() => {
   const src = "let last = performance.now(); setInterval(() => { const n = performance.now(); " +
-              "if (n - last >= 100) postMessage([n, n - last]); last = n; }, 5);";
+              "if (n - last >= 100) postMessage([performance.timeOrigin + n, n - last]); last = n; }, 5);";
   window.__stalls = [];
   const w = new Worker(URL.createObjectURL(new Blob([src])));
   w.onmessage = e => window.__stalls.push(e.data);
@@ -180,11 +180,14 @@ class Session:
     # -- the app ------------------------------------------------------------------
 
     def stalls(self, since):
-        """The host stalls (ms late) since the page clock read ``since`` (see ``clock``)."""
-        return [round(g) for t, g in self.page.evaluate("window.__stalls") if t >= since]
+        """The host stalls (ms late) since ``clock`` read ``since``. A page that reloaded without
+        ``boot`` has no heartbeat, and so no stalls to report."""
+        return [round(g) for t, g in self.page.evaluate("window.__stalls || []") if t >= since]
 
     def clock(self):
-        return self.page.evaluate("performance.now()")
+        """Wall-clock ms, as the heartbeat stamps its stalls: it holds across a reload, where
+        ``performance.now()`` starts again from 0 (and a worker's starts from its own birth)."""
+        return self.page.evaluate("performance.timeOrigin + performance.now()")
 
     def send(self, msg):
         self.page.evaluate("m => window.__ostinato.ui.send(m)", msg)
