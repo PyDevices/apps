@@ -1,4 +1,4 @@
-![MultiFX playing live input through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, with the distortion's knobs in the editor below](docs/images/multifx.png)
+![MultiFX playing live input through the Lead board: a black distortion pedal, a cabinet with a tan title band, a white digital delay and a blue reverb, the distortion's knobs in the editor below, and the level meter and master at the bottom](docs/images/multifx.png)
 
 # MultiFX
 
