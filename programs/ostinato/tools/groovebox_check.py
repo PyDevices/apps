@@ -339,9 +339,12 @@ def run(sess):
     t_end = t_start + 12
     k = 0
     timeline = []                       # seconds into the edits, and the dropouts so far
+    lanes = []                          # the same, per stream
     while time.time() < t_end:
         if len(timeline) <= int(time.time() - t_start):
-            timeline.append(sess.stats()["underruns"] - before)
+            now = sess.stats()
+            timeline.append(now["underruns"] - before)
+            lanes.append([b["underruns"] - a["underruns"] for a, b in zip(st0["streams"], now["streams"])] if "streams" in now else [])
         # click empty cells and drag notes around, about four edits a second
         cx = rx + (k * 37 % roll["steps"] + 0.5) * rw / roll["steps"]
         cy = ry + (k * 7 % roll["rows"] + 0.5) * rh / roll["rows"]
@@ -362,7 +365,7 @@ def run(sess):
     start = timeline[min(3, len(timeline) - 1)] if timeline else 0     # the count at the 3 s mark
     results["busy"] = {"pass": after - before - start == 0, "start_underruns": start, "edits": k, "lvgl_pass_ms_p50": float(np.percentile(arr, 50)),
                        "p99": float(np.percentile(arr, 99)), "max": float(arr.max()), "underruns": after - before - start,
-                       "underruns_by_second": timeline}
+                       "underruns_by_second": timeline, "streams_by_second": lanes}
     if "lane_underruns" in st1:          # the desktop mixer: which stream ran short
         results["busy"]["lanes"] = [b - a for a, b in zip(st0["lane_underruns"], st1["lane_underruns"])]
 
