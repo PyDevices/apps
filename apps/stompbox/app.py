@@ -413,6 +413,8 @@ class App:
                 self.status("Tap the page to let Stompbox hear your microphone")
         else:
             self.status("This device has no audio input for Stompbox to play")
+        if self.rig.note:
+            self.status(self.rig.note)
         self.scope.every(10, lambda t: self.tick())
 
 

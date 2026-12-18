@@ -51,6 +51,7 @@ class Rig:
         self.settings = settings
         self.enforce = enforce
         self.on_bypass = on_bypass
+        self.note = None
         self.switches = footswitch.Switches(
             on_press=self._pressed, on_learn=on_learn, path=midi)
         self.midi_ports = []
@@ -133,8 +134,16 @@ class Rig:
         try:
             self._put(pedal)
         except TooMuch as e:
-            print("stompbox:", e)
-            self._put(effects.Pedal(first))
+            self.note = str(e)
+            pedal = effects.Pedal(first)
+            try:
+                self._put(pedal)
+            except TooMuch as e:
+                # Nothing fits: open with the effect out of the signal path.
+                self.note = "%s, so it starts bypassed" % e
+                self.engine.set_bypass(True)
+                self.engine.set_pedal(pedal)
+            print("stompbox:", self.note)
         return self.pedal
 
     def _read(self):

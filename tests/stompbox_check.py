@@ -413,27 +413,36 @@ def old_boards():
 def too_much():
     """A board that can't keep up with an effect refuses it and keeps what it had."""
     out, r = make(enforce=True)
+    loads = {"Overdrive": 0.2, "Chorus": 2.0}
+    r._measure = lambda name: loads[name]
     r.choose("Overdrive")
-    old = rig.KEEPS_UP
-    load = effects.measure("Chorus", channels=r.engine.channels())
-    if load is None:
-        print("skip  this build can't time an effect")
-        r.close()
-        return
-    rig.KEEPS_UP = load / 2
     try:
-        try:
-            r.choose("Chorus")
-        except rig.TooMuch:
-            refused = True
-        else:
-            refused = False
-    finally:
-        rig.KEEPS_UP = old
+        r.choose("Chorus")
+    except rig.TooMuch:
+        refused = True
+    else:
+        refused = False
     check(refused, "a board refuses an effect it can't keep up with")
     check(r.pedal.name == "Overdrive" and r.pedal.effect is not None, "and keeps the one it had")
     r.close()
     print("ok  an effect too heavy for the board is refused")
+
+
+def nothing_fits():
+    """A board that can't keep up with even the first effect still opens,
+    with the effect bypassed and a note saying why."""
+    folder = tmpdir()
+    with open(folder + "/effect.json", "w") as f:
+        json.dump({"effect": {"name": "Chorus"}}, f)
+    out, r = make(enforce=True, settings=folder + "/effect.json")
+    r._measure = lambda name: 2.0
+    r.start("Overdrive")
+    check(r.pedal is not None and r.pedal.name == "Overdrive", "it opens on the first effect (%r)" % r.pedal)
+    check(r.bypassed, "with that effect bypassed")
+    check(r.note and "bypassed" in r.note, "and a note to show (%r)" % r.note)
+    r.close()
+    remove(folder)
+    print("ok  a board that fits no effect still opens, bypassed")
 
 
 if sys.implementation.name == "circuitpython" and not (pump.available("OfflineRenderer") and pump.available("tap")):
@@ -445,6 +454,7 @@ else:
     kept()
     old_boards()
     too_much()
+    nothing_fits()
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)
