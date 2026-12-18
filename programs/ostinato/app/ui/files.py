@@ -257,7 +257,7 @@ class Files:
             if self.app.rec_armed:
                 self.app.transport.rec.checked = False
                 self.app.toggle_record()
-            self.app.load_project(json.loads(data["json"]))
+            self.app.load_project(json.loads(data["json"]), fresh=True)
         elif kind == "masterstats":                 # for tests
             st = [s or {} for s in self.app.engines.status]
             meters = {str(k): v for s in st for k, v in (s.get("meters") or {}).items()}
