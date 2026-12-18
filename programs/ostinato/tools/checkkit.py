@@ -58,6 +58,21 @@ Write-Output $n
 """
 
 
+# A thread of its own that does nothing but wake every 5 ms and note when it was late. Where
+# it was late by 100 ms or more the whole browser was starved of the CPU, which no app can
+# answer for: ``stalls`` says when, so a check that failed then can be run again.
+_HEARTBEAT = """
+(() => {
+  const src = "let last = performance.now(); setInterval(() => { const n = performance.now(); " +
+              "if (n - last >= 100) postMessage([n, n - last]); last = n; }, 5);";
+  window.__stalls = [];
+  const w = new Worker(URL.createObjectURL(new Blob([src])));
+  w.onmessage = e => window.__stalls.push(e.data);
+  window.__heartbeat = w;
+})()
+"""
+
+
 def raise_chrome_priority(cdp):
     """Put the Chrome at ``cdp`` and its helper processes at High priority, when it is a Windows
     one (reached through WSL). Returns how many processes, or None when there is no such Chrome."""
@@ -149,6 +164,7 @@ class Session:
             pg.mouse.click(vw // 2, vh // 2)
         self.app = App(pg)
         self.settle()
+        pg.evaluate(_HEARTBEAT)
         if self.cdp and self.priority:
             n = raise_chrome_priority(self.cdp)
             print("chrome: %s" % ("%d processes at High priority" % n if n else "not a Windows Chrome, priority left alone"), flush=True)
@@ -162,6 +178,13 @@ class Session:
         return self.app
 
     # -- the app ------------------------------------------------------------------
+
+    def stalls(self, since):
+        """The host stalls (ms late) since the page clock read ``since`` (see ``clock``)."""
+        return [round(g) for t, g in self.page.evaluate("window.__stalls") if t >= since]
+
+    def clock(self):
+        return self.page.evaluate("performance.now()")
 
     def send(self, msg):
         self.page.evaluate("m => window.__ostinato.ui.send(m)", msg)
