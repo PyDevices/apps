@@ -72,8 +72,11 @@ class Minimums(unittest.TestCase):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
             libraries = json.load(f)["libraries"]
         self.assertEqual(libraries["applibs.app"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
+        # omnipython-core has no floor in MINIMUMS: chatclient only uses
+        # omnipython.sockets, present in every release.
+        unfloored = set(app_packages.LIBS) | {"omnipython-core"}
         for name, body in libraries.items():
-            expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep in app_packages.MINIMUMS}
+            expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep not in unfloored}
             self.assertEqual(body.get("minimums", {}), expected, name)
 
     def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
