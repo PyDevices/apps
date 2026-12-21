@@ -7,8 +7,11 @@ OmniPython index and micropython-lib, then Home lists it.
 ## Before you start
 
 The board needs OmniPython firmware with LVGL, its board config, and Wi-Fi
-details in `secrets.py` (`omip` asks at the REPL if there's none). The board
-config is one line too; the name is the board's folder under
+details in `settings.toml` as `CIRCUITPY_WIFI_SSID` and `CIRCUITPY_WIFI_PASSWORD`
+(`omip` asks at the REPL if there's none). MicroPython firmware reads that file
+from OmniPython 0.10.0rc14 on; an older one takes them from a `secrets.py`, as
+`WIFI_SSID` and `WIFI_PASSWORD`. The board config is one line too; the name is
+the board's folder under
 [board_configs](https://github.com/PyDevices/omnipython/tree/main/board_configs):
 
 ```python
@@ -189,8 +192,10 @@ A board that should start in Eye Camera, as a camera does, takes Eye Camera's
 omip.install("github:PyDevices/apps/apps/eyecam/main.py", target="/")
 ```
 
-Like Home's, it joins the Wi-Fi in `secrets.py` and starts WebREPL once the
-picture is up. A board with no `secrets.py` starts Eye Camera offline.
+Like Home's, it joins the Wi-Fi in `settings.toml` ([`secrets.py` on older
+firmware](#before-you-start)) or a network the board remembered, and starts
+WebREPL once the picture is up. With no network to join, Eye Camera runs
+offline, keeps looking, and offers Wi-Fi setup over Bluetooth.
 
 ## Start in one app, with Home behind it
 

@@ -185,7 +185,7 @@ def up():
         return True
     if _CP:
         # CircuitPython's join blocks while it tries; wifi_manager joins what
-        # secrets.py or settings.toml hold.
+        # settings.toml holds.
         if _join_due():
             try:
                 import wifi_manager
@@ -305,7 +305,7 @@ def network_folder(on=None):
 
 
 def boot():
-    """Join a known network quietly (``secrets.py``'s or one wifi_manager
+    """Join a known network quietly (``settings.toml``'s or one wifi_manager
     remembered), then start WebREPL. With none in range, carry on offline
     and keep trying in the background; System's Wi-Fi button joins one
     from the picker.

@@ -10,8 +10,10 @@ then put this file at the board's root as its main.py with
 Home's main.py, installed the same way, takes the board back to Home.
 On a desktop, run it from this folder (see the README).
 
-A board with a ``secrets.py`` joins its Wi-Fi and starts WebREPL once Camera
-is on the screen, as Home does. Without one, Eye Camera runs offline.
+The board joins a Wi-Fi network it knows (from ``settings.toml`` or one it
+remembered) and starts WebREPL once Camera is on the screen, as Home does. With
+none to join, Eye Camera runs offline, keeps trying in the background and
+offers Wi-Fi setup over Bluetooth.
 """
 
 import applibs.app
@@ -25,14 +27,9 @@ if not applibs.app.run_pending_script():
     launcher.scan("apps")
     launcher.shell = applibs.app.Shell(launcher)
     launcher.boot("eyecam")
-    try:
-        import secrets  # noqa: F401
-    except ImportError:
-        pass
-    else:
-        from applibs.app import wifi as net
+    from applibs.app import wifi as net
 
-        # Join a known network and start WebREPL, now Eye Camera is up.
-        net.boot()
+    # Join a known network and start WebREPL, now Eye Camera is up.
+    net.boot()
     if applibs.app.host() != "browser":
         applibs.app.serve(app)
