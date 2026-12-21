@@ -147,6 +147,14 @@ class ExitTest(unittest.TestCase):
     def test_a_display_that_cant_rotate_stays_portrait(self):
         self.assertEqual(self.run_app(480, 800, CANT_ROTATE), (480, 800))
 
+    def test_uses_appdev_load_board_config(self):
+        prelude = (
+            "import appdev, board_config as _real_cfg, sys\n"
+            "appdev.load_board_config = lambda: _real_cfg\n"
+            "sys.modules['board_config'] = None\n"
+        )
+        self.assertEqual(self.run_app(480, 320, prelude), (480, 320))
+
 
 if __name__ == "__main__":
     unittest.main()
