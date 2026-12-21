@@ -84,7 +84,9 @@
       }
     },
     "chatclient": {
-      "deps": [],
+      "deps": [
+        "omnipython-core"
+      ],
       "upstream": [],
       "circuitpython": []
     },

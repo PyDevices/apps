@@ -309,6 +309,8 @@ def library_package(name):
             continue
         if other in LIBS:
             deps.add(other)
+        elif name == "chatclient" and other == "omnipython":
+            deps.add("omnipython-core")
         elif other in INDEX:
             deps.add(INDEX[other])
         elif other in UPSTREAM:
