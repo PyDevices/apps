@@ -27,8 +27,12 @@ import sys
 
 from boarddev import env_get
 
-import board_config
 import appdev
+
+if hasattr(appdev, "load_board_config"):
+    board_config = appdev.load_board_config()
+else:
+    import board_config
 
 app = appdev.App(board_config)
 try:
