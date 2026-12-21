@@ -21,10 +21,12 @@ PLANTS = ("landscape_everywhere", "tall_tabs", "home_word", "name_not_saved", "n
           "one_page", "dots_always", "no_page_swipe", "stuck_on_pages", "round_one_page", "clock_unsaved", "no_audio_out")
 
 
-def _run(case, interpreter, plant=None, contract=CONTRACT, size=None):
+def _run(case, interpreter, plant=None, contract=CONTRACT, size=None, round_screen=True):
     extra = {"HOME_PLANT": plant} if plant else {}
     if size:
         extra["SMALL_SCREEN_SIZE"] = size
+    if not round_screen:
+        extra["SMALL_SCREEN_ROUND"] = "0"
     r = run([*interpreter, contract], timeout=120, extra_env=extra)
     if r.returncode == 2:
         case.skipTest(r.stdout.strip())
@@ -32,9 +34,21 @@ def _run(case, interpreter, plant=None, contract=CONTRACT, size=None):
 
 
 def _screen_sizes(case, interpreter):
-    for size in ("240x240", "480x480", "800x480"):
-        with case.subTest(size=size):
-            r = _run(case, interpreter, contract=SMALL_CONTRACT, size=size)
+    cases = (
+        ("240x240", True),
+        ("240x240", False),
+        ("240x320", True),
+        ("320x170", True),
+        ("320x240", True),
+        ("480x336", True),
+        ("480x480", True),
+        ("480x480", False),
+        ("640x360", True),
+        ("800x480", True),
+    )
+    for size, rnd in cases:
+        with case.subTest(size=size, round=rnd):
+            r = _run(case, interpreter, contract=SMALL_CONTRACT, size=size, round_screen=rnd)
             case.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

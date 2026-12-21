@@ -759,7 +759,7 @@ import apps.home as home  # noqa: E402
 
 if plant in ("one_line", "every_space", "small_icon", "big_everywhere"):
     PLANTS[plant]()
-# A 320x240 screen's page, as Home lays it out: four by two tiles of 68x87.
+# A 320x240 card's stacked small-tile layout (4x2 of 68x87), when Home keeps four columns.
 small_page = lv.obj(lv.screen_active())
 small_page.set_size(320, 240)
 

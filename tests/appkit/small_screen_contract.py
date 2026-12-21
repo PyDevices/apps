@@ -98,6 +98,8 @@ def label(obj, prefix):
 
 
 W, H = (int(n) for n in os.getenv("SMALL_SCREEN_SIZE", "170x320").split("x"))
+ROUND = os.getenv("SMALL_SCREEN_ROUND", "1") != "0"
+Board.round = ROUND
 SHOTS = os.getenv("SMALL_SCREEN_SHOTS")
 DATA = os.getenv("APPKIT_DATA")
 if not DATA:
@@ -117,13 +119,36 @@ bar.net_item = lambda registry: bar.Item("net", lambda: ("wifi", None))
 
 la = TouchLauncher(App(), home="clock")
 app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings")
-if W == H:
+if W == H and ROUND:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
+ALL_APP_SIZES = {
+    (170, 320): 5,
+    (320, 170): 2,
+    (240, 240): 3,
+    (240, 320): 6,
+    (320, 240): 6,
+    (480, 336): 8,
+    (480, 480): 9,
+    (640, 360): 8,
+}
+CHECK_ALL = (W, H) in ALL_APP_SIZES and not (W == H and ROUND)
+if CHECK_ALL:
+    # Every app, so the longest titles meet the grid's columns and tile size.
+    def has_manifest(folder):
+        try:
+            return "app.json" in os.listdir(_ROOT + "/apps/" + folder)
+        except OSError:  # a file, not an app's folder
+            return False
+
+    app_names = tuple(sorted(n for n in os.listdir(_ROOT + "/apps") if has_manifest(n)))
 for name in app_names:
     la.add(name, "apps." + name)
     with open(_ROOT + "/apps/" + name + "/app.json") as manifest:
         la.info[name] = json.load(manifest)
+if (W, H) == (800, 480):
+    # One very long user title must not collapse a wide screen's large grid.
+    la.info["clock"]["title"] = "My Favourite World Clock and Alarm Panel Program"
 la.shell = TouchShell(la, data_root=DATA)
 failures = []
 
@@ -193,6 +218,41 @@ def check_home():
                 check(not overlaps(icon, title), "%s icon overlaps its title" % name)
 
 
+def check_names(text_width, expected_per_page=None):
+    """Every app's title shows in full, whole lines inside its tile, clear of its icon."""
+    titles = {la.info[name]["title"] for name in la.names if la.info[name].get("tile", True)}
+    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+    bar = tv.get_tab_bar()
+    shown = set()
+    for i in range(bar.get_child_count()):
+        tv.set_active(i, False)
+        refresh()
+        strip = tv.get_content().get_child(i).get_child(0)
+        for j in range(strip.get_child_count()):
+            strip.scroll_to_x(j * strip.get_width(), False)
+            refresh()
+            card = strip.get_child(j).get_child(0)
+            if expected_per_page is not None and i == 0 and j == 0:
+                check(card.get_child_count() == expected_per_page,
+                      "Audio page 1 has %d tiles, expected %d" % (card.get_child_count(), expected_per_page))
+            for k in range(card.get_child_count()):
+                tile = card.get_child(k)
+                icon, title = tile.get_child(0), tile.get_child(1)
+                text = title.get_text()
+                font = title.get_style_text_font(0)
+                shown.add(text.replace("\n", " "))
+                check(text.replace("\n", " ") in titles, "%r is cut short" % text)
+                check(all(text_width(line, font) <= title.get_width() for line in text.split("\n")),
+                      "%r is wider than its label" % text)
+                check(title.get_height() >= font.line_height * (text.count("\n") + 1),
+                      "%r has no room for all its lines" % text)
+                left, top, right, bottom = bounds(tile)
+                x1, y1, x2, y2 = bounds(title)
+                check(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom, "%r is clipped by its tile" % text)
+                check(not overlaps(icon, title), "%r overlaps its icon" % text)
+    check(shown == titles, "Home shows %s, not every app" % sorted(titles - shown))
+
+
 def check_children(parent, name):
     for i in range(parent.get_child_count()):
         child = parent.get_child(i)
@@ -234,32 +294,67 @@ def check_info(rows):
 la.start("home")
 settle()
 shot("home")
-if W == H:
+if W == H and ROUND:
     check_home()
-if (W, H) == (170, 320):
+if (W, H) == (800, 480):
+    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+    bar = tv.get_tab_bar()
+    for i in range(bar.get_child_count()):
+        if bar.get_child(i).get_child(0).get_text() == "Desk":
+            tv.set_active(i, False)
+            refresh()
+            card = tv.get_content().get_child(i).get_child(0).get_child(0).get_child(0)
+            tile = card.get_child(0)
+            check(tile.get_height() >= 100 and tile.get_child(0).get_width() == 48,
+                  "800x480 keeps its large 48 px tiles even with a long title: %dx%d icon %d"
+                  % (tile.get_width(), tile.get_height(), tile.get_child(0).get_width()))
+            break
+if CHECK_ALL:
     from apps.home import text_width
 
-    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
-    tabs = tv.get_tab_bar()
-    names = ("Audio", "Desk", "Games", "Link", "System", "Video")
-    for i, name in enumerate(names):
-        button = tabs.get_child(i)
-        lbl = button.get_child(0)
-        check(lbl.get_text() == name and button.get_width() >= text_width(name, lbl.get_style_text_font(0)) + 4
-              and bounds(button)[0] <= bounds(lbl)[0] <= bounds(lbl)[2] <= bounds(button)[2],
-              "the %s tab has room for its full label" % name)
-    last = tabs.get_child(len(names) - 1)
-    drag(W - 12, 12, H - 12)
-    check(tabs.get_scroll_x() > 0, "a swipe scrolls the tab strip")
-    if bounds(last)[2] >= W:
-        drag(W - 12, 12, H - 12)
-    x1, y1, x2, y2 = bounds(last)
-    if 0 <= x1 <= x2 < W:
-        tap((x1 + x2) // 2, (y1 + y2) // 2)
+    if max(W, H) <= 320:
+        check_names(text_width, ALL_APP_SIZES[(W, H)])
+    else:
+        tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+        card = tv.get_content().get_child(0).get_child(0).get_child(0).get_child(0)
+        check(card.get_child_count() == ALL_APP_SIZES[(W, H)],
+              "%dx%d Audio page 1 has %d tiles, expected %d"
+              % (W, H, card.get_child_count(), ALL_APP_SIZES[(W, H)]))
+    if (W, H) in ((320, 170), (240, 240)):
+        # When Home is the launcher itself (no shell title row under the cap),
+        # its own compact header frees room for 2x2 at 320x170 and 1x4 at 240x240.
+        la.stop()
+        la.home = "home"
+        la.start("home")
         settle()
-    check(tv.get_tab_active() == len(names) - 1, "the last tab is reachable and can be tapped")
-    shot("home-last-tabs")
-    check(not overlaps(la.shell.home_button, la.shell.bar.root), "Home clears the status cap")
+        check_names(text_width, 4)
+        la.stop()
+        la.home = "clock"
+        la.start("home")
+        settle()
+    if (W, H) in ((170, 320), (240, 320), (240, 240)):
+        tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+        tabs = tv.get_tab_bar()
+        names = ("Audio", "Desk", "Games", "Link", "System", "Video")
+        for i, name in enumerate(names):
+            button = tabs.get_child(i)
+            lbl = button.get_child(0)
+            check(lbl.get_text() == name and button.get_width() >= text_width(name, lbl.get_style_text_font(0)) + 4
+                  and bounds(button)[0] <= bounds(lbl)[0] <= bounds(lbl)[2] <= bounds(button)[2],
+                  "the %s tab has room for its full label" % name)
+        if (W, H) == (170, 320):
+            last = tabs.get_child(len(names) - 1)
+            drag(W - 12, 12, H - 12)
+            check(tabs.get_scroll_x() > 0, "a swipe scrolls the tab strip")
+            if bounds(last)[2] >= W:
+                drag(W - 12, 12, H - 12)
+            x1, y1, x2, y2 = bounds(last)
+            if 0 <= x1 <= x2 < W:
+                tap((x1 + x2) // 2, (y1 + y2) // 2)
+                settle()
+            check(tv.get_tab_active() == len(names) - 1, "the last tab is reachable and can be tapped")
+            shot("home-last-tabs")
+            check(not overlaps(la.shell.home_button, la.shell.bar.root), "Home clears the status cap")
     del text_width
 
 data.desktop = lambda *args: False
@@ -278,7 +373,7 @@ check(not any(root.get_child(i).check_type(lv.button_class)
               and not root.get_child(i).has_flag(lv.obj.FLAG.HIDDEN)
               for i in range(root.get_child_count())),
       "no mode or settings button without a camera")
-if W == H:
+if W == H and ROUND:
     hide = label(state.body, "Hide from Home")
     box = msg.get_parent()
     inside_circle(box, "Camera message area")
@@ -334,7 +429,7 @@ if (W, H) == (170, 320):
           "the narrow wheel keeps its title on one line")
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")
 
-if W == H:
+if W == H and ROUND:
     la.switch("info")
     settle()
     shot("info")
