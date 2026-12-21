@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc24 (2026-12-21)
+
+- bitworld: load board_config through appdev.load_board_config() (#776)
+
 ## v0.2.1rc23 (2026-12-18)
 
 - Wireless Display: a cast ended by minimizing the window comes back on its own (#773)
