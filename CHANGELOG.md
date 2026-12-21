@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1rc25 (2026-12-21)
+
+- Home: show full app names on narrow screens (#780)
+- chatclient: declare omnipython-core mip dependency (#781)
+- Eye Camera joins the Wi-Fi in settings.toml; docs drop secrets.py (#775)
+- release: add Prepare release workflow (#778)
+
 ## v0.2.1rc24 (2026-12-21)
 
 - bitworld: load board_config through appdev.load_board_config() (#776)
