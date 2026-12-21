@@ -12,7 +12,8 @@ On a desktop, run it from this folder (see the README).
 
 The board joins a Wi-Fi network it knows (from ``settings.toml`` or one it
 remembered) and starts WebREPL once Camera is on the screen, as Home does. With
-none in range, Eye Camera runs offline and keeps trying in the background.
+none to join, Eye Camera runs offline, keeps trying in the background and
+offers Wi-Fi setup over Bluetooth.
 """
 
 import applibs.app

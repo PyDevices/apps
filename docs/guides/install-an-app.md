@@ -191,8 +191,9 @@ omip.install("github:PyDevices/apps/apps/eyecam/main.py", target="/")
 ```
 
 Like Home's, it joins the Wi-Fi in `settings.toml` (or a network the board
-remembered) and starts WebREPL once the picture is up. With no network in range
-Eye Camera runs offline and keeps looking.
+remembered) and starts WebREPL once the picture is up. With no network to
+join, Eye Camera runs offline, keeps looking, and offers Wi-Fi setup over
+Bluetooth.
 
 ## Start in one app, with Home behind it
 
