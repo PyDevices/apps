@@ -32,7 +32,7 @@ def _run(case, interpreter, plant=None, contract=CONTRACT, size=None):
 
 
 def _screen_sizes(case, interpreter):
-    for size in ("240x240", "320x170", "320x240", "480x336", "480x480", "800x480"):
+    for size in ("240x240", "240x320", "320x170", "320x240", "480x336", "480x480", "800x480"):
         with case.subTest(size=size):
             r = _run(case, interpreter, contract=SMALL_CONTRACT, size=size)
             case.assertEqual(r.returncode, 0, r.stdout + r.stderr)

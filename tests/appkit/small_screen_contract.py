@@ -120,7 +120,7 @@ app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", 
 if W == H:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
-ALL_APP_SIZES = {(170, 320): 4, (320, 170): 2, (320, 240): 4, (480, 336): 8}
+ALL_APP_SIZES = {(170, 320): 5, (320, 170): 2, (240, 320): 6, (320, 240): 6, (480, 336): 8}
 if (W, H) in ALL_APP_SIZES:
     # Every app, so the longest titles meet the grid's columns and tile size.
     def has_manifest(folder):
@@ -285,7 +285,19 @@ if (W, H) in ALL_APP_SIZES:
     from apps.home import text_width
 
     check_names(text_width, ALL_APP_SIZES[(W, H)])
-    if (W, H) == (170, 320):
+    if (W, H) == (320, 170):
+        # When Home is the launcher itself (no shell title row under the cap),
+        # its own compact header frees room for 2x2 (4 tiles per page).
+        la.stop()
+        la.home = "home"
+        la.start("home")
+        settle()
+        check_names(text_width, 4)
+        la.stop()
+        la.home = "clock"
+        la.start("home")
+        settle()
+    if (W, H) in ((170, 320), (240, 320)):
         tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
         tabs = tv.get_tab_bar()
         names = ("Audio", "Desk", "Games", "Link", "System", "Video")
@@ -295,18 +307,19 @@ if (W, H) in ALL_APP_SIZES:
             check(lbl.get_text() == name and button.get_width() >= text_width(name, lbl.get_style_text_font(0)) + 4
                   and bounds(button)[0] <= bounds(lbl)[0] <= bounds(lbl)[2] <= bounds(button)[2],
                   "the %s tab has room for its full label" % name)
-        last = tabs.get_child(len(names) - 1)
-        drag(W - 12, 12, H - 12)
-        check(tabs.get_scroll_x() > 0, "a swipe scrolls the tab strip")
-        if bounds(last)[2] >= W:
+        if (W, H) == (170, 320):
+            last = tabs.get_child(len(names) - 1)
             drag(W - 12, 12, H - 12)
-        x1, y1, x2, y2 = bounds(last)
-        if 0 <= x1 <= x2 < W:
-            tap((x1 + x2) // 2, (y1 + y2) // 2)
-            settle()
-        check(tv.get_tab_active() == len(names) - 1, "the last tab is reachable and can be tapped")
-        shot("home-last-tabs")
-        check(not overlaps(la.shell.home_button, la.shell.bar.root), "Home clears the status cap")
+            check(tabs.get_scroll_x() > 0, "a swipe scrolls the tab strip")
+            if bounds(last)[2] >= W:
+                drag(W - 12, 12, H - 12)
+            x1, y1, x2, y2 = bounds(last)
+            if 0 <= x1 <= x2 < W:
+                tap((x1 + x2) // 2, (y1 + y2) // 2)
+                settle()
+            check(tv.get_tab_active() == len(names) - 1, "the last tab is reachable and can be tapped")
+            shot("home-last-tabs")
+            check(not overlaps(la.shell.home_button, la.shell.bar.root), "Home clears the status cap")
     del text_width
 
 data.desktop = lambda *args: False

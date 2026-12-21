@@ -28,10 +28,12 @@ is cut short with dots. A small tile with room for a 48 px icon over its two
 lines shows one, as large tiles do, so a 480x320 screen gets them; a smaller
 tile keeps the 24 px icon.
 
-Where a tile is too narrow for the longest word of any title, as on a 170-pixel
-screen, the grid halves its columns (and halves again when a one-line side tile
-still wouldn't fit a full title) and each tile puts its icon beside the title,
-so every name fits across its tile.
+Where a stacked tile can't show every app's title in full—too short for two
+lines, or too narrow for the longest word—Home adjusts the grid to fit: dropping
+a row when height is the only limit, or halving columns and putting each 24 px
+icon beside a left-aligned title (adding rows when the taller card has room for
+more two-line rows). On screens with the compact status cap, Home scales its
+own header icon and card margins down to match the cap.
 
 On a round screen (see ``applibs.app.shell.is_round``) the pages and their tabs
 sit inside the circle, two apps by two. Swipe the tabs sideways when
@@ -97,24 +99,68 @@ def _widest_word(titles, font):
     return max((text_width(word, font) for title in titles for word in _words(title)), default=0)
 
 
-def _side_cols(titles, cw, ph, cols, rows, margin, max_apps):
-    """The columns to use for a card *cw* wide in a page *ph* tall: *cols* while
-    the widest word of any of *titles* fits a tile with its icon over it, else half
-    as many (and half again if a one-line side tile still clips a title), with the
-    icon beside the title (see `_grid`)."""
+def _fits_lines(title, font, room, lines):
+    """Whether *title* fits inside *room* pixels across at most *lines* lines."""
+    if lines == 1:
+        return text_width(title, font) <= room
+    wrapped = wrap(title, font, room)
+    parts = wrapped.split("\n")
+    return (len(parts) <= 2 and all(text_width(p, font) <= room for p in parts)
+            and wrapped.replace("-\n", "-").replace("\n", " ") == title)
+
+
+def _stacked_fits(titles, cw, ph, cols, rows, margin, max_apps):
+    """Whether stacked *cols* by *rows* tiles fit every title in full: returns
+    ``(all_fit, words_fit)``."""
     dots = DOTS if max_apps > cols * rows else 0
     small, gap, w, h = _tile_box(cw, ph - dots - 2 * margin, cols, rows, False, margin)
+    font = ui.tiny if small else ui.font
     pad = SMALL_PAD if small else LARGE_PAD
-    if cols < 2 or _widest_word(titles, ui.tiny if small else ui.font) <= w - 2 * pad:
-        return cols
-    fewer = cols // 2
-    if fewer >= 2:
-        dots = DOTS if max_apps > fewer * rows else 0
-        _, _, sw, sh = _tile_box(cw, ph - dots - 2 * margin, fewer, rows, True, margin)
-        room = sw - 2 * SMALL_PAD - SMALL_ICON - LARGE_PAD
-        if sh < 2 * ui.tiny.line_height + 2 and max((text_width(t, ui.tiny) for t in titles), default=0) > room:
-            return fewer // 2
-    return fewer
+    room = w - 2 * pad
+    if small:
+        two = h - 2 * SMALL_PAD >= SMALL_ICON + LARGE_PAD + 2 * ui.tiny.line_height
+    else:
+        two = h // 2 >= 40 + ui.font.line_height + LARGE_PAD
+    words_ok = _widest_word(titles, font) <= room
+    lines = 2 if two else 1
+    return words_ok and all(_fits_lines(t, font, room, lines) for t in titles), words_ok
+
+
+def _side_fits(titles, cw, ph, cols, rows, margin, max_apps):
+    """Whether side-by-side *cols* by *rows* tiles fit every title in full: returns
+    ``(fits, lines)``."""
+    dots = DOTS if max_apps > cols * rows else 0
+    _, _, w, h = _tile_box(cw, ph - dots - 2 * margin, cols, rows, True, margin)
+    room = w - 2 * SMALL_PAD - SMALL_ICON - LARGE_PAD
+    lines = 2 if h >= 2 * ui.tiny.line_height + 2 else 1
+    ok = h >= SMALL_ICON and all(_fits_lines(t, ui.tiny, room, lines) for t in titles)
+    return ok, lines
+
+
+def _fit_grid(titles, cw, ph, cols, rows, margin, max_apps):
+    """The ``(cols, rows, side)`` layout for a card *cw* wide in a page *ph* tall:
+    keeps stacked tiles while every title fits, drops a row when stacked tiles only
+    lack height for two lines, else switches to side tiles (halving columns until
+    titles fit, then adding rows while two-line tiles still fit)."""
+    ok, words_ok = _stacked_fits(titles, cw, ph, cols, rows, margin, max_apps)
+    if ok:
+        return cols, rows, False
+    if words_ok:
+        for r in range(rows - 1, 0, -1):
+            if _stacked_fits(titles, cw, ph, cols, r, margin, max_apps)[0]:
+                return cols, r, False
+    scols, srows = max(1, cols // 2), rows
+    ok, lines = _side_fits(titles, cw, ph, scols, srows, margin, max_apps)
+    while scols >= 2 and not ok:
+        scols //= 2
+        ok, lines = _side_fits(titles, cw, ph, scols, srows, margin, max_apps)
+    while True:
+        okn, ln = _side_fits(titles, cw, ph, scols, srows + 1, margin, max_apps)
+        if not okn or (lines == 2 and ln < 2):
+            break
+        srows += 1
+        lines = ln
+    return scols, srows, True
 
 
 def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False, margin=MARGIN, side=False):
@@ -265,7 +311,7 @@ class _Tab:
     and its dots. At either end of the strip a swipe passes on to the tab
     view, which turns the tab."""
 
-    def __init__(self, scope, page, pw, ph, apps, cols, rows, small, dots, side=False):
+    def __init__(self, scope, page, pw, ph, apps, cols, rows, small, dots, side=False, margin=None):
         self.pw = pw
         self.grids = paged(apps, cols * rows)
         gh = ph - dots
@@ -282,7 +328,8 @@ class _Tab:
         else:
             strip.remove_flag(lv.obj.FLAG.SCROLLABLE)
         # On the watch, leave room for both icons and labels above the dots.
-        margin = 2 if small and pw < 240 else MARGIN
+        if margin is None:
+            margin = 2 if small and pw < 240 else MARGIN
         for k, grid in enumerate(self.grids):
             g = lv.obj(strip)
             g.remove_style_all()
@@ -411,16 +458,33 @@ def main(scope):
     else:
         tab_bar = tab_height(scope)
     # With the status bar's header, its title is the Home icon and the pages
-    # take the whole area. Without it, Home draws its own row of TOP pixels.
+    # take the whole area. Without it, Home draws its own row—matching the
+    # compact cap on small screens, or TOP pixels otherwise.
     header = None if round_ else getattr(scope, "header", None)
-    top = 0 if header is not None else TOP
+    cap = getattr(scope, "bar", None)
+    compact = not round_ and cap is not None and cap.compact
+    margin = MARGIN // 2 if compact else MARGIN
+    top = 0
     if not round_ and header is None:
-        title = symbols.image(scr, "home", 32, ui.ACCENT)
-        title.set_pos(GAP + 4, (TOP - 32) // 2)
-        drop = _below_cap(scope, title, W - GAP)
-        if drop:
-            title.set_y((TOP - 32) // 2 + drop)
-            top += drop
+        if compact:
+            icon_sz = cap.icon
+            row_h = cap.height + 4
+            title = symbols.image(scr, "home", icon_sz, ui.ACCENT)
+            title.set_pos(margin + 4, 2 + (cap.height - icon_sz) // 2)
+            drop = _below_cap(scope, title, W - margin)
+            if drop:
+                title.set_y(drop + (row_h - icon_sz) // 2)
+                top = drop + row_h
+            else:
+                top = row_h
+        else:
+            top = TOP
+            title = symbols.image(scr, "home", 32, ui.ACCENT)
+            title.set_pos(GAP + 4, (TOP - 32) // 2)
+            drop = _below_cap(scope, title, W - GAP)
+            if drop:
+                title.set_y((TOP - 32) // 2 + drop)
+                top += drop
 
     tv = lv.tabview(scr)
     if round_:
@@ -443,9 +507,7 @@ def main(scope):
     if not round_:
         titles = [info.get(name, {}).get("title", name) for _, apps in pages for name, _, _ in apps]
         max_apps = max((len(apps) for _, apps in pages), default=0)
-        fewer = _side_cols(titles, W - 2 * MARGIN, H - top - tab_bar, cols, rows, MARGIN, max_apps)
-        side = fewer != cols
-        cols = fewer
+        cols, rows, side = _fit_grid(titles, W - 2 * margin, H - top - tab_bar, cols, rows, margin, max_apps)
     # Every tab keeps the dots' row when one of them needs it, so the tiles
     # are the same size on every tab.
     dots = DOTS if any(len(apps) > cols * rows for _, apps in pages) else 0
@@ -458,7 +520,7 @@ def main(scope):
         if round_:
             tabs.append(_Tab(scope, page, width, height - tab_bar, apps, cols, rows, True, dots))
         else:
-            tabs.append(_Tab(scope, page, W, H - top - tab_bar, apps, cols, rows, False, dots, side))
+            tabs.append(_Tab(scope, page, W, H - top - tab_bar, apps, cols, rows, False, dots, side, margin))
 
     bar = tv.get_tab_bar()
     if round_:
@@ -494,6 +556,19 @@ def main(scope):
     scroll_tabs = W < 240 and W < H
     if round_:
         scroll_tabs = any(text_width(name, tab_font) + 4 > width // len(pages) for name, _ in pages)
+    elif not scroll_tabs and not _labels_clear(tv, bar):
+        # The labels touch at this width: a smaller font keeps them apart, or
+        # scroll the strip if even the tiny font can't fit every tab cleanly.
+        for font in (ui.small, ui.tiny):
+            if font.line_height >= tab_font.line_height:
+                continue
+            tab_font = font
+            for i in range(bar.get_child_count()):
+                bar.get_child(i).set_style_text_font(font, 0)
+            if _labels_clear(tv, bar):
+                break
+        if not _labels_clear(tv, bar):
+            scroll_tabs = True
     if scroll_tabs:
         bar.add_flag(lv.obj.FLAG.SCROLLABLE)
         bar.set_scroll_dir(lv.DIR.HOR)
@@ -508,16 +583,6 @@ def main(scope):
                 t.set_width(text_width(name, ui.tiny) + 12)
                 t.set_style_pad_hor(6, 0)
             t.set_style_text_font(ui.tiny, 0)
-    elif not round_ and not _labels_clear(tv, bar):
-        # The labels touch at this width: a smaller font keeps them apart.
-        for font in (ui.small, ui.tiny):
-            if font.line_height >= tab_font.line_height:
-                continue
-            tab_font = font
-            for i in range(bar.get_child_count()):
-                bar.get_child(i).set_style_text_font(font, 0)
-            if _labels_clear(tv, bar):
-                break
 
     def line_up(active):
         # The tabs either side show the pages a swipe reaches next: the
