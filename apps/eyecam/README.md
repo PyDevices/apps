@@ -71,10 +71,11 @@ To have the board start in Eye Camera, full screen, as the Eye does, make its
 omip.install("github:PyDevices/apps/apps/eyecam/main.py", target="/")
 ```
 
-With a `secrets.py` on the board, it joins that Wi-Fi network and starts
-WebREPL once Eye Camera is on the screen, as Home does. On the Eye the picture
-holds still for about six seconds while the radio starts and scans, then keeps
-moving while it joins. Without one it runs offline.
+It joins the Wi-Fi network in the board's `settings.toml`, or one the board
+remembered, and starts WebREPL once Eye Camera is on the screen, as Home does.
+On the Eye the picture holds still for about six seconds while the radio starts
+and scans, then keeps moving while it joins. With no network in range it runs
+offline and keeps looking.
 
 On a board with Home installed, Home's `main.py` puts it back
 (`omip.install("github:PyDevices/apps/apps/home/main.py", target="/")`). Under
