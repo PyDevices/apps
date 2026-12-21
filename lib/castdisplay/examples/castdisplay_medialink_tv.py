@@ -16,9 +16,10 @@ one: at 5 pictures a second an ESP32-P4 keeps up and still has time for
 the sound.
 
 Needs: castdisplay. On a board, an ESP32-P4 with firmware that carries
-castio, h264enc and the audio pump, and Wi-Fi set up in settings.toml; on a
-computer, CPython with ffmpeg on the path. Both need OmniPython's medialink
-and audiodev, and jpegio (built into the firmware, or Pillow on CPython).
+castio, h264enc and the audio pump, and Wi-Fi set up in settings.toml
+(secrets.py before OmniPython 0.10.0rc14); on a computer, CPython with ffmpeg
+on the path. Both need OmniPython's medialink and audiodev, and jpegio (built
+into the firmware, or Pillow on CPython).
 The Roku TV needs Screen mirroring on; Windows needs its Wireless Display
 app open, on another computer than the one running this.
 
