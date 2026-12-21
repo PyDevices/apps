@@ -72,7 +72,7 @@ omip.install("github:PyDevices/apps/apps/eyecam/main.py", target="/")
 ```
 
 It joins the Wi-Fi network in the board's `settings.toml` ([`secrets.py` before
-OmniPython 0.10.0rc14](../../docs/guides/install-an-app.md#before-you-start)), or one
+firmware 0.10.0rc7](../../docs/guides/install-an-app.md#before-you-start)), or one
 the board remembered, and starts WebREPL once Eye Camera is on the screen, as Home does.
 On the Eye the picture starts about nine seconds after a reset, and keeps moving
 while the radio starts and joins. With no network to join it runs offline, keeps
