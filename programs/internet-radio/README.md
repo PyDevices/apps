@@ -17,8 +17,9 @@ Install your board's package from
 [omnipython](https://github.com/PyDevices/omnipython) first (it brings
 `board_config`, `board_peripherals` and `wifi_manager`), and put your network
 in `settings.toml` as `CIRCUITPY_WIFI_SSID` and
-`CIRCUITPY_WIFI_PASSWORD` ([`secrets.py` before OmniPython
-0.10.0rc14](../../docs/guides/install-an-app.md#before-you-start)). Then, from the apps repo's root:
+`CIRCUITPY_WIFI_PASSWORD` ([`secrets.py` before firmware
+0.10.0rc7](../../docs/guides/install-an-app.md#before-you-start)). Then, from the
+apps repo's root:
 
 ```bash
 mcuctl put -r lib/applibs/program /lib/applibs/program

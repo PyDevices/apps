@@ -9,8 +9,9 @@ OmniPython index and micropython-lib, then Home lists it.
 The board needs OmniPython firmware with LVGL, its board config, and Wi-Fi
 details in `settings.toml` as `CIRCUITPY_WIFI_SSID` and `CIRCUITPY_WIFI_PASSWORD`
 (`omip` asks at the REPL if there's none). MicroPython firmware reads that file
-from OmniPython 0.10.0rc14 on; an older one takes them from a `secrets.py`, as
-`WIFI_SSID` and `WIFI_PASSWORD`. The board config is one line too; the name is
+from [firmware 0.10.0rc7](https://github.com/PyDevices/omnipython-builds/releases/tag/firmware-0.10.0rc7)
+on; an older one takes them from a `secrets.py`, as `WIFI_SSID` and
+`WIFI_PASSWORD`. The board config is one line too; the name is
 the board's folder under
 [board_configs](https://github.com/PyDevices/omnipython/tree/main/board_configs):
 
