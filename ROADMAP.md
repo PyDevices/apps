@@ -57,8 +57,6 @@ keyboard sends it over MIDI, the way a hardware tone module does.
   remove them from the screen, and open an app's page from a link.
 - Notifications: an app or a background service posts a message, and it waits
   in a drawer you pull down from any app.
-- App names shown in full on a 170-pixel screen: today Home cuts a long name
-  off at the tile's edge there.
 
 ## Clock
 

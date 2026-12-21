@@ -120,6 +120,15 @@ app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", 
 if W == H:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
+if W < 200:
+    # Every app, so the longest titles meet the narrowest tiles.
+    def has_manifest(folder):
+        try:
+            return "app.json" in os.listdir(_ROOT + "/apps/" + folder)
+        except OSError:  # a file, not an app's folder
+            return False
+
+    app_names = tuple(sorted(n for n in os.listdir(_ROOT + "/apps") if has_manifest(n)))
 for name in app_names:
     la.add(name, "apps." + name)
     with open(_ROOT + "/apps/" + name + "/app.json") as manifest:
@@ -193,6 +202,38 @@ def check_home():
                 check(not overlaps(icon, title), "%s icon overlaps its title" % name)
 
 
+def check_names(text_width):
+    """Every app's title shows in full, whole lines inside its tile, clear of its icon."""
+    titles = {la.info[name]["title"] for name in la.names if la.info[name].get("tile", True)}
+    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+    bar = tv.get_tab_bar()
+    shown = set()
+    for i in range(bar.get_child_count()):
+        tv.set_active(i, False)
+        refresh()
+        strip = tv.get_content().get_child(i).get_child(0)
+        for j in range(strip.get_child_count()):
+            strip.scroll_to_x(j * strip.get_width(), False)
+            refresh()
+            card = strip.get_child(j).get_child(0)
+            for k in range(card.get_child_count()):
+                tile = card.get_child(k)
+                icon, title = tile.get_child(0), tile.get_child(1)
+                text = title.get_text()
+                font = title.get_style_text_font(0)
+                shown.add(text.replace("\n", " "))
+                check(text.replace("\n", " ") in titles, "%r is cut short" % text)
+                check(all(text_width(line, font) <= title.get_width() for line in text.split("\n")),
+                      "%r is wider than its label" % text)
+                check(title.get_height() >= font.line_height * (text.count("\n") + 1),
+                      "%r has no room for all its lines" % text)
+                left, top, right, bottom = bounds(tile)
+                x1, y1, x2, y2 = bounds(title)
+                check(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom, "%r is clipped by its tile" % text)
+                check(not overlaps(icon, title), "%r overlaps its icon" % text)
+    check(shown == titles, "Home shows %s, not every app" % sorted(titles - shown))
+
+
 def check_children(parent, name):
     for i in range(parent.get_child_count()):
         child = parent.get_child(i)
@@ -239,6 +280,7 @@ if W == H:
 if (W, H) == (170, 320):
     from apps.home import text_width
 
+    check_names(text_width)
     tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
     tabs = tv.get_tab_bar()
     names = ("Audio", "Desk", "Games", "Link", "System", "Video")
