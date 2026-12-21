@@ -98,6 +98,8 @@ def label(obj, prefix):
 
 
 W, H = (int(n) for n in os.getenv("SMALL_SCREEN_SIZE", "170x320").split("x"))
+ROUND = os.getenv("SMALL_SCREEN_ROUND", "1") != "0"
+Board.round = ROUND
 SHOTS = os.getenv("SMALL_SCREEN_SHOTS")
 DATA = os.getenv("APPKIT_DATA")
 if not DATA:
@@ -117,11 +119,21 @@ bar.net_item = lambda registry: bar.Item("net", lambda: ("wifi", None))
 
 la = TouchLauncher(App(), home="clock")
 app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings")
-if W == H:
+if W == H and ROUND:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
-ALL_APP_SIZES = {(170, 320): 5, (320, 170): 2, (240, 320): 6, (320, 240): 6, (480, 336): 8}
-if (W, H) in ALL_APP_SIZES:
+ALL_APP_SIZES = {
+    (170, 320): 5,
+    (320, 170): 2,
+    (240, 240): 3,
+    (240, 320): 6,
+    (320, 240): 6,
+    (480, 336): 8,
+    (480, 480): 9,
+    (640, 360): 8,
+}
+CHECK_ALL = (W, H) in ALL_APP_SIZES and not (W == H and ROUND)
+if CHECK_ALL:
     # Every app, so the longest titles meet the grid's columns and tile size.
     def has_manifest(folder):
         try:
@@ -134,6 +146,9 @@ for name in app_names:
     la.add(name, "apps." + name)
     with open(_ROOT + "/apps/" + name + "/app.json") as manifest:
         la.info[name] = json.load(manifest)
+if (W, H) == (800, 480):
+    # One very long user title must not collapse a wide screen's large grid.
+    la.info["clock"]["title"] = "My Favourite World Clock and Alarm Panel Program"
 la.shell = TouchShell(la, data_root=DATA)
 failures = []
 
@@ -279,15 +294,35 @@ def check_info(rows):
 la.start("home")
 settle()
 shot("home")
-if W == H:
+if W == H and ROUND:
     check_home()
-if (W, H) in ALL_APP_SIZES:
+if (W, H) == (800, 480):
+    tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+    bar = tv.get_tab_bar()
+    for i in range(bar.get_child_count()):
+        if bar.get_child(i).get_child(0).get_text() == "Desk":
+            tv.set_active(i, False)
+            refresh()
+            card = tv.get_content().get_child(i).get_child(0).get_child(0).get_child(0)
+            tile = card.get_child(0)
+            check(tile.get_height() >= 100 and tile.get_child(0).get_width() == 48,
+                  "800x480 keeps its large 48 px tiles even with a long title: %dx%d icon %d"
+                  % (tile.get_width(), tile.get_height(), tile.get_child(0).get_width()))
+            break
+if CHECK_ALL:
     from apps.home import text_width
 
-    check_names(text_width, ALL_APP_SIZES[(W, H)])
-    if (W, H) == (320, 170):
+    if max(W, H) <= 320:
+        check_names(text_width, ALL_APP_SIZES[(W, H)])
+    else:
+        tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
+        card = tv.get_content().get_child(0).get_child(0).get_child(0).get_child(0)
+        check(card.get_child_count() == ALL_APP_SIZES[(W, H)],
+              "%dx%d Audio page 1 has %d tiles, expected %d"
+              % (W, H, card.get_child_count(), ALL_APP_SIZES[(W, H)]))
+    if (W, H) in ((320, 170), (240, 240)):
         # When Home is the launcher itself (no shell title row under the cap),
-        # its own compact header frees room for 2x2 (4 tiles per page).
+        # its own compact header frees room for 2x2 at 320x170 and 1x4 at 240x240.
         la.stop()
         la.home = "home"
         la.start("home")
@@ -297,7 +332,7 @@ if (W, H) in ALL_APP_SIZES:
         la.home = "clock"
         la.start("home")
         settle()
-    if (W, H) in ((170, 320), (240, 320)):
+    if (W, H) in ((170, 320), (240, 320), (240, 240)):
         tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
         tabs = tv.get_tab_bar()
         names = ("Audio", "Desk", "Games", "Link", "System", "Video")
@@ -338,7 +373,7 @@ check(not any(root.get_child(i).check_type(lv.button_class)
               and not root.get_child(i).has_flag(lv.obj.FLAG.HIDDEN)
               for i in range(root.get_child_count())),
       "no mode or settings button without a camera")
-if W == H:
+if W == H and ROUND:
     hide = label(state.body, "Hide from Home")
     box = msg.get_parent()
     inside_circle(box, "Camera message area")
@@ -394,7 +429,7 @@ if (W, H) == (170, 320):
           "the narrow wheel keeps its title on one line")
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")
 
-if W == H:
+if W == H and ROUND:
     la.switch("info")
     settle()
     shot("info")

@@ -28,12 +28,13 @@ is cut short with dots. A small tile with room for a 48 px icon over its two
 lines shows one, as large tiles do, so a 480x320 screen gets them; a smaller
 tile keeps the 24 px icon.
 
-Where a stacked tile can't show every app's title in full—too short for two
-lines, or too narrow for the longest word—Home adjusts the grid to fit: dropping
-a row when height is the only limit, or halving columns and putting each 24 px
-icon beside a left-aligned title (adding rows when the taller card has room for
-more two-line rows). On screens with the compact status cap, Home scales its
-own header icon and card margins down to match the cap.
+On small screens (longer side at most 320 px), where a stacked tile can't show
+every app's title in full—too short for two lines, or too narrow for the
+longest word—Home adjusts the grid to fit: dropping a row when height is the
+only limit, or halving columns and putting each 24 px icon beside a left-aligned
+title (adding rows when the card has room for more two-line rows). On screens
+with the compact status cap, Home scales its own header icon and card margins
+down to match the cap. Larger screens keep their stacked grid unchanged.
 
 On a round screen (see ``applibs.app.shell.is_round``) the pages and their tabs
 sit inside the circle, two apps by two. Swipe the tabs sideways when
@@ -59,6 +60,7 @@ TOP = 56
 MARGIN = 8  # around each page's card
 DOT = 6  # a page dot
 DOTS = 14  # the row of page dots under the grid, when a tab has more than one page
+SMALL_SIDE = 320  # longer side at or below which Home adjusts its grid for long names
 
 
 def grid_shape(w, h):
@@ -504,7 +506,7 @@ def main(scope):
     shape = (disp.get_horizontal_resolution(), disp.get_vertical_resolution()) if disp else (W, H)
     cols, rows = (2, 2) if round_ else grid_shape(*shape)
     side = False
-    if not round_:
+    if not round_ and max(shape) <= SMALL_SIDE:
         titles = [info.get(name, {}).get("title", name) for _, apps in pages for name, _, _ in apps]
         max_apps = max((len(apps) for _, apps in pages), default=0)
         cols, rows, side = _fit_grid(titles, W - 2 * margin, H - top - tab_bar, cols, rows, margin, max_apps)
