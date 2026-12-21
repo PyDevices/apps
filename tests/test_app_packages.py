@@ -72,8 +72,11 @@ class Minimums(unittest.TestCase):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
             libraries = json.load(f)["libraries"]
         self.assertEqual(libraries["applibs.app"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
+        # omnipython-core has no floor in MINIMUMS: chatclient only uses
+        # omnipython.sockets, present in every release.
+        unfloored = set(app_packages.LIBS) | {"omnipython-core"}
         for name, body in libraries.items():
-            expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep not in app_packages.LIBS}
+            expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep not in unfloored}
             self.assertEqual(body.get("minimums", {}), expected, name)
 
     def test_the_status_bars_spread_poll_is_what_sets_the_floor(self):
@@ -404,6 +407,13 @@ class AppJsonValidation(unittest.TestCase):
         message = str(cm.exception)
         self.assertIn('apps/alpha/app.json: "unknown_flag"', message)
         self.assertIn('programs/beta/app.json: "color"', message)
+
+
+class ChatclientDependencies(unittest.TestCase):
+    def test_chatclient_installs_omnipython_core(self):
+        self.assertIn("omnipython-core", app_packages.library_package("chatclient")["deps"])
+        with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
+            self.assertIn("omnipython-core", json.load(f)["libraries"]["chatclient"]["deps"])
 
 
 if __name__ == "__main__":

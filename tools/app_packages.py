@@ -141,6 +141,14 @@ SOUND = {
     "soundmodule": {"audioeffects", "audioinstruments"},
 }
 
+#: This repository's library -> OmniPython index package it needs when imported
+#: on stock MicroPython without a board config. Most libraries rely on the
+#: board config to install `omnipython`, whereas `chatclient` imports
+#: `omnipython.sockets` at module level and is used standalone.
+STANDALONE_OMNIPYTHON = {
+    "chatclient": "omnipython-core",
+}
+
 #: Import name -> package on micropython-lib. omip skips it where the firmware
 #: has it frozen in, and on CircuitPython.
 UPSTREAM = {
@@ -309,6 +317,8 @@ def library_package(name):
             continue
         if other in LIBS:
             deps.add(other)
+        elif other == "omnipython" and name in STANDALONE_OMNIPYTHON:
+            deps.add(STANDALONE_OMNIPYTHON[name])
         elif other in INDEX:
             deps.add(INDEX[other])
         elif other in UPSTREAM:
