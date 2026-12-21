@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc99 (2026-12-21)
+
+- release: add Prepare release workflow (#778)
+
 ## v0.2.1rc24 (2026-12-21)
 
 - bitworld: load board_config through appdev.load_board_config() (#776)
