@@ -28,9 +28,10 @@ is cut short with dots. A small tile with room for a 48 px icon over its two
 lines shows one, as large tiles do, so a 480x320 screen gets them; a smaller
 tile keeps the 24 px icon.
 
-Where a tile is too narrow for the longest word of any title, as on a screen
-170 pixels across, the grid has half as many columns and each tile puts its
-icon beside the title, so every name shows in full.
+Where a tile is too narrow for the longest word of any title, as on a 170-pixel
+screen, the grid halves its columns (and halves again when a one-line side tile
+still wouldn't fit a full title) and each tile puts its icon beside the title,
+so every name fits across its tile.
 
 On a round screen (see ``applibs.app.shell.is_round``) the pages and their tabs
 sit inside the circle, two apps by two. Swipe the tabs sideways when
@@ -96,15 +97,24 @@ def _widest_word(titles, font):
     return max((text_width(word, font) for title in titles for word in _words(title)), default=0)
 
 
-def _side_cols(titles, cw, ch, cols, rows, margin):
-    """The columns to use for a card *cw* by *ch*: *cols* while the widest word of
-    any of *titles* fits a tile with its icon over it, else half as many, with the
+def _side_cols(titles, cw, ph, cols, rows, margin, max_apps):
+    """The columns to use for a card *cw* wide in a page *ph* tall: *cols* while
+    the widest word of any of *titles* fits a tile with its icon over it, else half
+    as many (and half again if a one-line side tile still clips a title), with the
     icon beside the title (see `_grid`)."""
-    small, gap, w, h = _tile_box(cw, ch, cols, rows, False, margin)
+    dots = DOTS if max_apps > cols * rows else 0
+    small, gap, w, h = _tile_box(cw, ph - dots - 2 * margin, cols, rows, False, margin)
     pad = SMALL_PAD if small else LARGE_PAD
     if cols < 2 or _widest_word(titles, ui.tiny if small else ui.font) <= w - 2 * pad:
         return cols
-    return cols // 2
+    fewer = cols // 2
+    if fewer >= 2:
+        dots = DOTS if max_apps > fewer * rows else 0
+        _, _, sw, sh = _tile_box(cw, ph - dots - 2 * margin, fewer, rows, True, margin)
+        room = sw - 2 * SMALL_PAD - SMALL_ICON - LARGE_PAD
+        if sh < 2 * ui.tiny.line_height + 2 and max((text_width(t, ui.tiny) for t in titles), default=0) > room:
+            return fewer // 2
+    return fewer
 
 
 def _grid(scope, page, cw, ch, apps, cols=COLS, rows=ROWS, small=False, margin=MARGIN, side=False):
@@ -432,7 +442,8 @@ def main(scope):
     side = False
     if not round_:
         titles = [info.get(name, {}).get("title", name) for _, apps in pages for name, _, _ in apps]
-        fewer = _side_cols(titles, W - 2 * MARGIN, H - top - tab_bar - 2 * MARGIN, cols, rows, MARGIN)
+        max_apps = max((len(apps) for _, apps in pages), default=0)
+        fewer = _side_cols(titles, W - 2 * MARGIN, H - top - tab_bar, cols, rows, MARGIN, max_apps)
         side = fewer != cols
         cols = fewer
     # Every tab keeps the dots' row when one of them needs it, so the tiles

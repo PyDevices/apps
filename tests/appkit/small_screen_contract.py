@@ -120,8 +120,8 @@ app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", 
 if W == H:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
-if W < 200:
-    # Every app, so the longest titles meet the narrowest tiles.
+if (W, H) in ((170, 320), (320, 170), (320, 240), (480, 336)):
+    # Every app, so the longest titles meet the grid's columns and tile size.
     def has_manifest(folder):
         try:
             return "app.json" in os.listdir(_ROOT + "/apps/" + folder)
@@ -202,7 +202,7 @@ def check_home():
                 check(not overlaps(icon, title), "%s icon overlaps its title" % name)
 
 
-def check_names(text_width):
+def check_names(text_width, expected_per_page=None):
     """Every app's title shows in full, whole lines inside its tile, clear of its icon."""
     titles = {la.info[name]["title"] for name in la.names if la.info[name].get("tile", True)}
     tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
@@ -216,6 +216,9 @@ def check_names(text_width):
             strip.scroll_to_x(j * strip.get_width(), False)
             refresh()
             card = strip.get_child(j).get_child(0)
+            if expected_per_page is not None and i == 0 and j == 0:
+                check(card.get_child_count() == expected_per_page,
+                      "Audio page 1 has %d tiles, expected %d" % (card.get_child_count(), expected_per_page))
             for k in range(card.get_child_count()):
                 tile = card.get_child(k)
                 icon, title = tile.get_child(0), tile.get_child(1)
@@ -277,10 +280,12 @@ settle()
 shot("home")
 if W == H:
     check_home()
-if (W, H) == (170, 320):
+if (W, H) in ((170, 320), (320, 170), (320, 240), (480, 336)):
     from apps.home import text_width
 
-    check_names(text_width)
+    per_page = {(170, 320): 4, (320, 170): 2, (320, 240): 4, (480, 336): 8}[(W, H)]
+    check_names(text_width, per_page)
+if (W, H) == (170, 320):
     tv = find(la.scope.root, lambda obj: obj.check_type(lv.tabview_class))
     tabs = tv.get_tab_bar()
     names = ("Audio", "Desk", "Games", "Link", "System", "Video")
@@ -302,6 +307,7 @@ if (W, H) == (170, 320):
     check(tv.get_tab_active() == len(names) - 1, "the last tab is reachable and can be tapped")
     shot("home-last-tabs")
     check(not overlaps(la.shell.home_button, la.shell.bar.root), "Home clears the status cap")
+if (W, H) in ((170, 320), (320, 170), (320, 240), (480, 336)):
     del text_width
 
 data.desktop = lambda *args: False
