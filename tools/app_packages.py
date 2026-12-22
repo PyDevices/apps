@@ -473,10 +473,12 @@ LVGL = "omnipython-lvgl"
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
 #: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 was the first whose
 #: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
-#: and audioanalysis, which the apps' MicroPython halves import, and the apps
-#: are now tested against 0.10.0rc1. Move it with OMNIPYTHON_INTERPRETERS in
+#: and audioanalysis, which the apps' MicroPython halves import. 0.10.0rc24 is
+#: the first whose Windows and SDL capture inputs report queued audio before a
+#: read, which Stompbox's and MultiFX's live input on desktop Python needs, and
+#: the apps are tested against it. Move it with OMNIPYTHON_INTERPRETERS in
 #: tests.yml.
-DESKTOP_PIP_MINIMUM = "0.10.0rc1"
+DESKTOP_PIP_MINIMUM = "0.10.0rc24"
 DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
