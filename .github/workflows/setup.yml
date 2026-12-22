@@ -1,0 +1,40 @@
+name: Setup tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['lib/applibs/setup/**', 'lib/applibs/app/**', 'tests/setup/**', 'tests/appkit/_harness.py', '.github/workflows/setup.yml', '.github/actions/omnipython-micropython/**']
+  pull_request:
+    paths: ['lib/applibs/setup/**', 'lib/applibs/app/**', 'tests/setup/**', 'tests/appkit/_harness.py', '.github/workflows/setup.yml', '.github/actions/omnipython-micropython/**']
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython
+          ref: v0.10.0rc27
+          path: omnipython
+      - name: Install the Unix interpreter's SDL runtime
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
+      - uses: ./.github/actions/omnipython-micropython
+        id: mp
+        with:
+          release: v0.10.0rc27
+          imports: wifi_manager
+          token: ${{ github.token }}
+      - name: Setup contract on CPython and MicroPython
+        env:
+          OMNIPYTHON_LIB: ${{ github.workspace }}/omnipython/lib
+          OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
+          OMNIPYTHON_REQUIRE_MICROPYTHON: "1"
+        run: PYTHONPATH=tests/appkit python -m unittest discover -s tests/setup -v

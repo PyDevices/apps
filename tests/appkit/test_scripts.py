@@ -369,6 +369,31 @@ class Index(unittest.TestCase):
                 index.choose(apps, ["nothing"])
             self.assertIn("'nothing'", str(cm.exception))
 
+    def test_freeze_and_write_index_setup_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps = os.path.join(tmp, "apps")
+            self._two_apps(apps)
+            for name in ("stage", "other"):
+                open(os.path.join(apps, name, "setupstep.py"), "w").close()
+            script = os.path.join(apps, "game")
+            os.mkdir(script)
+            with open(os.path.join(script, "app.json"), "w") as f:
+                json.dump({"name": "game", "tile": False, "script": "game"}, f)
+            open(os.path.join(script, "setupstep.py"), "w").close()
+
+            out = os.path.join(tmp, "out")
+            frozen = self._freeze_into(apps, out, ["show", "game"])
+            self.assertIn("frozen_apps/stage/setupstep.py", frozen)
+            ns = {}
+            with open(os.path.join(out, "_appkit_apps.py")) as f:
+                exec(f.read(), ns)
+            self.assertEqual(ns["_SETUP_STEPS"], ("frozen_apps.stage.setupstep",))
+
+            ns = {}
+            with open(index.write(apps, tmp)) as f:
+                exec(f.read(), ns)
+            self.assertEqual(ns["_SETUP_STEPS"], ("frozen_apps.other.setupstep", "frozen_apps.stage.setupstep"))
+
     def test_script_app_freezes_the_modules_beside_it(self):
         # A script imports its folder's modules by their own names (Bit World's
         # bit_palette), so a freeze puts them at the top level with it, with
@@ -457,7 +482,7 @@ class Index(unittest.TestCase):
                 "blocks.py",
                 "frozen_apps/__init__.py",
                 "frozen_apps/hello/__init__.py",
-                "appkit/launcher.py",
+                "applibs/app/launcher.py",
             ):
                 self.assertIn(frozen_as, listed, listed)
             # The firmware brings icons; applibs.app's manifest doesn't freeze it.

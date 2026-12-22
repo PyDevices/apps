@@ -50,6 +50,8 @@ applibs.program
 applibs.program.board
 applibs.program.press
 applibs.program.rows
+applibs.setup
+applibs.setup.steps
 applibs.time
 applibs.time.alarmcard
 applibs.time.alarms
