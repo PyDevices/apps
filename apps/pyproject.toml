@@ -65,9 +65,9 @@ packages = [
     "apps.info",
     "apps.link",
     "apps.lora",
+    "apps.mediaplayer",
     "apps.midicontroller",
     "apps.midiengine",
-    "apps.mp3",
     "apps.multifx",
     "apps.nowplaying",
     "apps.perch",
@@ -112,9 +112,9 @@ packages = [
 "apps.info" = ["app.json"]
 "apps.link" = ["app.json"]
 "apps.lora" = ["app.json"]
+"apps.mediaplayer" = ["app.json"]
 "apps.midicontroller" = ["app.json"]
 "apps.midiengine" = ["app.json"]
-"apps.mp3" = ["app.json"]
 "apps.multifx" = ["app.json", "boards.json", "pedals.txt"]
 "apps.nowplaying" = ["app.json"]
 "apps.perch" = ["app.json"]

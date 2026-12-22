@@ -1,0 +1,1 @@
+{"name": "mediaplayer", "title": "Media Player", "category": "Audio", "icon": "audio_file", "color": "#225753", "screen": [320, 240], "opens": [".mp3", ".wav", ".ogg", ".jpg", ".jpeg", ".png", ".webp", ".bmp"]}

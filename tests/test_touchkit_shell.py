@@ -35,7 +35,7 @@ def tearDownModule():
 
 class _Launcher:
     home = "home"
-    current = "mp3"
+    current = "mediaplayer"
 
     def __init__(self):
         self.asked = []

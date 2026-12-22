@@ -12,7 +12,7 @@ On a board with Bluetooth Classic, Get contact card asks a paired device
 for its owner's card and saves it in the received folder.
 
 Tap a file for what can be done with it. Open opens it in the app that takes
-its type (an ``.mp3`` in the MP3 player), and asks which when several do; an
+its type (an ``.mp3`` in Media Player), and asks which when several do; an
 app says which types it takes with ``"opens"`` in its ``app.json``
 (`applibs.app.openwith`). Rename, Delete (asked first) and Info
 (its size and when it changed) are always there, and whatever else the

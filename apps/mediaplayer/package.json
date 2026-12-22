@@ -1,6 +1,6 @@
 {
-  "description": "MP3 player, an app for Home",
-  "target": "apps/mp3",
+  "description": "Media Player, an app for Home",
+  "target": "apps/mediaplayer",
   "urls": [
     [
       "__init__.py",
@@ -9,6 +9,22 @@
     [
       "app.json",
       "app.json"
+    ],
+    [
+      "library.py",
+      "library.py"
+    ],
+    [
+      "pictures.py",
+      "pictures.py"
+    ],
+    [
+      "playback.py",
+      "playback.py"
+    ],
+    [
+      "view.py",
+      "view.py"
     ]
   ],
   "deps": [

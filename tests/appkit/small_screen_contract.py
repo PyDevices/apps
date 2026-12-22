@@ -121,7 +121,7 @@ la = TouchLauncher(App(), home="clock")
 app_names = ("clock", "home", "camera", "nowplaying", "files", "chess", "link", "settings")
 if W == H and ROUND:
     # Enough Audio tiles for a second page on the watch.
-    app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
+    app_names += ("info", "card", "mediaplayer", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
 ALL_APP_SIZES = {
     (170, 320): 5,
     (320, 170): 4,  # The shorter Now Playing title leaves room for four tiles.

@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""The MP3 player's controls fit each screen, its songs run into each other,
-its spectrum stays under an overlay, and what it holds fits a small heap."""
+"""Exercise Media Player playback, spectrum and screen layout."""
 
 import os
 import sys
@@ -11,7 +10,9 @@ import time
 import tracemalloc
 import unittest
 from array import array
-from itertools import count
+from importlib.util import find_spec
+from itertools import combinations, count
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,39 +20,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 
-def _mp3():
-    """apps.mp3 with its screen-side imports stood in for: what's tested
-    here needs no display."""
-    fakes = {name: mock.MagicMock() for name in ("lvgl", "spectrum", "applibs.app", "applibs.ui")}
-    fakes["multimer"] = mock.MagicMock(ticks_ms=lambda: int(time.monotonic() * 1000), ticks_diff=lambda a, b: a - b)
-    with mock.patch.dict(sys.modules, fakes):
-        sys.modules.pop("apps.mp3", None)
-        from apps import mp3
-    return mp3
-
-
-def _overlap(a, b):
-    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
-
-
-class LayoutTest(unittest.TestCase):
-    # The app area under the status bar on 320 x 240, 480 x 320 and
-    # 800 x 480 displays, and a tall 320 x 480 one.
-    AREAS = ((320, 182), (480, 280), (800, 440), (320, 422))
-
-    def test_the_controls_fit_and_leave_the_spectrum_room(self):
-        mp3 = _mp3()
-        names = ("prev", "play", "next", "down", "volume", "up")
-        for w, h in self.AREAS:
-            at = mp3.layout(w)
-            for name in names:
-                x, y, bw, bh = at[name]
-                self.assertTrue(x >= 0 and x + bw <= w, "%s runs off a %d-wide screen: %r" % (name, w, at[name]))
-                self.assertLess(y + bh, at["title"], "%s at %d wide" % (name, w))
-            for i, a in enumerate(names):
-                for b in names[i + 1 :]:
-                    self.assertFalse(_overlap(at[a], at[b]), "%s and %s overlap at %d wide" % (a, b, w))
-            self.assertGreaterEqual(h - at["top"], mp3.MIN_H, "no room for the spectrum at %d x %d" % (w, h))
+from apps.mediaplayer import library, playback
+from applibs.app import openwith
 
 
 class _Ring:
@@ -98,7 +68,6 @@ class _Audiocore:
 
 class QueueTest(unittest.TestCase):
     def _queue(self, songs, order, room=64, block=1):
-        mp3 = _mp3()
         dec = _Decoder(songs, order[0])
         ring = _Ring(room)
         left = list(order[1:])
@@ -107,11 +76,11 @@ class QueueTest(unittest.TestCase):
             if not left:
                 return None
             dec.file = left.pop(0)
-            return dec.file
+            return dec.file, dec
 
         with mock.patch.dict(sys.modules, {"audioutility": None, "audiocore": _Audiocore}):
-            reader = mp3._byte_reader()
-        return mp3.Queue(reader, dec, ring, following, block), ring
+            reader = playback._byte_reader()
+        return playback.Queue(reader, dec, ring, following, block), ring
 
     def test_a_song_that_ends_runs_straight_into_the_next(self):
         q, ring = self._queue({"a": [b"aaaa", b"aa"], "b": [b"bbb"]}, ["a", "b"])
@@ -119,6 +88,18 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(bytes(ring.data), b"aaaaaabbb")
         self.assertEqual(q.starts, [(6, "b")])
         self.assertTrue(q.stopped)
+
+    def test_following_track_can_use_a_different_decoder(self):
+        first = _Decoder({"wav": [b"pcm"]}, "wav")
+        vorbis = _Decoder({"ogg": [b"vorbis"]}, "ogg")
+        ring = _Ring(64)
+        next_track = [(1, vorbis)]
+        queue = playback.Queue(_Audiocore.get_buffer, first, ring,
+                               lambda: next_track.pop() if next_track else None, 1)
+        queue.feed(64)
+        self.assertEqual(bytes(ring.data), b"pcmvorbis")
+        self.assertEqual(queue.starts, [(3, 1)])
+        self.assertTrue(queue.stopped)
 
     def test_a_full_ring_holds_the_rest_for_the_next_feed(self):
         q, ring = self._queue({"a": [b"aaaa", b"aa"], "b": [b"bbb"]}, ["a", "b"], room=5)
@@ -129,10 +110,9 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(bytes(ring.data), b"abbb")
 
     def test_the_queue_prefers_the_byte_reader(self):
-        mp3 = _mp3()
         utility = mock.Mock()
         with mock.patch.dict(sys.modules, {"audioutility": utility, "audiocore": _Audiocore}):
-            self.assertIs(mp3._byte_reader(), utility.get_buffer)
+            self.assertIs(playback._byte_reader(), utility.get_buffer)
 
     def test_a_short_write_resumes_at_the_byte_offset_in_a_typed_block(self):
         block = memoryview(array("h", [-2, 257, 128, -32768]))
@@ -165,6 +145,7 @@ class _Out:
     pumped = True
     chunk_ms = 40
     paused = False
+    playing = True
 
     def __init__(self, fmt, **kwargs):
         self.format = fmt
@@ -186,85 +167,57 @@ class _PumpModule:
 
 
 class _Scope:
-    size = (480, 280)
-    rect = (0, 40, 480, 280)
-
     def __init__(self):
-        self.root = self.header = mock.MagicMock()
-        self.timers = []
         self.repeating = []
         self.followers = {}
         self.closers = []
-
-    def after(self, ms, callback):
-        self.timers.append(callback)
 
     def every(self, ms, callback):
         self.repeating.append(callback)
 
     def follow(self, role, callback):
         self.followers[role] = callback
-        return None
+        return ()
 
     def on_close(self, callback):
         self.closers.append(callback)
 
 
 class OutputChangeTest(unittest.TestCase):
-    """Another output of the same format reuses the ring and the meter's
-    tap. Made again on every change, they carved a small board's heap into
-    pieces until the launcher had no room to go home."""
-
-    def _play(self, out=_Out, move=True, pump_mod=None, mp3=None):
-        if mp3 is None:
-            mp3 = _mp3()
-        mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
+    def _play(self, out=_Out, move=True, pump_mod=None):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
-            f.write(b"ID3")
-        dec = mock.MagicMock(sample_rate=44100, channel_count=2)
+        paths = [os.path.join(folder.name, name) for name in ("a.mp3", "b.mp3")]
+        for path in paths:
+            with open(path, "wb") as f:
+                f.write(b"ID3")
+        dec = mock.Mock(sample_rate=44100, channel_count=2, bits_per_sample=16)
         pump_mod = pump_mod or _PumpModule()
-        pump = mock.MagicMock()
-        pump.available.return_value = True
-        pump.Ring = pump_mod.Ring
-        pump.on_board.return_value = True
-        levels_for = mock.MagicMock()
+        pump = mock.Mock(available=lambda *args: True, Ring=pump_mod.Ring, on_board=lambda: True)
         fakes = {
-            "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
-            "board_peripherals": mock.MagicMock(audio_out=out),
-            "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels), pump=pump),
-            "audioutility": None,
-            "audiocore": mock.MagicMock(get_buffer=lambda d: (1, b"ab")),
-            "spectrum.analyzer": mock.MagicMock(levels_for=levels_for),
-            "board_config": mock.MagicMock(),
+            "audiomp3": mock.Mock(MP3Decoder=lambda f: dec),
+            "board_peripherals": mock.Mock(audio_out=out),
+            "audiodev": mock.Mock(AudioFormat=lambda *fmt: fmt, pump=pump),
+            "audioutility": mock.Mock(get_buffer=lambda d: (1, b"ab")),
         }
+        patch = mock.patch.dict(sys.modules, fakes)
+        patch.start()
+        self.addCleanup(patch.stop)
         scope = _Scope()
-        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
-            mp3.main(scope)
-            scope.timers.pop(0)(0)  # the first Play
-            if move:
-                moved = scope.followers["audio.out"]
-                moved(None)  # Built-in
-                moved(None)  # and back
-        return mp3, pump_mod, levels_for, scope
+        player = playback.Player(scope, paths)
+        self.addCleanup(player.close)
+        player.play(0)
+        if move:
+            player.move(())
+            player.move(())
+        return player, pump_mod, scope
 
-    def test_an_output_change_keeps_the_ring_and_the_tap(self):
-        mp3, pump_mod, levels_for, _ = self._play()
-        self.assertEqual(len(pump_mod.rings), 1, "each output made another ring")
-        self.assertEqual(levels_for.call_count, 1, "each output made another tap")
-        self.assertTrue(mp3.state["playing"])
+    def test_an_output_change_keeps_the_ring(self):
+        player, pump, _ = self._play()
+        self.assertEqual(len(pump.rings), 1)
+        self.assertTrue(player.playing)
 
     def test_nowhere_to_play_stops_and_says_so(self):
-        # A board with no speaker of its own: letting go of the Bluetooth
-        # speaker leaves no output, and opening one raises.
-        mp3 = _mp3()
-        mp3.ui.button.return_value = (mock.MagicMock(), mock.MagicMock())
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        with open(os.path.join(folder.name, "a.mp3"), "wb") as f:
-            f.write(b"ID3")
-        dec = mock.MagicMock(sample_rate=44100, channel_count=2)
         outputs = [_Out]
 
         def audio_out(fmt, **kwargs):
@@ -272,36 +225,48 @@ class OutputChangeTest(unittest.TestCase):
                 raise OSError("no audio output chosen")
             return outputs.pop()(fmt, **kwargs)
 
-        fakes = {
-            "audiomp3": mock.MagicMock(MP3Decoder=lambda f: dec),
-            "board_peripherals": mock.MagicMock(audio_out=audio_out),
-            "audiodev": mock.MagicMock(AudioFormat=lambda rate, channels, bits: mock.Mock(rate=rate, channels=channels)),
-            "audiocore": None,
-            "audioutility": None,
-            "spectrum.analyzer": mock.MagicMock(),
-            "board_config": mock.MagicMock(),
-        }
-        scope = _Scope()
-        ticks = []
-        scope.every = lambda ms, callback: ticks.append(callback)
-        with mock.patch.dict(sys.modules, fakes), mock.patch.dict(os.environ, {"MP3_DIR": folder.name}):
-            mp3.main(scope)
-            scope.timers.pop(0)(0)  # the first Play
-            self.assertTrue(mp3.state["playing"])
-            scope.followers["audio.out"](None)  # the speaker let go
-            self.assertFalse(mp3.state["playing"])
-            self.assertIsNone(mp3.state["out"])
-            for tick in ticks:  # the status line's tick keeps saying why
-                tick(0)
-        status = mp3.ui.status.return_value
-        status.set_text.assert_called_with("can't play: no audio output chosen")
+        player, _, scope = self._play(audio_out, move=False)
+        scope.followers["audio.out"](())
+        self.assertFalse(player.playing)
+        self.assertIsNone(player.out)
+        self.assertEqual(player.error, "no audio output chosen")
 
-    def test_closing_the_app_lets_go_of_the_ring(self):
-        mp3, pump_mod, _, scope = self._play()
+    def test_closing_the_app_releases_file_and_ring(self):
+        player, pump, scope = self._play()
+        file = player.file
         for close in scope.closers:
             close()
-        pump_mod.rings[0].deinit.assert_called_once_with()
-        self.assertIsNone(mp3.state["ring"])
+        self.assertTrue(file.closed)
+        pump.rings[0].deinit.assert_called_once_with()
+        self.assertIsNone(player.ring)
+
+    def test_pause_resumes_the_same_queue(self):
+        player, _, _ = self._play(move=False)
+        queue = player.queue
+        player.toggle()
+        self.assertTrue(player.paused)
+        with mock.patch.object(queue, "feed") as feed:
+            player.step()
+            feed.assert_not_called()
+        player.toggle()
+        self.assertFalse(player.paused)
+        self.assertIs(player.queue, queue)
+
+    def test_at_end_the_queue_stops(self):
+        player, _, _ = self._play(move=False)
+        player.finish(None)
+        self.assertFalse(player.playing)
+        self.assertIsNone(player.file)
+
+    def test_drains_the_device_before_advancing_to_another_format(self):
+        player, _, _ = self._play(move=False)
+        transport = mock.Mock(queued_size=lambda: 1024)
+        player.out.transport = transport
+        with mock.patch.object(player, "play") as play:
+            transport.drain.side_effect = lambda: play.assert_not_called()
+            player.finish(1)
+        transport.drain.assert_called_once_with()
+        play.assert_called_once_with(1)
 
 
 class PrimedRingTest(unittest.TestCase):
@@ -330,14 +295,14 @@ class PrimedRingTest(unittest.TestCase):
             def play(self, sample):
                 played.append(sample)
 
-        mp3, pump_mod, _, _ = self._play(Out, move=False)
+        player, pump_mod, _ = self._play(Out, move=False)
         ring = pump_mod.rings[0]
-        ring.clear.assert_called_once_with()
-        self.assertIsNone(mp3.state["queue"])
-        self.assertEqual(played, [ring, mp3.state["song"]])
-        self.assertEqual(mp3.state["fed"], mp3.state["i"])
+        self.assertEqual(ring.clear.call_count, 1)
+        self.assertIsNone(player.queue)
+        self.assertEqual(played, [ring, player.decoder])
+        self.assertEqual(player.decoding, player.index)
         # Opened again: the ring had taken the decoder past the start.
-        self.assertNotIsInstance(mp3.state["song"].file, mock.MagicMock)
+        self.assertNotIsInstance(player.decoder.file, mock.MagicMock)
 
 
 class _DeepSink(_PumpModule):
@@ -392,23 +357,22 @@ class StartAheadTest(unittest.TestCase):
 
     def test_the_source_is_mostly_full_before_play_returns(self):
         sink = _DeepSink()
-        mp3 = _mp3()
         # Give each pass 10 ms so a busy host can't exhaust the player's second.
-        with mock.patch.object(mp3.multimer, "ticks_ms", side_effect=count(step=10)):
-            self._play(sink.out(), move=False, pump_mod=sink, mp3=mp3)
+        with mock.patch.object(playback.multimer, "ticks_ms", side_effect=count(step=10)):
+            self._play(sink.out(), move=False, pump_mod=sink)
         self.assertGreaterEqual(sink.taken // 4, 36000 * 3 // 4)
         self.assertLess(sink.taken // 4, 36000)
 
     def test_a_source_that_never_fills_gives_up_in_time(self):
         sink = _DeepSink(full=True)
         began = time.monotonic()
-        mp3, _, _, _ = self._play(sink.out(), move=False, pump_mod=sink)
+        player, _, _ = self._play(sink.out(), move=False, pump_mod=sink)
         took = time.monotonic() - began
-        self.assertGreaterEqual(took, mp3.AHEAD_MS / 1000)
-        self.assertLess(took, mp3.AHEAD_MS / 1000 + 1)
+        self.assertGreaterEqual(took, playback.AHEAD_MS / 1000)
+        self.assertLess(took, playback.AHEAD_MS / 1000 + 1)
 
     def test_an_output_without_its_own_buffer_is_fed_once(self):
-        _, pump_mod, _, _ = self._play(move=False)
+        _, pump_mod, _ = self._play(move=False)
         pump_mod.rings[0].write.assert_called_once()
 
 
@@ -434,43 +398,31 @@ class CarvedHeapTest(unittest.TestCase):
 
     _play = OutputChangeTest._play
 
-    def _status(self, mp3):
-        return mp3.ui.status.return_value.set_text.call_args[0][0]
-
     def test_a_shallower_ring_plays_and_says_so(self):
         heap = _CarvedHeap(40)
-        mp3, _, _, scope = self._play(move=False, pump_mod=heap)
+        player, _, scope = self._play(move=False, pump_mod=heap)
         full = heap.asked[0]
         self.assertGreater(full, 40)
         self.assertEqual(len(heap.rings), 1)
-        self.assertTrue(mp3.state["playing"])
-        self.assertTrue(mp3.state["short"])
+        self.assertTrue(player.playing)
+        self.assertTrue(player.short)
         self.assertGreaterEqual(heap.asked[-1] * 2, full, "shallower than half the depth")
-        self.assertEqual(mp3.state["room"], heap.asked[-1] * 1024)
-        for tick in scope.repeating:
-            tick(0)
-        self.assertIn("low memory", self._status(mp3))
+        self.assertEqual(player.room, heap.asked[-1] * 1024)
 
     def test_no_room_at_all_stops_and_says_why(self):
         heap = _CarvedHeap(1)
-        mp3, _, _, scope = self._play(move=False, pump_mod=heap)
+        player, _, scope = self._play(move=False, pump_mod=heap)
         self.assertFalse(heap.rings)
-        self.assertFalse(mp3.state["playing"])
-        self.assertIsNone(mp3.state["queue"])
-        title = mp3.ui.label.return_value.set_text.call_args[0][0]
-        self.assertIn("Can't play", title)
-        self.assertIn("KB", title)
-        for tick in scope.repeating:
-            tick(0)
-        self.assertEqual(self._status(mp3), "can't play")
+        self.assertFalse(player.playing)
+        self.assertIsNone(player.queue)
+        self.assertIn("No room for the sound buffer", player.error)
 
     def test_a_shallow_ring_is_kept_for_the_next_song(self):
         heap = _CarvedHeap(40)
-        mp3, _, _, _ = self._play(move=False, pump_mod=heap)
+        player, _, _ = self._play(move=False, pump_mod=heap)
         asked = len(heap.asked)
-        press_next = mp3.ui.button.call_args_list[2][0][2]
-        press_next()
-        self.assertTrue(mp3.state["playing"])
+        player.play(1)
+        self.assertTrue(player.playing)
         self.assertEqual(len(heap.asked), asked, "asked for the full depth again")
 
 
@@ -500,16 +452,16 @@ class StepInsideAMoveTest(unittest.TestCase):
                 if land is not None:
                     land(0)
 
-        mp3, _, _, scope = self._play(Out, move=False)
+        player, _, scope = self._play(Out, move=False)
         old = made[0]
         before = len(old.played)
         Out.land = scope.repeating[0]  # the feed step, landing in the change
-        scope.followers["audio.out"](None)
+        scope.followers["audio.out"](())
         self.assertEqual(len(old.played), before,
                          "a song played on the output that was given up")
         self.assertEqual(len(made), 2)
         self.assertTrue(made[1].played, "nothing played on the new output")
-        self.assertTrue(mp3.state["playing"])
+        self.assertTrue(player.playing)
 
 
 class _Tap:
@@ -694,42 +646,189 @@ class SpectrumMemoryTest(unittest.TestCase):
         self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
 
-class OpenedAtTest(unittest.TestCase):
-    """Opened at a song, as Files' Open does: that song's folder, that song first."""
 
-    def test_the_songs_are_that_folder_s_and_it_comes_first(self):
-        mp3 = _mp3()
-        mp3.places.shown = lambda p: p
-        with tempfile.TemporaryDirectory() as d:
-            for name in ("b.mp3", "A.MP3", "c.mp3", "notes.txt"):
-                open(os.path.join(d, name), "wb").close()
-            folder, songs, i = mp3.songs_at(d + "/c.mp3")
-            self.assertEqual(folder, d)
-            self.assertEqual(songs, [d + "/A.MP3", d + "/b.mp3", d + "/c.mp3"])
-            self.assertEqual(i, 2)
+@unittest.skipUnless(find_spec("lvgl"), "needs LVGL")
+class LibraryViewTest(unittest.TestCase):
+    layouts = (((320, 240), True), ((800, 480), True), ((320, 240), False), ((800, 480), False))
 
-    def test_a_song_that_isn_t_there_starts_at_the_first(self):
-        mp3 = _mp3()
-        mp3.places.shown = lambda p: p
-        with tempfile.TemporaryDirectory() as d:
-            open(os.path.join(d, "a.mp3"), "wb").close()
-            self.assertEqual(mp3.songs_at(d + "/gone.mp3")[1:], ([d + "/a.mp3"], 0))
+    def _open(self, width, height, home_header=False):
+        import _headless
+        import lvgl as lv
+        from applibs.ui import bar
+        from applibs.ui import look
+        from apps.mediaplayer import view
+
+        previous = lv.display_get_default() if lv.is_initialized() else None
+        _headless.display(width, height)
+        self.addCleanup(lv.display_get_default().delete)
+        if previous is not None:
+            self.addCleanup(previous.set_default)
+        top = bar.height_for(width, height) if home_header else 0
+        root = look.plain(lv.obj(look.plain(lv.screen_active())))
+        root.set_pos(0, top)
+        root.set_size(width, height - top)
+        root.update_layout()
+        scope = SimpleNamespace(root=root, size=(root.get_content_width(), root.get_content_height()))
+        player = SimpleNamespace(
+            songs=["Track %d.mp3" % n for n in range(view.TRACK_PAGE + 1)],
+            index=0, playing=True, paused=False, error=None, short=False,
+            volume=100, out=SimpleNamespace(pumped=True),
+        )
+        screen = view.LibraryView(scope, player, [], (), "Music", "Photos")
+        self.addCleanup(screen.close)
+        screen.now_playing()
+        root.update_layout()
+        return screen
+
+    @staticmethod
+    def _rect(widget):
+        import lvgl as lv
+
+        area = lv.area_t()
+        widget.get_coords(area)
+        return area.x1, area.y1, area.x2, area.y2
+
+    def _inside(self, parent, widgets):
+        box = self._rect(parent)
+        left, top, right, bottom = box
+        for name, widget in widgets.items():
+            x1, y1, x2, y2 = self._rect(widget)
+            self.assertTrue(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom,
+                            "%s %s outside %s" % (name, (x1, y1, x2, y2), box))
+
+    def _disjoint(self, widgets):
+        for (name, widget), (other, second) in combinations(widgets.items(), 2):
+            x1, y1, x2, y2 = self._rect(widget)
+            a1, b1, a2, b2 = self._rect(second)
+            self.assertTrue(x2 < a1 or a2 < x1 or y2 < b1 or b2 < y1,
+                            "%s %s overlaps %s %s" % (name, (x1, y1, x2, y2), other, (a1, b1, a2, b2)))
+
+    def test_tabs_and_footer_fit_without_overlap(self):
+        for size, home_header in self.layouts:
+            with self.subTest(size=size, home_header=home_header):
+                screen = self._open(*size, home_header=home_header)
+                footer = screen.bar_title.get_parent()
+                regions = {"Music tab": screen.music_tab, "Photos tab": screen.photo_tab,
+                           "body": screen.body, "footer": footer}
+                if screen.volume_bar is not None:
+                    regions["volume bar"] = screen.volume_bar
+                controls = {"cover": screen.mini, "track title": screen.bar_title, "status": screen.bar_note,
+                            "previous": screen.prev_button, "play": screen.play_button, "next": screen.next_button}
+                self._inside(screen.scope.root, regions)
+                self._inside(footer, controls)
+                self._disjoint(regions)
+                self._disjoint(controls)
+
+    def test_volume_and_queue_fit_without_overlap(self):
+        import lvgl as lv
+
+        for size, home_header in self.layouts:
+            with self.subTest(size=size, home_header=home_header):
+                screen = self._open(*size, home_header=home_header)
+                body = screen.body
+                volume_parent = screen.volume_label.get_parent()
+                volume = {}
+                for i in range(volume_parent.get_child_count()):
+                    child = volume_parent.get_child(i)
+                    if isinstance(child, lv.button):
+                        text = child.get_child(0).get_text()
+                        if text in ("-", "+"):
+                            volume["volume " + text] = child
+                self.assertEqual(set(volume), {"volume -", "volume +"})
+                volume["volume value"] = screen.volume_label
+                self._inside(volume_parent, volume)
+                self._disjoint(volume)
+                controls = {"queue title": screen.queue_label,
+                            "queue previous": screen.queue_prev, "queue next": screen.queue_next,
+                            "queue viewport": screen.queue, "cover art": screen.large_image.get_parent(),
+                            "track details": screen.meter_note.get_parent()}
+                if volume_parent == body:
+                    controls.update(volume)
+                for name in ("queue previous", "queue next"):
+                    self.assertFalse(controls[name].has_flag(lv.obj.FLAG.HIDDEN), name)
+                self._inside(body, controls)
+                self._disjoint(controls)
+                self.assertGreater(len(screen.track_tiles), 1)
+                rows = {"track %d" % index: row for index, row in screen.track_tiles}
+                self._disjoint(rows)
+                first = screen.track_tiles[0][1]
+                rail = first.get_parent()
+                self.assertEqual(body.get_scroll_y(), 0)
+                self._inside(body, {"first queue row before scrolling": first})
+                self._inside(screen.queue, {"scrolling track list": rail})
+                self._inside(rail, {"first queue row": first})
+                for name, row in rows.items():
+                    row.scroll_to_view(False)
+                    body.update_layout()
+                    self._inside(rail, {name + " after scrolling": row})
+                    self.assertEqual(body.get_scroll_y(), 0)
+                self.assertGreater(rail.get_scroll_y(), 0)
+                self._inside(body, controls)
+                self._disjoint(controls)
+
+    def test_spectrum_is_suppressed_only_on_classic_esp32(self):
+        from apps.mediaplayer import view
+        from spectrum import analyzer
+
+        screen = self._open(800, 480)
+        for machine, enabled in (
+            ("Ai-Thinker ESP32-Audio-Kit with ESP32", False),
+            ("Waveshare ESP32-S3-Touch-LCD-4.3 with ESP32-S3", True),
+            ("Generic ESP32P4 module with ESP32-P4", True),
+            ("Raspberry Pi Pico2 with RP2350", True),
+        ):
+            with self.subTest(machine=machine):
+                spectrum = mock.Mock(levels=lambda: [1] * view.BANDS)
+                factory = mock.Mock(return_value=spectrum)
+                stub_sys = SimpleNamespace(implementation=SimpleNamespace(_machine=machine))
+                screen.stop_meter()
+                levels_for = mock.Mock(return_value=factory)
+                with mock.patch.object(view, "sys", stub_sys), mock.patch.object(analyzer, "levels_for", levels_for):
+                    screen._meters()
+                screen.body.update_layout()
+                if enabled:
+                    levels_for.assert_called_once_with(screen.player.out)
+                    factory.assert_called_once_with(view.BANDS)
+                    self.assertEqual(screen.meter_note.get_text(), "Spectrum")
+                    self.assertTrue(all(bar.get_height() > 2 for bar in screen.bars))
+                else:
+                    levels_for.assert_not_called()
+                    self.assertEqual(screen.meter_note.get_text(), "Spectrum unavailable on this output")
+                    self.assertTrue(all(bar.get_height() == 2 for bar in screen.bars))
 
 
-class SpectrumChipTest(unittest.TestCase):
+class LibraryTest(unittest.TestCase):
+    def test_only_music_folder_is_used_on_desktop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("B.wav", "a.MP3", "c.ogg", "notes.txt"):
+                open(os.path.join(folder, name), "wb").close()
+            os.mkdir(os.path.join(folder, "directory.mp3"))
+            with mock.patch.object(library.places, "host", return_value="computer"), \
+                 mock.patch.object(library.places, "home_folder", return_value=folder), \
+                 mock.patch.object(library.places, "folders", side_effect=AssertionError("legacy folders used")):
+                paths, _ = library.collection("music", library.AUDIO)
+            self.assertEqual([os.path.basename(path) for path in paths], ["a.MP3", "B.wav", "c.ogg"])
 
-    def test_a_classic_esp32_draws_no_spectrum(self):
-        mp3 = _mp3()
-        self.assertFalse(mp3.draws_spectrum("Adafruit QT Py ESP32 Pico with ESP32"))
-        self.assertFalse(mp3.draws_spectrum("Generic ESP32 module with SPIRAM with ESP32"))
+    def test_opened_file_keeps_its_path_and_neighbors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [folder + "/" + name for name in ("a.wav", "c.ogg")]
+            for path in paths:
+                open(path, "wb").close()
+            found, shown = library.collection("music", library.AUDIO, paths[1])
+            self.assertEqual(found, paths)
+            self.assertEqual(shown, library.places.shown(folder))
+            missing = folder + "/gone.mp3"
+            self.assertEqual(library.collection("music", library.AUDIO, missing)[0], [missing] + paths)
 
-    def test_other_chips_draw_it(self):
-        mp3 = _mp3()
-        for machine in ("Generic ESP32S3 module with ESP32S3",
-                        "Generic ESP32P4 module with ESP32P4",
-                        "Raspberry Pi Pico 2 W with RP2350", ""):
-            self.assertTrue(mp3.draws_spectrum(machine), machine)
+    def test_files_routes_audio_to_media_player_and_keeps_photos(self):
+        import json
 
-
-if __name__ == "__main__":
-    unittest.main()
+        info = {}
+        for name in ("mediaplayer", "photos"):
+            with open(os.path.join(ROOT, "apps", name, "app.json")) as f:
+                info[name] = json.load(f)
+        for ext in library.AUDIO:
+            self.assertEqual(openwith.handlers("sample" + ext.upper(), info), [("mediaplayer", "Media Player")])
+        self.assertEqual(openwith.handlers("photo.jpg", info),
+                         [("mediaplayer", "Media Player"), ("photos", "Photos")])
+        self.assertEqual(openwith.handlers("photo.webp", info), [("mediaplayer", "Media Player")])

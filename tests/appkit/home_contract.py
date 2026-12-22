@@ -463,7 +463,7 @@ def inside(inner, outer):
 audio = {lbl.get_text(): (b, img, lbl) for b, img, lbl in tiles_of("Audio")}
 check("MIDI\nController" in audio,
       "a title too long for its tile breaks at its space onto a second line: %r" % (sorted(audio),))
-check(all(title in audio for title in ("Now Playing", "Spotify", "MP3 player")),
+check(all(title in audio for title in ("Now Playing", "Spotify", "Media Player")),
       "a title that fits stays on one line: %r" % (sorted(audio),))
 for b, img, lbl in [t for c in names for t in tiles_of(c)]:
     lines = lbl.get_text().count("\n") + 1

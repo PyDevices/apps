@@ -33,7 +33,7 @@ genre; off, they walk the whole library. The library is a folder of
 .mid files, wherever `applibs.app.places` keeps ``midi``: on a computer
 Documents/OmniPython/midi (or ``$MIDI_DIR``), on a board every ``midi``
 folder, ``/usb/midi`` on a USB flash drive, ``/sd/midi`` on the card (both
-mounted read-only while the app is open, as the MP3 player does), ``/midi``
+mounted read-only while the app is open, as Media Player does), ``/midi``
 on flash and ``/data/midi``. A ``catalog.json`` at a folder's root names each piece's title, composer, genre
 and length; without one the folder is scanned, subfolders as genres,
 the file's name as its title. With no folder or no files, the face says

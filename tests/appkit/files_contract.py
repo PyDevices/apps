@@ -20,6 +20,7 @@ way first (see ``PLANTS``), and the check that guards against it must fail.
 ``DIR/<name>.raw`` (a ``W H`` line, then RGB565).
 """
 
+import json
 import os
 import sys
 import time
@@ -113,14 +114,19 @@ def _exists(path):
 
 class Launcher:
     def __init__(self):
+        with open(_join(_ROOT, "apps", "mediaplayer", "app.json")) as manifest:
+            media_player = json.load(manifest)
+        with open(_join(_ROOT, "apps", "photos", "app.json")) as manifest:
+            photos = json.load(manifest)
         self.info = {
-            "mp3": {"title": "MP3 player", "opens": [".mp3"]},
+            "mediaplayer": media_player,
+            "photos": photos,
             "files": {"title": "Files", "opens": [".txt"]},  # never offered itself
             "viewer": {"title": "Viewer", "opens": [".txt"]},
             "editor": {"title": "Editor", "opens": [".TXT"]},
             "hidden": {"title": "Not here", "opens": [".wav"]},  # its info, but not registered
         }
-        self.names = ("mp3", "files", "viewer", "editor")
+        self.names = ("mediaplayer", "photos", "files", "viewer", "editor")
         self.shell = Shell()
 
 
@@ -363,9 +369,14 @@ def a_file_offers_open_first_and_files_own_last():
         _settle()
         tap(find(v.list, "cat.jpg"))
         got = sheet(v)
-        expect(got == ["cat.jpg", "Cast to", "Rename", "Delete", "Info", "Cancel"], "picture: %r" % (got,))
+        expect(got == ["cat.jpg", "Open", "Cast to", "Rename", "Delete", "Info", "Cancel"], "picture: %r" % (got,))
         tap(find(v.asking, "Cast to"))
         expect(cast == [board.card + "/photos/cat.jpg"], "cast: %r" % (cast,))
+        v.show(board.flash)
+        _settle()
+        tap(find(v.list, "boot.py"))
+        got = sheet(v)
+        expect(got == ["boot.py", "Rename", "Delete", "Info", "Cancel"], "file without a handler: %r" % (got,))
     finally:
         del cast[:]
         closed(board, scope)
@@ -379,7 +390,7 @@ def open_switches_to_the_app_at_the_file():
         _settle()
         tap(find(v.list, "b song.mp3"))
         tap(find(v.asking, "Open"))
-        expect(scope.switched == [("mp3", board.flash + "/music/b song.mp3")], "switched: %r" % (scope.switched,))
+        expect(scope.switched == [("mediaplayer", board.flash + "/music/b song.mp3")], "switched: %r" % (scope.switched,))
     finally:
         closed(board, scope)
 
