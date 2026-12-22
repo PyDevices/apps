@@ -4,7 +4,7 @@
 """Open and drive the receiver with the shell's bar on a headless display.
 
 Pass a display size, then `symbols` or `icons`. An optional directory receives
-RGB565 frames of playback, ringing and the answered call.
+RGB565 frames of playback, an untitled stream, ringing and the answered call.
 """
 
 import sys
@@ -228,7 +228,7 @@ def call_labels(scr, state):
             check(clear(a, b) and clear(b, c), "captions have space between them")
 
 
-for state in STATES:
+for state in STATES + (("untitled",) if capture else ()):
     ringing = state == "incoming"
     sink = demo.DemoSink(state)
     app._open_sink = lambda: (demo.DemoRadio("kitchen-speaker"), sink, demo, True)
@@ -269,7 +269,7 @@ for state in STATES:
                 label.get_parent().get_click_area(hit)
                 check(clear((hit.x1, hit.y1, hit.x2, hit.y2), coords(bar.root)),
                       state + " Settings tap area clears the bar")
-    if capture and state in ("playing", "incoming", "call"):
+    if capture and state in ("playing", "paused", "untitled", "incoming", "call"):
         _headless.refresh()
         _headless.save_raw("%s/%dx%d-%s-%s.raw" % (capture, w, h, mode, state), w, h)
     if state == "call" and small:

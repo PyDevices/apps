@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 TESTS = Path(__file__).resolve().parent
 LIB = TESTS.parent / "lib"
@@ -127,3 +129,81 @@ class CPythonReceiver(_Contract, unittest.TestCase):
 
 class MicroPythonReceiver(_Contract, unittest.TestCase):
     interpreter = _micropython()
+
+
+class SpectrumFollow(unittest.TestCase):
+    def test_follows_the_live_mix_without_taking_a_recorders_tap(self):
+        import importlib.util
+
+        quiet = object()
+        pump = Mock()
+        pump.owner.return_value = SimpleNamespace(format=pump.format)
+        pump.format.return_value = None
+        pump.tap.return_value = None
+        meter = SimpleNamespace(source=quiet, view=SimpleNamespace(bands=16))
+
+        def set_source(source):
+            if meter.source is not quiet:
+                meter.source.close()
+            meter.source = source
+
+        def levels(bands, rate, channels, tap=None):
+            source = Mock(rate=rate, channels=channels)
+            source.tap = tap if tap is not None else Mock()
+            if tap is None:
+                pump.tap.return_value = source.tap
+                source.close.side_effect = lambda: setattr(pump.tap, "return_value", None)
+            return source
+
+        meter.set_source = set_source
+        make_levels = Mock(side_effect=levels)
+        display_drv = Mock()
+        scope = Mock(rect=(0, 0, 800, 480))
+        modules = {
+            "lvgl": Mock(),
+            "applibs.ui": SimpleNamespace(look=Mock()),
+            "board_config": SimpleNamespace(display_drv=display_drv),
+            "audiodev": SimpleNamespace(pump=pump),
+            "spectrum": Mock(Quiet=quiet, meter=Mock(return_value=meter)),
+            "spectrum.pump_levels": SimpleNamespace(TapLevels=make_levels),
+        }
+        spec = importlib.util.spec_from_file_location(
+            "spectrum_app", TESTS.parent / "apps/spectrumanalyzer/__init__.py"
+        )
+        app = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, modules):
+            spec.loader.exec_module(app)
+            app.main(scope)
+            scope.after.call_args.args[1](None)
+            follow = scope.every.call_args.args[1]
+            self.assertIs(meter.source, quiet)
+            make_levels.assert_not_called()
+
+            pump.format.return_value = (44100, 2)
+            follow()
+            first = meter.source
+            self.assertEqual((first.rate, first.channels), (44100, 2))
+            follow()
+            self.assertIs(meter.source, first)
+
+            pump.format.return_value = (48000, 1)
+            follow()
+            first.close.assert_called_once()
+            self.assertEqual((meter.source.rate, meter.source.channels), (48000, 1))
+            self.assertIsNot(meter.source.tap, first.tap)
+            pump.format.return_value = None
+            follow()
+            self.assertIs(meter.source, quiet)
+
+            recorder = Mock()
+            recorder.stats.return_value = (4,)  # two channels, 16 bits each
+            pump.tap.return_value = recorder
+            pump.format.return_value = (48000, 1)
+            follow()
+            self.assertIs(meter.source, quiet)
+            self.assertIs(pump.tap.return_value, recorder)
+            self.assertEqual(make_levels.call_count, 2)
+
+            pump.format.return_value = (48000, 2)
+            follow()
+            self.assertIs(meter.source.tap, recorder)
