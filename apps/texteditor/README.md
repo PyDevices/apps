@@ -4,6 +4,9 @@ Open **Text Editor** from Home’s **Desk** tab to write or edit one plain-text
 file. Start with **New**, or use **Open** to browse for a file. In Files,
 choose **Open** on a text file to send it to Text Editor.
 
+From left to right, the toolbar icons are **New**, **Open**, **Save**,
+**Save As**, **Undo**, **Redo**, **Find**, **Keyboard** and **Home**.
+
 **Save** writes back to the open file. If you started with a blank document,
 choose a folder and name first. **Save As** lets you keep a copy under a new
 name. If you choose an existing name, confirm before replacing it. If the

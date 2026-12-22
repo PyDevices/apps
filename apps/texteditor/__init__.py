@@ -9,7 +9,7 @@ import sys
 import lvgl as lv
 from appdev import lvgl as host
 from applibs.app import data, keys, places
-from applibs.ui import choice, notice
+from applibs.ui import choice, notice, symbols
 from applibs.ui import look as ui
 
 from ..files import browse
@@ -65,7 +65,7 @@ class Editor:
         self.keyboard_needs_room = height < 300
         compact = width < 600
         self.padding = 6 if compact else 12
-        self.button_font = ui.tiny if width < 360 else ui.small
+        self.button_width = 30 if width < 360 else 40
         self.panel = ui.plain(lv.obj(root))
         self.panel.set_size(lv.pct(100), lv.pct(100))
         self.panel.set_flex_flow(lv.FLEX_FLOW.COLUMN)
@@ -74,21 +74,18 @@ class Editor:
         root.remove_flag(lv.obj.FLAG.SCROLLABLE)
 
         self.buttons = {}
-        row = _row(self.panel)
-        self.toolbars = [row]
-        self.button(row, "New", self.new)
-        self.button(row, "Open", self.open)
-        self.button(row, "Save", self.save, ui.ACCENT)
-        self.button(row, "Save As", self.save_as)
-        if compact:
-            row = _row(self.panel)
-            self.toolbars.append(row)
-        self.button(row, "Undo", self.undo)
-        self.button(row, "Redo", self.redo)
-        self.button(row, "Find", self.find)
-        self.button(row, "Keyboard", self.keyboard)
+        self.toolbar = row = _row(self.panel)
+        row.remove_flag(lv.obj.FLAG.SCROLLABLE)
+        self.button(row, "New", "add", lv.SYMBOL.PLUS, self.new)
+        self.button(row, "Open", "folder_open", lv.SYMBOL.DIRECTORY, self.open)
+        self.button(row, "Save", "save", lv.SYMBOL.SAVE, self.save, ui.ACCENT)
+        self.button(row, "Save As", "save_as", lv.SYMBOL.EDIT, self.save_as)
+        self.button(row, "Undo", "undo", lv.SYMBOL.LEFT, self.undo)
+        self.button(row, "Redo", "redo", lv.SYMBOL.RIGHT, self.redo)
+        self.button(row, "Find", "search", lv.SYMBOL.EYE_OPEN, self.find)
+        self.button(row, "Keyboard", "keyboard", lv.SYMBOL.KEYBOARD, self.keyboard)
         if self.launcher.home:
-            self.button(row, "Home", self.home)
+            self.button(row, "Home", "home", lv.SYMBOL.HOME, self.home)
 
         self.caption = self.line(ui.WHITE)
         field = self.field = lv.textarea(self.panel)
@@ -121,12 +118,21 @@ class Editor:
         places.hold(scope)
         self._restore(getattr(scope, "at", None))
 
-    def button(self, row, label, action, color=None):
+    def button(self, row, label, icon, fallback, action, color=None):
         if color is None:
             color = ui.KEY
-        button, _ = ui.button(row, label, action, h=32, font=self.button_font, color=color)
-        button.set_style_pad_hor(6, 0)
+        button = lv.button(row)
+        button.set_size(self.button_width, 32)
+        button.set_style_pad_all(0, 0)
         button.set_style_radius(6, 0)
+        button.set_style_bg_color(color, 0)
+        button.set_style_opa(lv.OPA._50, lv.STATE.DISABLED)
+        source = symbols.dsc(icon, 20)
+        image = lv.image(button)
+        symbols.set_source(image, fallback if isinstance(source, str) else source, 20)
+        symbols.tint(image, ui.ink(color))
+        image.center()
+        button.add_event_cb(lambda _event: action(), lv.EVENT.CLICKED, None)
         self.group.add_obj(button)
         self.buttons[label] = button
 
@@ -193,7 +199,7 @@ class Editor:
             self.keyboard_height = height
             self.panel.set_style_pad_bottom(self.padding + height, 0)
             if self.keyboard_needs_room:
-                for obj in self.toolbars + [self.caption, self.message]:
+                for obj in (self.toolbar, self.caption, self.message):
                     if height:
                         obj.add_flag(lv.obj.FLAG.HIDDEN)
                     else:
