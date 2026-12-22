@@ -475,9 +475,11 @@ class NowPlaying:
         self._build_progress()
         self._build_transport()
         self._build_volume(volume_max)
-        x, y, w, h = lay.bars or (0, 0, bands * 2, 4)
-        self.bars = SpectrumBars(root, x, y, w, h, BLACK, bands=bands, gap=w // bands * 3 // 5, color=TEAL)
-        show(self.bars.obj, False)
+        self.bars = None
+        if bands:
+            x, y, w, h = lay.bars or (0, 0, bands * 2, 4)
+            self.bars = SpectrumBars(root, x, y, w, h, BLACK, bands=bands, gap=w // bands * 3 // 5, color=TEAL)
+            show(self.bars.obj, False)
 
     # -- building -------------------------------------------------------
 
@@ -652,7 +654,8 @@ class NowPlaying:
         self.eyebrow.set_style_text_color(c, 0)
         self.fill.set_style_bg_color(c, 0)
         self.play.set_color(rgb)
-        self.bars.set_color(mix(BG, rgb, 0.85))
+        if self.bars is not None:
+            self.bars.set_color(mix(BG, rgb, 0.85))
         self.vol.set_style_bg_color(c, lv.PART.INDICATOR)
 
     def show_eyebrow(self, word):
@@ -718,7 +721,7 @@ class NowPlaying:
         """With *on*, the spectrum under a smaller cover, while a track shows;
         without, or where the cover has no room to give, the cover takes the
         whole space. For when there's audio to show and when there isn't."""
-        self.bars_on = bool(on) and self.lay.small is not None
+        self.bars_on = bool(on) and self.bars is not None and self.lay.small is not None
         self._place_bars()
 
     def _place_bars(self):
@@ -733,7 +736,8 @@ class NowPlaying:
 
     def show_levels(self, levels):
         """Move the spectrum's bars toward *levels*, 0 to 1."""
-        self.bars.set_levels(levels)
+        if self.bars is not None:
+            self.bars.set_levels(levels)
 
     # -- inside ---------------------------------------------------------
 

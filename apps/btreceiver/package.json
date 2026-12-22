@@ -37,10 +37,6 @@
       ">=0.9.1rc4"
     ],
     [
-      "pygraphics",
-      ">=0.1.7.dev0"
-    ],
-    [
       "github:PyDevices/apps/apps/apps-init.json",
       "main"
     ]
@@ -50,8 +46,7 @@
     "applibs.bt",
     "applibs.media",
     "applibs.time",
-    "applibs.ui",
-    "spectrum"
+    "applibs.ui"
   ],
   "upstream": [
     [

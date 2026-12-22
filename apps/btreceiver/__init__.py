@@ -12,8 +12,7 @@ number, genre, length and where it's up to) and about the link (the sender's
 name, the codec and the rate). The buttons drive the sender's player (hold a
 skip button to fast forward or rewind), and the volume slider is the one on
 the phone. Shuffle and repeat show the player's modes and change them, when
-the sender reports them. While the phone streams, a spectrum of what plays
-runs under a smaller cover; before it does, the cover takes that room.
+the sender reports them.
 
 With the speaker's "Phone calls" setting on (it's off until you turn it on,
 in Settings), the board is also the phone's hands-free unit, as a car kit
@@ -59,15 +58,14 @@ from applibs.app import settings
 from applibs.ui import look as ui
 
 from .phone import CARD_MS, Phone, text_banner, who
-from .screen import BANDS, Screen, calls_switch, settings_link, switch_header
+from .screen import Screen, calls_switch, settings_link, switch_header
 
-BARS_MS = 66  # how often the spectrum moves
 COVER_PX = 200  # AVRCP covers are 200 x 200; a larger one is halved to fit
 COVER_JPEG = 96 * 1024  # room for the cover's JPEG
 USER = "btreceiver"  # what the app counts as, among the speaker's users
 SERVICE = "btspeaker"
 # The keys the open screen adds to the speaker's state, taken out when it closes.
-VIEW_KEYS = ("screen", "levels", "levels_for", "answered", "switch", "config", "phone", "card", "pad")
+VIEW_KEYS = ("screen", "answered", "switch", "config", "phone", "card", "pad")
 
 state = None  # the speaker's state while the app is open, for the console
 # What Android sends for a field it doesn't know, the title included when
@@ -158,21 +156,6 @@ def _linked(unit):
 def _streaming(sink):
     """Whether audio flows from the sender, whatever its player reports."""
     return sink.connected and bool(getattr(sink, "streaming", False))
-
-
-def _levels(out, demo_mode):
-    """A source of BANDS levels, 0 to 1, for what *out* plays, or None."""
-    try:
-        if demo_mode:
-            from spectrum.fake_music import FakeMusic
-
-            return FakeMusic(BANDS)
-        from spectrum.analyzer import levels_for
-
-        return levels_for(out)(BANDS)
-    except (ImportError, ValueError, AttributeError, OSError) as e:
-        print("btreceiver: no spectrum:", e)
-        return None
 
 
 def main(scope):
@@ -354,7 +337,7 @@ def _view(scope, sp, config, set_calls, stopped):
         root.move_background()
     scr = Screen(root, (W, H), on, switch=switch_header(scope) is None, round_=round_)
     st = state = sp.st
-    st.update(screen=scr, levels=None, levels_for=None, answered=None, switch=None,
+    st.update(screen=scr, answered=None, switch=None,
               config=config if config is not None else sp.settings, pad=None)
     texts_on = {"contacts": sp.contacts, "recents": sp.recents,
                 "dial": sp.dial, "texts": lambda: sp.texts, "read": sp.read_text, "reply": sp.reply}
@@ -364,17 +347,6 @@ def _view(scope, sp, config, set_calls, stopped):
     # Covers decode into two buffers made once, taking turns, so LVGL never
     # shows the one being written and a new cover makes no garbage.
     covers = [bytearray(COVER_PX * COVER_PX * 2) for _ in range(2)]
-
-    def levels():
-        # The spectrum follows the output: made again when it opens or closes.
-        src = st["levels"]
-        st["levels"] = None
-        if src is not None and hasattr(src, "close"):
-            src.close()
-        if demo_mode:
-            st["levels"] = _levels(None, True) if st["rate"] else None
-        elif st["out"] is not None:
-            st["levels"] = _levels(st["out"], False)
 
     def show_phone():
         hf = st["hf"]
@@ -458,7 +430,7 @@ def _view(scope, sp, config, set_calls, stopped):
             scr.show_status(sink.status)
         elif _streaming(sink):
             # Audio with no title, as a computer sends it: the playing view,
-            # named for the sender, so the spectrum shows what plays.
+            # named for the sender.
             scr.show_track(sink.peer_name or "Unknown", "", "", None, None, "")
             scr.show_status("playing")
             scr.show_position(None, 0)
@@ -503,8 +475,6 @@ def _view(scope, sp, config, set_calls, stopped):
                 phone.list_texts()
             elif not phone.is_open:
                 st["card"].show("Text from %s" % who(value), CARD_MS, value.get("text", ""), value)
-        elif event == "out":
-            levels()
         elif event == "status":
             if not demo_mode:
                 status.set_text(value)
@@ -524,30 +494,17 @@ def _view(scope, sp, config, set_calls, stopped):
         if sink.connected and _said(sink.title):
             scr.show_position(sink.position, sink.duration)
 
-    def bars(t):
-        src = st["levels"]
-        # The spectrum takes room from the cover only while there's a stream.
-        scr.set_bars(src is not None)
-        if scr.call_state is not None:
-            return  # under the card
-        if src is None or not (sink.playing or _streaming(sink)):
-            scr.show_levels(_SILENT)
-            return
-        scr.show_levels(src.levels(ticks_diff(ticks_ms(), st["t0"]) / 1000))
-
     def open_settings():
         # At the Bluetooth page, where the speaker's card is.
         if getattr(scope, "launcher", None) is not None:
             scope.switch("settings", at="Bluetooth")
 
-    st["t0"] = ticks_ms()
     sp.use(USER)
     sp.listen(USER, heard)
     show_all()
     show_cover()
     show_modes()
     scr.show_volume(sink.volume)
-    levels()
     show_phone()
     show_call()
     if set_calls is not None:
@@ -555,19 +512,15 @@ def _view(scope, sp, config, set_calls, stopped):
         control = ()  # the demo's switch goes with the app
     else:
         control = settings_link(scope, open_settings, scr.lay, root)
-    timers = [scope.every(UI_MS, follow), scope.every(BARS_MS, bars)]
+    timer = scope.every(UI_MS, follow)
     if not sink.connected:
         print("btreceiver: pair with %s and play" % name)
 
     def close():
-        for t in timers:
-            if t is not None:
-                t.deinit()
+        if timer is not None:
+            timer.deinit()
         sp.release(USER)
-        src = st["levels"]
-        if src is not None and hasattr(src, "close"):
-            src.close()
-        for k in VIEW_KEYS + ("t0",):
+        for k in VIEW_KEYS:
             st.pop(k, None)
         status.set_text("")
         for obj in control:
@@ -576,6 +529,3 @@ def _view(scope, sp, config, set_calls, stopped):
         glyphs.forget()
 
     return close
-
-
-_SILENT = [0.0] * BANDS

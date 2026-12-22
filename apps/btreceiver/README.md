@@ -1,4 +1,4 @@
-![Bluetooth Receiver playing: a cover on the left with twelve tall spectrum bars under it; beside it the phone's name, the title, artist, album, track number and genre, a progress line with the codec between the times, and thin round transport buttons beside shuffle, lit, and repeat over a volume slider](docs/images/playing.png)
+![Bluetooth Receiver playing: a cover on the left; beside it the phone's name, the title, artist, album, track number and genre, a progress line with the codec between the times, and thin round transport buttons beside shuffle, lit, and repeat over a volume slider](docs/images/playing.png)
 
 # Bluetooth Receiver
 
@@ -21,20 +21,15 @@ omip.install("github:PyDevices/apps/apps/btreceiver")
 Home shows it on the Audio page. It needs a firmware with `btclassic`. The
 speaker it shows is applibs.app's Bluetooth speaker service, which plays through
 the board config's `audio_out` on the audio pump, wherever Connections sends
-it. The spectrum
-needs audiodsp's `audioanalysis`; without it the app plays with no spectrum.
-While a stream plays, twelve spectrum bars move to it under a smaller cover;
-before there's a stream, the cover takes their room.
-The screen lays itself out for the display it's on. At 800 x 480 the cover
-and its spectrum fill the left and the rest stacks beside it. At 480 x 320 and 320 x 240 a
-smaller cover sits beside the track, and the progress line, the transport and
-the volume run along the bottom. On a square or round screen everything
-stacks down the middle, and the cover, then the album and track details, give
-way when there's no room for them. At 320 x 240 and on round screens the
-cover is too small to give up room, so it shows no spectrum. The cover and its buffers take about
+it. Open **Spectrum** in Home to see the audio pump's output.
+At 800 x 480 the cover fills the left and the rest stacks beside it. At
+480 x 320 and 320 x 240 a smaller cover sits beside the track, and the
+progress line, transport and volume run along the bottom. On a square or
+round screen the cover and track details give way when space runs short.
+The cover and its buffers take about
 350 KB, so it wants a board with PSRAM.
 
-![Bluetooth Receiver at 480 x 320: a small cover with tall spectrum bars under it beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
+![Bluetooth Receiver at 480 x 320: a small cover beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
 
 ![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen, under the status bar with Calls and texts and a Settings button at the top: the track beside its cover, and the phone's name, signal bars and battery above the title](docs/images/board.png)
 
@@ -92,10 +87,9 @@ button starts the phone's player. The battery here shows it charging.
 
 ![Connected and idle: an empty frame with a thin music note, the phone's name as the title and a hint to play something](docs/images/idle.png)
 
-Paused, the spectrum rests as a dashed line under the cover and the middle button turns
-back to play. Repeat here is on for one track.
+Paused, the middle button turns back to play. Repeat here is on for one track.
 
-![Paused: the track's details beside its cover, a dashed line under the cover where the spectrum was, a play button in the middle and repeat lit with a small 1](docs/images/paused.png)
+![Paused: the track's details beside its cover, a play button in the middle and repeat lit with a small 1](docs/images/paused.png)
 
 A track with no cover gets the note in its place, and lines the phone
 doesn't send, here the album and track number, are left out rather than
@@ -104,10 +98,9 @@ shown empty. This phone reports no battery, so none shows.
 ![A podcast episode with no cover: the thin note fills the frame, with the title on two lines and the show's name beneath](docs/images/nocover.png)
 
 A computer often streams with no title at all. The music still plays, so
-the screen shows it as playing, under the computer's name, with the spectrum
-moving under the cover.
+the screen shows it as playing under the computer's name.
 
-![A stream with no title: the computer's name as the title under NOW PLAYING, an empty frame with the note, and the spectrum under it](docs/images/untitled.png)
+![A stream with no title: the computer's name as the title under NOW PLAYING, an empty frame with the note](docs/images/untitled.png)
 
 A long title wraps to a second line and pushes the details down, and a low
 battery turns amber. This phone doesn't report shuffle or repeat, so the

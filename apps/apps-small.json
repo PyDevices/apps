@@ -97,6 +97,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/spectrumanalyzer",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/spotify",
       "main"
     ],

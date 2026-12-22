@@ -1,0 +1,56 @@
+{
+  "description": "Spectrum, an app for Home",
+  "target": "apps/spectrumanalyzer",
+  "urls": [
+    [
+      "__init__.py",
+      "__init__.py"
+    ],
+    [
+      "app.json",
+      "app.json"
+    ]
+  ],
+  "deps": [
+    [
+      "applibs",
+      "0.2.1rc26"
+    ],
+    [
+      "bledev",
+      ">=0.9.1rc6"
+    ],
+    [
+      "endpointkit",
+      ">=0.9.1rc4"
+    ],
+    [
+      "pygraphics",
+      ">=0.1.7.dev0"
+    ],
+    [
+      "github:PyDevices/apps/apps/apps-init.json",
+      "main"
+    ]
+  ],
+  "applibs": [
+    "applibs.app",
+    "applibs.bt",
+    "applibs.time",
+    "applibs.ui",
+    "spectrum"
+  ],
+  "upstream": [
+    [
+      "requests",
+      "latest"
+    ]
+  ],
+  "circuitpython": [
+    [
+      "adafruit_requests",
+      "latest"
+    ]
+  ],
+  "generated": "by tools/app_packages.py from the app's folder; edit the app, not this"
+}

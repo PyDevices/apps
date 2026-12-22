@@ -4,7 +4,7 @@
 """Open and drive the receiver with the shell's bar on a headless display.
 
 Pass a display size, then `symbols` or `icons`. An optional directory receives
-RGB565 frames of playback, ringing and the answered call.
+RGB565 frames of playback, an untitled stream, ringing and the answered call.
 """
 
 import sys
@@ -162,7 +162,6 @@ if mode == "symbols":
 app._load_config = lambda scope: {"calls": True}
 app._speaker = lambda rate: None
 if capture:
-    app.ticks_ms = lambda: 0  # Freeze the pretend spectrum at the same point in every capture.
     demo._now = lambda: 0  # Hold the progress slider at the same elapsed time.
 
 # Use the board's Settings link with the demo's phone and audio stand-ins.
@@ -229,7 +228,7 @@ def call_labels(scr, state):
             check(clear(a, b) and clear(b, c), "captions have space between them")
 
 
-for state in STATES:
+for state in STATES + (("untitled",) if capture else ()):
     ringing = state == "incoming"
     sink = demo.DemoSink(state)
     app._open_sink = lambda: (demo.DemoRadio("kitchen-speaker"), sink, demo, True)
@@ -270,7 +269,7 @@ for state in STATES:
                 label.get_parent().get_click_area(hit)
                 check(clear((hit.x1, hit.y1, hit.x2, hit.y2), coords(bar.root)),
                       state + " Settings tap area clears the bar")
-    if capture and state in ("playing", "incoming", "call"):
+    if capture and state in ("playing", "paused", "untitled", "incoming", "call"):
         _headless.refresh()
         _headless.save_raw("%s/%dx%d-%s-%s.raw" % (capture, w, h, mode, state), w, h)
     if state == "call" and small:
