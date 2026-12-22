@@ -68,8 +68,8 @@ packages = [
     "apps.midicontroller",
     "apps.midiengine",
     "apps.mp3",
-    "apps.nowplaying",
     "apps.multifx",
+    "apps.nowplaying",
     "apps.perch",
     "apps.photos",
     "apps.roku",
@@ -114,8 +114,8 @@ packages = [
 "apps.midicontroller" = ["app.json"]
 "apps.midiengine" = ["app.json"]
 "apps.mp3" = ["app.json"]
-"apps.nowplaying" = ["app.json"]
 "apps.multifx" = ["app.json", "boards.json", "pedals.txt"]
+"apps.nowplaying" = ["app.json"]
 "apps.perch" = ["app.json"]
 "apps.photos" = ["app.json"]
 "apps.roku" = ["app.json"]
