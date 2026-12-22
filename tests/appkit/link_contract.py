@@ -791,7 +791,8 @@ def alert_handoff():
 def keyboard_order():
     from appdev.devices import HostEvents
     from appdev.lvgl import create_devices
-    from omnipython import events, keys
+    import inputevents as events
+    import keycodes as keys
 
     queue = []
 

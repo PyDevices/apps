@@ -17,14 +17,15 @@ import sys
 
 import _thread
 
-from omnipython import events, keys
+import inputevents as events
+import keycodes as keys
 
 _HID_CHARS = {0x28: 13, 0x29: 27, 0x2A: 8, 0x2B: 9, 0x2C: 32, 0x2D: 45, 0x2E: 61, 0x2F: 91, 0x30: 93,
               0x31: 92, 0x33: 59, 0x34: 39, 0x35: 96, 0x36: 44, 0x37: 46, 0x38: 47}
 
 
 def hid_keycode(usage):
-    """keys.hid_keycode where the board's keys module has it; the same table otherwise."""
+    """Translate a keyboard HID usage using `keycodes.hid_keycode` where available."""
     f = getattr(keys, "hid_keycode", None)
     if f:
         return f(usage)
@@ -565,7 +566,7 @@ class UibcInput:
 
     def key_events(self):
         """The laptop's key presses and releases since the last call, as
-        ``omnipython.events.Key`` records: a ``Keyboard``'s ``read``."""
+        ``inputevents.Key`` records: a ``Keyboard``'s ``read``."""
         with self._queue_lock:
             out, self._queued = self._queued, []
         return out

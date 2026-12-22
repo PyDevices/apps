@@ -291,12 +291,12 @@ def network_folder(on=None):
     if _folder_entry is not None:
         return True
     try:
-        from omnipython import ssdp
+        import boardssdp
 
         model = getattr(sys.implementation, "_machine", None) or sys.platform
         # WebREPL's own page, on whatever address the board has then.
         url = ":8266/" if webrepl_on() else None
-        _folder_entry = ssdp.advertise(hostname(), url=url, kind="board", model=model)
+        _folder_entry = boardssdp.advertise(hostname(), url=url, kind="board", model=model)
     except (ImportError, OSError) as e:
         print("applibs: network folder:", e)
         _folder_entry = False

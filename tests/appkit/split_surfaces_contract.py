@@ -135,7 +135,7 @@ _headless.display(SW, SH)
 board = lv.display_get_default()
 finger = _headless.pointer()  # the board's touch panel
 
-from omnipython import events  # noqa: E402
+import inputevents as events  # noqa: E402
 from appdev import App, HostEvents  # noqa: E402
 from applibs.app import connections, data, keys, services
 from applibs.media import screenmidi

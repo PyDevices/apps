@@ -2,133 +2,226 @@
   "libraries": {
     "applibs.app": {
       "deps": [
+        "appdev",
         "applibs.bt",
         "applibs.ui",
-        "endpointkit"
+        "audiodev",
+        "boarddev",
+        "displaydev",
+        "endpointkit",
+        "hmilink",
+        "medialink",
+        "multimer",
+        "omnipython",
+        "wifi_manager"
       ],
       "upstream": [
         "requests"
       ],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1rc4"
+        "appdev": "0.10.0rc33",
+        "audiodev": "0.10.0rc33",
+        "boarddev": "0.10.0rc33",
+        "displaydev": "0.10.0rc33",
+        "endpointkit": "0.9.1rc4",
+        "hmilink": "0.10.0rc33",
+        "medialink": "0.10.0rc33",
+        "multimer": "0.10.0rc33",
+        "omnipython": "0.10.0rc33",
+        "wifi_manager": "0.10.0rc33"
       }
     },
     "applibs.bt": {
       "deps": [
+        "appdev",
         "applibs.app",
         "applibs.time",
+        "audiodev",
         "bledev",
-        "endpointkit"
+        "endpointkit",
+        "multimer",
+        "wifi_manager"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
+        "appdev": "0.10.0rc33",
+        "audiodev": "0.10.0rc33",
         "bledev": "0.9.1rc6",
-        "endpointkit": "0.9.1rc4"
+        "endpointkit": "0.9.1rc4",
+        "multimer": "0.10.0rc33",
+        "wifi_manager": "0.10.0rc33"
       }
     },
     "applibs.media": {
       "deps": [
+        "appdev",
         "applibs.app",
         "applibs.ui",
-        "endpointkit"
+        "audiodev",
+        "boarddev",
+        "endpointkit",
+        "multimer",
+        "omnipython"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1rc4"
+        "appdev": "0.10.0rc33",
+        "audiodev": "0.10.0rc33",
+        "boarddev": "0.10.0rc33",
+        "endpointkit": "0.9.1rc4",
+        "multimer": "0.10.0rc33",
+        "omnipython": "0.10.0rc33"
       }
     },
     "applibs.program": {
       "deps": [
+        "multimer",
         "pygraphics"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
+        "multimer": "0.10.0rc33",
         "pygraphics": "0.1.7.dev0"
       }
     },
     "applibs.setup": {
       "deps": [
-        "applibs.app"
+        "applibs.app",
+        "boarddev",
+        "wifi_manager"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "boarddev": "0.10.0rc33",
+        "wifi_manager": "0.10.0rc33"
+      }
     },
     "applibs.time": {
       "deps": [
+        "appdev",
         "applibs.app",
-        "applibs.ui"
+        "applibs.ui",
+        "audiodev",
+        "multimer",
+        "wifi_manager"
       ],
       "upstream": [
         "requests"
       ],
       "circuitpython": [
         "adafruit_requests"
-      ]
+      ],
+      "minimums": {
+        "appdev": "0.10.0rc33",
+        "audiodev": "0.10.0rc33",
+        "multimer": "0.10.0rc33",
+        "wifi_manager": "0.10.0rc33"
+      }
     },
     "applibs.ui": {
       "deps": [
+        "appdev",
         "applibs.app",
-        "endpointkit"
+        "endpointkit",
+        "multimer",
+        "omnipython"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1rc4"
+        "appdev": "0.10.0rc33",
+        "endpointkit": "0.9.1rc4",
+        "multimer": "0.10.0rc33",
+        "omnipython": "0.10.0rc33"
       }
     },
     "castdisplay": {
       "deps": [
-        "endpointkit"
+        "appdev",
+        "audiodev",
+        "boarddev",
+        "displaydev",
+        "endpointkit",
+        "multimer",
+        "omnipython"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
-        "endpointkit": "0.9.1rc4"
+        "appdev": "0.10.0rc33",
+        "audiodev": "0.10.0rc33",
+        "boarddev": "0.10.0rc33",
+        "displaydev": "0.10.0rc33",
+        "endpointkit": "0.9.1rc4",
+        "multimer": "0.10.0rc33",
+        "omnipython": "0.10.0rc33"
       }
     },
     "chatclient": {
       "deps": [
-        "omnipython-core"
+        "omnipython"
       ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "omnipython": "0.10.0rc33"
+      }
     },
     "sayso": {
-      "deps": [],
+      "deps": [
+        "omnipython"
+      ],
       "upstream": [
         "requests"
       ],
       "circuitpython": [
         "adafruit_requests"
-      ]
+      ],
+      "minimums": {
+        "omnipython": "0.10.0rc33"
+      }
     },
     "songmodel": {
-      "deps": [],
+      "deps": [
+        "hmilink"
+      ],
       "upstream": [],
-      "circuitpython": []
+      "circuitpython": [],
+      "minimums": {
+        "hmilink": "0.10.0rc33"
+      }
     },
     "soundmodule": {
       "deps": [
+        "audiodev",
+        "boarddev",
         "midiports"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
+        "audiodev": "0.10.0rc33",
+        "boarddev": "0.10.0rc33",
         "midiports": "0.9.1rc4"
       }
     },
     "spectrum": {
       "deps": [
         "applibs.app",
+        "audiodev",
+        "multimer",
         "pygraphics"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
+        "audiodev": "0.10.0rc33",
+        "multimer": "0.10.0rc33",
         "pygraphics": "0.1.7.dev0"
       }
     }

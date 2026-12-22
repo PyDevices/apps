@@ -17,8 +17,8 @@ Each step is (milliseconds to wait first, action). Actions: a key name
 import os
 import sys
 
-from omnipython import events
-from omnipython import keys
+import inputevents as events
+import keycodes as keys
 import multimer
 
 import displaydev.sdldisplay as sdl

@@ -233,19 +233,19 @@ class MediaServer(fileserve.FileServer):
         self.unshare()
 
     def advertise(self):
-        """Announce the server, so TVs and players list it, with `omnipython.ssdp.advertise`.
+        """Announce the server, so TVs and players list it, with `boardssdp.advertise`.
 
         Returns:
-            ssdp.Entry: The entry; ``withdraw`` it before you `close`, and
+            boardssdp.Entry: The entry; ``withdraw`` it before you `close`, and
             TVs drop the server from their lists at once.
 
         Raises:
             OSError: This port's sockets can't join a multicast group
                 (CircuitPython), or UDP port 1900 is taken.
         """
-        from omnipython import ssdp
+        import boardssdp
 
-        return ssdp.advertise(self.name, kind=MEDIA_SERVER, port=self.port, path=DESCRIPTION, model="MediaServer", uuid=self.uuid)
+        return boardssdp.advertise(self.name, kind=MEDIA_SERVER, port=self.port, path=DESCRIPTION, model="MediaServer", uuid=self.uuid)
 
     # -- the tree a TV browses ----------------------------------------------
 
@@ -485,9 +485,9 @@ class MediaServer(fileserve.FileServer):
 def _uuid(name):
     # A UUID from *name* and this device, the same at every start.
     try:
-        from omnipython import ssdp
+        import boardssdp
 
-        return ssdp._uuid_for("mediaserver", name)
+        return boardssdp._uuid_for("mediaserver", name)
     except (ImportError, AttributeError, OSError):
         h = 5381
         for b in ("mediaserver:" + name).encode():

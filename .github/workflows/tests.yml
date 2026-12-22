@@ -53,8 +53,7 @@ env:
   OMNIPYTHON_REF: 1ae1684259482eabc22fdd50eda97ab831bf3579  # v0.10.0rc32
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
-  # run on: the omnipython-desktop floor in apps/pyproject.toml. Move it with
-  # that floor.
+  # run on. Keep the source and interpreter pins on the same released version.
   OMNIPYTHON_INTERPRETERS: v0.10.0rc32
 
 jobs:
@@ -158,7 +157,7 @@ jobs:
 
       # icons, which draws Ostinato's icons, and ttfio over freetype-py.
       - name: Install omnipython-desktop
-        run: pip install --pre "omnipython-desktop>=0.10.0rc32,<0.11"
+        run: pip install --pre "omnipython-desktop>=0.10.0rc33,<0.11"
 
       - name: Vendor PyScript
         working-directory: programs/ostinato
@@ -255,7 +254,7 @@ jobs:
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.6.21rc3,<0.7" "omnipython-desktop>=0.10.0rc32,<0.11"
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.6.21rc3,<0.7" "omnipython-desktop>=0.10.0rc33,<0.11"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth
@@ -290,7 +289,7 @@ jobs:
       - name: Install LVGL and svgio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" resvg_py
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" resvg_py
 
       - name: Chess's tests
         working-directory: apps/chess
@@ -320,7 +319,7 @@ jobs:
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" numpy
 
       - name: Sound card's tests
         env:
@@ -361,13 +360,12 @@ jobs:
       - name: Install LVGL, FreeType, svgio's renderer and endpointkit for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-desktop>=0.10.0rc32,<0.11"
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" freetype-py resvg_py pillow "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-desktop>=0.10.0rc33,<0.11"
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/{ttfio,jpegio}.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
-      # icons frozen in: the micropython file on the omnipython release that
-      # apps/pyproject.toml names as omnipython-desktop's floor. The release's
-      # interpreters.json gives its SHA-256.
+      # icons frozen in. The pinned release supplies the unix micropython file
+      # and its SHA-256 in interpreters.json.
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
         uses: ./studio/.github/actions/omnipython-micropython
@@ -486,7 +484,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install . ./apps \
-            "omnipython>=0.10.0rc32,<0.11" "omnipython-desktop>=0.10.0rc32,<0.11" \
+            "omnipython>=0.10.0rc33,<0.11" "omnipython-desktop>=0.10.0rc33,<0.11" \
             "omnipython-audiodsp<0.7" "omnipython-audioeffects<0.6" "omnipython-audioinstruments<0.6" \
             "omnipython-lvgl<9.7" "omnipython-pygraphics<0.4" "omnipython-palettes<0.2"
 
@@ -516,7 +514,7 @@ jobs:
       - name: Install LVGL, svgio and icons for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -576,7 +574,7 @@ jobs:
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" "omnipython-audiodsp>=0.6.21rc3,<0.7" numpy resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" "omnipython-audiodsp>=0.6.21rc3,<0.7" numpy resvg_py pillow
 
       - name: Backline's tests
         env:
@@ -608,7 +606,7 @@ jobs:
       - name: Install LVGL, svgio, jpegio and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -645,7 +643,7 @@ jobs:
       - name: Install LVGL and jpegio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -683,7 +681,7 @@ jobs:
       - name: Install LVGL, svgio and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -843,7 +841,7 @@ jobs:
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-palettes>=0.0.16.dev0,<0.2" "omnipython-audiodsp>=0.6.21rc3,<0.7" "omnipython>=0.10.0rc32,<0.11"
+          python -m pip install "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-palettes>=0.0.16.dev0,<0.2" "omnipython-audiodsp>=0.6.21rc3,<0.7" "omnipython>=0.10.0rc33,<0.11"
 
       - name: Bit World's tests
         working-directory: apps/bitworld
@@ -891,7 +889,7 @@ jobs:
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc32,<0.11" "omnipython>=0.10.0rc32,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-desktop>=0.10.0rc33,<0.11" "omnipython>=0.10.0rc33,<0.11" "omnipython-pygraphics>=0.1.7.dev0,<0.4" numpy
 
       - name: Camera mode layouts, previews, model downloads and RTSP
         env:

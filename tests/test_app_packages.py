@@ -71,10 +71,14 @@ class Minimums(unittest.TestCase):
     def test_libraries_give_the_minimums_for_the_index_packages_they_import(self):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
             libraries = json.load(f)["libraries"]
-        self.assertEqual(libraries["applibs.app"]["minimums"], {"endpointkit": app_packages.MINIMUMS["endpointkit"]})
-        # omnipython-core has no floor in MINIMUMS: chatclient only uses
-        # omnipython.sockets, present in every release.
-        unfloored = set(app_packages.LIBS) | {"omnipython-core"}
+        minimums = libraries["applibs.app"]["minimums"]
+        self.assertEqual(minimums["endpointkit"], app_packages.MINIMUMS["endpointkit"])
+        expected_families = {
+            "appdev", "audiodev", "boarddev", "displaydev", "hmilink", "medialink",
+            "multimer", "omnipython", "wifi_manager",
+        }
+        self.assertEqual(expected_families - minimums.keys(), set())
+        unfloored = set(app_packages.LIBS)
         for name, body in libraries.items():
             expected = {dep: app_packages.MINIMUMS[dep] for dep in body["deps"] if dep not in unfloored}
             self.assertEqual(body.get("minimums", {}), expected, name)
@@ -141,8 +145,14 @@ class ReleasePackages(unittest.TestCase):
                 deps = json.loads(app_packages.render(folder))["deps"]
                 self.assertEqual(
                     [dep for dep in deps if dep[0] in ("boardweb", "omnipython")],
-                    [["omnipython", ">=0.10.0rc32"]],
+                    [["omnipython", ">=0.10.0rc33"]],
                 )
+
+    def test_an_app_declares_its_input_audio_and_link_families(self):
+        folder = os.path.join(ROOT, "apps", "link")
+        deps = dict(json.loads(app_packages.render(folder))["deps"])
+        for package in ("audiodev", "medialink", "multimer", "omnipython"):
+            self.assertEqual(deps[package], ">=" + app_packages.MINIMUMS[package])
 
     def test_apps_pin_the_bundle_and_give_outside_deps_floors(self):
         for name in app_packages.apps():
@@ -420,10 +430,11 @@ class AppJsonValidation(unittest.TestCase):
 
 
 class ChatclientDependencies(unittest.TestCase):
-    def test_chatclient_installs_omnipython_core(self):
-        self.assertIn("omnipython-core", app_packages.library_package("chatclient")["deps"])
+    def test_chatclient_installs_the_package_that_owns_netsockets(self):
+        expected = ["omnipython"]
+        self.assertEqual(app_packages.library_package("chatclient")["deps"], expected)
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
-            self.assertIn("omnipython-core", json.load(f)["libraries"]["chatclient"]["deps"])
+            self.assertEqual(json.load(f)["libraries"]["chatclient"]["deps"], expected)
 
 
 if __name__ == "__main__":

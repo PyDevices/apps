@@ -4,7 +4,7 @@
 """Put castdisplay and the OmniPython it builds on at the front of the path.
 
 castdisplay comes from this repository's ``lib``. displaydev, audiodev,
-boarddev, ``omnipython.keys`` and ``omnipython.ssdp`` come from
+boarddev, ``inputevents``, ``keycodes`` and ``boardssdp`` come from
 ``OMNIPYTHON_LIB`` (an omnipython checkout's ``lib``), or from a checkout
 beside this repository; endpointkit and ``hostnet`` from the same checkout's
 ``packages/endpointkit`` and ``utils``.

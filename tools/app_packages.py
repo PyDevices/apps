@@ -103,12 +103,25 @@ def _libraries():
 LIBS = _libraries()
 APPLIBS = "applibs"
 
+#: Indexed families that are all part of the `omnipython` wheel on PyPI.
+CORE_FAMILIES = (
+    "appdev", "audiodev", "boarddev", "displaydev", "hmilink", "medialink",
+    "multimer", "wifi_manager",
+)
+
 #: Import name -> package on the OmniPython index, besides this repository's libraries.
 INDEX = {
+    **{name: name for name in CORE_FAMILIES},
+    **dict.fromkeys(
+        (
+            "avmp4mux", "backends", "boardssdp", "boardweb", "inputevents",
+            "keycodes", "netsockets", "omnipython", "orientation",
+        ),
+        "omnipython",
+    ),
     "audioeffects": "audioeffects",
     "audioinstruments": "audioinstruments",
     "bledev": "bledev",
-    "boardweb": "omnipython",
     "endpointkit": "endpointkit",
     "icons": "icons",
     "midiports": "midiports",
@@ -142,14 +155,6 @@ SOUND = {
     "soundmodule": {"audioeffects", "audioinstruments"},
 }
 
-#: This repository's library -> OmniPython index package it needs when imported
-#: on stock MicroPython without a board config. Most libraries rely on the
-#: board config to install `omnipython`, whereas `chatclient` imports
-#: `omnipython.sockets` at module level and is used standalone.
-STANDALONE_OMNIPYTHON = {
-    "chatclient": "omnipython-core",
-}
-
 #: Import name -> package on micropython-lib. omip skips it where the firmware
 #: has it frozen in, and on CircuitPython.
 UPSTREAM = {
@@ -174,11 +179,9 @@ HTTP = {
     "sayso": (("requests",), ("adafruit_requests",)),
 }
 
-#: omnipython, which every board config installs, and the board config itself.
-BOARD = {
-    "appdev", "audiodev", "board_config", "board_peripherals", "boarddev", "displaydev", "hmilink", "medialink",
-    "multimer", "omnipython", "usb_hid", "wifi", "wifi_manager",
-}
+#: Board configuration and board-provided APIs. CircuitPython has `wifi`
+#: and `usb_hid` built in. BOARD_UPSTREAM supplies the MicroPython USB shim.
+BOARD = {"board_config", "board_peripherals", "usb_hid", "wifi"}
 
 #: omnipython's modules for a computer, which omnipython-desktop brings: an app
 #: imports one only where it runs on CPython, and a board never needs it.
@@ -317,14 +320,13 @@ def lib_needs(name, seen):
 #: The source pins and pip minimums used in tests.yml.
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
-#: Camera and Spotify use boardweb from OmniPython 0.10.0rc27, and Connections
-#: restores and forgets saved devices with endpointkit from 0.10.0rc32.
-OMNIPYTHON_MINIMUM = "0.10.0rc32"
+#: The minimum version of the core and its indexed families for the apps.
+OMNIPYTHON_MINIMUM = "0.10.0rc33"
 MINIMUMS = {
     "audioeffects": "0.5.4rc4",
     "audioinstruments": "0.5.6rc5",
     "bledev": "0.9.1rc6",
-    "omnipython": OMNIPYTHON_MINIMUM,
+    **dict.fromkeys(("omnipython", *CORE_FAMILIES), OMNIPYTHON_MINIMUM),
     "palettes": "0.0.16.dev0",
     "pygraphics": "0.1.7.dev0",
     **dict.fromkeys(IN_DESKTOP, DESKTOP_MINIMUM),
@@ -343,8 +345,6 @@ def library_package(name):
             continue
         if other in LIBS:
             deps.add(other)
-        elif other == "omnipython" and name in STANDALONE_OMNIPYTHON:
-            deps.add(STANDALONE_OMNIPYTHON[name])
         elif other in INDEX:
             deps.add(INDEX[other])
         elif other in UPSTREAM:
@@ -502,10 +502,8 @@ LVGL = "omnipython-lvgl"
 #: and audioanalysis, which the apps' MicroPython halves import. 0.10.0rc24 is
 #: the first whose Windows and SDL capture inputs report queued audio before a
 #: read, which Stompbox's and MultiFX's live input on desktop Python needs.
-#: Use the desktop release matching OmniPython's boardweb floor and move it
-#: with OMNIPYTHON_INTERPRETERS in tests.yml.
-DESKTOP_PIP_MINIMUM = "0.10.0rc32"
-DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
+#: The desktop wheel uses the same minimum as the core wheel.
+DESKTOP = "omnipython-desktop>=" + OMNIPYTHON_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
 #: installs with every app.
@@ -521,8 +519,7 @@ PIP = {
     APPLIBS: APPLIBS_PIP,
     **{name: "omnipython-" + name + ">=" + MINIMUMS[name]
        for name in ("audioeffects", "audioinstruments", "palettes", "pygraphics")},
-    "bledev": OMNIPYTHON,
-    "omnipython": OMNIPYTHON,
+    **dict.fromkeys(("bledev", "omnipython", *CORE_FAMILIES), OMNIPYTHON),
     "requests": "requests",
     **dict.fromkeys(IN_DESKTOP, DESKTOP),
 }
@@ -658,8 +655,8 @@ def pip_layout():
 def pip_requirements():
     """What ``omnipython-apps`` depends on: a pip requirement for each package
     any app needs on a board (see `PIP`), sorted, each once."""
-    # What a board has built in comes in the omnipython wheel, except audiodsp:
-    # the apps import its five modules directly, so they name its floor.
+    # Audio processing comes from a separate wheel. The apps import its five
+    # modules directly, so they name its floor.
     wanted, unknown = {OMNIPYTHON, AUDIODSP}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
