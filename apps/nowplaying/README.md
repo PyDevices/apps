@@ -21,6 +21,10 @@ output picker. Tested with Android 14.
 Tap the center button to play or pause. The outer buttons skip tracks, and
 the volume buttons step the volume of the active output up or down. The
 board needs firmware with Bluetooth Classic audio and HID.
+The cover and its buffers take about 350 KB, so it wants a board with
+PSRAM.
+
+![Now Playing on an ESP32-S31 board with a 4.3-inch screen, under the status bar with Calls and texts and a Settings button at the top: the track beside its cover, and the phone's name, signal bars and battery above the title](docs/images/board.png)
 
 To use the board as a speaker, turn on **Bluetooth speaker** in
 **Settings → Bluetooth** and select the board as the output on the phone.
