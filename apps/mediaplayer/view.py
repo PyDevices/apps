@@ -20,6 +20,8 @@ INK = 0xEAF3F2
 MUTED = 0xA5BFC3
 BANDS = 16
 TRACK_PAGE = 18
+TRACK_ROW_H = 37
+QUEUE_HEADER_H = 26
 
 
 def _color(rgb):
@@ -112,8 +114,11 @@ class LibraryView:
         self.mini_paths = None
         _click(self.mini, self.now_playing)
         tx = art_side + 14
-        self.bar_title = _label(footer, "", tx, self.bar_h // 2 - 17, transport_x - tx - 5, ui.small)
-        self.bar_note = _label(footer, "", tx, self.bar_h // 2 + 1, transport_x - tx - 5, ui.tiny, MUTED)
+        title_h = ui.small.line_height + 2
+        note_h = ui.tiny.line_height + 2
+        text_y = (self.bar_h - title_h - note_h) // 2
+        self.bar_title = _label(footer, "", tx, text_y, transport_x - tx - 5, ui.small)
+        self.bar_note = _label(footer, "", tx, text_y + title_h, transport_x - tx - 5, ui.tiny, MUTED)
         for label in (self.bar_title, self.bar_note):
             _click(label, self.now_playing)
         self.prev_button, _ = _button(footer, lv.SYMBOL.PREV, lambda: self.play_offset(-1), transport_x, y, control, 34)
@@ -270,7 +275,7 @@ class LibraryView:
         rail.set_scrollbar_mode(lv.SCROLLBAR_MODE.ACTIVE)
         for row, index in enumerate(indexes):
             song = self.player.songs[index]
-            tile = _panel(rail, 0, row * 41, width - 3, 37, PANEL, 8)
+            tile = _panel(rail, 0, row * (TRACK_ROW_H + 4), width - 3, TRACK_ROW_H, PANEL, 8)
             _label(tile, lv.SYMBOL.AUDIO, 9, 10, 22, ui.small, MINT)
             _label(tile, library.title(song), 32, 10, width - 94, ui.small)
             fmt = song.rsplit(".", 1)[-1].upper()
@@ -364,29 +369,36 @@ class LibraryView:
 
     def draw_playing(self):
         w = self.width
-        _label(self.body, "Now Playing", 0, 0, w, ui.big)
         self.body.add_flag(lv.obj.FLAG.SCROLLABLE)
         self.body.set_scroll_dir(lv.DIR.VER)
         self.body.set_scrollbar_mode(lv.SCROLLBAR_MODE.ACTIVE)
         if self.wide:
+            _label(self.body, "Now Playing", 0, 0, w, ui.big)
             side = min(254, w // 3)
             art_h = min(side, self.body_h - 42)
-            self.large_image = self._art(self.body, 0, 42, side, art_h, True)
-            self.large_size = side, art_h
             x, y = side + 16, 42
-            detail_w = w - x
+            tile_h = min(136, self.body_h - y)
+            vx, vy = x, y + tile_h + 6
+            qx, qy = x, y + tile_h + 42
+            title_y, note_y, bottom_pad = 7, 40, 9
         else:
-            side = min(142, w * 2 // 5, max(62, self.body_h - 60))
-            self.large_image = self._art(self.body, 0, 36, side, side, True)
-            self.large_size = side, side
-            x, y = side + 8, 36
-            detail_w = w - x
-        tile_h = min(136, self.body_h - 42) if self.wide else side
+            vx, vy = w - 112, 0
+            _label(self.body, "Now Playing", 0, 4, vx - 8, ui.font)
+            y = max(30, ui.font.line_height + 6)
+            # Leave room for a complete queue row before the list scrolls.
+            side = min(142, w * 2 // 5, max(54, self.body_h - y - QUEUE_HEADER_H - TRACK_ROW_H))
+            art_h = tile_h = side
+            x = side + 8
+            qx, qy = 0, y + tile_h
+            title_y, note_y, bottom_pad = 3, 5 + ui.small.line_height, 3
+        self.large_image = self._art(self.body, 0, y, side, art_h, True)
+        self.large_size = side, art_h
+        detail_w = w - x
         tile = _panel(self.body, x, y, detail_w, tile_h, PANEL)
-        self.track_labels.append(_label(tile, "", 10, 7, detail_w - 20, ui.big if self.wide else ui.font))
-        self.meter_note = _label(tile, "", 10, 40 if self.wide else 34, detail_w - 20, ui.tiny, MUTED)
-        self.band_height = max(8, tile_h - (70 if self.wide else 54))
-        self.band_bottom = tile_h - 9
+        self.track_labels.append(_label(tile, "", 10, title_y, detail_w - 20, ui.big if self.wide else ui.small))
+        self.meter_note = _label(tile, "", 10, note_y, detail_w - 20, ui.tiny, MUTED)
+        self.band_bottom = tile_h - bottom_pad
+        self.band_height = max(2, self.band_bottom - note_y - ui.tiny.line_height - 5)
         self.band_step = (detail_w - 20) // BANDS
         for i in range(BANDS):
             bar = _panel(tile, 10 + i * self.band_step, self.band_bottom - 2,
@@ -395,18 +407,16 @@ class LibraryView:
         if self.wide:
             share = fileactions.button(self.body, self.scope, self.current, font=ui.small)
             share.set_pos(w - 110, 0)
-        volume_parent, vx, vy = self.body, x, y + tile_h + 6
-        _button(volume_parent, "-", lambda: self.volume(-5), vx, vy, 30, 28)
-        self.volume_label = _label(volume_parent, "%d%%" % self.player.volume, vx + 36, vy + 6, 46, ui.tiny)
-        _button(volume_parent, "+", lambda: self.volume(5), vx + 82, vy, 30, 28)
-        qx = x if self.wide else 0
-        qy = y + tile_h + 42
+        _button(self.body, "-", lambda: self.volume(-5), vx, vy, 30, 28)
+        self.volume_label = _label(self.body, "%d%%" % self.player.volume, vx + 36, vy + 6, 46, ui.tiny)
+        _button(self.body, "+", lambda: self.volume(5), vx + 82, vy, 30, 28)
         self.queue_label = _label(self.body, "Queue", qx, qy, w - qx - 85, ui.font)
         self.queue_page = 0
         self.queue_prev, _ = _button(self.body, lv.SYMBOL.LEFT, lambda: self.page_queue(-1), w - 78, qy, 36, 24)
         self.queue_next, _ = _button(self.body, lv.SYMBOL.RIGHT, lambda: self.page_queue(1), w - 36, qy, 36, 24)
         self.queue = None
-        self.queue_rect = qx, qy + 26, w - qx, max(88, self.body_h - qy - 26)
+        queue_top = qy + QUEUE_HEADER_H
+        self.queue_rect = qx, queue_top, w - qx, max(TRACK_ROW_H, self.body_h - queue_top)
 
     def volume(self, step):
         self.player.change_volume(step)

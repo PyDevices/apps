@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Exercise Media Player queues, output changes and the spectrum helpers."""
+"""Exercise Media Player playback, spectrum and screen layout."""
 
 import os
 import sys
@@ -10,7 +10,9 @@ import time
 import tracemalloc
 import unittest
 from array import array
-from itertools import count
+from importlib.util import find_spec
+from itertools import combinations, count
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -643,6 +645,137 @@ class SpectrumMemoryTest(unittest.TestCase):
         self.assertLess(peak, frame // 2, "the view took %d B, against a frame's %d" % (peak, frame))
         self.assertLess(max(blits), frame // 4, "the view drew a frame's worth at once")
 
+
+
+@unittest.skipUnless(find_spec("lvgl"), "needs LVGL")
+class LibraryViewTest(unittest.TestCase):
+    def _open(self, width, height):
+        import _headless
+        import lvgl as lv
+        from applibs.ui import look
+        from apps.mediaplayer import view
+
+        previous = lv.display_get_default() if lv.is_initialized() else None
+        _headless.display(width, height)
+        self.addCleanup(lv.display_get_default().delete)
+        if previous is not None:
+            self.addCleanup(previous.set_default)
+        root = look.plain(lv.screen_active())
+        scope = SimpleNamespace(root=root, size=(width, height))
+        player = SimpleNamespace(
+            songs=["Track %d.mp3" % n for n in range(view.TRACK_PAGE + 1)],
+            index=0, playing=True, paused=False, error=None, short=False,
+            volume=100, out=SimpleNamespace(pumped=True),
+        )
+        screen = view.LibraryView(scope, player, [], (), "Music", "Photos")
+        self.addCleanup(screen.close)
+        screen.now_playing()
+        root.update_layout()
+        return screen
+
+    @staticmethod
+    def _rect(widget):
+        import lvgl as lv
+
+        area = lv.area_t()
+        widget.get_coords(area)
+        return area.x1, area.y1, area.x2, area.y2
+
+    def _inside(self, parent, widgets):
+        box = self._rect(parent)
+        left, top, right, bottom = box
+        for name, widget in widgets.items():
+            x1, y1, x2, y2 = self._rect(widget)
+            self.assertTrue(left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom,
+                            "%s %s outside %s" % (name, (x1, y1, x2, y2), box))
+
+    def _disjoint(self, widgets):
+        for (name, widget), (other, second) in combinations(widgets.items(), 2):
+            x1, y1, x2, y2 = self._rect(widget)
+            a1, b1, a2, b2 = self._rect(second)
+            self.assertTrue(x2 < a1 or a2 < x1 or y2 < b1 or b2 < y1,
+                            "%s %s overlaps %s %s" % (name, (x1, y1, x2, y2), other, (a1, b1, a2, b2)))
+
+    def test_tabs_and_footer_fit_without_overlap(self):
+        for size in ((320, 240), (800, 480)):
+            with self.subTest(size=size):
+                screen = self._open(*size)
+                footer = screen.bar_title.get_parent()
+                regions = {"Music tab": screen.music_tab, "Photos tab": screen.photo_tab,
+                           "body": screen.body, "footer": footer}
+                controls = {"cover": screen.mini, "track title": screen.bar_title, "status": screen.bar_note,
+                            "previous": screen.prev_button, "play": screen.play_button, "next": screen.next_button}
+                self._inside(screen.scope.root, regions)
+                self._inside(footer, controls)
+                self._disjoint(regions)
+                self._disjoint(controls)
+
+    def test_volume_and_queue_fit_without_overlap(self):
+        import lvgl as lv
+
+        for size in ((320, 240), (800, 480)):
+            with self.subTest(size=size):
+                screen = self._open(*size)
+                body = screen.body
+                volume = {}
+                for i in range(body.get_child_count()):
+                    child = body.get_child(i)
+                    if isinstance(child, lv.button):
+                        text = child.get_child(0).get_text()
+                        if text in ("-", "+"):
+                            volume["volume " + text] = child
+                self.assertEqual(set(volume), {"volume -", "volume +"})
+                controls = {**volume, "volume value": screen.volume_label, "queue title": screen.queue_label,
+                            "queue previous": screen.queue_prev, "queue next": screen.queue_next,
+                            "queue viewport": screen.queue, "cover art": screen.large_image.get_parent(),
+                            "track details": screen.meter_note.get_parent()}
+                for name in ("queue previous", "queue next"):
+                    self.assertFalse(controls[name].has_flag(lv.obj.FLAG.HIDDEN), name)
+                self._inside(body, controls)
+                self._disjoint(controls)
+                self.assertGreater(len(screen.track_tiles), 1)
+                rows = {"track %d" % index: row for index, row in screen.track_tiles}
+                self._disjoint(rows)
+                first = screen.track_tiles[0][1]
+                rail = first.get_parent()
+                self._inside(screen.queue, {"scrolling track list": rail})
+                self._inside(rail, {"first queue row": first})
+                for name, row in rows.items():
+                    row.scroll_to_view(False)
+                    body.update_layout()
+                    self._inside(rail, {name + " after scrolling": row})
+                self._inside(body, controls)
+                self._disjoint(controls)
+
+    def test_spectrum_is_suppressed_only_on_classic_esp32(self):
+        from apps.mediaplayer import view
+        from spectrum import analyzer
+
+        screen = self._open(800, 480)
+        for machine, enabled in (
+            ("Ai-Thinker ESP32-Audio-Kit with ESP32", False),
+            ("Waveshare ESP32-S3-Touch-LCD-4.3 with ESP32-S3", True),
+            ("Generic ESP32P4 module with ESP32-P4", True),
+            ("Raspberry Pi Pico2 with RP2350", True),
+        ):
+            with self.subTest(machine=machine):
+                spectrum = mock.Mock(levels=lambda: [1] * view.BANDS)
+                factory = mock.Mock(return_value=spectrum)
+                stub_sys = SimpleNamespace(implementation=SimpleNamespace(_machine=machine))
+                screen.stop_meter()
+                levels_for = mock.Mock(return_value=factory)
+                with mock.patch.object(view, "sys", stub_sys), mock.patch.object(analyzer, "levels_for", levels_for):
+                    screen._meters()
+                screen.body.update_layout()
+                if enabled:
+                    levels_for.assert_called_once_with(screen.player.out)
+                    factory.assert_called_once_with(view.BANDS)
+                    self.assertEqual(screen.meter_note.get_text(), "Spectrum")
+                    self.assertTrue(all(bar.get_height() > 2 for bar in screen.bars))
+                else:
+                    levels_for.assert_not_called()
+                    self.assertEqual(screen.meter_note.get_text(), "Spectrum unavailable on this output")
+                    self.assertTrue(all(bar.get_height() == 2 for bar in screen.bars))
 
 
 class LibraryTest(unittest.TestCase):
