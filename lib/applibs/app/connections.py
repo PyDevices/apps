@@ -590,7 +590,7 @@ def _page_storage():
 
 
 def remember_in_page(registry, storage=None):
-    """Keep *registry*'s choices in the browser page's storage, and bring
+    """Keep *registry*'s choices and device ticks in the browser storage, and bring
     back the ones kept before. A page starts again for each app opened from
     Home, so without this a choice made in Home's Connections would be gone
     by the time the app opens. *storage* stands in for ``localStorage``.
@@ -605,28 +605,76 @@ def remember_in_page(registry, storage=None):
     except Exception as exc:  # noqa: BLE001 - nothing kept, or not ours to read
         print("applibs.app.connections: the page's kept choices can't be read: %s" % exc)
         kept = {}
-    for kind, ids in kept.items():
-        if kind in endpointkit.KINDS and ids and not registry.chosen(kind):
-            try:
-                registry.select(kind, ids)
-            except Exception as exc:  # noqa: BLE001 - a choice that no longer fits is left behind
-                print("applibs.app.connections: kept %s choice dropped: %s" % (kind, exc))
 
-    def save(event, kind):
-        if event != endpointkit.SELECTION:
-            return
-        out = {}
-        for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
-            if ids:
-                out[k] = ids
+    def write(out):
         try:
             storage.setItem(PAGE_KEY, json.dumps(out))
-        except Exception as exc:  # noqa: BLE001 - storage full or refused: choices last this page only
+        except Exception as exc:  # noqa: BLE001 - storage full or refused
             print("applibs.app.connections: the page's choices can't be kept: %s" % exc)
 
-    registry.subscribe(None, save)
+    _remember(registry, kept, write)
     return True
+
+
+def _saved_lists(source, kinds):
+    if not isinstance(source, dict):
+        return {}
+    return {kind: source[kind] for kind in kinds if isinstance(source.get(kind), list)}
+
+
+def _saved_state(registry, kept, kinds):
+    if not isinstance(kept, dict):
+        kept = {}
+    selection = _saved_lists(kept.get("selection", kept), kinds)
+    return {
+        "selection": {kind: ids for kind, ids in selection.items() if ids and not registry.chosen(kind)},
+        "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
+    }
+
+
+def _remember(registry, kept, write, skip=()):
+    def kinds():
+        return tuple(kind for kind in endpointkit.KINDS if kind not in skip)
+
+    kept = kept if isinstance(kept, dict) else {}
+    state = dict(kept)
+    state.update(_saved_state(registry, kept, kinds()))
+    if "devices" not in state:
+        state["devices"] = _legacy_device_settings(kept)
+
+    def save(snapshot):
+        for key in ("selection", "enabled"):
+            snapshot[key] = _kept_lists(registry, snapshot[key], kinds())
+        write(snapshot)
+
+    registry.set_store(state, on_save=save)
+
+
+def _legacy_device_settings(kept):
+    settings = kept.get("_device_settings")
+    devices = {device_id: dict(values) for device_id, values in settings.items()
+               if isinstance(values, dict)} if isinstance(settings, dict) else {}
+    rows = kept.get("_device_rows")
+    names = kept.get("_devices")
+    if isinstance(names, dict):
+        for device_id, name in names.items():
+            if not isinstance(name, str) or not name:
+                continue
+            row = rows.get(device_id) if isinstance(rows, dict) else None
+            if (isinstance(row, list) and len(row) == 2 and isinstance(row[0], str)
+                    and isinstance(row[1], list)):
+                continue  # This label came from the provider.
+            devices.setdefault(device_id, {}).setdefault("name", name)
+    return devices
+
+
+def _kept_lists(registry, groups, kinds):
+    out = {}
+    for kind in kinds:
+        ids = [endpoint_id for endpoint_id in groups.get(kind, ()) if _kept(registry, endpoint_id)]
+        if ids:
+            out[kind] = ids
+    return out
 
 
 def _kept(registry, endpoint_id):
@@ -653,7 +701,7 @@ NOT_KEPT = ("net",)
 
 
 def remember_in_data(registry, path=None):
-    """Keep *registry*'s choices in the data root (``.connections.json``,
+    """Keep *registry*'s choices and device ticks in the data root (``.connections.json``,
     beside the hidden-apps list) and bring back the ones kept before, so
     the audio output, MIDI inputs and the rest are where you left them after
     a restart. A choice whose endpoint isn't found yet stays chosen and
@@ -679,28 +727,15 @@ def remember_in_data(registry, path=None):
     except ValueError:
         print("applibs.app.connections: %s isn't JSON; starting with no kept choices" % path)
         kept = {}
-    for kind, ids in kept.items():
-        if kind in endpointkit.KINDS and kind not in NOT_KEPT and ids and not registry.chosen(kind):
-            try:
-                registry.select(kind, ids)
-            except Exception as exc:  # noqa: BLE001 - a choice that no longer fits is left behind
-                print("applibs.app.connections: kept %s choice dropped: %s" % (kind, exc))
 
-    def save(event, kind):
-        if event != endpointkit.SELECTION or kind in NOT_KEPT:
-            return
-        out = {}
-        for k in endpointkit.KINDS:
-            ids = [i for i in registry.chosen(k) if _kept(registry, i)]
-            if ids and k not in NOT_KEPT:
-                out[k] = ids
+    def write(out):
         try:
             with open(path, "w") as f:
                 json.dump(out, f)
-        except OSError as exc:  # no room or a read-only root: choices last until the restart
+        except OSError as exc:  # no room or a read-only root
             print("applibs.app.connections: the choices can't be kept: %s" % exc)
 
-    registry.subscribe(None, save)
+    _remember(registry, kept, write, skip=NOT_KEPT)
     return True
 
 
@@ -867,7 +902,7 @@ INPUT_KINDS = ("keys", "pointer")
 def inputs(registry=None, path=None):
     """Bring the keyboards and mice chosen on the device into a script that
     runs on its own (`applibs.app.launcher.run_pending_script`): register the
-    Bluetooth ones (`bluetooth_hid`) and choose again the ones kept for
+    Bluetooth ones (`bluetooth_hid`) and restore the choices and ticks for
     ``keys`` and ``pointer``. The script's ``appdev.App`` then reads them,
     as it reads the ones on the USB host port. Returns True when Bluetooth
     keyboards and mice are registered.
@@ -891,13 +926,7 @@ def inputs(registry=None, path=None):
             kept = json.load(f)
     except (OSError, ValueError):
         return ok  # nothing kept, or a file Home will report itself
-    for kind in INPUT_KINDS:
-        ids = kept.get(kind)
-        if ids and not reg.chosen(kind):
-            try:
-                reg.select(kind, ids)
-            except Exception as exc:  # noqa: BLE001 - a choice that no longer fits is left behind
-                print("applibs.app.connections: kept %s choice dropped: %s" % (kind, exc))
+    reg.set_store(_saved_state(reg, kept, INPUT_KINDS))
     return ok
 
 

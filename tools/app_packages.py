@@ -296,8 +296,9 @@ def lib_needs(name, seen):
 #: The source pins and pip minimums used in tests.yml.
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
-#: Camera and Spotify use boardweb from OmniPython 0.10.0rc27.
-OMNIPYTHON_MINIMUM = "0.10.0rc27"
+#: Camera and Spotify use boardweb from OmniPython 0.10.0rc27, and Connections
+#: restores and forgets saved devices with endpointkit from 0.10.0rc32.
+OMNIPYTHON_MINIMUM = "0.10.0rc32"
 MINIMUMS = {
     "audioeffects": "0.5.4rc4",
     "audioinstruments": "0.5.6rc5",
@@ -482,7 +483,7 @@ LVGL = "omnipython-lvgl"
 #: read, which Stompbox's and MultiFX's live input on desktop Python needs.
 #: Use the desktop release matching OmniPython's boardweb floor and move it
 #: with OMNIPYTHON_INTERPRETERS in tests.yml.
-DESKTOP_PIP_MINIMUM = "0.10.0rc27"
+DESKTOP_PIP_MINIMUM = "0.10.0rc32"
 DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
