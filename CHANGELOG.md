@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc28 (2026-12-22)
+
+- Camera and Spotify: use the shared boardweb server (#794)
+
 ## v0.2.1rc27 (2026-12-22)
 
 - Now Playing: control Bluetooth playback from the board (#792)
