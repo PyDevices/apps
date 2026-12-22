@@ -411,12 +411,6 @@ class Port:
         self.closed = True
 
 
-class Info:
-    def __init__(self, name):
-        self.name = name
-        self.direction = midiports.IN
-
-
 class fakemidi:  # noqa: N801 - named as a backend module is: the provider's name comes from it
     """A computer's MIDI backend, where a port has one reader at a time."""
 
@@ -426,7 +420,7 @@ class fakemidi:  # noqa: N801 - named as a backend module is: the provider's nam
 
     @staticmethod
     def available():
-        return [Info("Keys"), Info("Pads")]
+        return [midiports.PortInfo(name, name, midiports.IN) for name in ("Keys", "Pads")]
 
     @staticmethod
     def open_port(info):

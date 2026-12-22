@@ -48,6 +48,6 @@ jobs:
       - name: Install mypy and what the libraries import
         run: >
           python -m pip install mypy numpy pillow requests freetype-py
-          "omnipython-desktop>=0.10.0rc24,<0.11" "omnipython>=0.10.0rc3,<0.11" "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-audiodsp>=0.6.21rc3,<0.7"
+          "omnipython-desktop>=0.10.0rc27,<0.11" "omnipython>=0.10.0rc27,<0.11" "omnipython-lvgl>=9.6.1.dev1,<9.7" "omnipython-pygraphics>=0.1.7.dev0,<0.4" "omnipython-audiodsp>=0.6.21rc3,<0.7"
       - name: mypy over every stub, then stubtest over each module that imports under CPython
         run: python tools/check_stubs.py

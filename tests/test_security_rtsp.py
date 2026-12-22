@@ -240,12 +240,12 @@ class RtspTest(unittest.TestCase):
         tcam.unmount_sd = lambda card: None
         import apps.camera as app
         from apps.camera import security
-        from omnipython import webserver
+        import boardweb
         from unittest.mock import patch
 
         saved_mode = patch.object(security, "net", net)
         saved_mode.start()
-        saved_route = patch.object(webserver, "route", lambda path, handler, title:
+        saved_route = patch.object(boardweb, "route", lambda path, handler, title:
                                    types.SimpleNamespace(url="http://" + ip + path + "/", remove=lambda: None))
         saved_route.start()
         self.addCleanup(saved_route.stop)

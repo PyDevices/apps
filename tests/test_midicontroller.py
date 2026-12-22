@@ -270,8 +270,10 @@ class _Desk:
         self.ports = {}
 
     def available(self):
-        P = types.SimpleNamespace
-        return [P(name=n, direction="out") for n in self.outs] + [P(name=n, direction="in") for n in self.ins]
+        from midiports import PortInfo
+
+        return [PortInfo(id="%s:%s" % (way, name), name=name, direction=way)
+                for way, names in (("out", self.outs), ("in", self.ins)) for name in names]
 
     def open_port(self, info):
         port = self.ports[(info.name, info.direction)] = _Port(info)
@@ -327,6 +329,8 @@ class _Connections:
         from midiports import endpoints
 
         self.kit, self.endpoints = endpointkit, endpoints
+        # The registry may keep a provider even if its first scan raises.
+        self.addCleanup(self._reset_connections)
         self.backend = self.make_backend()
         endpoints._providers.clear()
         endpoints.register(backend=self.backend)
@@ -335,7 +339,7 @@ class _Connections:
     def make_backend(self):
         return _Desk()
 
-    def tearDown(self):
+    def _reset_connections(self):
         links.sys = sys
         for kind in ("midi.in", "midi.out"):
             self.kit.select(kind, None)

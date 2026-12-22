@@ -108,6 +108,7 @@ INDEX = {
     "audioeffects": "audioeffects",
     "audioinstruments": "audioinstruments",
     "bledev": "bledev",
+    "boardweb": "omnipython",
     "endpointkit": "endpointkit",
     "icons": "icons",
     "midiports": "midiports",
@@ -295,10 +296,13 @@ def lib_needs(name, seen):
 #: The source pins and pip minimums used in tests.yml.
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
+#: Camera and Spotify use boardweb from OmniPython 0.10.0rc27.
+OMNIPYTHON_MINIMUM = "0.10.0rc27"
 MINIMUMS = {
     "audioeffects": "0.5.4rc4",
     "audioinstruments": "0.5.6rc5",
     "bledev": "0.9.1rc6",
+    "omnipython": OMNIPYTHON_MINIMUM,
     "palettes": "0.0.16.dev0",
     "pygraphics": "0.1.7.dev0",
     **dict.fromkeys(IN_DESKTOP, DESKTOP_MINIMUM),
@@ -475,10 +479,10 @@ LVGL = "omnipython-lvgl"
 #: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
 #: and audioanalysis, which the apps' MicroPython halves import. 0.10.0rc24 is
 #: the first whose Windows and SDL capture inputs report queued audio before a
-#: read, which Stompbox's and MultiFX's live input on desktop Python needs, and
-#: the apps are tested against it. Move it with OMNIPYTHON_INTERPRETERS in
-#: tests.yml.
-DESKTOP_PIP_MINIMUM = "0.10.0rc24"
+#: read, which Stompbox's and MultiFX's live input on desktop Python needs.
+#: Use the desktop release matching OmniPython's boardweb floor and move it
+#: with OMNIPYTHON_INTERPRETERS in tests.yml.
+DESKTOP_PIP_MINIMUM = "0.10.0rc27"
 DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
@@ -486,8 +490,7 @@ DESKTOP = "omnipython-desktop>=" + DESKTOP_PIP_MINIMUM
 AUDIODSP_MINIMUM = "0.6.21rc3"
 AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
 
-#: The spectrum meter reads the current tap through audiodev from 0.9.1rc14.
-OMNIPYTHON = "omnipython>=0.9.1rc14"
+OMNIPYTHON = "omnipython>=" + OMNIPYTHON_MINIMUM
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
@@ -497,6 +500,7 @@ PIP = {
     **{name: "omnipython-" + name + ">=" + MINIMUMS[name]
        for name in ("audioeffects", "audioinstruments", "palettes", "pygraphics")},
     "bledev": OMNIPYTHON,
+    "omnipython": OMNIPYTHON,
     "requests": "requests",
     **dict.fromkeys(IN_DESKTOP, DESKTOP),
 }

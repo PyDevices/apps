@@ -30,7 +30,7 @@ from applibs.ui.textfield import TextField
 REDIRECT = "http://127.0.0.1:8080"
 #: The port a computer catches Spotify's redirect on: the Redirect URI's.
 PORT = 8080
-#: The sign-in page's path on a board's web server (`omnipython.webserver`).
+#: The sign-in page's path on a board's web server (`boardweb`).
 PATH = "/setup/spotify"
 DIRECTIONS = "https://developer.spotify.com/dashboard"
 CONFIG = "sayso.local.json"
@@ -162,14 +162,14 @@ class Board:
     """The sign-in page on a board, under `PATH` on its web server."""
 
     def __init__(self, login_url, on_answer):
-        from omnipython import webserver
+        import boardweb
 
         def serve(req):
             target = req.subpath + ("?" + req.query if req.query else "")
             status, page = answer_page(req.method, target, req.body, login_url, on_answer)
             req.reply(page, status)
 
-        self.route = webserver.route(PATH, serve, title="Spotify sign-in")
+        self.route = boardweb.route(PATH, serve, title="Spotify sign-in")
         self.url = self.route.url
 
     def poll(self):

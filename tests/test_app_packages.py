@@ -134,6 +134,16 @@ OWN = "github:PyDevices/apps/"
 
 
 class ReleasePackages(unittest.TestCase):
+    def test_boardweb_apps_require_the_omnipython_release_that_ships_it(self):
+        for name in ("camera", "spotify"):
+            with self.subTest(app=name):
+                folder = os.path.join(ROOT, "apps", name)
+                deps = json.loads(app_packages.render(folder))["deps"]
+                self.assertEqual(
+                    [dep for dep in deps if dep[0] in ("boardweb", "omnipython")],
+                    [["omnipython", ">=0.10.0rc27"]],
+                )
+
     def test_apps_pin_the_bundle_and_give_outside_deps_floors(self):
         for name in app_packages.apps():
             path = os.path.join(ROOT, "apps", name, "package.json")

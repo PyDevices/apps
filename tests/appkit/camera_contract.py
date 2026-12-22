@@ -117,7 +117,6 @@ def _viewer(path, subpath):
 
 
 def run(app, folder):
-    import omnipython
     from applibs.media import cam
 
     sensor = Sensor()
@@ -130,11 +129,10 @@ def run(app, folder):
         "socket": None,
         "castio": None,
         "image": Stub(RGB565=1, Image=lambda w, h, fmt, buffer=None: buffer),
-        "omnipython.webserver": Stub(route=Route),
+        "boardweb": Stub(route=Route),
     }
     absent = object()
     saved = [(k, sys.modules.get(k, absent)) for k in injected]
-    old_web = getattr(omnipython, "webserver", absent)
     ip, hostname, find, photos = wifi.ip, wifi.hostname, places.find, cam.photos
     data.set_root(folder)
     data.makedirs(folder)
@@ -143,7 +141,6 @@ def run(app, folder):
         f.write(b"JPEG")
     cam.photos = lambda scope: [("data/IMG_0001.jpg", shot)]
     sys.modules.update(injected)
-    omnipython.webserver = injected["omnipython.webserver"]
     wifi.ip, wifi.hostname = lambda: "192.0.2.7", lambda: None
     places.find = lambda kind, name: "/models/" + name
 
@@ -247,8 +244,4 @@ def run(app, folder):
                 sys.modules.pop(key, None)
             else:
                 sys.modules[key] = value
-        if old_web is absent:
-            del omnipython.webserver
-        else:
-            omnipython.webserver = old_web
         data.set_root(None)

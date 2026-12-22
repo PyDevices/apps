@@ -76,9 +76,9 @@ class Photo:
         url = ""
         if net.ip():
             try:
-                from omnipython import webserver
+                import boardweb
 
-                self.route = webserver.route("/camera", self.reply, title="Camera")
+                self.route = boardweb.route("/camera", self.reply, title="Camera")
                 url = self.route.url
             except Exception as e:
                 url = "No web page: %s" % e
