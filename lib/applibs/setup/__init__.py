@@ -32,6 +32,8 @@ class Result:
     """Report an outcome. For a waiting result, call then once after replying."""
 
     def __init__(self, ok=True, message="", *, wait=False, then=None):
+        if (wait and not callable(then)) or (not wait and then is not None):
+            raise ValueError("Give a callback for a waiting result")
         self.ok, self.message, self.wait, self.then = ok, message, wait, then
 
 
@@ -91,12 +93,12 @@ def submit(id, values):
             return Result(False, "This step is unavailable")
         result = step.apply(values)
         if result.wait:
-            then = result.then
+            callback = [result.then]
 
             def finish():
-                nonlocal then
-                work, then = then, None
-                if work is None:
+                try:
+                    work = callback.pop()
+                except IndexError:
                     return Result(False, "This change has already run")
                 try:
                     return work()

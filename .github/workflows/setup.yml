@@ -24,6 +24,8 @@ jobs:
           repository: PyDevices/omnipython
           ref: v0.10.0rc28
           path: omnipython
+      - name: Install the Unix interpreter's SDL runtime
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
       - uses: ./.github/actions/omnipython-micropython
         id: mp
         with:
