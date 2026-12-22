@@ -461,9 +461,10 @@ def inside(inner, outer):
 # -- the tiles: titles on two lines, larger icons ---------------------------------
 
 audio = {lbl.get_text(): (b, img, lbl) for b, img, lbl in tiles_of("Audio")}
-check(audio.get("Bluetooth\nReceiver") is not None and audio.get("MIDI\nController") is not None,
+check("MIDI\nController" in audio,
       "a title too long for its tile breaks at its space onto a second line: %r" % (sorted(audio),))
-check("Spotify" in audio and "MP3 player" in audio, "a title that fits stays on one line: %r" % (sorted(audio),))
+check(all(title in audio for title in ("Now Playing", "Spotify", "MP3 player")),
+      "a title that fits stays on one line: %r" % (sorted(audio),))
 for b, img, lbl in [t for c in names for t in tiles_of(c)]:
     lines = lbl.get_text().count("\n") + 1
     font_h = lbl.get_style_text_font(0).line_height
@@ -713,7 +714,7 @@ if kind_row:
 del kind_row
 
 # The synth is a service, and its own card is on the page its service names.
-# Another app opens Settings at a page (the Receiver at Bluetooth); here, at Sound.
+# Another app can open Settings at a page. Here it opens at Sound.
 la.switch("home")
 settle()
 la.scope.switch("settings", at="Sound")
