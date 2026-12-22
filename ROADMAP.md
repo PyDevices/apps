@@ -51,6 +51,11 @@ keyboard sends it over MIDI, the way a hardware tone module does.
   computer's browser: the board answers the page over WebSocket beside UDP,
   so a browser can be the other end. Video doorbell and Videophone follow.
 
+## Files
+
+- Browse a paired phone's or computer's files over Bluetooth from Files, and
+  copy one onto the board, beside Receive files taking what they send.
+
 ## Home
 
 - An app store in Home: browse the apps on lib.omnipython.org, install and
