@@ -28,7 +28,7 @@ jobs:
       distribution-name: omnipython-applibs
       # The one with no dependencies: applibs.ui.controls needs lvgl and applibs.app needs omnipython.
       import-name: songmodel
-      mip-profile: applibs
+      mip-profile: ${{ vars.PACKAGE_MOVE_HOLD != 'true' && 'applibs' || '' }}
       # Every version goes to PyPI; the pypi job below uploads.
       pypi-publish: true
       release-ref: ${{ inputs.release-ref }}
