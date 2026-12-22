@@ -1,74 +1,41 @@
-![Bluetooth Receiver playing: a cover on the left; beside it the phone's name, the title, artist, album, track number and genre, a progress line with the codec between the times, and thin round transport buttons beside shuffle, lit, and repeat over a volume slider](docs/images/playing.png)
+![Now Playing desktop demo with the album cover, track details and playback controls](docs/images/playing.png)
 
-# Bluetooth Receiver
+# Now Playing
 
-Bluetooth Receiver is a PyDevices app that shows the board's Bluetooth
-speaker. Turn the speaker on, pair a phone or a computer with the board and
-play anything: it plays through every app, and this one shows the cover, and
-beside it everything the sender says: title, artist, album, track number and
-count, genre, where the track is up to, and the codec and rate of the stream.
-A line the sender leaves empty isn't shown. With **Phone calls** turned on,
-the board is also the phone's hands-free unit: its battery and signal show
-at the top, and its calls show on the screen.
+Now Playing is a PyDevices app that shows the track on a Bluetooth phone or
+computer and controls its player. You can listen through the phone or
+another speaker while the board shows the track.
 
 ## On a board
 
 ```python
 import omip
-omip.install("github:PyDevices/apps/apps/btreceiver")
+omip.install("github:PyDevices/apps/apps/nowplaying")
 ```
 
-Home shows it on the Audio page. It needs a firmware with `btclassic`. The
-speaker it shows is applibs.app's Bluetooth speaker service, which plays through
-the board config's `audio_out` on the audio pump, wherever Connections sends
-it. Open **Spectrum** in Home to see the audio pump's output.
-At 800 x 480 the cover fills the left and the rest stacks beside it. At
-480 x 320 and 320 x 240 a smaller cover sits beside the track, and the
-progress line, transport and volume run along the bottom. On a square or
-round screen the cover and track details give way when space runs short.
-The cover and its buffers take about
-350 KB, so it wants a board with PSRAM.
+Open **Now Playing** under Audio in Home. Pair with the name on the screen
+from your phone's Bluetooth settings. Keep the board connected for media,
+then select the phone's speaker or another output in the phone's media
+output picker. Tested with Android 14.
 
-![Bluetooth Receiver at 480 x 320: a small cover beside the title, artist, album and track number, with the progress line, the transport, shuffle, repeat and the volume along the bottom](docs/images/playing-480x320.png)
+Tap the center button to play or pause. The outer buttons skip tracks, and
+the volume buttons step the volume of the active output up or down. The
+board needs firmware with Bluetooth Classic audio and HID.
+The cover and its buffers take about 350 KB, so it wants a board with
+PSRAM.
 
-![Bluetooth Receiver on an ESP32-S31 board with a 4.3-inch screen, under the status bar with Calls and texts and a Settings button at the top: the track beside its cover, and the phone's name, signal bars and battery above the title](docs/images/board.png)
+![Now Playing on an ESP32-S31 board with a 4.3-inch screen, under the status bar with Calls and texts and a Settings button at the top: the track beside its cover, and the phone's name, signal bars and battery above the title](docs/images/board.png)
 
-Here it runs on an ESP32-S31 board with a 4.3-inch screen, with the
-speaker's calls turned on in Settings, which the button at the top opens.
-The phone had no mobile service when this was taken, so the status reads
-No service.
-
-## Use it
-
-![The pairing screen: the Bluetooth mark in thin rings, the board's name as the title, three numbered steps and the PIN for older devices](docs/images/pairing.png)
-
-The Bluetooth speaker is off until you turn it on. While it's off the app
-says so, with a button that turns it on; Settings has the same switch, as
-**Bluetooth speaker**. It stays on, through every app and across a restart,
-until you turn it off there, and turning it off turns the board's Bluetooth
-off too unless something else uses it. Choosing a Bluetooth speaker or
-headphones to play to in Connections asks first, and turns it off: the board
-can't be a speaker and play to one at once.
-
-Until something connects, the screen shows the name to choose in the phone's
-Bluetooth list. Once paired, the phone can connect whenever the speaker is
-on, whatever app is open. The buttons drive the phone's player: tap the middle one to play or
-pause, the outer ones to skip, and hold an outer one to rewind or fast
-forward. The slider is the phone's own volume, so either one moves both.
-Above it, shuffle and repeat show the modes of the phone's player: tap
-shuffle to turn it on or off, and repeat to go from off to all tracks to one
-track, marked with a small 1. Each lights in the screen's colour while it's
-on, and follows the phone when you change it there. A phone that doesn't
-report them shows neither.
-
-The phone's battery shows at the top right whenever its player reports it,
-amber when it runs low, and a weak Bluetooth link is noted beside it.
+To use the board as a speaker, turn on **Bluetooth speaker** in
+**Settings → Bluetooth** and select the board as the output on the phone.
+That setting stays on when you leave the app. Open **Spectrum** in Home
+to see what is playing through the board's audio pump.
 
 ## Phone calls and battery
 
 **Phone calls**, under Bluetooth speaker in Settings, is off until you turn
 it on, and the board remembers it. The Settings button at the top right of
-this app opens it. Off, the board is a speaker and nothing more.
+this app opens it. Turn on Bluetooth speaker to use its phone and text features.
 
 On, the board also connects as the phone's hands-free unit, the way a car
 kit does. The phone's battery and its signal show at the top right while it's
@@ -77,13 +44,12 @@ screen ([Calls](#calls) below). The phone gives these over its hands-free
 link, so allow Calls for the board in the phone's Bluetooth settings. A
 computer has no hands-free side, and shows neither.
 
-Closing the app leaves the speaker playing; only turning it off in
-Settings lets the phone go.
+With **Bluetooth speaker** on, closing Now Playing leaves the speaker
+playing. With it off, closing the app ends its Bluetooth media link.
 
-## Its other screens
+## Demo screens
 
-Connected with nothing playing, the cover is a thin note and the play
-button starts the phone's player. The battery here shows it charging.
+The demo shows connected, paused and track states as well as calls and texts.
 
 ![Connected and idle: an empty frame with a thin music note, the phone's name as the title and a hint to play something](docs/images/idle.png)
 
@@ -97,8 +63,7 @@ shown empty. This phone reports no battery, so none shows.
 
 ![A podcast episode with no cover: the thin note fills the frame, with the title on two lines and the show's name beneath](docs/images/nocover.png)
 
-A computer often streams with no title at all. The music still plays, so
-the screen shows it as playing under the computer's name.
+The demo also shows a stream whose sender gives no track title.
 
 ![A stream with no title: the computer's name as the title under NOW PLAYING, an empty frame with the note](docs/images/untitled.png)
 
@@ -157,20 +122,20 @@ speaker in Settings.
 
 ## On a computer
 
-On a computer, with no `btclassic`, the app plays a demo: a pretend phone
+On a computer without `btclassic`, Now Playing opens a demo: a pretend phone
 that pairs, plays a few made-up tracks and follows the buttons. The demo
 keeps its own speaker while it's open, and its Phone calls and battery switch
 sits at the top right, kept in the app's `config.json`. From this
 repository's root, with the desktop `lvgl`, `svgio` and `jpegio` installed:
 
 ```bash
-PYTHONPATH=lib python -c "import applibs.app; applibs.app.run('btreceiver')"
+PYTHONPATH=lib python -c "import applibs.app; applibs.app.run('nowplaying')"
 ```
 
 A few seconds after it starts playing, a pretend text arrives, and you hear
 its chime through the computer's speakers.
 
-`BTRECEIVER_DEMO` holds the demo in one state (`pairing`, `idle`,
+`NOWPLAYING_DEMO` holds the demo in one state (`pairing`, `idle`,
 `playing`, `paused`, `nocover`, `long`, `untitled`, `incoming`, `call` or
 `text`).
 `text` plays and has a text arrive, and `incoming` rings with its chime once
@@ -179,7 +144,7 @@ saves a picture of each screen in [`docs/images`](docs/images), where this
 page's pictures live:
 
 ```bash
-python apps/btreceiver/tools/shots.py
+python apps/nowplaying/tools/shots.py
 ```
 
 Give it a folder first to save them somewhere else, `--size 480x320` for

@@ -12,7 +12,7 @@ playing. Without earful, the app is the remote alone, for whatever device
 Spotify is playing on. On the Pyodide page it's the remote, reaching Spotify
 through the browser.
 
-The screen looks like Bluetooth Receiver's: the cover on the left, beside
+The screen looks like Now Playing's: the cover on the left, beside
 it the device Spotify plays on and the track, a progress line, round
 transport buttons and a volume slider. While the board is the speaker, a
 spectrum of what it plays sits under the cover; while Spotify plays

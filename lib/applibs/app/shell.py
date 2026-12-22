@@ -272,7 +272,7 @@ class Shell:
 
     def open_ringing(self):
         """What the bar's ringing item does when tapped: bring back a ringing
-        alarm's card (`applibs.time.alarms`), or open Bluetooth Receiver, where a
+        alarm's card (`applibs.time.alarms`), or open Now Playing, where a
         ringing call is answered."""
         from . import services
 
@@ -281,8 +281,10 @@ class Shell:
             alarms.show_card()
             return
         launcher = self.launcher
-        if "btreceiver" in getattr(launcher, "names", ()):
-            launcher.request("btreceiver")
+        for name in ("nowplaying", "btreceiver"):
+            if name in getattr(launcher, "names", ()):
+                launcher.request(name)
+                return
 
     def open_link(self, mode):
         """Open the Link mode named by a tapped alert."""

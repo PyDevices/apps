@@ -12,7 +12,7 @@ way it decodes a phone's. `DemoHandsFree` answers like
 ``btclassic.HandsFree``: the phone's battery and signal, and its calls,
 and `DemoBook` the phone's contacts, for a caller's name.
 
-``BTRECEIVER_DEMO`` holds it in one state, for screenshots: ``pairing``,
+``NOWPLAYING_DEMO`` holds it in one state, for screenshots: ``pairing``,
 ``idle``, ``playing``, ``paused``, ``nocover`` (a podcast with no cover, from
 a sender with no hands-free link), ``long`` (a long title, with every line
 filled in, and a low battery), ``untitled`` (a computer streaming with no
@@ -134,7 +134,7 @@ class DemoSink:
     """A pretend ``btclassic.AudioSink`` with a phone on the other end."""
 
     def __init__(self, state=None):
-        self.state = state if state is not None else _env("BTRECEIVER_DEMO") or None
+        self.state = state if state is not None else _env("NOWPLAYING_DEMO") or _env("BTRECEIVER_DEMO") or None
         self._t0 = _now()
         self._bits = 0
         self._covers = {}

@@ -118,13 +118,13 @@ bar.board_battery = lambda: Battery()
 bar.net_item = lambda registry: bar.Item("net", lambda: ("wifi", None))
 
 la = TouchLauncher(App(), home="clock")
-app_names = ("clock", "home", "camera", "btreceiver", "files", "chess", "link", "settings")
+app_names = ("clock", "home", "camera", "nowplaying", "files", "chess", "link", "settings")
 if W == H and ROUND:
     # Enough Audio tiles for a second page on the watch.
     app_names += ("info", "card", "mp3", "spotify", "multifx", "synthstation", "midiengine", "midicontroller")
 ALL_APP_SIZES = {
     (170, 320): 5,
-    (320, 170): 2,
+    (320, 170): 4,  # The shorter Now Playing title leaves room for four tiles.
     (240, 240): 3,
     (240, 320): 6,
     (320, 240): 6,
@@ -322,7 +322,7 @@ if CHECK_ALL:
               % (W, H, card.get_child_count(), ALL_APP_SIZES[(W, H)]))
     if (W, H) in ((320, 170), (240, 240)):
         # When Home is the launcher itself (no shell title row under the cap),
-        # its own compact header frees room for 2x2 at 320x170 and 1x4 at 240x240.
+        # its own compact header leaves room for four tiles at both sizes.
         la.stop()
         la.home = "home"
         la.start("home")
@@ -409,6 +409,8 @@ if (W, H) == (170, 320):
         check(state.controls is None and label(root, "No camera:") is not None,
               "losing the camera closes settings and brings back retry")
     del state, camera
+    # Restore Now Playing as the wheel's selection when Clock reopens.
+    la.scope.store("clock")["app"] = "nowplaying"
     x1, y1, x2, y2 = bounds(la.shell.home_button)
     tap((x1 + x2) // 2, (y1 + y2) // 2)
     time.sleep(0.02)
@@ -424,7 +426,7 @@ tap(W // 2, H // 2)
 settle()
 shot("clock-wheel")
 if (W, H) == (170, 320):
-    name = label(la.scope.root, "Blueto")
+    name = label(la.scope.root, "Now Play")  # The wheel can end the title in dots.
     check(name is not None and name.get_height() == name.get_style_text_font(0).line_height,
           "the narrow wheel keeps its title on one line")
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")

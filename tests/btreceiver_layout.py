@@ -26,8 +26,8 @@ import _headless  # noqa: E402
 
 _headless.display(800, 800)
 
-from apps.btreceiver import phone as phonemod  # noqa: E402
-from apps.btreceiver import screen as screenmod  # noqa: E402
+from apps.nowplaying import phone as phonemod  # noqa: E402
+from apps.nowplaying import screen as screenmod  # noqa: E402
 
 # The app area on each display: (width, height, round, calls setting in the app's area).
 AREAS = (
@@ -208,6 +208,19 @@ for w, h, round_, switch in AREAS:
     panel.tick(True)
     look("a text open, typing")
     panel.close()
+    root.clean()
+
+    volume = []
+    remote_on = dict(ON, louder=lambda: volume.append(1), quieter=lambda: volume.append(-1))
+    remote = screenmod.Screen(root, (w, h), remote_on, round_=round_)
+    remote.show_idle("Phone")
+    look("media remote")
+    down, up = remote.volume_buttons
+    check("%s: the volume buttons replace the slider" % size,
+          shown(down) and shown(up) and not shown(remote.vol))
+    down.send_event(lv.EVENT.CLICKED, None)
+    up.send_event(lv.EVENT.CLICKED, None)
+    check("%s: the volume controls send two steps" % size, volume == [-1, 1])
     root.delete()
 
 print("FAILED: %d" % len(failures) if failures else "ALL PASSED")

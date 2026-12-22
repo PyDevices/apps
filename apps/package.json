@@ -25,10 +25,6 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/btreceiver",
-      "main"
-    ],
-    [
       "github:PyDevices/apps/apps/calculator",
       "main"
     ],
@@ -98,6 +94,10 @@
     ],
     [
       "github:PyDevices/apps/apps/multifx",
+      "main"
+    ],
+    [
+      "github:PyDevices/apps/apps/nowplaying",
       "main"
     ],
     [

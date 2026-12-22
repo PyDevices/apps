@@ -594,8 +594,8 @@ endpointkit.registry.poll()
 bar.tick()
 check(icon_of(bar, "cast") is None, "letting it go takes the icon away")
 
-# A call ringing on the Bluetooth speaker shows whatever app is open, with
-# who's calling, and a tap opens Bluetooth Receiver.
+# A call ringing on the Bluetooth speaker shows who's calling over any app.
+# Tapping the item calls the shell's ringing callback.
 from applibs.app import linkapps, services  # noqa: E402
 
 
@@ -621,10 +621,10 @@ speaker.who = ""
 bar.tick()
 check(text_of(bar, "ringing") == "Call", "a caller the phone doesn't name is a Call: %r" % (text_of(bar, "ringing"),))
 rung = []
-ringing_bar = B.Bar(on_ringing=lambda: rung.append("btreceiver"), tick_ms=0)
+ringing_bar = B.Bar(on_ringing=lambda: rung.append("call"), tick_ms=0)
 ringing_bar.tick()
 tap(ringing_bar._shown["ringing"][0])
-check(rung == ["btreceiver"], "tapping it opens the Receiver: %r" % (rung,))
+check(rung == ["call"], "tapping the call invokes the ringing callback once: %r" % (rung,))
 ringing_bar.close()
 speaker.who = None
 bar.tick()

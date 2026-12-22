@@ -1,44 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Bluetooth Receiver: the screen of the board's Bluetooth speaker.
+"""Show track details and control the player on a connected device.
 
-Turn on the Bluetooth speaker (in Settings, or with the button this app shows
-while it's off), pair a phone with the board's name and play anything:
-music, a podcast, a video's sound. The speaker plays it through Home, Clock
-and every other app; this app shows it. The screen shows the cover large,
-then everything the sender says about the track (title, artist, album, track
-number, genre, length and where it's up to) and about the link (the sender's
-name, the codec and the rate). The buttons drive the sender's player (hold a
-skip button to fast forward or rewind), and the volume slider is the one on
-the phone. Shuffle and repeat show the player's modes and change them, when
-the sender reports them.
-
-With the speaker's "Phone calls" setting on (it's off until you turn it on,
-in Settings), the board is also the phone's hands-free unit, as a car kit
-is: the phone's battery and signal show at the top right, and a call shows a
-card over the player with the caller's name from the phone's contacts (or
-their number, for someone who isn't in them), to answer or decline. An
-answered call plays through the board's speaker and sends its microphones to
-the phone, and the music comes back when the call ends. On a board whose
-Bluetooth can't carry a call's audio (``HandsFree.call_audio`` is False), the
-card answers and hangs up, and you talk on the phone. A ringing call chimes
-every few seconds, whatever app is open.
-
-The keypad button beside the phone's signal opens its keypad, which dials
-a number or calls the last one again (Redial), its contacts, recent calls and texts.
-
-A new text chimes once, over the music (but not over a call's audio on the
-board), and shows its sender and its start in a card along the bottom, with
-the speaker's "Texts" setting on, as it is until you turn it off. Tap the
-card, or the text in the keypad button's Texts page, to read all of it and
-answer: a tap on a short answer sends it, or write your own. The phone asks
-its owner to allow this the first time, and sends the answers itself.
-
-The speaker is `applibs.bt.btspeaker`; it needs a firmware with ``btclassic``.
-On a computer with no Bluetooth module the app plays a demo: a pretend phone
-that pairs, plays a few tracks and follows the buttons, with the calls
-setting as a switch in the header, kept in the app's ``config.json``.
+Pair with the board over Bluetooth. Choose where music plays on the phone or
+computer, then use the playback and volume buttons here. Turn on Bluetooth
+speaker in Settings when you want the board to play audio itself.
 """
 
 import json
@@ -49,8 +16,8 @@ from multimer import ticks_diff, ticks_ms
 
 from applibs.app import data as appdata
 from applibs.bt import btspeaker
-from applibs.app import keys, services
-from applibs.bt.btspeaker import MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, Speaker, _microphone, _speaker
+from applibs.app import keys
+from applibs.bt.btspeaker import MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, MediaRemote, Speaker, _microphone, _speaker
 from applibs.app.boardshell import CAP_ROW
 from applibs.app.shell import is_round
 from applibs.ui.controls import glyphs
@@ -62,8 +29,7 @@ from .screen import Screen, calls_switch, settings_link, switch_header
 
 COVER_PX = 200  # AVRCP covers are 200 x 200; a larger one is halved to fit
 COVER_JPEG = 96 * 1024  # room for the cover's JPEG
-USER = "btreceiver"  # what the app counts as, among the speaker's users
-SERVICE = "btspeaker"
+USER = "nowplaying"  # what the app counts as, among the speaker's users
 # The keys the open screen adds to the speaker's state, taken out when it closes.
 VIEW_KEYS = ("screen", "answered", "switch", "config", "phone", "card", "pad")
 
@@ -77,8 +43,6 @@ NEXT_REPEAT = {"off": "all", "all": "single"}
 #: The demo's settings, kept in ``config.json`` in its data folder. On a
 #: board they're the speaker's, in Settings.
 DEFAULTS = {"calls": False, "texts": True}
-OFFER = ("The Bluetooth speaker is off. Turn it on and the board plays what a phone sends it, "
-         "in this app and every other. It stays on until you turn it off in Settings.")
 
 
 def _said(text):
@@ -145,7 +109,7 @@ def _save_config(scope, config):
         with open(path, "w") as f:
             f.write(json.dumps(changed))
     except (OSError, ValueError, AttributeError) as e:
-        print("btreceiver: couldn't save the settings:", e)
+        print("nowplaying: couldn't save the settings:", e)
 
 
 def _linked(unit):
@@ -164,7 +128,7 @@ def main(scope):
         return
     if not appdata.desktop():
         ui.missing(scope, "missing: btclassic",
-                   "Bluetooth Receiver needs a firmware with btclassic, the Bluetooth Classic module.")
+                   "Now Playing needs a firmware with btclassic, the Bluetooth Classic module.")
         return
     # A computer: a speaker of the app's own, on the demo's pretend phone,
     # whose timers end with the app.
@@ -193,73 +157,31 @@ def main(scope):
 
 
 def _on_board(scope):
-    # The board's speaker is a service: the app shows it while it runs, and
-    # offers to turn it on while it's off.
-    shown = {}
-
-    def show():
-        sp = services.get(SERVICE)
-        if sp is None:
-            shown["close"] = _offer(scope, turned_on)
-        else:
-            shown["close"] = _view(scope, sp, None, None, stopped)
-
-    def swap():
-        close = shown.pop("close", None)
-        if close is not None:
-            close()
-        show()
-
-    def turned_on():
-        swap()
+    try:
+        remote = MediaRemote(scope)
+    except OSError as exc:
+        ui.missing(scope, "Bluetooth unavailable", str(exc))
+        return
 
     def stopped():
-        # Told from inside the speaker's stop: the screen changes after it.
-        scope.after(1, lambda t=None: swap())
+        scope.after(1, lambda t: scope.switch("nowplaying"))
+
+    try:
+        close = _view(scope, remote.speaker, None, None, stopped, remote)
+    except BaseException:
+        remote.close()
+        raise
 
     def closed():
-        close = shown.pop("close", None)
-        if close is not None:
+        try:
             close()
+        finally:
+            remote.close()
 
-    show()
     scope.on_close(closed)
 
 
-def _offer(scope, turned_on):
-    """What shows while the speaker is off: what it does, and a button that
-    turns it on. Returns what takes it away."""
-    status = ui.status(scope)
-    W, H = scope.size
-    words = ui.label(scope.root, OFFER, ui.font, ui.WHITE)
-    words.set_width(min(W - 48, 520))
-    words.set_long_mode(lv.label.LONG_MODE.WRAP)
-    words.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-    words.align(lv.ALIGN.CENTER, 0, -36)
-
-    def press():
-        try:
-            if not services.ready():
-                launcher = getattr(scope, "launcher", None)
-                services.boot(getattr(launcher, "app", None) or scope)
-            services.enable(SERVICE, True)
-        except Exception as exc:  # noqa: BLE001 - say why and stay off
-            print("btreceiver: the speaker didn't start:", exc)
-            status.set_text(str(exc)[:60])
-            return
-        turned_on()
-
-    btn, _ = ui.button(scope.root, "Turn on", press, w=180, h=56)
-    btn.align_to(words, lv.ALIGN.OUT_BOTTOM_MID, 0, 24)
-
-    def close():
-        status.set_text("")
-        scope.root.clean()
-
-    return close
-
-
-def _view(scope, sp, config, set_calls, stopped):
+def _view(scope, sp, config, set_calls, stopped, remote=None):
     """Show the running speaker *sp* on *scope*. *config* and *set_calls*
     are the demo's calls switch; on a board the header has a link to
     Settings instead, and *stopped* is called when the speaker turns off.
@@ -289,7 +211,7 @@ def _view(scope, sp, config, set_calls, stopped):
         try:
             sink.setting(name, value)
         except (OSError, ValueError) as e:
-            print("btreceiver: %s:" % name, e)
+            print("nowplaying: %s:" % name, e)
 
     def repeat():
         setting("repeat", NEXT_REPEAT.get(getattr(sink, "repeat", None), "off"))
@@ -322,6 +244,15 @@ def _view(scope, sp, config, set_calls, stopped):
     on = {"play": toggle, "next": sink.next, "previous": sink.previous, "seek": sink.seek, "volume": volume,
           "repeat": repeat, "shuffle": shuffle, "answer": answer, "hangup": hangup, "mute": mute,
           "route": route_audio, "phone": open_phone}
+    if remote is not None:
+        def key(action):
+            if remote.key(action):
+                status.set_text("")
+            else:
+                status.set_text("Media buttons connecting")
+
+        on.update(play=lambda: key("play"), next=lambda: key("next"), previous=lambda: key("previous"),
+                  louder=lambda: key("louder"), quieter=lambda: key("quieter"), seek=None)
     W, H = scope.size
     rect = getattr(scope, "rect", None) or (0, 0, W, H)
     round_ = W == H and tuple(rect[:2]) == (0, 0) and is_round()
@@ -381,7 +312,7 @@ def _view(scope, sp, config, set_calls, stopped):
         try:
             n = sink.cover_into(jpeg)
         except ValueError as e:  # larger than COVER_JPEG
-            print("btreceiver: cover:", e)
+            print("nowplaying: cover:", e)
             n = 0
         if not n:
             scr.show_cover(None, 0, 0)
@@ -401,7 +332,7 @@ def _view(scope, sp, config, set_calls, stopped):
             px = memoryview(covers[0])[: w * h * 2]
             dec.decode(px, scale)
         except Exception as e:
-            print("btreceiver: cover:", e)
+            print("nowplaying: cover:", e)
             scr.show_cover(None, 0, 0)
             return
         scr.show_cover(px, w, h)
@@ -417,7 +348,8 @@ def _view(scope, sp, config, set_calls, stopped):
 
     def show_modes():
         # A firmware whose btclassic can't read them back has neither.
-        scr.show_modes(getattr(sink, "repeat", None), getattr(sink, "shuffle", None))
+        if remote is None:
+            scr.show_modes(getattr(sink, "repeat", None), getattr(sink, "shuffle", None))
 
     def show_all():
         if not sink.connected:
@@ -428,7 +360,7 @@ def _view(scope, sp, config, set_calls, stopped):
             scr.show_track(title, _said(sink.artist), _said(sink.album), sink.track_number, sink.track_count,
                            _said(sink.genre))
             scr.show_status(sink.status)
-        elif _streaming(sink):
+        elif remote is None and _streaming(sink):
             # Audio with no title, as a computer sends it: the playing view,
             # named for the sender.
             scr.show_track(sink.peer_name or "Unknown", "", "", None, None, "")
@@ -482,6 +414,8 @@ def _view(scope, sp, config, set_calls, stopped):
             stopped()
 
     def follow(t):
+        if remote is not None:
+            remote.follow()
         pad = _linked(st["hf"]) or _linked(st["msgs"])
         if pad != st["pad"]:
             st["pad"] = pad
@@ -514,7 +448,7 @@ def _view(scope, sp, config, set_calls, stopped):
         control = settings_link(scope, open_settings, scr.lay, root)
     timer = scope.every(UI_MS, follow)
     if not sink.connected:
-        print("btreceiver: pair with %s and play" % name)
+        print("nowplaying: pair with %s and play" % name)
 
     def close():
         if timer is not None:

@@ -216,7 +216,7 @@ def ringing_item(on_click=None, caller=True):
     rings on the board's Bluetooth speaker (`applibs.bt.btspeaker`). Either way
     whatever app is open, and nothing otherwise. *on_click* is called when
     it's tapped: the Shell's brings back the alarm's card, or opens
-    Bluetooth Receiver, where the call is answered."""
+    Now Playing, where the call is answered."""
 
     def read():
         # Only once a service is running: the bar never starts one.

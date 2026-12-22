@@ -49,7 +49,6 @@ packages = [
     "apps.alarms",
     "apps.battery",
     "apps.bitworld",
-    "apps.btreceiver",
     "apps.calculator",
     "apps.camera",
     "apps.card",
@@ -70,6 +69,7 @@ packages = [
     "apps.midiengine",
     "apps.mp3",
     "apps.multifx",
+    "apps.nowplaying",
     "apps.perch",
     "apps.photos",
     "apps.roku",
@@ -95,7 +95,6 @@ packages = [
 "apps.alarms" = ["app.json"]
 "apps.battery" = ["app.json"]
 "apps.bitworld" = ["app.json"]
-"apps.btreceiver" = ["app.json"]
 "apps.calculator" = ["app.json"]
 "apps.camera" = ["app.json"]
 "apps.card" = ["app.json"]
@@ -116,6 +115,7 @@ packages = [
 "apps.midiengine" = ["app.json"]
 "apps.mp3" = ["app.json"]
 "apps.multifx" = ["app.json", "boards.json", "pedals.txt"]
+"apps.nowplaying" = ["app.json"]
 "apps.perch" = ["app.json"]
 "apps.photos" = ["app.json"]
 "apps.roku" = ["app.json"]
