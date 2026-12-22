@@ -88,7 +88,7 @@ AHEAD_MS = 30
 #: What the speaker counts as among the sink's users, and what its pin on
 #: the Now playing choice is called.
 USER = "btspeaker"
-REMOTE_USER = "nowplaying"
+_REMOTE_USER = "nowplaying"
 #: The Now playing kind and the sink's endpoint in it (audiodev's ``bt-remote``).
 MEDIA = "media"
 MEDIA_ID = "bt-remote:sink"
@@ -322,7 +322,7 @@ class Speaker(services.Service):
         services.Service.__init__(self, app, settings)
         self.parts = parts if parts is not None else sys.modules[__name__]
         self.metadata_only = metadata_only
-        self.user = REMOTE_USER if metadata_only else USER
+        self.user = _REMOTE_USER if metadata_only else USER
         self.bt = None
         self.sink = None
         self.bits = None
