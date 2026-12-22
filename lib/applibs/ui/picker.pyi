@@ -18,9 +18,9 @@ def title(kind: str) -> str:
     """What the picker calls `kind`: "Audio out" for `audio.out`."""
 def icon(kind: str) -> str:
     """The icon name of `kind`'s icon: endpointkit's, or `OTHER_ICON` when icons hasn't it."""
-def kinds(registry: Any, group: str | None = None, enabled_only: bool = False) -> list[str]:
+def kinds(registry: Any, group: str | None = None) -> list[str]:
     """The kinds `registry` has providers for, in the order endpointkit knows them: every one, or those in `group`, its `GROUP_FIRST` kinds leading."""
-def groups(registry: Any, enabled_only: bool = False) -> list[str]:
+def groups(registry: Any) -> list[str]:
     """Connections' groups `registry` has providers in, in their order."""
 def group_icon(group: str) -> str:
     """The icon name of `group`'s row."""

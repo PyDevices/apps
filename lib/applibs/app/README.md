@@ -415,23 +415,28 @@ keeps it too.
 
 ## Choosing connections
 
-`shell.open_picker()` opens one screen over the running app where you choose
-where its sound goes, which MIDI ports and gamepads it hears, the network and
-the rest. The app keeps running underneath. It opens on the groups of
-Connections, Sound, MIDI, Screens and Links, each listed only where the
-device has something in it; a group with one kind opens at it.
-`shell.open_picker("audio.out")` opens straight at one kind, and `only`
-limits it to some of that kind's providers, by name.
+`shell.open_picker()` opens Connections over the running app. The Devices
+list shows paired and plugged-in devices. Saved devices appear dimmed while
+unavailable. Open a device and tick **Use** to use one of its services, or
+**Be** to offer one of your own services to it. A dash means that role is
+unavailable. USB changes take effect together when you leave the device page.
+
+Below Devices, open Sound, MIDI or Screens to choose where a connection goes.
+These kind pages list devices with the matching service ticked, along with any
+local options. Choose **Add a device** to return to Devices and enable a service.
+
+Pass a device ID to `shell.open_picker(device=...)` to open its service ticks
+directly. Pass a kind such as `"audio.out"` to open its list, and use `only`
+to limit that list to providers you name.
 
 ```python
-shell.open_picker("audio.out")
+shell.open_picker(device="usb:0")
 ```
 
 The choices are endpointkit's, for the whole device, so every app and script
-sees them at once. The network, keyboards, mice and gamepads, storage, what
-the board is to a connected USB host or to a phone over Bluetooth, and the
-assistant are set from the Settings app's pages, which open the picker at
-them; back there closes it.
+sees them at once. Settings also opens kind pages for the network, input
+devices, storage and the assistant. Back returns you to Settings from those
+pages.
 On a device with nothing else to connect, Connections says so and has a
 button to Settings.
 A kind that takes one endpoint (the network) moves its

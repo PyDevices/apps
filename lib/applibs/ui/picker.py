@@ -87,26 +87,22 @@ def icon(kind):
     return name if symbols.has(name) else OTHER_ICON
 
 
-def kinds(registry, group=None, enabled_only=False):
+def kinds(registry, group=None):
     """The kinds *registry* has providers for, in the order endpointkit knows
     them: every one, or those in *group* ("Sound"), with the group's
-    `GROUP_FIRST` kinds leading. With *enabled_only*, keep kinds with
-    something to list after filtering their devices."""
+    `GROUP_FIRST` kinds leading."""
     have = [p.kind for p in registry.providers()]
     found = [k for k in endpointkit.kinds() if k in have and (group is None or endpointkit.group(k) == group)]
-    if enabled_only:
-        found = [k for k in found if rows(registry, k, enabled_only=True)]
     if group is None:
         return found
     first = [k for k in GROUP_FIRST.get(group, ()) if k in found]
     return first + [k for k in found if k not in first]
 
 
-def groups(registry, enabled_only=False):
+def groups(registry):
     """Connections' groups *registry* has providers in, in their order: the
-    first page's rows. With *enabled_only*, keep groups that still have
-    kinds after filtering. A kind in Settings is in none of them."""
-    have = [endpointkit.group(k) for k in kinds(registry, enabled_only=enabled_only)]
+    first page's rows. A kind in Settings is in none of them."""
+    have = [endpointkit.group(k) for k in kinds(registry)]
     return [g for g in endpointkit.GROUPS if g in have]
 
 

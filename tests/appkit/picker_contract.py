@@ -926,5 +926,25 @@ if add is not None:
         check(device_picker.heading.get_text() == "USB port", "an absent saved device still opens")
 device_picker.close()
 
+# Each of these devices has only one service, so a missing row leaves no tick.
+for kind, label in (("camera", "Camera"), ("serial", "Serial")):
+    single = endpointkit.Registry()
+    provider = _Usb(kind, "usb-" + kind)
+    provider.role = endpointkit.USE
+    single.register(provider)
+    single.poll()
+    device_picker = P.Picker(single, poll_ms=0)
+    device_picker.open(device="usb:0")
+    service = device_picker.list.get_child(2)
+    tick = service.get_child(1) if service is not None else None
+    check(tick is not None and service.get_child(0).get_text() == label,
+          "%s-only device shows its Use tick" % label)
+    if tick is not None:
+        tap(tick)
+        check(single.enabled(kind) == [provider.name + ":0"], "the %s tick enables it" % label)
+        check(device_picker.list.get_child(2).get_child(1).has_state(lv.STATE.CHECKED),
+              "the %s tick stays checked after redraw" % label)
+    device_picker.close()
+
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

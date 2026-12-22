@@ -8,7 +8,11 @@ import lvgl as _lv
 
 
 _ROLES = (_endpointkit.USE, _endpointkit.OFFER)
-_WORDS = ("Audio", "Now Playing", "Keyboard", "Mouse", "Storage", "Gamepad", "MIDI", "Network", "Screen")
+# MicroPython dictionaries do not preserve the device page's row order.
+_SERVICE_ORDER = ("Audio", "Now Playing", "Keyboard", "Mouse", "Storage", "Gamepad",
+                  "MIDI", "Network", "Camera", "Screen", "Serial")
+if set(_SERVICE_ORDER) != set(_endpointkit.SERVICES):
+    raise ValueError("Device service order must match endpointkit.SERVICES")
 _TRANSPORTS = {"bt": "BT", "ble": "BLE", "usb": "USB", "midi": "MIDI", "cast": "cast"}
 
 
@@ -38,7 +42,7 @@ def _service_rows(registry, device_id):
         key = (service.key, service.role)
         ticks[key] = ticks.get(key, True) and service.enabled
     rows = []
-    for word in _WORDS:
+    for word in _SERVICE_ORDER:
         use, offer = (ticks.get((word, role)) for role in _ROLES)
         if use is not None or offer is not None:
             rows.append((word, use, offer))
