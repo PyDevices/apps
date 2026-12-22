@@ -395,7 +395,8 @@ jobs:
       - name: Media Player's tests
         working-directory: studio
         run: |
-          python -c "import pygraphics"
+          python -m pip install "omnipython-audiodsp>=0.6.21rc3,<0.7"
+          python -c "import audioanalysis, pygraphics"
           python -m unittest discover -s tests -p test_mediaplayer.py -v
 
   # castdisplay's tests: the cast protocols, the receivers it finds and the
