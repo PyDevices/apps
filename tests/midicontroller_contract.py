@@ -26,18 +26,20 @@ import os
 import sys
 
 _MICROPYTHON = sys.implementation.name == "micropython"
-if not _MICROPYTHON:
-    import shutil
+if _MICROPYTHON:
+    def _join(*parts):
+        return "/".join(parts)
+
+    _file = __file__ if __file__.startswith("/") else _join(os.getcwd(), __file__)
+    _HERE = _file.rsplit("/", 1)[0]
+    _ROOT = _HERE.rsplit("/", 1)[0]
+else:
     import tempfile
+    import types
 
-
-def _join(*parts):
-    return "/".join(parts)
-
-
-_FILE = __file__ if __file__.startswith("/") else _join(os.getcwd(), __file__)
-_HERE = _FILE.rsplit("/", 1)[0]
-_ROOT = _HERE.rsplit("/", 1)[0]
+    _join = os.path.join
+    _HERE = os.path.dirname(os.path.abspath(__file__))
+    _ROOT = os.path.dirname(_HERE)
 _PYDEVICES = os.getenv("OMNIPYTHON_DIR") or _join(_ROOT, "..", "omnipython")
 # lib first: tests/appkit would hide the real applibs.app.
 sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _HERE, _join(_PYDEVICES, "packages", "midiports"),
@@ -65,7 +67,9 @@ class _Namespace:
 
 
 def _module(name, **attrs):
-    m = _Namespace(__name__=name, **attrs)
+    m = _Namespace(__name__=name) if _MICROPYTHON else types.ModuleType(name)
+    for key, value in attrs.items():
+        setattr(m, key, value)
     sys.modules[name] = m
     return m
 
@@ -218,12 +222,13 @@ import endpointkit  # noqa: E402
 
 links.sys = _Namespace(platform="esp32")
 
-if _MICROPYTHON:
+_temp = None if _MICROPYTHON else tempfile.TemporaryDirectory(prefix="midicontroller-", ignore_cleanup_errors=True)
+if _temp is None:
     # The harness owns the temporary directory for this run.
     DATA = _join(os.getenv("APPKIT_TEST_DIR"), "midicontroller")
     os.mkdir(DATA)
 else:
-    DATA = tempfile.mkdtemp(prefix="midicontroller-")
+    DATA = _temp.name
 
 
 class Scope:
@@ -860,7 +865,7 @@ check(ctl.link is not None and ctl.link.key == "host" and host_started == [{"ful
 scope.close()
 links.choices = _real_choices
 
-if not _MICROPYTHON:
-    shutil.rmtree(DATA, ignore_errors=True)
+if _temp is not None:
+    _temp.cleanup()
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
