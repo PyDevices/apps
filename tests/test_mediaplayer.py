@@ -649,9 +649,12 @@ class SpectrumMemoryTest(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("lvgl"), "needs LVGL")
 class LibraryViewTest(unittest.TestCase):
-    def _open(self, width, height):
+    layouts = (((320, 240), True), ((800, 480), True), ((320, 240), False), ((800, 480), False))
+
+    def _open(self, width, height, home_header=False):
         import _headless
         import lvgl as lv
+        from applibs.ui import bar
         from applibs.ui import look
         from apps.mediaplayer import view
 
@@ -660,8 +663,12 @@ class LibraryViewTest(unittest.TestCase):
         self.addCleanup(lv.display_get_default().delete)
         if previous is not None:
             self.addCleanup(previous.set_default)
-        root = look.plain(lv.screen_active())
-        scope = SimpleNamespace(root=root, size=(width, height))
+        top = bar.height_for(width, height) if home_header else 0
+        root = look.plain(lv.obj(look.plain(lv.screen_active())))
+        root.set_pos(0, top)
+        root.set_size(width, height - top)
+        root.update_layout()
+        scope = SimpleNamespace(root=root, size=(root.get_content_width(), root.get_content_height()))
         player = SimpleNamespace(
             songs=["Track %d.mp3" % n for n in range(view.TRACK_PAGE + 1)],
             index=0, playing=True, paused=False, error=None, short=False,
@@ -697,12 +704,14 @@ class LibraryViewTest(unittest.TestCase):
                             "%s %s overlaps %s %s" % (name, (x1, y1, x2, y2), other, (a1, b1, a2, b2)))
 
     def test_tabs_and_footer_fit_without_overlap(self):
-        for size in ((320, 240), (800, 480)):
-            with self.subTest(size=size):
-                screen = self._open(*size)
+        for size, home_header in self.layouts:
+            with self.subTest(size=size, home_header=home_header):
+                screen = self._open(*size, home_header=home_header)
                 footer = screen.bar_title.get_parent()
                 regions = {"Music tab": screen.music_tab, "Photos tab": screen.photo_tab,
                            "body": screen.body, "footer": footer}
+                if screen.volume_bar is not None:
+                    regions["volume bar"] = screen.volume_bar
                 controls = {"cover": screen.mini, "track title": screen.bar_title, "status": screen.bar_note,
                             "previous": screen.prev_button, "play": screen.play_button, "next": screen.next_button}
                 self._inside(screen.scope.root, regions)
@@ -713,22 +722,28 @@ class LibraryViewTest(unittest.TestCase):
     def test_volume_and_queue_fit_without_overlap(self):
         import lvgl as lv
 
-        for size in ((320, 240), (800, 480)):
-            with self.subTest(size=size):
-                screen = self._open(*size)
+        for size, home_header in self.layouts:
+            with self.subTest(size=size, home_header=home_header):
+                screen = self._open(*size, home_header=home_header)
                 body = screen.body
+                volume_parent = screen.volume_label.get_parent()
                 volume = {}
-                for i in range(body.get_child_count()):
-                    child = body.get_child(i)
+                for i in range(volume_parent.get_child_count()):
+                    child = volume_parent.get_child(i)
                     if isinstance(child, lv.button):
                         text = child.get_child(0).get_text()
                         if text in ("-", "+"):
                             volume["volume " + text] = child
                 self.assertEqual(set(volume), {"volume -", "volume +"})
-                controls = {**volume, "volume value": screen.volume_label, "queue title": screen.queue_label,
+                volume["volume value"] = screen.volume_label
+                self._inside(volume_parent, volume)
+                self._disjoint(volume)
+                controls = {"queue title": screen.queue_label,
                             "queue previous": screen.queue_prev, "queue next": screen.queue_next,
                             "queue viewport": screen.queue, "cover art": screen.large_image.get_parent(),
                             "track details": screen.meter_note.get_parent()}
+                if volume_parent == body:
+                    controls.update(volume)
                 for name in ("queue previous", "queue next"):
                     self.assertFalse(controls[name].has_flag(lv.obj.FLAG.HIDDEN), name)
                 self._inside(body, controls)
@@ -738,12 +753,16 @@ class LibraryViewTest(unittest.TestCase):
                 self._disjoint(rows)
                 first = screen.track_tiles[0][1]
                 rail = first.get_parent()
+                self.assertEqual(body.get_scroll_y(), 0)
+                self._inside(body, {"first queue row before scrolling": first})
                 self._inside(screen.queue, {"scrolling track list": rail})
                 self._inside(rail, {"first queue row": first})
                 for name, row in rows.items():
                     row.scroll_to_view(False)
                     body.update_layout()
                     self._inside(rail, {name + " after scrolling": row})
+                    self.assertEqual(body.get_scroll_y(), 0)
+                self.assertGreater(rail.get_scroll_y(), 0)
                 self._inside(body, controls)
                 self._disjoint(controls)
 

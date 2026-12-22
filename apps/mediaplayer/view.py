@@ -90,6 +90,7 @@ class LibraryView:
         self.loading = False
         self.images = {}
         self.meter = self.meter_out = None
+        self.volume_bar = None
         self.bars = []
         self.track_labels = []
         self.track_tiles = []
@@ -161,6 +162,9 @@ class LibraryView:
         self.jobs[:] = [job for job in self.jobs if job[0] is self.mini_image]
         if self.pending is not None and self.pending[0] is not self.mini_image:
             self.pending = None
+        if self.volume_bar is not None:
+            self.volume_bar.delete()
+            self.volume_bar = None
         self.body.clean()
         self.body.remove_flag(lv.obj.FLAG.SCROLLABLE)
         # The footer image survives a view change.
@@ -369,9 +373,7 @@ class LibraryView:
 
     def draw_playing(self):
         w = self.width
-        self.body.add_flag(lv.obj.FLAG.SCROLLABLE)
-        self.body.set_scroll_dir(lv.DIR.VER)
-        self.body.set_scrollbar_mode(lv.SCROLLBAR_MODE.ACTIVE)
+        volume_parent = self.body
         if self.wide:
             _label(self.body, "Now Playing", 0, 0, w, ui.big)
             side = min(254, w // 3)
@@ -383,10 +385,17 @@ class LibraryView:
             title_y, note_y, bottom_pad = 7, 40, 9
         else:
             vx, vy = w - 112, 0
-            _label(self.body, "Now Playing", 0, 4, vx - 8, ui.font)
             y = max(30, ui.font.line_height + 6)
+            min_tile_h = 52
+            if w >= 286 and self.body_h < y + min_tile_h + QUEUE_HEADER_H + TRACK_ROW_H:
+                # Share the tab row with volume so the queue can open on a full track.
+                self.volume_bar = _panel(self.base, self.margin + vx, 7, 112, 28, NIGHT, 0)
+                volume_parent = self.volume_bar
+                vx = y = 0
+            else:
+                _label(self.body, "Now Playing", 0, 4, vx - 8, ui.font)
             # Leave room for a complete queue row before the list scrolls.
-            side = min(142, w * 2 // 5, max(54, self.body_h - y - QUEUE_HEADER_H - TRACK_ROW_H))
+            side = min(142, w * 2 // 5, max(min_tile_h, self.body_h - y - QUEUE_HEADER_H - TRACK_ROW_H))
             art_h = tile_h = side
             x = side + 8
             qx, qy = 0, y + tile_h
@@ -407,9 +416,9 @@ class LibraryView:
         if self.wide:
             share = fileactions.button(self.body, self.scope, self.current, font=ui.small)
             share.set_pos(w - 110, 0)
-        _button(self.body, "-", lambda: self.volume(-5), vx, vy, 30, 28)
-        self.volume_label = _label(self.body, "%d%%" % self.player.volume, vx + 36, vy + 6, 46, ui.tiny)
-        _button(self.body, "+", lambda: self.volume(5), vx + 82, vy, 30, 28)
+        _button(volume_parent, "-", lambda: self.volume(-5), vx, vy, 30, 28)
+        self.volume_label = _label(volume_parent, "%d%%" % self.player.volume, vx + 36, vy + 6, 46, ui.tiny)
+        _button(volume_parent, "+", lambda: self.volume(5), vx + 82, vy, 30, 28)
         self.queue_label = _label(self.body, "Queue", qx, qy, w - qx - 85, ui.font)
         self.queue_page = 0
         self.queue_prev, _ = _button(self.body, lv.SYMBOL.LEFT, lambda: self.page_queue(-1), w - 78, qy, 36, 24)
@@ -417,6 +426,10 @@ class LibraryView:
         self.queue = None
         queue_top = qy + QUEUE_HEADER_H
         self.queue_rect = qx, queue_top, w - qx, max(TRACK_ROW_H, self.body_h - queue_top)
+        if queue_top + TRACK_ROW_H > self.body_h:
+            self.body.add_flag(lv.obj.FLAG.SCROLLABLE)
+            self.body.set_scroll_dir(lv.DIR.VER)
+            self.body.set_scrollbar_mode(lv.SCROLLBAR_MODE.ACTIVE)
 
     def volume(self, step):
         self.player.change_volume(step)
