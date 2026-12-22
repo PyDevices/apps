@@ -88,6 +88,7 @@ AHEAD_MS = 30
 #: What the speaker counts as among the sink's users, and what its pin on
 #: the Now playing choice is called.
 USER = "btspeaker"
+REMOTE_USER = "nowplaying"
 #: The Now playing kind and the sink's endpoint in it (audiodev's ``bt-remote``).
 MEDIA = "media"
 MEDIA_ID = "bt-remote:sink"
@@ -136,10 +137,15 @@ def _sink_provider():
     return provider if provider is not None and hasattr(provider, "start") else None
 
 
-def _open_sink():
+_direct_sink = None
+_direct_users = set()
+
+
+def _open_sink(user):
     """``(radio, sink, bits, radio_was_on)``, or None without btclassic.
     Where Connections runs the sink, the speaker uses that one, as one of
     its users."""
+    global _direct_sink
     try:
         import btclassic
     except ImportError:
@@ -147,19 +153,28 @@ def _open_sink():
     bt = btclassic.Bluetooth()
     was_on = bt.active()
     provider = _sink_provider()
-    if provider is not None:
-        return bt, provider.start(USER), btclassic, was_on
-    return bt, btclassic.AudioSink(bt, buffer_ms=BUFFER_MS), btclassic, was_on
+    if provider is not None and _direct_sink is None:
+        return bt, provider.start(user), btclassic, was_on
+    if _direct_sink is None:
+        _direct_sink = btclassic.AudioSink(bt, buffer_ms=BUFFER_MS)
+    _direct_users.add(user)
+    return bt, _direct_sink, btclassic, was_on
 
 
-def _close_sink(sink):
+def _close_sink(sink, user):
     """Let *sink* go: give it back to Connections where it came from there,
     which stops it only when nothing else uses it; else stop it. Returns
     whether it stopped."""
+    global _direct_sink
     provider = _sink_provider()
     if provider is not None and provider.sink is sink:
-        provider.release(USER)
+        provider.release(user)
         return provider.sink is None
+    if sink is _direct_sink:
+        _direct_users.discard(user)
+        if _direct_users:
+            return False
+        _direct_sink = None
     sink.deinit()
     return True
 
@@ -307,6 +322,7 @@ class Speaker(services.Service):
         services.Service.__init__(self, app, settings)
         self.parts = parts if parts is not None else sys.modules[__name__]
         self.metadata_only = metadata_only
+        self.user = REMOTE_USER if metadata_only else USER
         self.bt = None
         self.sink = None
         self.bits = None
@@ -342,13 +358,14 @@ class Speaker(services.Service):
             except ImportError:
                 pass
         self._pin()
-        opened = self.parts._open_sink()
+        opened = (_open_sink(self.user) if self.parts is sys.modules[__name__]
+                  else self.parts._open_sink())
         if opened is None:
             raise OSError("the Bluetooth speaker needs a firmware with btclassic")
         self.bt, self.sink, self.bits, was_on = opened
         self.was_on = was_on if before is None else before
         # Receive files may use the radio too: the last of them turns it off.
-        services.take_radio(RADIO, self.name, self.was_on)
+        services.take_radio(RADIO, self.user, self.was_on)
         self.st["sink"] = self.sink
         self.demo = not hasattr(self.sink, "readinto")
         self.route()
@@ -378,9 +395,12 @@ class Speaker(services.Service):
         self._unpin()
         sink = self.sink
         self.sink = st["sink"] = None
-        last = services.give_radio(RADIO, self.name, self.was_on)
-        if sink is not None and self.parts._close_sink(sink) and last:
-            self.bt.active(False)
+        last = services.give_radio(RADIO, self.user, self.was_on)
+        if sink is not None:
+            stopped = (_close_sink(sink, self.user) if self.parts is sys.modules[__name__]
+                       else self.parts._close_sink(sink))
+            if stopped and last:
+                self.bt.active(False)
         services.Service.stop(self)
         print("btspeaker: off")
 
@@ -440,7 +460,7 @@ class Speaker(services.Service):
         import endpointkit
 
         try:
-            reg.pin(MEDIA, MEDIA_ID, USER)
+            reg.pin(MEDIA, MEDIA_ID, self.user)
         except endpointkit.Conflict as e:
             raise OSError("the board plays to a Bluetooth speaker now; choose another output first (%s)" % e)
         self._pinned = True
@@ -453,7 +473,7 @@ class Speaker(services.Service):
         reg = _registry()
         reg.unsubscribe(self._watch)
         self._watch = None
-        reg.unpin(USER, MEDIA)
+        reg.unpin(self.user, MEDIA)
 
     def _media_changed(self, event, kind):
         # Something in Connections took the sink's resource with our pin's
@@ -461,7 +481,8 @@ class Speaker(services.Service):
         if not self._pinned or not self.running:
             return
         pin = _registry().pinned(MEDIA)
-        if pin is None or pin[0] != USER or MEDIA_ID not in pin[1]:
+        # Either owner can have the newest pin while both use the same sink.
+        if pin is None or MEDIA_ID not in pin[1]:
             print("btspeaker: Connections took the Bluetooth sink; turning off")
             if self.metadata_only:
                 self.after(1, lambda t: self.stop())
@@ -984,7 +1005,6 @@ class Speaker(services.Service):
         if msgs is None or not msgs.connected:
             raise OSError("the phone's texts aren't open: turn on Texts, and allow access on the phone")
         return msgs
-
 
 
 _MEDIA_KEYS = {"play": 0xCD, "next": 0xB5, "previous": 0xB6, "louder": 0xE9, "quieter": 0xEA}

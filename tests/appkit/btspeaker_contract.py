@@ -676,6 +676,36 @@ def a_media_remote_leaves_the_enabled_speaker_running():
     expect(svc.running and services.enabled("btspeaker"))
 
 
+@check
+def enabling_the_speaker_during_a_remote_keeps_it_playing():
+    for registered in (True, False):
+        bc, reg, provider, app = board(registered=registered)
+        from applibs.bt import btspeaker
+
+        btspeaker._speaker = Out
+        remote = btspeaker.MediaRemote(app)
+        sink = remote.speaker.sink
+        svc = services.enable("btspeaker", True)
+        expect(svc.sink is sink, "enabling the speaker replaced the active sink")
+        app.fire()
+        expect(remote.speaker.running, "the speaker pin stopped the remote")
+        svc.st["chimes"].mix = lambda rate, music=None: music
+        sink.connected = sink.streaming = True
+        sink.sample_rate = 44100
+        sink.bits = CONNECTION | STREAM | FORMAT
+        svc._tick()
+        out = svc.st["out"]
+        expect(out is not None, "the enabled speaker didn't open audio")
+        remote.close()
+        expect(svc.running and services.enabled("btspeaker") and bc.radio.on, "speaker or its radio stopped")
+        expect(not sink.stopped and svc.st["out"] is out, "closing the remote stopped playback")
+        if registered:
+            expect(provider.sink is sink and "btspeaker" in provider.users, "the provider lost the speaker")
+            expect(reg.pinned("media") == ("btspeaker", ["bt-remote:sink"]), "the speaker lost its pin")
+        services.enable("btspeaker", False)
+        expect(sink.stopped and not bc.radio.on, "the last user didn't release the sink and radio")
+
+
 def svc_module():
     return sys.modules["applibs.bt.btspeaker"]
 
@@ -725,7 +755,19 @@ def _plant_remote_output():
     svc_module().Speaker.route = route
 
 
+def _plant_shared_remote_owner():
+    module = svc_module()
+    original = module.Speaker.__init__
+
+    def init(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        self.user = module.USER
+
+    module.Speaker.__init__ = init
+
+
 PLANTS = {
+    "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
     "own-sink": (_plant_own_sink, "it_takes_the_sink_connections_runs"),
     "no-pin": (_plant_no_pin, "choosing_a_bluetooth_speaker_asks_then_turns_it_off"),
