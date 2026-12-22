@@ -575,6 +575,25 @@ if p.asking is not None:
     p.choose("i2s:0", confirm=True)
 check(reg.chosen("audio.out") == ["i2s:0"], "a wheel turns to a row and chooses it: %r" % (reg.chosen("audio.out"),))
 
+# The Unix CircuitPython build has no socket module for castdisplay.
+if sys.implementation.name != "circuitpython":
+    from castdisplay.endpoints import Mirror
+
+    class _MirrorPanel:
+        def framebuffers(self):
+            return (bytearray(2), None, None, 2)
+
+    fresh = endpointkit.Registry(store=None)
+    fresh.register(Mirror(display=_MirrorPanel(), password="test"))
+    cast_picker = P.Picker(fresh, poll_ms=0)
+    cast_picker.open("cast.target")
+    check(row(cast_picker, "Mirror to a browser") is not None,
+          "fresh Cast to lists Mirror to a browser")
+    cast_picker.open()
+    check(row(cast_picker, "Mirror to a browser") is None,
+          "the board's browser mirror has no Devices row")
+    cast_picker.close()
+
 # A mirror says why it can't run, and where to open it once it does.
 import _mirror_standin  # noqa: E402
 
@@ -887,7 +906,8 @@ if add is not None:
     check(audio.get_child(0).get_text() == "Audio", "Audio has one short label for both roles")
     tap(audio.get_child(1))
     tap(device_picker.list.get_child(2).get_child(2))
-    check(P.service_rows(links, "usb:0") == [("Audio", True, True)],
+    check(use.name + ":0" in links.enabled("audio.out") and
+          offer.name + ":0" in links.enabled("audio.in"),
           "both Audio roles can be ticked")
     check(applied == [], "USB choices wait until you leave the page")
     tap(device_picker.back)

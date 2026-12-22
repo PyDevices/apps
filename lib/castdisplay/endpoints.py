@@ -385,7 +385,7 @@ class Receivers(endpointkit.Provider):
                                    {"host": r["host"], "model": "", "type": r.get("kind") or "windows"}))
         for local, label, cls, port in STREAMS:
             if hasattr(self._castif, cls):
-                out.append(_target(self, local, label, {"host": None, "model": "", "type": local, "port": port}))
+                out.append(self.endpoint(local, label, caps={"host": None, "model": "", "type": local, "port": port}))
         return out
 
     def poll(self):
@@ -668,12 +668,12 @@ class Mirror(endpointkit.Provider):
         if hasattr(getattr(d, "server", None), "note"):
             return []  # a RemoteDisplay: already in the browser
         if not self._password():
-            return [_target(self, "browser", "Mirror to a browser",
-                            {"why": "Set a WebREPL password to mirror this screen"}, endpointkit.UNAVAILABLE)]
+            return [self.endpoint("browser", "Mirror to a browser", endpointkit.UNAVAILABLE,
+                                  caps={"why": "Set a WebREPL password to mirror this screen"})]
         url = self.server.url if self.server is not None else None
         state = endpointkit.CONNECTED if self.server is not None else endpointkit.AVAILABLE
-        return [_target(self, "browser", "Mirror to a browser",
-                        {"url": url, "viewing": self._viewing}, state)]
+        return [self.endpoint("browser", "Mirror to a browser", state,
+                              caps={"url": url, "viewing": self._viewing})]
 
     def scan(self):
         self._shown = (self.server is not None, self._viewing)

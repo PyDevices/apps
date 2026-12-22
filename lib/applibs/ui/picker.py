@@ -75,12 +75,6 @@ _STATES = {
 }
 
 
-devices = _devices._devices
-device_rows = _devices._device_rows
-service_rows = _devices._service_rows
-tick = _devices._tick
-
-
 def title(kind):
     """What the picker calls *kind*: endpointkit's title, "Audio out" for ``audio.out``."""
     return endpointkit.title(kind)
@@ -413,7 +407,7 @@ class Picker:
     def _tick_device(self, service, role, on, confirm=False):
         scroll = self.list.get_scroll_y()
         try:
-            tick(self.registry, self._device, service, role, on=on, confirm=confirm)
+            _devices._tick(self.registry, self._device, service, role, on=on, confirm=confirm)
         except endpointkit.Conflict as conflict:
             for item in self.registry.services(self._device):
                 if item.key == service and item.role == role:
@@ -447,7 +441,7 @@ class Picker:
             if self.section is None:
                 self.heading.set_text("Connections")
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
-                paired = device_rows(self.registry)
+                paired = _devices._device_rows(self.registry)
                 if paired:
                     self.list.add_text("Devices")
                 for device, detail in paired:
