@@ -40,7 +40,7 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 - A tuner on the board, so you can tune without leaving MultiFX.
 
-## Bluetooth Receiver
+## Now Playing
 
 - Calls' audio through the speaker and microphones on ESP32-S31 boards, once
   that chip's Bluetooth controller carries a call's audio link reliably.

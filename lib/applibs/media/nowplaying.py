@@ -9,7 +9,7 @@ naming where the sound comes from, the track's lines, a progress line with
 the two times, round transport buttons, a volume slider, and twelve tall
 spectrum bars under the cover that take their room from it while there's
 audio to show. It builds every widget once and then only changes them. A
-player app subclasses it to add what's its own: Bluetooth Receiver's
+player app subclasses it to add what's its own: Now Playing's
 pairing and calls, Spotify's speaker.
 
 Its controls draw with `applibs.ui.controls.glyphs`. Import this module as

@@ -580,7 +580,7 @@ jobs:
         # MicroPython's WebAssembly build and Playwright's Chromium.
         run: python -m unittest tests.test_backline tests.test_backline_web -v
 
-  # Bluetooth Receiver on a display with no window, against its demo phone:
+  # Now Playing on a display with no window, against its demo phone:
   # on CPython, and on omnipython's released unix MicroPython.
   btreceiver:
     needs: scope
@@ -609,7 +609,7 @@ jobs:
           imports: lvgl, svgio, jpegio, multimer
           token: ${{ github.token }}
 
-      - name: Bluetooth Receiver's tests
+      - name: Now Playing's tests
         env:
           OMNIPYTHON_MICROPYTHON: ${{ steps.mp.outputs.path }}
           SDL_VIDEODRIVER: dummy

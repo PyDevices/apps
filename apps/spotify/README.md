@@ -31,7 +31,7 @@ is on [sayso's roadmap](../../lib/sayso/ROADMAP.md).
 
 ## What it shows
 
-The screen has Bluetooth Receiver's look: the cover on the left, and beside
+The screen has Now Playing's look: the cover on the left, and beside
 it the device Spotify plays on, the title, artist and album, a progress line
 with the two times, round transport buttons and a volume slider. The screen
 takes its colour from the cover.
@@ -43,7 +43,7 @@ slider is then that device's own volume.
 
 ![Spotify playing on another device: the cover fills the left, with the device's name over the title](docs/images/remote.png)
 
-The screen lays itself out for the display it's on, as Bluetooth Receiver's
+The screen lays itself out for the display it's on, as Now Playing's
 does. At 480 x 320 a smaller cover sits beside the track, with the progress
 line, the transport and the volume along the bottom. At 320 x 240 the cover
 is too small to give up room, so it shows no spectrum.

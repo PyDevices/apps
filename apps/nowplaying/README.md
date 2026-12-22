@@ -40,8 +40,8 @@ screen ([Calls](#calls) below). The phone gives these over its hands-free
 link, so allow Calls for the board in the phone's Bluetooth settings. A
 computer has no hands-free side, and shows neither.
 
-Closing the app leaves the speaker playing; only turning it off in
-Settings lets the phone go.
+With **Bluetooth speaker** on, closing Now Playing leaves the speaker
+playing. With it off, closing the app ends its Bluetooth media link.
 
 ## Demo screens
 
