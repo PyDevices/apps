@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: MIT
 """See the frequencies in the audio pump's output."""
 
-from applibs import ui
+import lvgl as lv
+
+from applibs.ui import look as ui
 import spectrum
 
 
@@ -18,7 +20,7 @@ def main(scope):
             raise RuntimeError("This audio pump has no tap.")
         if not getattr(display_drv, "framebuffers", lambda: None)():
             raise RuntimeError("This display has no framebuffer.")
-        meter = spectrum.meter(scope, spectrum.Quiet, 0)
+        meter = spectrum.meter(scope, spectrum.Quiet, 0, width=scope.rect[2])
     except (ImportError, RuntimeError) as exc:
         ui.missing(scope, "Spectrum unavailable", str(exc))
         return
@@ -48,6 +50,11 @@ def main(scope):
                 fmt = None
         last = fmt
 
-    follow()
-    spectrum.start(meter, scope)
-    scope.every(100, follow)
+    def start(_):
+        # Finish the LVGL redraw before the meter paints into the same panel.
+        lv.refr_now(None)
+        follow()
+        spectrum.start(meter, scope)
+        scope.every(100, follow)
+
+    scope.after(100, start)
