@@ -50,7 +50,7 @@
     ],
     [
       "omnipython",
-      ">=0.10.0rc27"
+      ">=0.10.0rc30"
     ],
     [
       "pygraphics",
