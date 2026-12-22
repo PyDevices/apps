@@ -260,8 +260,12 @@ def freeze_apps(folder, module, package, out_dir=None, names=None, native=True):
     elif not os.path.isdir(out_dir):
         os.makedirs(out_dir)
     apps = choose(folder, names)
+    setup_steps = tuple("%s.%s.setupstep" % (PACKAGE, entry) for entry, info in apps
+                        if not info.get("script") and os.path.isfile(os.path.join(folder, entry, "setupstep.py")))
     with open(os.path.join(out_dir, MODULE + ".py"), "w", encoding="utf-8") as f:
         f.write(render(apps, os.path.basename(os.path.normpath(folder)) + "/*/app.json"))
+        if setup_steps:
+            f.write("_SETUP_STEPS = %r\n" % (setup_steps,))
     module(MODULE + ".py", base_path=out_dir)
     stage = os.path.join(out_dir, PACKAGE)
     if os.path.isdir(stage):
