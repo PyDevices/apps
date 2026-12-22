@@ -50,6 +50,11 @@
         "pygraphics": "0.1.7.dev0"
       }
     },
+    "applibs.setup": {
+      "deps": [],
+      "upstream": [],
+      "circuitpython": []
+    },
     "applibs.time": {
       "deps": [
         "applibs.app",

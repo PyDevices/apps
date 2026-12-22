@@ -17,8 +17,10 @@ def check_icon(entry: str, info: dict[str, Any], path: str) -> None:
     """Raise `ValueError` when app `entry` shows a tile and has no valid `"icon"` in its app.json."""
 def collect(folder: str) -> list[tuple[str, dict[str, Any]]]:
     """`[(entry, app.json contents), ...]` for every app in `folder`, sorted."""
-def render(apps: list[tuple[str, dict[str, Any]]], source: str | None = None) -> str:
-    """The `_appkit_apps` module's text for `apps` (see `collect`)."""
+def render(
+    apps: list[tuple[str, dict[str, Any]]], source: str | None = None, *, folder: str | None = None
+) -> str:
+    """Render the index for `apps`, checking `folder` for app setup steps."""
 def write(folder: str, out: str | None = None) -> str:
     """Write the index of `folder` to `out`; returns the file's path."""
 def sibling_apps(folder: str) -> set[str]:
