@@ -115,6 +115,15 @@ elif PLANT == "page_forgets":
     connections.remember_in_page = lambda registry, storage=None: True
 elif PLANT == "data_forgets":
     connections.remember_in_data = lambda registry, path=None: True
+elif PLANT == "ticks_forgotten":
+    _state = connections._saved_state
+
+    def _without_ticks(registry, kept, kinds):
+        state = _state(registry, kept, kinds)
+        state.pop("enabled")
+        return state
+
+    connections._saved_state = _without_ticks
 elif PLANT == "no_device_roles":
     connections.BOARD_PROVIDERS = tuple(p for p in connections.BOARD_PROVIDERS
                                         if p[0] not in ("storage", "usb.device", "btdevice"))
@@ -969,7 +978,7 @@ check(not connections.remember_in_page(endpointkit.Registry()) or sys.platform i
 import json  # noqa: E402
 import os  # noqa: E402
 
-kept_path = (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp") + "/appkit-connections-check.json"
+kept_path = _join(os.getenv("APPKIT_TEST_DIR") or os.getenv("TMPDIR") or "/tmp", "appkit-connections-check.json")
 d1 = endpointkit.Registry()
 d1.register(FakeProvider("camera", "cam", [("usb", "USB Camera")]))
 d1.register(FakeProvider("net", "wifi", [("home", "home")]))
@@ -1028,6 +1037,85 @@ p1.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("f
 connections.remember_in_page(p1, store2)
 p1.select("camera", "usbdev:drive")
 check(json.loads(store2.items.get(connections.PAGE_KEY, "{}")).get("camera") == ["usbdev:drive"], "a page keeps it the same way: %r" % (store2.items,))
+
+
+def _read_file(path):
+    with open(path) as f:
+        return f.read()
+
+
+def _write_file(path, raw):
+    with open(path, "w") as f:
+        f.write(raw)
+
+
+class _Keyboard(FakeProvider):
+    transport = "bt"
+    role = endpointkit.USE
+
+    def scan(self):
+        return [self.endpoint("desk", "Desk keyboard", device="bt:desk")]
+
+
+desk = "bt:desk"
+for remember, read, replace in (
+    (lambda reg: connections.remember_in_data(reg, kept_path),
+     lambda: _read_file(kept_path), lambda raw: _write_file(kept_path, raw)),
+    (lambda reg: connections.remember_in_page(reg, store),
+     lambda: store.getItem(connections.PAGE_KEY), lambda raw: store.setItem(connections.PAGE_KEY, raw)),
+):
+    replace("{}")
+    source = endpointkit.Registry()
+    source.register(_Keyboard("keys", "keyboard", resources=("radio",)))
+    remember(source)
+    source.enable(desk, "Keyboard", endpointkit.USE)
+    source.set_device_setting("usb:local", "keep_on_start", True)
+    raw = " " + read()
+    persisted = json.loads(raw)
+    check(persisted.get("_devices") == {desk: "Desk keyboard"}, "a tick keeps the device name")
+    check(persisted.get("_enabled", {}).get("keys") == ["keyboard:desk"], "a tick keeps its endpoint id")
+    replace(raw)
+
+    absent = endpointkit.Registry()
+    absent.select("keys", "keys:other")
+    remember(absent)
+    devices = absent.devices("bt", include_saved=True)
+    check(absent.enabled("keys") == ["keys:other", "keyboard:desk"], "an absent device keeps its tick")
+    check(absent.chosen("keys") == ["keys:other"], "an existing choice keeps its place")
+    check(len(devices) == 1 and devices[0].name == "Desk keyboard" and devices[0].state == endpointkit.UNAVAILABLE,
+          "an absent saved device is listed as Unavailable")
+    device = absent.find_device(desk, include_saved=True)
+    check(device is not None and device.id == desk and device.state == endpointkit.UNAVAILABLE,
+          "an absent saved device has its own entry")
+    check(absent.device_setting("usb:local", "keep_on_start") is True, "USB startup settings survive")
+    check(read() == raw, "importing saved choices leaves storage alone")
+
+    conflict = endpointkit.Registry()
+    conflict.register(_Keyboard("keys", "keyboard", resources=("radio",)))
+    conflict.register(FakeProvider("audio.out", "speaker", [("main", "Speaker")], resources=("radio",)))
+    conflict.select("audio.out", "speaker:main")
+    remember(conflict)
+    check(conflict.chosen("keys") == [] and conflict.enabled("keys") == ["keyboard:desk"],
+          "a conflicting choice is skipped while its tick stays enabled")
+    check(conflict.chosen("audio.out") == ["speaker:main"] and read() == raw,
+          "a rejected choice leaves the active endpoint and storage alone")
+
+_write_file(kept_path, '{"keys":["keyboard:desk"],"audio.out":["speaker:main"],'
+                       '"_enabled":{"pointer":["mouse:remote"],"audio.out":["speaker:other"]}}')
+script = endpointkit.Registry()
+writes = []
+script.set_store({}, on_save=writes.append)
+_bluetooth_hid = connections.bluetooth_hid
+connections.bluetooth_hid = lambda registry: True
+check(connections.inputs(script, kept_path), "a script restores Bluetooth inputs")
+connections.bluetooth_hid = _bluetooth_hid
+check(script.chosen("keys") == ["keyboard:desk"] and script.enabled("pointer") == ["mouse:remote"],
+      "a script brings back input choices and absent ticks")
+check(not script.chosen("audio.out") and not script.enabled("audio.out") and not writes,
+      "a script imports only input lists, without saving")
+script.select("keys", None)
+check(len(writes) == 1, "a script leaves the existing writer attached")
+
 os.remove(kept_path)
 
 if FAILS:
