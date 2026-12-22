@@ -895,6 +895,15 @@ if add is not None:
           "leaving the USB page applies the ticks")
     device_picker.open("audio.out")
     check(row(device_picker, use.name) is not None, "a ticked device appears in its kind")
+    links.unregister(use)
+    links.unregister(offer)
+    device_picker.open()
+    saved = row(device_picker, "USB port")
+    check(saved is not None, "an absent saved device is still listed")
+    if saved is not None:
+        check(saved[0].get_style_opa(0) == lv.OPA._60, "an absent saved device is dimmed")
+        tap(saved[0])
+        check(device_picker.heading.get_text() == "USB port", "an absent saved device still opens")
 device_picker.close()
 
 print("%d checks, %d failed" % (checks[0], len(failures)))

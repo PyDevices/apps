@@ -533,9 +533,8 @@ class _Input:
     # The browser's pointer as an LVGL pointer input, and its keys typed
     # through push_key, read each time LVGL reads the pointer.
 
-    def __init__(self, server, push_key):
+    def __init__(self, lv, server, push_key):
         from omnipython import keys
-        import lvgl as lv
 
         self._lv = lv
         self._server = server
@@ -705,9 +704,13 @@ class Mirror(endpointkit.Provider):
         except OSError:
             raise ValueError("Port %d is in use" % self.port)
         try:
-            self._input = _Input(self.server, self._push_key)
+            import lvgl as lv
+
+            # Without LVGL input, the program can read events from the server.
+            if lv.is_initialized():
+                self._input = _Input(lv, self.server, self._push_key)
         except ImportError:
-            self._input = None  # no LVGL: the program reads server.read() itself
+            self._input = None
         self._viewing = False
 
     def _close(self):

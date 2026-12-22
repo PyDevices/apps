@@ -987,8 +987,8 @@ d1.select("camera", "cam:usb")
 d1.select("net", "wifi:home")
 with open(kept_path) as f:
     on_disk = json.load(f)
-check(on_disk.get("camera") == ["cam:usb"], "a choice is written: %r" % (on_disk,))
-check("net" not in on_disk, "the network isn't: %r" % (on_disk,))
+check(on_disk.get("selection", {}).get("camera") == ["cam:usb"], "a choice is written: %r" % (on_disk,))
+check("net" not in on_disk.get("selection", {}), "the network isn't: %r" % (on_disk,))
 d2 = endpointkit.Registry()
 connections.remember_in_data(d2, kept_path)   # before its providers are found
 d2.register(FakeProvider("camera", "cam", [("usb", "USB Camera")]))
@@ -1021,8 +1021,8 @@ d4.select("camera", "usbdev:drive")
 d4.select("gamepad", "usbkeys:kbd")
 with open(kept_path) as f:
     on_disk = json.load(f)
-check(on_disk.get("camera") == ["usbdev:drive"], "a provider keeps the endpoint it says it keeps: %r" % (on_disk,))
-check("gamepad" not in on_disk, "and one that keeps nothing isn't kept: %r" % (on_disk,))
+check(on_disk.get("selection", {}).get("camera") == ["usbdev:drive"], "a provider keeps the endpoint it says it keeps: %r" % (on_disk,))
+check("gamepad" not in on_disk.get("selection", {}), "and one that keeps nothing isn't kept: %r" % (on_disk,))
 d5 = endpointkit.Registry()
 connections.remember_in_data(d5, kept_path)
 d5.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
@@ -1030,13 +1030,15 @@ check(d5.chosen("camera") == ["usbdev:drive"], "the drive is back after a restar
 d5.select("camera", "usbdev:files")
 with open(kept_path) as f:
     on_disk = json.load(f)
-check("camera" not in on_disk, "an endpoint it doesn't keep isn't: %r" % (on_disk,))
+check("camera" not in on_disk.get("selection", {}), "an endpoint it doesn't keep isn't: %r" % (on_disk,))
 store2 = _Storage()
 p1 = endpointkit.Registry()
 p1.register(_SomeKept("camera", "usbdev", [("drive", "SD card, as a drive"), ("files", "Files")]))
 connections.remember_in_page(p1, store2)
 p1.select("camera", "usbdev:drive")
-check(json.loads(store2.items.get(connections.PAGE_KEY, "{}")).get("camera") == ["usbdev:drive"], "a page keeps it the same way: %r" % (store2.items,))
+on_page = json.loads(store2.items.get(connections.PAGE_KEY, "{}"))
+check(on_page.get("selection", {}).get("camera") == ["usbdev:drive"],
+      "a page keeps it the same way: %r" % (store2.items,))
 
 
 def _read_file(path):
@@ -1072,8 +1074,9 @@ for remember, read, replace in (
     source.set_device_setting("usb:local", "keep_on_start", True)
     raw = " " + read()
     persisted = json.loads(raw)
-    check(persisted.get("_devices") == {desk: "Desk keyboard"}, "a tick keeps the device name")
-    check(persisted.get("_enabled", {}).get("keys") == ["keyboard:desk"], "a tick keeps its endpoint id")
+    check(persisted.get("_device_rows") == {desk: ["Desk keyboard", ["keyboard:desk"], "bt"]},
+          "a tick keeps the device label, endpoint id and transport")
+    check(persisted.get("enabled", {}).get("keys") == ["keyboard:desk"], "a tick keeps its endpoint id")
     replace(raw)
 
     absent = endpointkit.Registry()
@@ -1090,6 +1093,11 @@ for remember, read, replace in (
     check(absent.device_setting("usb:local", "keep_on_start") is True, "USB startup settings survive")
     check(read() == raw, "importing saved choices leaves storage alone")
 
+    absent.forget(desk)
+    check(absent.enabled("keys") == ["keys:other"], "forgetting an absent device drops only its own tick")
+    check(absent.find_device(desk, include_saved=True) is None, "forgetting an absent device drops its row")
+    replace(raw)
+
     conflict = endpointkit.Registry()
     conflict.register(_Keyboard("keys", "keyboard", resources=("radio",)))
     conflict.register(FakeProvider("audio.out", "speaker", [("main", "Speaker")], resources=("radio",)))
@@ -1100,21 +1108,100 @@ for remember, read, replace in (
     check(conflict.chosen("audio.out") == ["speaker:main"] and read() == raw,
           "a rejected choice leaves the active endpoint and storage alone")
 
-_write_file(kept_path, '{"keys":["keyboard:desk"],"audio.out":["speaker:main"],'
-                       '"_enabled":{"pointer":["mouse:remote"],"audio.out":["speaker:other"]}}')
-script = endpointkit.Registry()
-writes = []
-script.set_store({}, on_save=writes.append)
-_bluetooth_hid = connections.bluetooth_hid
-connections.bluetooth_hid = lambda registry: True
-check(connections.inputs(script, kept_path), "a script restores Bluetooth inputs")
-connections.bluetooth_hid = _bluetooth_hid
-check(script.chosen("keys") == ["keyboard:desk"] and script.enabled("pointer") == ["mouse:remote"],
-      "a script brings back input choices and absent ticks")
-check(not script.chosen("audio.out") and not script.enabled("audio.out") and not writes,
-      "a script imports only input lists, without saving")
-script.select("keys", None)
-check(len(writes) == 1, "a script leaves the existing writer attached")
+    source.enable(desk, "Keyboard", endpointkit.USE, False)
+    check(desk not in json.loads(read()).get("_device_rows", {}), "unticking the last service drops an unnamed device")
+    after_untick = endpointkit.Registry()
+    remember(after_untick)
+    check(after_untick.find_device(desk, include_saved=True) is None,
+          "an unticked device without a name or settings is gone after restart")
+
+    replace(raw)
+    untick = endpointkit.Registry()
+    untick.register(_Keyboard("keys", "keyboard", resources=("radio",)))
+    remember(untick)
+    untick.enable(desk, "Keyboard", endpointkit.USE, False)
+    check(desk not in json.loads(read()).get("_device_rows", {}), "unticking also drops a restored automatic name")
+
+    source.set_device_setting(desk, "sensitivity", 3)
+    saved = endpointkit.Registry()
+    remember(saved)
+    device = saved.find_device(desk, include_saved=True)
+    check(device is not None and device.name == "Desk keyboard" and device.state == endpointkit.UNAVAILABLE,
+          "a device with only a setting stays listed while absent")
+    check(saved.device_setting(desk, "sensitivity") == 3, "an unticked device keeps its settings")
+    saved.set_device_setting(desk, "sensitivity", None)
+    check(saved.find_device(desk, include_saved=True) is None, "clearing the last setting drops the absent row")
+    after_clear = endpointkit.Registry()
+    remember(after_clear)
+    check(after_clear.find_device(desk, include_saved=True) is None, "a cleared row stays gone after restart")
+
+    source.set_device_setting(desk, "sensitivity", None)
+    source.set_device_setting(desk, "name", "Studio keys")
+    named = endpointkit.Registry()
+    remember(named)
+    device = named.find_device(desk, include_saved=True)
+    check(device is not None and device.name == "Studio keys", "a user name takes precedence over the device label")
+    named.forget(desk)
+    check(named.find_device(desk, include_saved=True) is None, "an absent device can be forgotten")
+
+    unnamed = endpointkit.Registry()
+    remember(unnamed)
+    unnamed.set_device_setting(desk, "name", "Desk keyboard")
+    check(json.loads(read()).get("devices", {}).get(desk) == {"name": "Desk keyboard"},
+          "a user name alone keeps a row even if the name matches the label")
+
+    replace('{"_devices":{"bt:desk":"Desk keyboard"}}')
+    named = endpointkit.Registry()
+    remember(named)
+    named.set_device_setting("usb:local", "keep_on_start", True)
+    check(json.loads(read()).get("devices", {}).get(desk) == {"name": "Desk keyboard"},
+          "a name in an older store keeps a row while absent")
+
+    replace('{"_devices":{"bt:desk":"Desk keyboard"},'
+            '"_device_rows":{"bt:desk":["Desk keyboard",["keyboard:desk"]]},'
+            '"_enabled":{"keys":["keyboard:desk"]},'
+            '"_device_settings":{"usb:local":{"keep_on_start":true}}}')
+    legacy = endpointkit.Registry()
+    remember(legacy)
+    devices = legacy.devices("bt", include_saved=True)
+    check(len(devices) == 1 and devices[0].name == "Desk keyboard",
+          "an older row without a transport keeps its label and tick")
+    check(legacy.device_setting(desk, "name") is None, "an older automatic label stays automatic")
+    check(legacy.device_setting("usb:local", "keep_on_start") is True, "older device settings survive")
+    legacy.forget(desk)
+    check(not legacy.enabled("keys"), "forgetting a migrated row clears its tick")
+
+    source.set_device_setting(desk, "name", "Studio keys")
+    source.enable(desk, "Keyboard", endpointkit.USE)
+    source.forget(desk)
+    persisted = json.loads(read())
+    check(desk not in persisted.get("_device_rows", {}), "forgetting drops a named device")
+    check("keyboard:desk" not in persisted.get("enabled", {}).get("keys", []), "forgetting drops its tick")
+    check(desk not in persisted.get("devices", {}), "forgetting drops its settings")
+    after_forget = endpointkit.Registry()
+    remember(after_forget)
+    check(after_forget.find_device(desk, include_saved=True) is None, "a forgotten device is gone after restart")
+
+for stored_inputs in (
+    {"keys": ["keyboard:desk"], "audio.out": ["speaker:main"],
+     "_enabled": {"pointer": ["mouse:remote"], "audio.out": ["speaker:other"]}},
+    {"selection": {"keys": ["keyboard:desk"], "audio.out": ["speaker:main"]},
+     "enabled": {"pointer": ["mouse:remote"], "audio.out": ["speaker:other"]}},
+):
+    _write_file(kept_path, json.dumps(stored_inputs))
+    script = endpointkit.Registry()
+    writes = []
+    script.set_store({}, on_save=writes.append)
+    _bluetooth_hid = connections.bluetooth_hid
+    connections.bluetooth_hid = lambda registry: True
+    check(connections.inputs(script, kept_path), "a script restores Bluetooth inputs")
+    connections.bluetooth_hid = _bluetooth_hid
+    check(script.chosen("keys") == ["keyboard:desk"] and script.enabled("pointer") == ["mouse:remote"],
+          "a script brings back input choices and absent ticks")
+    check(not script.chosen("audio.out") and not script.enabled("audio.out") and not writes,
+          "a script imports only input lists, without saving")
+    script.select("keys", None)
+    check(len(writes) == 1, "a script leaves the existing writer attached")
 
 os.remove(kept_path)
 

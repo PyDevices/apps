@@ -625,10 +625,10 @@ def _saved_lists(source, kinds):
 def _saved_state(registry, kept, kinds):
     if not isinstance(kept, dict):
         kept = {}
-    selection = _saved_lists(kept, kinds)
+    selection = _saved_lists(kept.get("selection", kept), kinds)
     return {
         "selection": {kind: ids for kind, ids in selection.items() if ids and not registry.chosen(kind)},
-        "enabled": _saved_lists(kept.get("_enabled"), kinds),
+        "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
 
@@ -636,49 +636,36 @@ def _remember(registry, kept, write, skip=()):
     def kinds():
         return tuple(kind for kind in endpointkit.KINDS if kind not in skip)
 
-    state = _saved_state(registry, kept, kinds())
     kept = kept if isinstance(kept, dict) else {}
-    devices = {}
+    state = dict(kept)
+    state.update(_saved_state(registry, kept, kinds()))
+    if "devices" not in state:
+        state["devices"] = _legacy_device_settings(kept)
+
+    def save(snapshot):
+        for key in ("selection", "enabled"):
+            snapshot[key] = _kept_lists(registry, snapshot[key], kinds())
+        write(snapshot)
+
+    registry.set_store(state, on_save=save)
+
+
+def _legacy_device_settings(kept):
     settings = kept.get("_device_settings")
-    if isinstance(settings, dict):
-        devices = {device_id: dict(values) for device_id, values in settings.items() if isinstance(values, dict)}
+    devices = {device_id: dict(values) for device_id, values in settings.items()
+               if isinstance(values, dict)} if isinstance(settings, dict) else {}
+    rows = kept.get("_device_rows")
     names = kept.get("_devices")
     if isinstance(names, dict):
         for device_id, name in names.items():
-            if isinstance(name, str) and name:
-                devices.setdefault(device_id, {})["name"] = name
-    state["devices"] = devices
-
-    # A tick records the device's last name even if it goes away before
-    # another choice is saved. An explicit name takes precedence.
-    last_names = {}
-
-    def save(snapshot):
-        out = _kept_lists(registry, snapshot["selection"], kinds())
-        enabled = _kept_lists(registry, snapshot["enabled"], kinds())
-        ticked = {endpoint_id for ids in enabled.values() for endpoint_id in ids}
-        for device in registry.devices():
-            if any(service.endpoint.id in ticked for service in device.services):
-                last_names[device.id] = device.name
-        names = dict(last_names)
-        settings = {}
-        for device_id, values in snapshot["devices"].items():
-            extra = dict(values)
-            if "name" in extra:
-                name = extra.pop("name")
-                if name:
-                    names[device_id] = name
-                else:
-                    names.pop(device_id, None)
-            if extra:
-                settings[device_id] = extra
-        out["_enabled"] = enabled
-        out["_devices"] = names
-        if settings:
-            out["_device_settings"] = settings
-        write(out)
-
-    registry.set_store(state, on_save=save)
+            if not isinstance(name, str) or not name:
+                continue
+            row = rows.get(device_id) if isinstance(rows, dict) else None
+            if (isinstance(row, list) and len(row) == 2 and isinstance(row[0], str)
+                    and isinstance(row[1], list)):
+                continue  # This label came from the provider.
+            devices.setdefault(device_id, {}).setdefault("name", name)
+    return devices
 
 
 def _kept_lists(registry, groups, kinds):

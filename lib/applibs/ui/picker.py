@@ -451,7 +451,9 @@ class Picker:
                 if paired:
                     self.list.add_text("Devices")
                 for device, detail in paired:
-                    self._row(None, device.name, detail, lambda e, id=device.id: self.show_device(id))
+                    row = self._row(None, device.name, detail, lambda e, id=device.id: self.show_device(id))
+                    if device.state == endpointkit.UNAVAILABLE:
+                        row.set_style_opa(lv.OPA._60, 0)
                 found = groups(self.registry)
                 if paired and found:
                     self.list.add_text("Where it goes")

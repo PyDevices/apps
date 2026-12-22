@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT
 
 """The browser mirror as a cast.target endpoint."""
-import os
 import sys
 import types
 import unittest
+from unittest.mock import Mock, patch
 
 import _paths  # noqa: F401  castdisplay and omnipython first on the path
 
@@ -72,8 +72,10 @@ class MirrorTest(unittest.TestCase):
         p = self.provider(panel)
         (e,) = p.scan()
         self.assertEqual(e.state, endpointkit.AVAILABLE)
-        p.apply(e, True)
+        with patch.dict(sys.modules, {"lvgl": None}):
+            p.apply(e, True)
         self.assertEqual(p.server._password, "hunter22")
+        self.assertIsNone(p._input)
         (e,) = p.scan()
         self.assertEqual(e.state, endpointkit.CONNECTED)
         self.assertTrue(e.caps["url"].endswith(":18765/display/"), e.caps["url"])  # the display page on the web server
@@ -82,6 +84,26 @@ class MirrorTest(unittest.TestCase):
         self.assertIsNone(p.server)
         # Letting it go puts the panel's own drawing back.
         self.assertEqual(panel.blit_rect, plain)
+
+    def test_uninitialized_lvgl_keeps_mirror_serving(self):
+        server = types.SimpleNamespace(url="http://localhost:18765/display/", close=Mock())
+        p = self.provider(password="x")
+        (e,) = p.scan()
+        with (
+            patch("displaydev.remotedisplay.mirror", return_value=server),
+            patch.dict(sys.modules, {"lvgl": _Lv}),
+            patch.object(_Lv, "is_initialized", return_value=False),
+            patch.object(_Lv, "indev_create", wraps=_Lv.indev_create) as create_input,
+        ):
+            p.apply(e, True)
+        create_input.assert_not_called()
+        self.assertIsNone(p._input)
+        self.assertIs(p.server, server)
+        (e,) = p.scan()
+        self.assertEqual(e.state, endpointkit.CONNECTED)
+        self.assertEqual(e.caps["url"], server.url)
+        p.apply(e, False)
+        server.close.assert_called_once_with()
 
     def test_poll_reports_choosing_and_letting_go(self):
         p = self.provider(password="x")
@@ -124,13 +146,17 @@ class _Lv:
 
     class _Indev:
         def set_type(self, t):
-            pass
+            self.type = t
 
         def set_read_cb(self, cb):
             self.cb = cb
 
         def delete(self):
             pass
+
+    @staticmethod
+    def is_initialized():
+        return True
 
     @classmethod
     def indev_create(cls):
@@ -144,27 +170,29 @@ class _Data:
 
 
 class PointerTest(unittest.TestCase):
-    def setUp(self):
-        sys.modules["lvgl"] = _Lv
-        self.addCleanup(sys.modules.pop, "lvgl", None)
-
     def test_a_quick_click_is_seen(self):
         from omnipython import events
 
-        from castdisplay.endpoints import _Input
-
         queue = [[
             events.Button(events.MOUSEBUTTONDOWN, (40, 50), 1, False, None),
+            events.Key(events.KEYDOWN, "return", 13, 0, 0, None),
             events.Button(events.MOUSEBUTTONUP, (40, 50), 1, False, None),
         ]]
-        server = types.SimpleNamespace(read=lambda: queue.pop() if queue else [])
-        pointer = _Input(server, None)
+        server = types.SimpleNamespace(read=lambda: queue.pop() if queue else [], close=lambda: None)
+        pushed = []
+        p = Mirror(display=Panel(), push_key=pushed.append, password="x")
+        self.addCleanup(p.stop)
+        with patch("displaydev.remotedisplay.mirror", return_value=server), patch.dict(sys.modules, {"lvgl": _Lv}):
+            p.apply(None, True)
+        indev = p._input.indev
+        self.assertEqual(indev.type, _Lv.INDEV_TYPE.POINTER)
         seen = []
         for _ in range(3):
             data = _Data()
-            pointer._read(None, data)
+            indev.cb(indev, data)
             seen.append((data.state, data.point.x, data.point.y))
         self.assertEqual(seen, [(1, 40, 50), (0, 40, 50), (0, 40, 50)])
+        self.assertEqual(pushed, [_Lv.KEY.ENTER])
 
 
 if __name__ == "__main__":

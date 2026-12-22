@@ -1,0 +1,10 @@
+{
+  "name": "texteditor",
+  "title": "Text Editor",
+  "category": "Desk",
+  "icon": "edit_square",
+  "color": "#356F68",
+  "screen": [320, 240],
+  "second_screen": false,
+  "opens": [".txt", ".md", ".log", ".csv", ".tsv", ".ini", ".cfg", ".json", ".toml", ".yaml", ".yml", ".py", ".rst"]
+}
