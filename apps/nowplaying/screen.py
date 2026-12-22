@@ -20,6 +20,7 @@ from applibs.media.nowplaying import box as _box
 from applibs.media.nowplaying import label as _label
 from applibs.media.nowplaying import show as _show
 from applibs.ui.controls.theme import BLACK
+from applibs.ui import look as ui
 from applibs.ui import symbols
 
 AMBER = 0xFFB74D  # a warning about the sender: its battery, its signal
@@ -49,7 +50,7 @@ SETTINGS_TEXT = "Settings"
 STATUS_W = 120  # the shell's status line, moved to the label's left
 HEADER_ROOM = 480  # the least header width the switch, its label and the status line share with the title
 # The pairing steps as one paragraph, where there's no room for them numbered.
-STEPS_TEXT = "Open Bluetooth on your phone, choose this name in its list, and play anything."
+STEPS_TEXT = "Open Bluetooth on your phone and choose this name. Then select your audio output on the phone."
 CALL_WORDS = {"incoming": "INCOMING CALL", "dialing": "CALLING", "alerting": "RINGING", "active": "ON A CALL",
               "held": "ON HOLD"}
 
@@ -138,6 +139,15 @@ class Screen(nowplaying.NowPlaying):
     def __init__(self, root, size, on, switch=False, round_=False):
         lay = Layout(size[0], size[1], switch, round_)
         nowplaying.NowPlaying.__init__(self, root, lay, on, mark="bluetooth", bands=0)
+        self.volume_buttons = ()
+        if "louder" in on:
+            x, width, y = lay.volume[:3]
+            button_w = (width - 36) // 2
+            down, _ = ui.button(root, "-", on["quieter"], w=button_w, h=30)
+            up, _ = ui.button(root, "+", on["louder"], w=button_w, h=30)
+            down.set_pos(x + 27, y - 15)
+            up.set_pos(x + 31 + button_w, y - 15)
+            self.volume_buttons = (down, up)
         self._link_notes = []
         self._phone_notes = []
         self._phone_battery = None
@@ -174,7 +184,7 @@ class Screen(nowplaying.NowPlaying):
         pitch, d, font = lay.step_pitch, lay.step_ring, lay.step_font
         steps = self.steps = _box(self.root, sx, 150, sw, 4 * pitch + 10)
         self.step_rings = []
-        for i, text in enumerate(("Open Bluetooth on your phone", "Choose this name in its list", "Play anything")):
+        for i, text in enumerate(("Open Bluetooth on your phone", "Choose this name in its list", "Choose your audio output on the phone")):
             ring = _box(steps, 0, i * pitch, d, d)
             ring.set_style_radius(lv.RADIUS_CIRCLE, 0)
             ring.set_style_border_width(1, 0)
@@ -625,6 +635,10 @@ class Screen(nowplaying.NowPlaying):
         transport while connected."""
         nowplaying.NowPlaying._playback(self, on, transport)
         self._modes_on = on if transport is None else transport
+        if self.volume_buttons:
+            _show(self.vol, False)
+            for button in self.volume_buttons:
+                _show(button, self._modes_on)
         self._place_modes()
 
 

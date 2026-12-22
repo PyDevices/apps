@@ -37,12 +37,12 @@ class _NS:
             setattr(self, k, v)
 
 
-_shell = _NS(launcher=_NS(home="home", info={"btreceiver": {"title": "Bluetooth Receiver"}}))
+_shell = _NS(launcher=_NS(home="home", info={"nowplaying": {"title": "Now Playing"}}))
 
-import apps.btreceiver as app  # noqa: E402
-from apps.btreceiver import demo  # noqa: E402
-from apps.btreceiver import screen as screenmod  # noqa: E402
-from apps.btreceiver import phone as phone_mod  # noqa: E402
+import apps.nowplaying as app  # noqa: E402
+from apps.nowplaying import demo  # noqa: E402
+from apps.nowplaying import screen as screenmod  # noqa: E402
+from apps.nowplaying import phone as phone_mod  # noqa: E402
 
 failures = []
 
@@ -89,7 +89,7 @@ class _Timer:
 class Scope:
     """What the launcher's shell hands an app: a root under the header, timers."""
 
-    name = "btreceiver"
+    name = "nowplaying"
     data_dir = DATA
 
     def __init__(self):

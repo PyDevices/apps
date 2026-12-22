@@ -18,9 +18,8 @@ Two settings go with it, both in Settings:
   is kept in `texts` to show and answer (`read_text`, `reply`). The phone
   asks its owner to allow this the first time.
 
-Bluetooth Receiver is the speaker's screen: the cover, the track, the
-buttons, and a call's card. It shows the running speaker and opens nothing of
-its own.
+Now Playing shows track details and sends media keys. Its metadata connection
+can run with the speaker setting off.
 
 The speaker opens the audio output only when a phone streams, plays the
 music and the chimes through one mixer on the audio pump, opens it again
@@ -105,7 +104,7 @@ def _streaming(sink):
 
 # -- the board's parts ----------------------------------------------------------
 # A Speaker reaches the radio, the sink and the speaker through these, by
-# name, on the module it's given: Bluetooth Receiver gives its own on a
+# name, on the module it's given: Now Playing gives its own on a
 # computer, where they're its demo's.
 
 
@@ -307,7 +306,7 @@ class Speaker(services.Service):
     defaults = {"on": False, "calls": False, "texts": True}
     about = "A phone plays through the board, whatever app is open. Pair it with the board's name."
     options = (("calls", "Phone calls: the board is the phone's hands-free unit: a call rings here with the "
-                         "caller's name, and Bluetooth Receiver dials."),
+                         "caller's name, and Now Playing dials."),
                ("texts", "Texts: a new text on the phone chimes and shows, and you can answer it."))
 
     @classmethod

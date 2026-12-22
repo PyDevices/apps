@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Save the receiver's screen in each of its states, from the demo, as PNGs.
 
-    python apps/btreceiver/tools/shots.py [OUT_DIR] [STATE ...] [--size WxH] [--round] [--small-lvgl]
+    python apps/nowplaying/tools/shots.py [OUT_DIR] [STATE ...] [--size WxH] [--round] [--small-lvgl]
 
 Run it from the repository's root with CPython, lvgl, svgio, jpegio and
 Pillow. The states are the demo's: pairing, idle, playing, paused,
@@ -42,11 +42,11 @@ def one(out, state, size, round_=False, small_lvgl=False):
     # The calls setting from a data folder of its own: on for the call
     # states, off (the default) for the rest.
     data = tempfile.mkdtemp()
-    os.makedirs(os.path.join(data, "btreceiver"))
-    with open(os.path.join(data, "btreceiver", "config.json"), "w") as f:
+    os.makedirs(os.path.join(data, "nowplaying"))
+    with open(os.path.join(data, "nowplaying", "config.json"), "w") as f:
         json.dump({"calls": state in CALL_STATES}, f)
     os.environ.update({"OMNIPYTHON_WIDTH": w, "OMNIPYTHON_HEIGHT": h, "OMNIPYTHON_SCALE": "1",
-                       "SDL_VIDEODRIVER": "dummy", "BTRECEIVER_DEMO": state, "APPKIT_DATA": data})
+                       "SDL_VIDEODRIVER": "dummy", "NOWPLAYING_DEMO": state, "APPKIT_DATA": data})
     import lvgl as lv
     from PIL import Image
 
@@ -66,7 +66,7 @@ def one(out, state, size, round_=False, small_lvgl=False):
     launcher.scan("apps")
     launcher.home = "home"
     launcher.shell = Shell(launcher, bar=True)
-    launcher.boot("btreceiver")
+    launcher.boot("nowplaying")
     t0 = ticks_ms()
 
     def grab(obj):

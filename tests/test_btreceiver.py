@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Run btreceiver_contract.py on CPython and on unix MicroPython.
 
-Bluetooth Receiver's screen on a display with no window, against the app's
+Now Playing's screen on a display with no window, against the app's
 demo phone: pairing, connected, playing, paused and a track with no cover,
 with its buttons and volume slider driven by touch. Then btreceiver_layout.py:
 the screen at every display size, everything inside it. The symbols contract
@@ -87,7 +87,7 @@ class _Contract:
     def setUp(self):
         if self.interpreter is None:
             message = ("no interpreter with lvgl, svgio, jpegio and multimer for this half: "
-                       "the Bluetooth Receiver checks did NOT run here")
+                       "the Now Playing checks did NOT run here")
             if os.environ.get("BTRECEIVER_REQUIRE") == "1":
                 self.fail(message)
             sys.stderr.write("\n*** " + message + " ***\n")

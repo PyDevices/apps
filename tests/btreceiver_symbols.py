@@ -29,9 +29,9 @@ from applibs.app.scope import AppScope
 from applibs.ui import look as ui, symbols
 from applibs.ui.bar import Bar, Item
 from applibs.ui.controls import glyphs
-from apps import btreceiver as app
+from apps import nowplaying as app
 from apps import home, settings
-from apps.btreceiver import demo
+from apps.nowplaying import demo
 
 STATES = ("pairing", "idle", "playing", "paused", "nocover", "incoming", "call")
 
@@ -48,7 +48,7 @@ failures = []
 
 class Launcher:
     home = "home"
-    info = {"btreceiver": {"title": "Bluetooth Receiver"}}
+    info = {"nowplaying": {"title": "Now Playing"}}
 
 
 class TestShell(shellmod.Shell):
@@ -65,7 +65,7 @@ class Scope(AppScope):
     """Give a demo phone the same app area and bar as a board."""
 
     def __init__(self):
-        super().__init__(None, "btreceiver")
+        super().__init__(None, "nowplaying")
         self.bar = bar
         self.scr = ui.plain(lv.obj(lv.screen_active()))
         self.scr.set_size(w, h)

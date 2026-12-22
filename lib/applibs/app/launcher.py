@@ -363,6 +363,7 @@ def host():
 RENAMED = {
     "repl": "terminal", "hidden": "showapps", "watch": "clock",
     "security": "camera", "detect": "camera", "system": "info",
+    "btreceiver": "nowplaying",
 }
 
 #: Where a renamed app opens its successor, as its scope's ``at``.

@@ -1,6 +1,6 @@
 {
-  "description": "Bluetooth Receiver, an app for Home",
-  "target": "apps/btreceiver",
+  "description": "Now Playing, an app for Home",
+  "target": "apps/nowplaying",
   "urls": [
     [
       "__init__.py",
