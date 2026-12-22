@@ -182,9 +182,9 @@ BOARD = {
 
 #: omnipython's modules for a computer, which omnipython-desktop brings: an app
 #: imports one only where it runs on CPython, and a board never needs it.
-#: hostcamera opens a computer's camera through ffmpeg; _sdl2 reads its
-#: gamepads through SDL2.
-COMPUTER = {"hostcamera", "_sdl2", "webbrowser"}
+#: hostcamera opens a computer's camera through ffmpeg, _sdl2 reads its
+#: gamepads through SDL2, and Pillow decodes pictures.
+COMPUTER = {"PIL", "hostcamera", "_sdl2", "webbrowser"}
 
 #: A module only CPython on a computer has, that pip installs as an extra of
 #: omnipython-apps instead of with it: module -> (extra, pip requirement).
@@ -197,7 +197,7 @@ EXTRAS = {"onnxruntime": ("detect", "onnxruntime"), "tflite": ("wake", "ai-edge-
 #: imports an optional one says so on the screen when it's missing.
 FIRMWARE = {
     "__main__", "_audioif", "_thread", "_usbhost", "array", "asyncio", "audioairwindows", "audioanalysis", "audiobusio", "audiocore",
-    "audiomixer", "audiomp3", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "bluetooth", "btclassic", "cameraio", "castio", "earful",
+    "audiomixer", "audiomp3", "audiospace", "audiospeed", "audiotone", "audioutility", "audiovoices", "audiovorbis", "bluetooth", "btclassic", "cameraio", "castio", "earful",
     "errno", "esp32", "espdl", "firmware_info", "framebuf", "gc", "h264enc", "hashlib", "image", "importlib", "jpegio", "js", "json", "lvgl", "machine",
     "math", "mdns", "micropython", "microcontroller", "network", "numpy", "offheap", "omip", "os", "pixelops", "platform", "random",
     "scipy", "select", "socket", "ssl", "struct", "supervisor", "svgio", "synthio", "sys", "tflite", "threading", "time", "uasyncio", "uctypes", "ulab",
@@ -570,7 +570,7 @@ SMALL_ANYWAY = ("chess", "spotify")
 SMALL = (
     "alarms", "battery", "calculator", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
-    "link", "midicontroller", "mp3",
+    "link", "mediaplayer", "midicontroller",
     "photos", "roku", "rokucam", "settings", "showapps", "snake",
     "spectrumanalyzer", "spotify", "steps", "terminal", "texteditor", "touchcal", "update", "wake",
     "weather",

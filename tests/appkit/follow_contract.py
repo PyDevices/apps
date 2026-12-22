@@ -6,7 +6,7 @@
 `AppScope.follow` calls an app back when the endpoints in use for a kind
 change and stops when the app closes. Then each app that plays or
 connects is run against endpointkit with stand-in providers, and a choice
-made while it runs has to reach it: the MP3 player, Synth Station and
+made while it runs has to reach it: Media Player, Synth Station and
 midiEngine reopen their sound on the chosen device, Synth Station reads the
 chosen MIDI inputs, Weather and Clock fetch again when the network moves,
 and Bit World's script picks an output by name.
@@ -91,7 +91,7 @@ PLANTS = (
     "synthstation_unpinned",  # Synth Station leaves midi.in unpinned, so the synth reads it too
     "weather_deaf",  # Weather and Clock don't fetch when the network moves
     "pick_ignored",  # Bit World lists the outputs but picks none
-    "mp3_deaf",  # the MP3 player ignores a new audio.out
+    "mediaplayer_deaf",  # Media Player ignores a new audio.out
     "board_synth_deaf",  # the synth midiEngine plays through ignores a new audio.out
     "midiengine_midi_deaf",  # midiEngine keeps reading its own MIDI ports
     "midiengine_board_deaf",  # midiEngine on a board ignores the links chosen for midi.in
@@ -772,7 +772,7 @@ if NO_ICONS is None:
         import _headless
         import lvgl as lv
     except ImportError as e:
-        print("SKIPPED: the MP3 player, midiEngine and Cast need LVGL here:", e)
+        print("SKIPPED: Media Player, midiEngine and Cast need LVGL here:", e)
 
 if lv is not None:
     W, H = 800, 480
@@ -789,35 +789,50 @@ if lv is not None:
         s.every = lambda ms=None, callback=None, period=None, name=None: None
         return s
 
-    # The MP3 player: a playing song moves to the chosen device.
+    # A song opened from Files moves to the chosen device.
     class Decoder:
         sample_rate = 44100
         channel_count = 2
+        bits_per_sample = 16
 
         def __init__(self, f):
             self.file = f
 
+        def deinit(self):
+            pass
+
     class MP3:
         MP3Decoder = Decoder
 
-    sys.modules["audiomp3"] = MP3
     music = _mkdir(_join(TEST_DIR, "music"))
-    _touch(_join(music, "song.mp3"))
-    boarddev.env_set("MP3_DIR", music)
-    from apps import mp3  # noqa: E402
+    song = _join(music, "song.mp3")
+    _touch(song)
+    from apps import mediaplayer  # noqa: E402
 
-    mp3_scope = screen_scope("mp3")
-    mp3.main(mp3_scope)
-    first = mp3.state["out"]
-    check(first is not None and first.device is None and first.sample is not None, "the MP3 player plays to the default first")
-    R.select("audio.out", "host-out:spk")
-    now_out = mp3.state["out"]
-    check(now_out is not first and now_out is not None and now_out.device == "Speakers",
-          "the MP3 player reopens on the chosen device: %r" % (now_out and now_out.device,))
-    check(first.closed, "the MP3 player closes the output it left")
-    check(now_out is not None and now_out.sample is not None and mp3.state["playing"], "the song plays on there")
-    mp3_scope.close()
-    R.select("audio.out", None)
+    media_scope = screen_scope("mediaplayer")
+    media_scope.at = song
+    saved_mp3 = sys.modules.get("audiomp3")
+    sys.modules["audiomp3"] = MP3
+    try:
+        before = len(bp.opened)
+        mediaplayer.main(media_scope)
+        first = bp.opened[before] if len(bp.opened) > before else None
+        check(first is not None and first.device is None and isinstance(first.sample, Decoder),
+              "Media Player plays to the default first")
+        R.select("audio.out", "host-out:spk")
+        now_out = bp.opened[before + 1] if len(bp.opened) > before + 1 else None
+        check(now_out is not None and now_out.device == "Speakers",
+              "Media Player reopens on the chosen device: %r" % (now_out and now_out.device,))
+        check(first is not None and first.closed and first.sample is None,
+              "Media Player stops and closes the output it left")
+        check(now_out is not None and isinstance(now_out.sample, Decoder), "the song plays on there")
+    finally:
+        media_scope.close()
+        R.select("audio.out", None)
+        if saved_mp3 is None:
+            del sys.modules["audiomp3"]
+        else:
+            sys.modules["audiomp3"] = saved_mp3
 
     # midiEngine: the device's synth, which it plays through, plays on
     # through the chosen device.

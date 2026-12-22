@@ -1,6 +1,6 @@
 # Play through a Bluetooth speaker
 
-An app that plays sound, such as the MP3 player, can play through a Bluetooth
+An app that plays sound, such as Media Player, can play through a Bluetooth
 speaker or headphones instead of the board's own output. You choose the
 speaker once, from any app, and every app after that plays through it. The
 board needs a firmware with `btclassic`.

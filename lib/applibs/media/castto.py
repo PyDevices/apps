@@ -5,11 +5,12 @@
 
 While the Cast media service (`applibs.media.castmedia`) is on, "Cast to" is one of
 the things an app holding a file can do with it (`applibs.app.fileactions`): the
-Camera's last shot, the MP3 player's song, a file in Files. Choosing it
-plays the file on the receiver chosen under Cast to, and opens a card over
-the app with what's playing, pause and stop, and the Cast to picker to move
-it. With no receiver chosen yet, the picker opens first and the file plays
-on the one you choose. Closing the card, or the app, leaves it playing.
+Camera's last shot, the track playing in Media Player on a wide screen, or
+a file in Files. Choosing it plays the file on the receiver chosen under
+Cast to and opens a card over the app with what's playing, pause and stop,
+and the Cast to picker to move it. With no receiver chosen yet, the picker
+opens first and the file plays on the one you choose. Closing the card or
+the app leaves it playing.
 
 A Roku is played from with its own remote: the card says where Roku Media
 Player lists the file.

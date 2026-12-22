@@ -124,7 +124,7 @@ jobs:
           echo "engines=$(has '^(lib/|tests/|apps/multifx/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/applibs/|apps/(camera|eyecam|home|clock|info|link|settings|update|steps|battery|lora|weather|files|snake|gamepad|midicontroller|synthstation|texteditor)/|tests/(appkit/|(desk_contract|test_deskkit|test_baby_monitor|test_texteditor)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has '^(lib/applibs/|lib/spectrum/|apps/(camera|eyecam|home|clock|info|link|settings|update|steps|battery|lora|weather|files|snake|gamepad|mediaplayer|midicontroller|synthstation|texteditor)/|tests/(appkit/|(desk_contract|test_deskkit|test_baby_monitor|test_mediaplayer|test_texteditor)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
@@ -391,6 +391,12 @@ jobs:
           PYTHONPATH="tests:$PYTHONPATH" python -m unittest test_deskkit.ContractTest test_baby_monitor -v
           python -c 'import appdev, lvgl'
           PYTHONPATH="lib:tests:$PYTHONPATH" python -m unittest test_texteditor -v
+
+      - name: Media Player's tests
+        working-directory: studio
+        run: |
+          python -c "import pygraphics"
+          python -m unittest discover -s tests -p test_mediaplayer.py -v
 
   # castdisplay's tests: the cast protocols, the receivers it finds and the
   # endpoints it lists, on CPython and on omnipython's unix MicroPython.

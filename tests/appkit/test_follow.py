@@ -21,7 +21,7 @@ PLANTS = (
     "synthstation_unpinned",
     "weather_deaf",
     "pick_ignored",
-    "mp3_deaf",
+    "mediaplayer_deaf",
     "board_synth_deaf",
     "midiengine_midi_deaf",
     "midiengine_board_deaf",

@@ -40,6 +40,11 @@ keyboard sends it over MIDI, the way a hardware tone module does.
 
 - A tuner on the board, so you can tune without leaving MultiFX.
 
+## Media Player
+
+- Play local video files from the library and from Files.
+- Play audio and video streams from a URL.
+
 ## Now Playing
 
 - Calls' audio through the speaker and microphones on ESP32-S31 boards, once

@@ -65,11 +65,11 @@
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/midicontroller",
+      "github:PyDevices/apps/apps/mediaplayer",
       "main"
     ],
     [
-      "github:PyDevices/apps/apps/mp3",
+      "github:PyDevices/apps/apps/midicontroller",
       "main"
     ],
     [

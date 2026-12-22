@@ -386,8 +386,8 @@ _FOLDED = ("watch", "system") + tuple(_RENAMED_AT)
 #: folder off a board, so `Launcher.scan` leaves out a folder still there under
 #: one of these names, and Home has no tile for it. Shell was Terminal with
 #: micropython-lib's upysh loaded: ``from upysh import *`` at Terminal's
-#: prompt gives the same commands.
-RETIRED = ("shell",)
+#: prompt gives the same commands. Media Player opens the songs MP3 player did.
+RETIRED = ("shell", "mp3")
 
 
 def current_name(name):

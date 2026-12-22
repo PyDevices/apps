@@ -715,7 +715,8 @@ def an_old_name_finds_the_renamed_app():
     la = L.Launcher(_app())
     found = la.scan(_dir + _sep + "sample_renamed" + _sep + "apps")
     expect(sorted(found) == ["terminal"], "the old folders gave %r" % (sorted(found),))
-    expect("shell" not in la.info and "shell" not in la.left_out, "a retired app is listed: %r" % (la.left_out,))
+    for name in ("shell", "mp3"):
+        expect(name not in la.info and name not in la.left_out, "%s is still listed" % name)
     expect(la._known("repl") == "terminal", "repl then opens %r" % (la._known("repl"),))
     path = L._hidden_path()
     try:
