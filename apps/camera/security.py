@@ -54,9 +54,9 @@ class Security:
         self.ip, self.host = net.ip(), net.hostname()
         if self.ip:
             try:
-                from omnipython import webserver
+                import boardweb
 
-                self.route = webserver.route("/security", self.reply, title="Security camera")
+                self.route = boardweb.route("/security", self.reply, title="Security camera")
                 url = self.route.url
             except Exception as e:
                 url = "No stream: %s" % e

@@ -15,6 +15,7 @@ import types
 import unittest
 import urllib.parse
 import urllib.request
+from unittest.mock import Mock, patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
@@ -115,6 +116,28 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(calls[1], ("code", "abc"))
         with self.assertRaises(ValueError):
             setup.finish(Auth(), "  ")
+
+
+class BoardTest(unittest.TestCase):
+    def test_the_board_route_hands_on_a_redirect_and_is_removed_on_close(self):
+        got = []
+        route = types.SimpleNamespace(url="http://192.0.2.7/setup/spotify/", remove=Mock())
+        register = Mock(return_value=route)
+        with patch.dict(sys.modules, {"boardweb": types.SimpleNamespace(route=register)}):
+            board = setup.Board("https://accounts.spotify.com/authorize", got.append)
+        path, serve = register.call_args.args
+        self.assertEqual(path, setup.PATH)
+        self.assertEqual(register.call_args.kwargs, {"title": "Spotify sign-in"})
+        self.assertEqual(board.url, route.url)
+        request = types.SimpleNamespace(
+            subpath="/", query="code=abc&state=s", method="GET", body=b"", reply=Mock(),
+        )
+        serve(request)
+        self.assertEqual(got, ["/?code=abc&state=s"])
+        self.assertEqual(request.reply.call_args.args[1], 200)
+        board.close()
+        board.close()
+        route.remove.assert_called_once_with()
 
 
 class CatcherTest(unittest.TestCase):

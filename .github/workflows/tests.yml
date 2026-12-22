@@ -1034,5 +1034,5 @@ jobs:
           HMILINK_REQUIRE: "1"
           VTTERM_PATH: ${{ github.workspace }}/omnipython-main/packages
           TERMINAL_REQUIRE: "1"
-          PYTHONPATH: ${{ github.workspace }}/omnipython-main/packages/icons:${{ github.workspace }}/omnipython-main/utils
+          PYTHONPATH: ${{ github.workspace }}/omnipython/lib:${{ github.workspace }}/omnipython-main/packages/icons:${{ github.workspace }}/omnipython-main/utils
         run: python -m unittest discover -s tests -v

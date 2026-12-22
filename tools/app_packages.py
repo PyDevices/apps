@@ -175,7 +175,7 @@ HTTP = {
 
 #: omnipython, which every board config installs, and the board config itself.
 BOARD = {
-    "appdev", "audiodev", "board_config", "board_peripherals", "boarddev", "displaydev", "hmilink", "medialink",
+    "appdev", "audiodev", "board_config", "board_peripherals", "boarddev", "boardweb", "displaydev", "hmilink", "medialink",
     "multimer", "omnipython", "usb_hid", "wifi", "wifi_manager",
 }
 
