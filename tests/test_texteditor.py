@@ -146,8 +146,11 @@ class TextEditorScreen(unittest.TestCase):
         self.open_editor(str(self.path))
 
     def open_editor(self, at):
+        previous = lv.screen_active()
         root = lv.obj(None)
         lv.screen_load(root)
+        self.addCleanup(root.delete)
+        self.addCleanup(lv.screen_load, previous)
         callbacks = []
         self.switched = []
         self.calls = []
@@ -157,7 +160,6 @@ class TextEditorScreen(unittest.TestCase):
             every=lambda ms, fn: None, after=lambda ms, fn: self.calls.append(fn),
             switch=self.switched.append,
         ))
-        self.addCleanup(root.delete)
         self.close_editor = lambda: self._close_callbacks(callbacks)
         self.addCleanup(self.close_editor)
 
