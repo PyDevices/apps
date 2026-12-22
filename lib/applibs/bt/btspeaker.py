@@ -283,6 +283,7 @@ class Speaker(services.Service):
         parts: the module whose ``_open_sink``, ``_close_sink``,
             ``_open_handsfree``, ``_open_messages``, ``_open_book``,
             ``_speaker`` and ``_microphone`` it uses; this one when None.
+        metadata_only (bool): Keep the media link open without playing audio.
     """
 
     name = "btspeaker"
@@ -302,9 +303,10 @@ class Speaker(services.Service):
             return False
         return hasattr(btclassic, "AudioSink")
 
-    def __init__(self, app, settings, parts=None):
+    def __init__(self, app, settings, parts=None, *, metadata_only=False):
         services.Service.__init__(self, app, settings)
         self.parts = parts if parts is not None else sys.modules[__name__]
+        self.metadata_only = metadata_only
         self.bt = None
         self.sink = None
         self.bits = None
@@ -329,7 +331,8 @@ class Speaker(services.Service):
         services.Service.start(self)
         before = None
         if self.parts is sys.modules[__name__]:
-            self._migrate()
+            if not self.metadata_only:
+                self._migrate()
             # Read before the hold on Now playing starts the sink, which
             # turns the radio on: off, the speaker turns it off again.
             try:
@@ -349,10 +352,11 @@ class Speaker(services.Service):
         self.st["sink"] = self.sink
         self.demo = not hasattr(self.sink, "readinto")
         self.route()
-        if self.settings.get("calls"):
-            self.open_phone()
-        if self.settings.get("texts"):
-            self.open_texts()
+        if not self.metadata_only:
+            if self.settings.get("calls"):
+                self.open_phone()
+            if self.settings.get("texts"):
+                self.open_texts()
         self.every(UI_MS, self._tick)
         print("btspeaker: on, as %s" % self.bt.config("name"))
 
@@ -459,7 +463,10 @@ class Speaker(services.Service):
         pin = _registry().pinned(MEDIA)
         if pin is None or pin[0] != USER or MEDIA_ID not in pin[1]:
             print("btspeaker: Connections took the Bluetooth sink; turning off")
-            self.after(1, lambda t: services.enable(self.name, False))
+            if self.metadata_only:
+                self.after(1, lambda t: self.stop())
+            else:
+                self.after(1, lambda t: services.enable(self.name, False))
 
     # -- the reader ------------------------------------------------------------
 
@@ -484,7 +491,8 @@ class Speaker(services.Service):
             self.route()
             self.tell("sink", changed)
         else:
-            self._retry_out()
+            if not self.metadata_only:
+                self._retry_out()
         self._idle()
 
     def _retry_out(self):
@@ -523,7 +531,7 @@ class Speaker(services.Service):
         """Open the output at the stream's rate, and again if it changes. A
         call's audio has the output until it ends."""
         st = self.st
-        if st["talking"]:
+        if self.metadata_only or st["talking"]:
             return
         rate = self.sink.sample_rate
         if not rate or rate == st["rate"]:
@@ -976,3 +984,72 @@ class Speaker(services.Service):
         if msgs is None or not msgs.connected:
             raise OSError("the phone's texts aren't open: turn on Texts, and allow access on the phone")
         return msgs
+
+
+
+_MEDIA_KEYS = {"play": 0xCD, "next": 0xB5, "previous": 0xB6, "louder": 0xE9, "quieter": 0xEA}
+
+
+class MediaRemote:
+    """Follow an A2DP peer's track metadata and send it HID media keys.
+
+    A speaker already turned on in Settings keeps its own audio output.
+    Otherwise the link is used only for metadata and closes with the remote.
+    """
+
+    def __init__(self, app):
+        self.speaker = services.get("btspeaker")
+        self.hid = None
+        self._owned = self.speaker is None
+        self._asked = None
+        if self._owned:
+            self.speaker = Speaker(app, {}, metadata_only=True)
+        try:
+            if self._owned:
+                self.speaker.start()
+            bits = self.speaker.bits
+            if not hasattr(bits, "HIDDevice"):
+                raise OSError("Media buttons need Bluetooth Classic HID support.")
+            self.hid = bits.HIDDevice(self.speaker.bt, bits.HIDDevice.KEYBOARD)
+        except BaseException:
+            self.close()
+            raise
+
+    def follow(self):
+        """Reconnect HID to the same peer that supplies track information."""
+        sink = self.speaker.sink
+        peer = sink.peer if sink is not None else None
+        hid = self.hid
+        if peer is None or hid.connected:
+            self._asked = None
+            return
+        now = ticks_ms()
+        if self._asked is not None and ticks_diff(now, self._asked) < 4000:
+            return
+        self._asked = now
+        try:
+            hid.connect(peer)
+        except OSError:
+            # The peer can also open HID itself, for example during pairing.
+            pass
+
+    def key(self, action):
+        """Send a named media key. Return False if the player cannot receive it."""
+        code = _MEDIA_KEYS[action]
+        sink = self.speaker.sink
+        hid = self.hid
+        return bool(sink is not None and sink.connected and hid is not None and hid.connected
+                    and hid.peer == sink.peer and hid.consumer(code))
+
+    def close(self):
+        """Give back HID and any speaker link opened for this remote."""
+        hid = self.hid
+        self.hid = None
+        try:
+            if hid is not None:
+                hid.deinit()
+        finally:
+            if self._owned:
+                self._owned = False
+                if self.speaker.running:
+                    self.speaker.stop()

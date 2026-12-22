@@ -44,7 +44,7 @@ class Speaker(Service):
     status: str
     st: dict[str, Any]
     texts: list[dict[str, Any]]
-    def __init__(self, app: Any, settings: dict[str, Any], parts: Any = None) -> None: ...
+    def __init__(self, app: Any, settings: dict[str, Any], parts: Any = None, *, metadata_only: bool = False) -> None: ...
     def say(self, text: str) -> None:
         """Set `status`, and tell the listeners."""
     def route(self) -> None:
@@ -93,3 +93,13 @@ class Speaker(Service):
         """*text*, one of `texts`, filled in whole from the phone."""
     def reply(self, text: dict[str, Any], words: str, folder: str = "outbox") -> None:
         """Send *words* to *text*'s sender."""
+
+
+class MediaRemote:
+    """Follow a Bluetooth player's track details and send HID media keys."""
+
+    speaker: Speaker
+    def __init__(self, app: Any) -> None: ...
+    def follow(self) -> None: ...
+    def key(self, action: str) -> bool: ...
+    def close(self) -> None: ...

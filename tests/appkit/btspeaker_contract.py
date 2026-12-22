@@ -78,6 +78,7 @@ class Sink:
     def __init__(self):
         self.stopped = False
         self.connected = False
+        self.peer = None
         self.streaming = False
         self.sample_rate = 0
         self.bits = 0
@@ -93,6 +94,29 @@ class Sink:
         self.stopped = True
 
 
+class Hid:
+    KEYBOARD = b"keyboard"
+
+    def __init__(self, bt, descriptor):
+        expect(bt.active())
+        expect(descriptor == self.KEYBOARD)
+        self.connected = False
+        self.peer = None
+        self.keys = []
+
+    def connect(self, peer):
+        self.peer = peer  # the remote completes the connection later
+
+    def consumer(self, usage):
+        if not self.connected:
+            return False
+        self.keys.append(usage)
+        return True
+
+    def deinit(self):
+        self.connected = False
+
+
 class Btclassic:
     """Stands in for ``btclassic``: counts the sinks made."""
 
@@ -103,6 +127,8 @@ class Btclassic:
                           ("FORMAT", FORMAT), ("PEER", PEER), ("COVER", COVER), ("VOLUME", VOLUME),
                           ("AUDIO", AUDIO), ("CALL", CALL), ("PHONE", PHONE), ("NOTIFY", NOTIFY)):
             setattr(self, name, bit)
+
+    HIDDevice = Hid
 
     def Bluetooth(self):
         return self.radio
@@ -610,6 +636,46 @@ def users_are_counted_and_take_their_listeners():
     expect(svc.running, "the last user's release stopped it: it runs until it's turned off")
 
 
+@check
+def a_media_remote_keeps_the_link_silent_and_targets_the_same_peer():
+    bc, reg, provider, app = board()
+    from applibs.bt import btspeaker
+
+    btspeaker._speaker = Out
+    remote = btspeaker.MediaRemote(app)
+    svc = remote.speaker
+    sink = svc.sink
+    sink.connected = sink.streaming = True
+    sink.peer = b"phone!"
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | STREAM | FORMAT
+    svc._tick()
+    svc._tick()
+    expect(OUTS == [], "metadata mode opened the audio output")
+    expect(not services.enabled("btspeaker"))
+    remote.follow()
+    hid = remote.hid
+    expect(hid.peer == sink.peer and not remote.key("play"))
+    hid.connected = True
+    for action in ("play", "next", "previous", "louder", "quieter"):
+        expect(remote.key(action))
+    expect(hid.keys == [0xCD, 0xB5, 0xB6, 0xE9, 0xEA], str(hid.keys))
+    hid.peer = b"others"
+    expect(not remote.key("play"))
+    remote.close()
+    expect(not hid.connected and not svc.running and provider.sink is None)
+
+
+@check
+def a_media_remote_leaves_the_enabled_speaker_running():
+    bc, reg, provider, app = board()
+    svc = services.enable("btspeaker", True)
+    remote = svc_module().MediaRemote(app)
+    expect(remote.speaker is svc)
+    remote.close()
+    expect(svc.running and services.enabled("btspeaker"))
+
+
 def svc_module():
     return sys.modules["applibs.bt.btspeaker"]
 
@@ -649,7 +715,18 @@ def _plant_eager_boot():
     import applibs.bt.btspeaker  # noqa: F401
 
 
+def _plant_remote_output():
+    original = svc_module().Speaker.route
+
+    def route(self):
+        self.metadata_only = False
+        original(self)
+
+    svc_module().Speaker.route = route
+
+
 PLANTS = {
+    "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
     "own-sink": (_plant_own_sink, "it_takes_the_sink_connections_runs"),
     "no-pin": (_plant_no_pin, "choosing_a_bluetooth_speaker_asks_then_turns_it_off"),
     "eager-boot": (_plant_eager_boot, "boot_starts_nothing_and_imports_nothing"),
