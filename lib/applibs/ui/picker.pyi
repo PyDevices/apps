@@ -18,9 +18,9 @@ def title(kind: str) -> str:
     """What the picker calls `kind`: "Audio out" for `audio.out`."""
 def icon(kind: str) -> str:
     """The icon name of `kind`'s icon: endpointkit's, or `OTHER_ICON` when icons hasn't it."""
-def kinds(registry: Any, group: str | None = None) -> list[str]:
+def kinds(registry: Any, group: str | None = None, enabled_only: bool = False) -> list[str]:
     """The kinds `registry` has providers for, in the order endpointkit knows them: every one, or those in `group`, its `GROUP_FIRST` kinds leading."""
-def groups(registry: Any) -> list[str]:
+def groups(registry: Any, enabled_only: bool = False) -> list[str]:
     """Connections' groups `registry` has providers in, in their order."""
 def group_icon(group: str) -> str:
     """The icon name of `group`'s row."""
@@ -28,10 +28,15 @@ def group_summary(registry: Any, group: str) -> str:
     """One line on what `group` uses now, or its kinds' titles when nothing is."""
 def summary(registry: Any, kind: str, only: Collection[str] | None = None) -> str:
     """One line on what `kind` uses now, and whose pin it is; `only` names the providers counted."""
-def rows(registry: Any, kind: str, only: Collection[str] | None = None) -> list[tuple[Any, bool, str]]:
+def rows(registry: Any, kind: str, only: Collection[str] | None = None, enabled_only: bool = False) -> list[tuple[Any, bool, str]]:
     """The endpoints of `kind`, as `(endpoint, chosen, detail)`; `only` names the providers listed."""
 def toggle(registry: Any, kind: str, endpoint_id: str, confirm: bool = False) -> list[str]:
     """What tapping `endpoint_id` does: the new choice for `kind`, made; returns the ids now chosen."""
+
+def devices(registry: Any) -> list[Any]: ...
+def device_rows(registry: Any) -> list[tuple[Any, str]]: ...
+def service_rows(registry: Any, device_id: str) -> list[tuple[str, bool | None, bool | None]]: ...
+def tick(registry: Any, device_id: str, service: str, role: str, on: bool = True, confirm: bool = False) -> None: ...
 
 class Picker:
     """The picker overlay: made hidden, shown by `open`."""
@@ -50,8 +55,10 @@ class Picker:
         self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None, opens: Any = None
     ) -> None: ...
     def is_open(self) -> bool: ...
-    def open(self, kind: str | None = None, only: Collection[str] | None = None) -> None:
-        """Show the picker over everything, at `kind`'s page or the list of groups; `only` names the providers listed."""
+    def open(self, kind: str | None = None, only: Collection[str] | None = None, device: str | None = None) -> None:
+        """Show Devices and groups, a kind's page, or the page for a device id."""
+    def show_device(self, id: str) -> None:
+        """Draw the service ticks for the device with this id."""
     def close(self) -> None:
         """Hide it; the choices made stay made."""
     def tick(self) -> None:

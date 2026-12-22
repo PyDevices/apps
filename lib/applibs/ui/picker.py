@@ -4,18 +4,14 @@
 """The picker: one screen to choose every connection the device has.
 
 It opens over the running app, on ``lv.layer_top()``, so an app keeps
-playing while you move its audio. The first page lists Connections' groups
-the device has providers in (Sound, MIDI, Screens, Links: endpointkit's
-`GROUPS <endpointkit.GROUPS>`); tap one for its kinds (Audio out, Audio in,
-Now playing), each with what is chosen now, and a kind to see its endpoints
-and choose. A group with one kind opens that kind, and a group with none
-isn't listed; inside MIDI, MIDI out comes first. A Connections with no group
-says the network, keyboards and storage are set in Settings, with a button
-there when the Shell has Settings to open. A kind that takes one endpoint at
+playing while you move its audio. It opens on Devices and the groups below
+them. A device's page has a tick for each service you can use or be over
+that connection. Open a kind to choose among its enabled devices; tap
+Add a device to return to the Devices list. A kind that takes one endpoint at
 a time moves the choice to what you tap; one that takes many adds or drops
 it. The Shell makes one::
 
-    shell.open_picker()             # the list of groups
+    shell.open_picker()             # Devices and groups
     shell.open_picker("audio.out")  # straight to one kind
     shell.open_picker("keys.out", only=("usb-device-keys-out",))   # its USB endpoints
 
@@ -50,6 +46,7 @@ import lvgl as lv
 from applibs.ui import symbols
 
 from applibs.app import connections, keys, scope, shell
+from . import devices as _devices
 
 #: The icon a kind gets when icons hasn't the one endpointkit names.
 OTHER_ICON = "cable"
@@ -78,6 +75,12 @@ _STATES = {
 }
 
 
+devices = _devices._devices
+device_rows = _devices._device_rows
+service_rows = _devices._service_rows
+tick = _devices._tick
+
+
 def title(kind):
     """What the picker calls *kind*: endpointkit's title, "Audio out" for ``audio.out``."""
     return endpointkit.title(kind)
@@ -90,22 +93,26 @@ def icon(kind):
     return name if symbols.has(name) else OTHER_ICON
 
 
-def kinds(registry, group=None):
+def kinds(registry, group=None, enabled_only=False):
     """The kinds *registry* has providers for, in the order endpointkit knows
     them: every one, or those in *group* ("Sound"), with the group's
-    `GROUP_FIRST` kinds leading."""
+    `GROUP_FIRST` kinds leading. With *enabled_only*, keep kinds with
+    something to list after filtering their devices."""
     have = [p.kind for p in registry.providers()]
     found = [k for k in endpointkit.kinds() if k in have and (group is None or endpointkit.group(k) == group)]
+    if enabled_only:
+        found = [k for k in found if rows(registry, k, enabled_only=True)]
     if group is None:
         return found
     first = [k for k in GROUP_FIRST.get(group, ()) if k in found]
     return first + [k for k in found if k not in first]
 
 
-def groups(registry):
+def groups(registry, enabled_only=False):
     """Connections' groups *registry* has providers in, in their order: the
-    first page's rows. A kind in Settings is in none of them."""
-    have = [endpointkit.group(k) for k in kinds(registry)]
+    first page's rows. With *enabled_only*, keep groups that still have
+    kinds after filtering. A kind in Settings is in none of them."""
+    have = [endpointkit.group(k) for k in kinds(registry, enabled_only=enabled_only)]
     return [g for g in endpointkit.GROUPS if g in have]
 
 
@@ -149,9 +156,10 @@ def summary(registry, kind, only=None):
     return text
 
 
-def rows(registry, kind, only=None):
+def rows(registry, kind, only=None, enabled_only=False):
     """The endpoints of *kind*, as ``(endpoint, chosen, detail)``: every
-    provider's, or with *only* those of the providers it names.
+    provider's, or with *only* those of the providers it names. With
+    *enabled_only*, a device's endpoints must be enabled to appear.
 
     *chosen* is True for the device's choice (not a pin's), and *detail* is
     the state worth saying ("Connected", "Needs pairing") with the provider's
@@ -163,9 +171,13 @@ def rows(registry, kind, only=None):
     endpoint that isn't found yet is left out: `summary` says "Waiting for it".
     """
     chosen = registry.chosen(kind)
+    enabled = registry.enabled(kind) if enabled_only else None
     out = []
     for ep in registry.endpoints(kind):
         if not _from(only, ep.id):
+            continue
+        # Local endpoints and browser grants have no device page.
+        if enabled is not None and ep.device and ep.provider.transport and ep.id not in enabled:
             continue
         detail = _STATES.get(ep.state, ep.state)
         why = ep.caps.get("why")
@@ -232,6 +244,8 @@ class Picker:
         self.asking = None   # the question (a conflict, pairing), while it's open
         self.typing = None   # the pairing question's password or PIN field
         self.said = None   # what an empty list says, while it's on show
+        self._device = None
+        self._batch = None
         self._dirty = False
         self._timer = None
         self._listening = None   # the callback subscribed, while open
@@ -291,10 +305,12 @@ class Picker:
     def is_open(self):
         return not self.root.has_flag(lv.obj.FLAG.HIDDEN)
 
-    def open(self, kind=None, only=None):
-        """Show the picker over everything, at *kind*'s page or the list of
-        groups. *only* names the providers whose endpoints *kind*'s page
-        lists; every provider's when None."""
+    def open(self, kind=None, only=None, device=None):
+        """Show Devices and groups, a kind's page, or the page for a device id.
+
+        *only* limits a kind's list to the providers it names.
+        """
+        self._dismiss()
         if self._listening is None:
             # Kept: endpointkit unsubscribes by identity, and each
             # self._changed is a new bound method.
@@ -308,11 +324,15 @@ class Picker:
         self.root.move_foreground()
         self.section = None
         self.only = only if kind is not None else None
-        self.show(kind)
+        if device is not None:
+            self.show_device(device)
+        else:
+            self.show(kind)
 
     def close(self):
         """Hide it; the choices made stay made."""
         self._dismiss()
+        self._leave_device()
         if self._listening is not None:
             self.registry.unsubscribe(self._listening)
             self._listening = None
@@ -339,7 +359,7 @@ class Picker:
         self.registry.poll()
         self._connection_note()
         if self._dirty and self.asking is None:
-            self.show(self.kind)
+            self._draw()
 
     def _changed(self, event, kind):
         if self.kind is None or kind == self.kind:
@@ -369,20 +389,70 @@ class Picker:
         else:
             self.show_group(None)
 
+    def show_device(self, id):
+        """Draw the service ticks for the device with this id."""
+        if self._device != id:
+            self._leave_device()
+            self._device = id
+            device = self.registry.find_device(id)
+            if device is not None and device.transport == "usb":
+                self._batch = self.registry.batch()
+                self._batch.__enter__()
+        self.kind = self.section = self.only = None
+        self._draw()
+
+    def _leave_device(self):
+        self._device = None
+        if self._batch is not None:
+            batch = self._batch
+            self._batch = None
+            batch.__exit__(None, None, None)
+
+    def _tick_device(self, service, role, on, confirm=False):
+        scroll = self.list.get_scroll_y()
+        try:
+            tick(self.registry, self._device, service, role, on=on, confirm=confirm)
+        except endpointkit.Conflict as conflict:
+            for item in self.registry.services(self._device):
+                if item.key == service and item.role == role:
+                    self._ask(conflict, item.endpoint.id,
+                              lambda: self._tick_device(service, role, on, confirm=True))
+                    return
+        except ValueError:
+            # A service can disappear between drawing it and tapping it.
+            if any(item.key == service and item.role == role for item in self.registry.services(self._device)):
+                raise
+        self._draw()
+        self.list.scroll_to_y(scroll, False)
+
     def show(self, kind):
         """Draw one kind's endpoints, or with *kind* None the list on show:
         the groups, or the kinds of the group `show_group` chose."""
-        self._dirty = False
+        self._leave_device()
         self.kind = kind
+        self._draw()
+
+    def _draw(self):
+        kind = self.kind
+        self._dirty = False
         self.said = None
         self.list.clean()
         self.group.remove_all_objs()
-        if kind is None:
+        if self._device is not None:
+            _devices._page(self, self._device)
+        elif kind is None:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
             if self.section is None:
                 self.heading.set_text("Connections")
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
+                paired = device_rows(self.registry)
+                if paired:
+                    self.list.add_text("Devices")
+                for device, detail in paired:
+                    self._row(None, device.name, detail, lambda e, id=device.id: self.show_device(id))
                 found = groups(self.registry)
+                if paired and found:
+                    self.list.add_text("Where it goes")
                 for g in found:
                     inside = kinds(self.registry, g)
                     if len(inside) == 1:
@@ -390,10 +460,10 @@ class Picker:
                     else:
                         go = lambda e, g=g: self.show_group(g)
                     self._row(group_icon(g), g, group_summary(self.registry, g), go)
-                if not found and self._settings is not None:
+                if not found and not paired and self._settings is not None:
                     self._say(IN_SETTINGS)
                     self._row("settings", "Settings", None, lambda e: self.open_settings())
-                elif not found:
+                elif not found and not paired:
                     self._say(NOTHING)
             else:
                 self.heading.set_text(self.section)
@@ -407,15 +477,18 @@ class Picker:
             self.heading.set_text(title(kind))
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
             self.scan.remove_flag(lv.obj.FLAG.HIDDEN)
-            found = rows(self.registry, kind, self.only)
+            filtered = self.only is None and endpointkit.group(kind) in ("Sound", "MIDI", "Screens")
+            found = rows(self.registry, kind, self.only, enabled_only=filtered)
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
                 self._say("Nothing found yet.")
+            if filtered:
+                self._row(None, "Add a device", None, lambda e: self.show_group(None))
         self._connection_note()
         self.group.add_obj(self.close_button)
-        if kind is not None or self.section is not None:
+        if kind is not None or self.section is not None or self._device is not None:
             self.group.add_obj(self.back)
         if kind is not None:
             self.group.add_obj(self.scan)
@@ -427,7 +500,7 @@ class Picker:
         pin = self.registry.pinned(self.kind) if self.kind is not None else None
         if pin is not None:
             status = "%s is using its own choice while it runs. Yours is kept for after." % pin[0]
-        elif self.registry is endpointkit.registry and (self.kind is not None or self.section is None):
+        elif self._device is None and self.registry is endpointkit.registry and (self.kind is not None or self.section is None):
             status = connections.usb_host_status(self.kind)
         if status:
             if self.note.get_text() != status:
@@ -511,7 +584,7 @@ class Picker:
                 return
         self.show(kind)
 
-    def _ask(self, conflict, endpoint_id):
+    def _ask(self, conflict, endpoint_id, accept=None):
         self._dismiss()
         box = lv.msgbox(self.root)
         box.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)   # over the page, not in its column
@@ -522,7 +595,9 @@ class Picker:
             ep.label if ep is not None else endpoint_id, ", ".join(conflict.resources)))
         go = box.add_footer_button("Stop it")
         no = box.add_footer_button("Cancel")
-        go.add_event_cb(lambda e: self._answer(endpoint_id, True), lv.EVENT.CLICKED, None)
+        if accept is None:
+            accept = lambda: self.choose(endpoint_id, confirm=True)
+        go.add_event_cb(lambda e: self._accept(accept), lv.EVENT.CLICKED, None)
         no.add_event_cb(lambda e: self._answer(endpoint_id, False), lv.EVENT.CLICKED, None)
         self.asking = box
         self.group.add_obj(go)
@@ -583,12 +658,16 @@ class Picker:
         else:
             self.show(self.kind)
 
+    def _accept(self, accept):
+        self._dismiss()
+        accept()
+
     def _answer(self, endpoint_id, go):
         self._dismiss()
         if go:
             self.choose(endpoint_id, confirm=True)
         else:
-            self.show(self.kind)
+            self._draw()
 
     def _dismiss(self):
         if self.asking is not None:

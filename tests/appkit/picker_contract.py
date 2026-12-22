@@ -229,7 +229,7 @@ def _plant_rows_clip():
 def _plant_only_ignored():
     # A page opened at some providers lists every provider's endpoints.
     real = P.rows
-    P.rows = lambda registry, kind, only=None: real(registry, kind)
+    P.rows = lambda registry, kind, only=None, enabled_only=False: real(registry, kind, enabled_only=enabled_only)
 
 
 PLANTS = {
@@ -381,7 +381,7 @@ check(texts(p) == ["Audio out", "Audio in"], "Sound's kinds: %r" % (texts(p),))
 shot("sound")
 tap(row(p, "Audio out")[0])
 check(p.kind == "audio.out" and p.heading.get_text() == "Audio out", "tapping a kind opens its page")
-check(texts(p) == ["Headphone jack"], "the I2S jack is there at once: %r" % (texts(p),))
+check(texts(p) == ["Headphone jack", "Add a device"], "the I2S jack is there at once: %r" % (texts(p),))
 settle(1000)
 found = texts(p)
 check("Bluetooth speaker" in found and "Earbuds" in found,
@@ -850,6 +850,52 @@ for kind in ("camera", "serial"):
     shot("narrow_" + kind.replace(".", "_"))
 p.close()
 narrow.delete()
+
+
+# Two providers share a USB port. Its single Audio row works in both roles,
+# while another audio kind page still has a way back to Devices.
+class _Usb(endpointkit.Provider):
+    transport = "usb"
+
+    def scan(self):
+        return [self.endpoint("0", self.name, device="usb:0",
+                              caps={"device_name": "USB port"})]
+
+    def apply(self, endpoint, chosen):
+        applied.append((self.kind, chosen))
+
+
+applied = []
+links = endpointkit.Registry()
+use = _Usb("audio.out", "usb-audio")
+use.role = endpointkit.USE
+offer = _Usb("audio.in", "usb-soundcard")
+offer.role = endpointkit.OFFER
+links.register(use)
+links.register(offer)
+device_picker = P.Picker(links, poll_ms=0)
+device_picker.open("audio.out")
+check(row(device_picker, use.name) is None, "an unticked device is absent from its kind")
+add = row(device_picker, "Add a device")
+check(add is not None, "the kind page links back to Devices")
+if add is not None:
+    tap(add[0])
+    check(texts(device_picker).count("USB port") == 1, "one row for the USB port")
+    tap(row(device_picker, "USB port")[0])
+    check(device_picker.heading.get_text() == "USB port", "the device row opens its page")
+    audio = device_picker.list.get_child(2)
+    check(audio.get_child(0).get_text() == "Audio", "Audio has one short label for both roles")
+    tap(audio.get_child(1))
+    tap(device_picker.list.get_child(2).get_child(2))
+    check(P.service_rows(links, "usb:0") == [("Audio", True, True)],
+          "both Audio roles can be ticked")
+    check(applied == [], "USB choices wait until you leave the page")
+    tap(device_picker.back)
+    check(sorted(applied) == [("audio.in", True), ("audio.out", True)],
+          "leaving the USB page applies the ticks")
+    device_picker.open("audio.out")
+    check(row(device_picker, use.name) is not None, "a ticked device appears in its kind")
+device_picker.close()
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
