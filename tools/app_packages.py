@@ -227,6 +227,46 @@ def app_files(folder):
     return sorted(out)
 
 
+_IMPORT_SCANS = {}
+
+
+def _scan_imports(path: str) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    # Apps share libraries, so reuse each file's import scan across apps and manifests.
+    stat = os.stat(path)
+    key = (os.path.realpath(path), stat.st_mtime_ns, stat.st_size)
+    cached = _IMPORT_SCANS.get(key)
+    if cached is not None:
+        return cached
+
+    def top(name: str) -> str:
+        parts = name.split(".")
+        return ".".join(parts[:2]) if parts[0] in NAMESPACES and len(parts) > 1 else parts[0]
+
+    names, dotted_names, siblings = set(), set(), set()
+    with open(path, encoding="utf-8") as f:
+        tree = ast.parse(f.read(), path)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(top(alias.name) for alias in node.names)
+            dotted_names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0 and node.module:
+                dotted_names.add(node.module)
+                dotted_names.update(f"{node.module}.{alias.name}" for alias in node.names)
+                if node.module in NAMESPACES:
+                    names.update(f"{node.module}.{alias.name}" for alias in node.names)
+                else:
+                    names.add(top(node.module))
+            elif node.level == 2:
+                if node.module:
+                    siblings.add(node.module.split(".")[0])
+                else:
+                    siblings.update(alias.name for alias in node.names)
+    result = (frozenset(names), frozenset(dotted_names), frozenset(siblings))
+    _IMPORT_SCANS[key] = result
+    return result
+
+
 def imported(paths, dotted=False):
     """The top-level names the Python files in *paths* import, leaving out
     relative imports. A name in `NAMESPACES` counts with its subpackage:
@@ -234,25 +274,9 @@ def imported(paths, dotted=False):
     ``applibs.ui``. With *dotted*, every module named in full as well:
     ``from a import b`` gives ``a`` and ``a.b``."""
     names = set()
-
-    def top(name):
-        parts = name.split(".")
-        return ".".join(parts[:2]) if parts[0] in NAMESPACES and len(parts) > 1 else parts[0]
-
     for path in paths:
-        with open(path, encoding="utf-8") as f:
-            tree = ast.parse(f.read(), path)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names.update(alias.name if dotted else top(alias.name) for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                if dotted:
-                    names.add(node.module)
-                    names.update(node.module + "." + alias.name for alias in node.names)
-                elif node.module in NAMESPACES:
-                    names.update(node.module + "." + alias.name for alias in node.names)
-                else:
-                    names.add(top(node.module))
+        top_names, dotted_names, _ = _scan_imports(path)
+        names.update(dotted_names if dotted else top_names)
     return names
 
 
@@ -260,11 +284,8 @@ def sibling_apps(paths):
     """The other apps the Python files in *paths* import from, as ``from ..perch import stage`` does."""
     names = set()
     for path in paths:
-        with open(path, encoding="utf-8") as f:
-            tree = ast.parse(f.read(), path)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.level == 2:
-                names.update([node.module.split(".")[0]] if node.module else [alias.name for alias in node.names])
+        _, _, siblings = _scan_imports(path)
+        names.update(siblings)
     return names
 
 
