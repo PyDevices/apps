@@ -11,7 +11,8 @@ a guitar goes through the effect with no Python in the path. On a board,
 UsbInput is the USB sound card chosen under the picker's sound input, which
 the bus writes straight into a ring the pump plays. In a browser,
 BrowserInput is the page's microphone, which the app's loop moves into the
-graph.
+graph. On a desktop Python without `_audioif`, HostInput is the computer's own
+capture device, moved the same way.
 """
 
 import os
@@ -47,7 +48,7 @@ def live_available():
     try:
         import _audioif
     except ImportError:
-        return False
+        return _host_backend() is not None and _can_resample()
     if not hasattr(_audioif, "Input"):
         return False
     if hasattr(_audioif, "same_clock"):
@@ -58,6 +59,24 @@ def live_available():
         return False
     wire = getattr(getattr(bp, "AUDIO_OUT", None), "wire", None)
     return getattr(wire, "sd_in", None) is not None
+
+
+#: Host capture backends whose reads `HostInput` can make return at once.
+HOST_BACKENDS = ("sdl2_audio", "alsa_audio")
+
+
+def _host_backend():
+    """The name of the host capture backend `HostInput` can poll, or None: not
+    CPython, no backend, or one whose read waits until samples arrive."""
+    if sys.implementation.name != "cpython":
+        return None
+    try:
+        from audiodev import auto
+
+        name = auto.select_backend()
+    except ImportError:
+        return None
+    return name if name in HOST_BACKENDS else None
 
 
 class BoardInput:
@@ -105,7 +124,10 @@ def open_live(device=None, speaker=None, clock="auto", target=None):
     usb = _usb_mic()
     if usb is not None:
         return UsbInput(*usb, target=target)
-    import _audioif
+    try:
+        import _audioif
+    except ImportError:
+        return HostInput(device, target=target)
 
     if hasattr(_audioif, "same_clock"):
         return LiveInput(device, speaker, clock, target=target)
@@ -331,14 +353,20 @@ class BrowserInput:
     # 5000 ppm takes it back in under a minute, 9 cents sharp meanwhile.
     MAX_PPM = 5000
 
-    def __init__(self, target=None):
+    #: Most bytes one `service` call moves, or None for as many as arrive.
+    MAX_MOVE = None
+
+    def __init__(self, target=None, device=None, **options):
         import boarddev
         from audiodev import AudioFormat
 
         self.sample_rate = SAMPLE_RATE
         self.channel_count = CHANNELS
         _require_resampler()
-        self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16))
+        if device is not None:
+            options["device"] = device
+        self._mic = boarddev.pcm_in(AudioFormat(SAMPLE_RATE, CHANNELS, 16),
+                                    **options)
         self._mic.open()
         self.ring = pump.Ring(sample_rate=SAMPLE_RATE,
                               channel_count=CHANNELS,
@@ -370,11 +398,11 @@ class BrowserInput:
         bytes."""
         moved = 0
         buf = self._buf
-        while True:
+        while self.MAX_MOVE is None or moved < self.MAX_MOVE:
             room = min(len(buf), self.ring.space())
             if room < 4:
                 break
-            n = self._mic.readinto(memoryview(buf)[:room])
+            n = self._read(memoryview(buf)[:room])
             if not n:
                 break
             held = self._room - self.ring.space()
@@ -390,6 +418,9 @@ class BrowserInput:
         self.received += moved
         return moved
 
+    def _read(self, view):
+        return self._mic.readinto(view)
+
     def source(self):
         return self.drift
 
@@ -404,6 +435,52 @@ class BrowserInput:
 
     def close(self):
         self._mic.close()
+
+
+class HostInput(BrowserInput):
+    """A desktop computer's capture device, through the host's audio backend.
+
+    It is `BrowserInput`'s ring and drift resampler, filled from the app's
+    loop, but `service` never waits for the device: it reads only what has
+    already arrived and moves a bounded amount, so a quiet or busy device
+    can't hold the loop up. `device` is the backend's own name for the
+    capture device, or None for the default. `received` and `dropped` count
+    the bytes moved and the bytes left out.
+    """
+
+    name_in = "the computer's input"
+
+    # A desktop's loop runs every few ms and its capture queue is small, so
+    # the ring keeps 85 ms: 20 ms of cushion for a late frame and the rest
+    # for the device's own 512-frame chunks. The browser's 256 ms is for
+    # pages that stall for hundreds of ms.
+    RING_BLOCKS = 128
+    TARGET = 4096
+    # Two ring blocks' worth of capture queue per call, so a loop that fell
+    # behind catches up over a few ticks.
+    MAX_MOVE = 16384
+
+    def __init__(self, device=None, target=None):
+        backend = _host_backend()
+        if backend is None:
+            raise RuntimeError("no host audio backend can capture here")
+        options = {"timeout_ms": 0} if backend == "sdl2_audio" else {}
+        super().__init__(target=target, device=device, **options)
+        # SDL answers 0 at once with timeout_ms=0; ALSA's read waits for
+        # data, so ask it how much it has.
+        self._polls = backend == "sdl2_audio"
+
+    def _read(self, view):
+        size = len(view)
+        if not self._polls:
+            size = min(size, self._mic.queued_size())
+            size -= size % (CHANNELS * 2)
+            if size <= 0:
+                return 0
+        return self._mic.readinto(view[:size])
+
+    def period_frames(self):
+        return 512
 
 
 def _endpoint_name(audioif, device, capture):
