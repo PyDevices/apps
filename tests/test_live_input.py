@@ -122,7 +122,7 @@ class LiveInputTest(unittest.TestCase):
         self.addCleanup(setattr, auto, "select_backend", auto.select_backend)
         for mod in self.each():
             for name, want in (("sdl2_audio", "sdl2_audio"), ("alsa_audio", "alsa_audio"),
-                               ("pygame_audio", None), ("win_audio", None)):
+                               ("win_audio", "win_audio"), ("pygame_audio", None)):
                 auto.select_backend = lambda n=name: n
                 self.assertEqual(mod._host_backend(), want, name)
 
@@ -175,3 +175,35 @@ class LiveInputTest(unittest.TestCase):
             inp = mod.open_live()
             self.assertEqual(inp.service(), 4 * FRAME)
             self.assertEqual(inp.received, 4 * FRAME)
+
+    def test_win_audio_is_available_and_gated_by_queued_size(self):
+        for mod in self.each():
+            fake = self.host(mod, backend="win_audio", queued=3 * FRAME + 1, block=0.5)
+            self.assertTrue(mod.live_available())
+            inp = mod.open_live()
+            self.assertNotIn("timeout_ms", fake.made[0].options)
+            self.assertEqual(inp.service(), 3 * FRAME)
+            self.assertEqual(fake.made[0].reads, 1)
+            # Nothing queued: no read at all, so a read that waits never runs.
+            self.assertEqual(inp.service(), 0)
+            self.assertEqual(fake.made[0].reads, 1)
+
+    def test_win_audio_service_returns_with_no_data(self):
+        for mod in self.each():
+            self.host(mod, backend="win_audio", block=0.5)
+            inp = mod.open_live()
+            took = seconds(inp.service)
+            self.assertIsNotNone(took, "service did not return")
+            self.assertLess(took, 0.05)
+            self.assertFalse(inp.listening)
+
+    def test_win_audio_service_returns_with_endless_data(self):
+        for mod in self.each():
+            fake = self.host(mod, backend="win_audio", queued=1 << 40, block=0.5)
+            inp = mod.open_live()
+            for _ in range(5):
+                took = seconds(inp.service)
+                self.assertIsNotNone(took, "service did not return")
+                self.assertLess(took, 0.2)
+            self.assertTrue(inp.listening)
+            self.assertLessEqual(fake.made[0].reads, 5 * (mod.HostInput.MAX_MOVE // 4096 + 1))

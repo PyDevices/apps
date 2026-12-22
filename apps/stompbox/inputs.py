@@ -61,8 +61,10 @@ def live_available():
     return getattr(wire, "sd_in", None) is not None
 
 
-#: Host capture backends whose reads `HostInput` can make return at once.
-HOST_BACKENDS = ("sdl2_audio", "alsa_audio")
+#: Host capture backends whose reads `HostInput` can make return at once:
+#: SDL with timeout_ms=0, ALSA and Windows by asking `queued_size()` first.
+#: pygame's read waits until samples arrive, so it is left out.
+HOST_BACKENDS = ("sdl2_audio", "alsa_audio", "win_audio")
 
 
 def _host_backend():
@@ -466,8 +468,8 @@ class HostInput(BrowserInput):
             raise RuntimeError("no host audio backend can capture here")
         options = {"timeout_ms": 0} if backend == "sdl2_audio" else {}
         super().__init__(target=target, device=device, **options)
-        # SDL answers 0 at once with timeout_ms=0; ALSA's read waits for
-        # data, so ask it how much it has.
+        # SDL answers 0 at once with timeout_ms=0; ALSA's and Windows' reads
+        # wait for data, so ask them how much they have.
         self._polls = backend == "sdl2_audio"
 
     def _read(self, view):
