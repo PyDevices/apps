@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1rc27 (2026-12-22)
+
+- Now Playing: control Bluetooth playback from the board (#792)
+- Bluetooth: keep the media link open for a remote display (#791)
+- Spectrum: show the audio pump output in a separate app (#790)
+
 ## v0.2.1rc26 (2026-12-22)
 
 - Stompbox, MultiFX: live input on Windows desktop Python (#788)
