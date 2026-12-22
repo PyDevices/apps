@@ -1090,6 +1090,11 @@ for remember, read, replace in (
     check(absent.device_setting("usb:local", "keep_on_start") is True, "USB startup settings survive")
     check(read() == raw, "importing saved choices leaves storage alone")
 
+    absent.forget(desk)
+    check(absent.enabled("keys") == ["keys:other"], "forgetting an absent device drops only its own tick")
+    check(absent.find_device(desk, include_saved=True) is None, "forgetting an absent device drops its row")
+    replace(raw)
+
     conflict = endpointkit.Registry()
     conflict.register(_Keyboard("keys", "keyboard", resources=("radio",)))
     conflict.register(FakeProvider("audio.out", "speaker", [("main", "Speaker")], resources=("radio",)))
@@ -1099,6 +1104,60 @@ for remember, read, replace in (
           "a conflicting choice is skipped while its tick stays enabled")
     check(conflict.chosen("audio.out") == ["speaker:main"] and read() == raw,
           "a rejected choice leaves the active endpoint and storage alone")
+
+    source.enable(desk, "Keyboard", endpointkit.USE, False)
+    check(desk not in json.loads(read())["_devices"], "unticking the last service drops an unnamed device")
+    after_untick = endpointkit.Registry()
+    remember(after_untick)
+    check(after_untick.find_device(desk, include_saved=True) is None,
+          "an unticked device without a name or settings is gone after restart")
+
+    replace(raw)
+    untick = endpointkit.Registry()
+    untick.register(_Keyboard("keys", "keyboard", resources=("radio",)))
+    remember(untick)
+    untick.enable(desk, "Keyboard", endpointkit.USE, False)
+    check(desk not in json.loads(read())["_devices"], "unticking also drops a restored automatic name")
+
+    source.set_device_setting(desk, "sensitivity", 3)
+    saved = endpointkit.Registry()
+    remember(saved)
+    device = saved.find_device(desk, include_saved=True)
+    check(device is not None and device.name == "Desk keyboard" and device.state == endpointkit.UNAVAILABLE,
+          "a device with only a setting stays listed while absent")
+    check(saved.device_setting(desk, "sensitivity") == 3, "an unticked device keeps its settings")
+
+    source.set_device_setting(desk, "name", "Studio keys")
+    named = endpointkit.Registry()
+    remember(named)
+    named.set_device_setting(desk, "sensitivity", 3)
+    device = named.find_device(desk, include_saved=True)
+    check(device is not None and device.name == "Studio keys", "a user name takes precedence over the device label")
+    named.forget(desk)
+    check(named.find_device(desk, include_saved=True) is None, "an absent device can be forgotten")
+
+    unnamed = endpointkit.Registry()
+    remember(unnamed)
+    unnamed.set_device_setting(desk, "name", "Desk keyboard")
+    check(json.loads(read())["_devices"] == {desk: "Desk keyboard"},
+          "a user name alone keeps a row even if the name matches the label")
+
+    replace('{"_devices":{"bt:desk":"Desk keyboard"}}')
+    named = endpointkit.Registry()
+    remember(named)
+    named.set_device_setting("usb:local", "keep_on_start", True)
+    check(json.loads(read())["_devices"] == {desk: "Desk keyboard"},
+          "a name in an older store keeps a row while absent")
+
+    source.enable(desk, "Keyboard", endpointkit.USE)
+    source.forget(desk)
+    persisted = json.loads(read())
+    check(desk not in persisted["_devices"], "forgetting drops a named device")
+    check("keyboard:desk" not in persisted["_enabled"].get("keys", []), "forgetting drops its tick")
+    check(desk not in persisted.get("_device_settings", {}), "forgetting drops its settings")
+    after_forget = endpointkit.Registry()
+    remember(after_forget)
+    check(after_forget.find_device(desk, include_saved=True) is None, "a forgotten device is gone after restart")
 
 _write_file(kept_path, '{"keys":["keyboard:desk"],"audio.out":["speaker:main"],'
                        '"_enabled":{"pointer":["mouse:remote"],"audio.out":["speaker:other"]}}')

@@ -13,6 +13,7 @@ the bytes on the wire, and what comes in is seen to move the controls.
 
     OMNIPYTHON_DIR=../omnipython python tests/midicontroller_contract.py
 
+On Unix MicroPython, set `APPKIT_TEST_DIR` to a fresh temporary directory.
 Each view is drawn under the board shell's own header, on a display of
 ``MIDICONTROLLER_SCREEN`` (``800x480`` unless set), and checked for text
 that is cut off or drawn over. ``MIDICONTROLLER_SHOTS=<folder>`` also saves
@@ -22,20 +23,28 @@ if a check fails, 2 if midiports or LVGL isn't there.
 
 import json
 import os
-import shutil
 import sys
-import tempfile
-import types
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_ROOT = os.path.dirname(_HERE)
-_PYDEVICES = os.getenv("OMNIPYTHON_DIR") or os.path.join(_ROOT, "..", "omnipython")
+_MICROPYTHON = sys.implementation.name == "micropython"
+if not _MICROPYTHON:
+    import shutil
+    import tempfile
+
+
+def _join(*parts):
+    return "/".join(parts)
+
+
+_FILE = __file__ if __file__.startswith("/") else _join(os.getcwd(), __file__)
+_HERE = _FILE.rsplit("/", 1)[0]
+_ROOT = _HERE.rsplit("/", 1)[0]
+_PYDEVICES = os.getenv("OMNIPYTHON_DIR") or _join(_ROOT, "..", "omnipython")
 # lib first: tests/appkit would hide the real applibs.app.
-sys.path[:0] = [os.path.join(_ROOT, "lib"), _ROOT, _HERE, os.path.join(_PYDEVICES, "packages", "midiports"),
-                os.path.join(_PYDEVICES, "packages", "endpointkit")]
+sys.path[:0] = [_join(_ROOT, "lib"), _ROOT, _HERE, _join(_PYDEVICES, "packages", "midiports"),
+                _join(_PYDEVICES, "packages", "endpointkit")]
 # multimer, and the shell's header, which draws through icons.
-sys.path += [os.path.join(_PYDEVICES, "lib"), os.path.join(_PYDEVICES, "packages", "icons"),
-             os.path.join(_PYDEVICES, "packages", "_boardname")]
+sys.path += [_join(_PYDEVICES, "lib"), _join(_PYDEVICES, "packages", "icons"),
+             _join(_PYDEVICES, "packages", "_boardname")]
 
 SW, SH = (int(n) for n in (os.getenv("MIDICONTROLLER_SCREEN") or "800x480").split("x"))
 failures = []
@@ -49,9 +58,14 @@ def check(ok, what):
         print("FAILED:", what)
 
 
+class _Namespace:
+    def __init__(self, **attrs):
+        for key, value in attrs.items():
+            setattr(self, key, value)
+
+
 def _module(name, **attrs):
-    m = types.ModuleType(name)
-    m.__dict__.update(attrs)
+    m = _Namespace(__name__=name, **attrs)
     sys.modules[name] = m
     return m
 
@@ -88,14 +102,34 @@ class _UsbPort:
 
     def __init__(self):
         self.functions = {}
+        self.last_failure = None
+        self._registry = None
+        self._dirty = False
 
-    def add(self, key, itf):
+    def bind_registry(self, registry):
+        self._registry = registry
+
+    @property
+    def keep_on_start(self):
+        return self._registry is not None and self._registry.device_setting("usb:local", "keep_on_start") is True
+
+    def add(self, key, itf, *, defer=False):
         self.functions[key] = itf
-        _device.init(*self.functions.values(), builtin_driver=True)
+        self._dirty = True
+        if not defer:
+            self.settled()
 
-    def remove(self, key):
-        self.functions.pop(key, None)
-        _device.init(*self.functions.values(), builtin_driver=True)
+    def remove(self, key, *, defer=False):
+        if key in self.functions:
+            del self.functions[key]
+            self._dirty = True
+            if not defer:
+                self.settled()
+
+    def settled(self):
+        if self._dirty:
+            self._dirty = False
+            _device.init(*self.functions.values(), builtin_driver=True)
 
 
 _device = _UsbDevice()
@@ -174,17 +208,22 @@ from applibs.app.boardshell import TouchShell  # noqa: E402
 
 ui.apply_theme()
 W, H = SW, SH - ui.HEADER
-_shell = types.SimpleNamespace(
-    launcher=types.SimpleNamespace(home="home", info={"midicontroller": {"title": "MIDI Controller"}}))
+_shell = _Namespace(
+    launcher=_Namespace(home="home", info={"midicontroller": {"title": "MIDI Controller"}}))
 TouchShell.make_home_button(_shell)
 
 import apps.midicontroller as app  # noqa: E402
 from apps.midicontroller import links  # noqa: E402
 import endpointkit  # noqa: E402
 
-links.sys = types.SimpleNamespace(platform="esp32")
+links.sys = _Namespace(platform="esp32")
 
-DATA = tempfile.mkdtemp(prefix="midicontroller-")
+if _MICROPYTHON:
+    # The harness owns the temporary directory for this run.
+    DATA = _join(os.getenv("APPKIT_TEST_DIR"), "midicontroller")
+    os.mkdir(DATA)
+else:
+    DATA = tempfile.mkdtemp(prefix="midicontroller-")
 
 
 class Scope:
@@ -323,7 +362,7 @@ def shot(name):
     _headless.refresh()
     tidy(name)
     if folder:
-        _headless.save_raw(os.path.join(folder, "%s_%dx%d.raw" % (name, SW, SH)), SW, SH)
+        _headless.save_raw(_join(folder, "%s_%dx%d.raw" % (name, SW, SH)), SW, SH)
 
 
 def find_label(obj, text):
@@ -703,7 +742,7 @@ check(not ctl.edit, "a second tap ends editing")
 # -- Saved, and back after a restart ------------------------------------------------------
 
 scope.close()
-with open(os.path.join(DATA, "config.json")) as f:
+with open(_join(DATA, "config.json")) as f:
     saved = json.load(f)
 check(saved.get("channel") == 2 and saved.get("output") == SOCKET, "closing saves the channel and the way out: %r" % saved)
 check(saved.get("map") == {"pad0": ["cc", 46], "knob0": ["cc", 69]}, "and only the mapping edits: %r" % saved.get("map"))
@@ -741,8 +780,8 @@ class _CPPortOut:
 def _forget_usb_device():
     sys.modules.pop("midiports.usb_device", None)
     midiports = sys.modules.get("midiports")
-    if midiports is not None:
-        midiports.__dict__.pop("usb_device", None)
+    if midiports is not None and hasattr(midiports, "usb_device"):
+        del midiports.usb_device
 
 
 def _register_again():
@@ -755,7 +794,7 @@ def _register_again():
     endpoints.register()
 
 
-os.remove(os.path.join(DATA, "config.json"))
+os.remove(_join(DATA, "config.json"))
 _cp_out = _CPPortOut()
 # CircuitPython has no machine.USBDevice: its usb_midi ports are the board's USB.
 sys.modules["machine"] = None
@@ -777,8 +816,8 @@ _register_again()
 check(USB not in [k for k, _ in links.choices()], "with usb_midi off in boot.py there's no USB way out")
 del sys.modules["usb_midi"]
 _forget_usb_device()
-if os.path.exists(os.path.join(DATA, "config.json")):
-    os.remove(os.path.join(DATA, "config.json"))
+if "config.json" in os.listdir(DATA):
+    os.remove(_join(DATA, "config.json"))
 
 # -- A board with no way out ---------------------------------------------------------------
 
@@ -821,6 +860,7 @@ check(ctl.link is not None and ctl.link.key == "host" and host_started == [{"ful
 scope.close()
 links.choices = _real_choices
 
-shutil.rmtree(DATA, ignore_errors=True)
+if not _MICROPYTHON:
+    shutil.rmtree(DATA, ignore_errors=True)
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
