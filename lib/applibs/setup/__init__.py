@@ -143,3 +143,9 @@ def _on_disk(module):
             except OSError:
                 pass
     return False
+
+
+from . import steps
+
+for _factory in (steps.wifi, steps.name, steps.assistant):
+    register(_factory())

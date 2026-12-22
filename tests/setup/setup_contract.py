@@ -8,6 +8,9 @@ import sys
 
 from applibs import setup
 
+for id in ("wifi", "name", "assistant"):
+    setup.unregister(id)
+
 store = {}
 
 

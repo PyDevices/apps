@@ -21,7 +21,12 @@ import multimer
 from .foreground import serve
 from .launcher import Launcher, host, run_pending_script, run_supervised
 from .scope import AppScope
-from .shell import Shell, fits_home as _fits_home
+try:
+    import lvgl as _lvgl
+except ImportError:
+    _lvgl = None
+if _lvgl is not None:
+    from .shell import Shell, fits_home as _fits_home
 
 
 def run(name=None, folder="apps", *, data_root=None, bar=True):
