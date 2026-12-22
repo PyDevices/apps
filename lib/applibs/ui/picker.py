@@ -402,6 +402,8 @@ class Picker:
         self._draw()
 
     def _leave_device(self):
+        if self._device is not None:
+            self._dismiss()
         self._device = None
         if self._batch is not None:
             batch = self._batch
@@ -460,11 +462,11 @@ class Picker:
                     else:
                         go = lambda e, g=g: self.show_group(g)
                     self._row(group_icon(g), g, group_summary(self.registry, g), go)
-                if not found and not paired and self._settings is not None:
-                    self._say(IN_SETTINGS)
-                    self._row("settings", "Settings", None, lambda e: self.open_settings())
-                elif not found and not paired:
-                    self._say(NOTHING)
+                if not found:
+                    if not paired:
+                        self._say(IN_SETTINGS if self._settings is not None else NOTHING)
+                    if self._settings is not None:
+                        self._row("settings", "Settings", None, lambda e: self.open_settings())
             else:
                 self.heading.set_text(self.section)
                 self.back.remove_flag(lv.obj.FLAG.HIDDEN)
