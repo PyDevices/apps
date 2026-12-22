@@ -113,6 +113,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/texteditor",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/touchcal",
       "main"
     ],
