@@ -21,7 +21,22 @@ import multimer
 from .foreground import serve
 from .launcher import Launcher, host, run_pending_script, run_supervised
 from .scope import AppScope
-from .shell import Shell, fits_home as _fits_home
+
+
+def __getattr__(name):
+    if name == "Shell":
+        from .shell import Shell
+
+        return Shell
+    # MicroPython calls this hook before it tries a package's submodules.
+    if sys.implementation.name != "cpython" and name and not name.startswith("__") and "." not in name:
+        module = "%s.%s" % (__name__, name)
+        try:
+            return __import__(module, None, None, (name,))
+        except ImportError as exc:
+            if str(exc) != "no module named '%s'" % module:
+                raise
+    raise AttributeError(name)
 
 
 def run(name=None, folder="apps", *, data_root=None, bar=True):
@@ -48,7 +63,9 @@ def run(name=None, folder="apps", *, data_root=None, bar=True):
     _windows_app_id()
     if run_pending_script(data_root):
         return None  # a browser, reloading
+    from .shell import Shell
     from appdev import lvgl
+
     app = lvgl.start()  # the one App every LVGL program shares
 
     launcher = Launcher(app)
@@ -85,7 +102,9 @@ def _windows_app_id():
 
 def _use_home(launcher):
     """Choose the home screen for this display, after scanning the apps."""
-    if "clock" in launcher.names and not _fits_home():
+    from .shell import fits_home
+
+    if "clock" in launcher.names and not fits_home():
         launcher.home = "clock"
         return
     if "home" not in launcher.names:

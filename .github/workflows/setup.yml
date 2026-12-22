@@ -30,7 +30,7 @@ jobs:
         id: mp
         with:
           release: v0.10.0rc27
-          imports: os
+          imports: wifi_manager
           token: ${{ github.token }}
       - name: Setup contract on CPython and MicroPython
         env:
