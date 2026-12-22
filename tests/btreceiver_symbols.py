@@ -162,7 +162,6 @@ if mode == "symbols":
 app._load_config = lambda scope: {"calls": True}
 app._speaker = lambda rate: None
 if capture:
-    app.ticks_ms = lambda: 0  # Freeze the pretend spectrum at the same point in every capture.
     demo._now = lambda: 0  # Hold the progress slider at the same elapsed time.
 
 # Use the board's Settings link with the demo's phone and audio stand-ins.

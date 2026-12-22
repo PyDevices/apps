@@ -77,6 +77,7 @@ packages = [
     "apps.settings",
     "apps.showapps",
     "apps.snake",
+    "apps.spectrumanalyzer",
     "apps.spotify",
     "apps.steps",
     "apps.stompbox",
@@ -122,6 +123,7 @@ packages = [
 "apps.settings" = ["app.json"]
 "apps.showapps" = ["app.json"]
 "apps.snake" = ["app.json"]
+"apps.spectrumanalyzer" = ["app.json"]
 "apps.spotify" = ["app.json"]
 "apps.steps" = ["app.json"]
 "apps.stompbox" = ["app.json", "pedals.txt"]

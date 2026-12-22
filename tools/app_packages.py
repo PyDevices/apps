@@ -568,7 +568,7 @@ SMALL = (
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "midicontroller", "mp3",
     "photos", "roku", "rokucam", "settings", "showapps", "snake",
-    "spotify", "steps", "terminal", "touchcal", "update", "wake",
+    "spectrumanalyzer", "spotify", "steps", "terminal", "touchcal", "update", "wake",
     "weather",
 )
 

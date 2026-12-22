@@ -236,7 +236,7 @@ check("pairing shows the board's name as the title", text(scr.title) == "kitchen
 check("pairing says it's ready to pair", text(scr.eyebrow) == "READY TO PAIR", text(scr.eyebrow))
 check("pairing shows the steps and the PIN", shown(scr.steps) and "0000" in scr.pin.get_text(), scr.pin.get_text())
 check("pairing hides the transport and the progress",
-      not shown(scr.play.obj) and not shown(scr.vol) and not shown(scr.track) and not shown(scr.bars.obj))
+      not shown(scr.play.obj) and not shown(scr.vol) and not shown(scr.track) and not scr.bars_on)
 check("pairing shows the rings, not the cover", shown(scr.pair) and not shown(scr.cover_box))
 check("pairing hides shuffle and repeat", not shown(scr.shuffle) and not shown(scr.repeat))
 check("pairing shows no battery or signal: no phone yet", not shown(scr.battery) and not shown(scr.signal))
@@ -384,14 +384,13 @@ scope.close()
 scope, sink, scr = opened("untitled", calls=False)
 check("a stream with no title gets the playing view, named for the sender",
       text(scr.title) == "Desktop PC" and text(scr.eyebrow) == "NOW PLAYING", text(scr.title) + " / " + text(scr.eyebrow))
-check("a stream with no title shows the spectrum under a smaller cover",
-      scr.bars_on and shown(scr.bars.obj) and scr.cover_box.get_width() < scr.lay.cover[2],
-      "%s %s %d" % (scr.bars_on, shown(scr.bars.obj), scr.cover_box.get_width()))
+check("a stream with no title leaves the full cover visible",
+      not scr.bars_on and scr.cover_box.get_width() == scr.lay.cover[2])
 sink.streaming = False
 sink._bits |= demo.STREAM
 scope.run()
-check("when the stream stops, the idle view and the whole cover come back",
-      text(scr.eyebrow) == "CONNECTED" and not shown(scr.bars.obj) and scr.cover_box.get_width() == scr.lay.cover[2],
+check("when the stream stops, the idle view comes back",
+      text(scr.eyebrow) == "CONNECTED" and not scr.bars_on and scr.cover_box.get_width() == scr.lay.cover[2],
       text(scr.eyebrow) + " %d" % scr.cover_box.get_width())
 scope.close()
 
