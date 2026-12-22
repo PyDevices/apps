@@ -59,4 +59,27 @@ class Catalog:
 setup.discover(Catalog())
 setup.discover(Catalog())
 assert [row["id"] for row in setup.snapshot()] == ["login"]
+# Keep the step importable from memory, as it is in firmware, after
+# removing its source file. Only the stand-in index can advertise it.
+os.mkdir(root + "/bundled")
+with open(root + "/bundled/__init__.py", "w"):
+    pass
+with open(root + "/bundled/setupstep.py", "w") as f:
+    f.write("from applibs.setup import Step\n"
+            "def step():\n"
+            "    return Step('bundled', 'Bundled', fields=list, apply=dict, done=lambda: False)\n")
+import bundled.setupstep
+os.remove(root + "/bundled/setupstep.py")
+
+
+class FrozenCatalog(Catalog):
+    names = ("bundled",)
+
+
+setup.discover(FrozenCatalog())
+assert [row["id"] for row in setup.snapshot()] == ["login"]
+with open(root + "/_appkit_apps.py", "w") as f:
+    f.write("_SETUP_STEPS = ('bundled.setupstep',)\n")
+setup.discover(FrozenCatalog())
+assert {row["id"] for row in setup.snapshot()} == {"login", "bundled"}, "the frozen step was not registered"
 print("Setup contract: 0 failed")
