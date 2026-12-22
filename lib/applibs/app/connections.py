@@ -625,10 +625,10 @@ def _saved_lists(source, kinds):
 def _saved_state(registry, kept, kinds):
     if not isinstance(kept, dict):
         kept = {}
-    selection = _saved_lists(kept, kinds)
+    selection = _saved_lists(kept.get("selection", kept), kinds)
     return {
         "selection": {kind: ids for kind, ids in selection.items() if ids and not registry.chosen(kind)},
-        "enabled": _saved_lists(kept.get("_enabled"), kinds),
+        "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
 
@@ -636,100 +636,36 @@ def _remember(registry, kept, write, skip=()):
     def kinds():
         return tuple(kind for kind in endpointkit.KINDS if kind not in skip)
 
-    state = _saved_state(registry, kept, kinds())
     kept = kept if isinstance(kept, dict) else {}
-    devices = {}
+    state = dict(kept)
+    state.update(_saved_state(registry, kept, kinds()))
+    if "devices" not in state:
+        state["devices"] = _legacy_device_settings(kept)
+
+    def save(snapshot):
+        for key in ("selection", "enabled"):
+            snapshot[key] = _kept_lists(registry, snapshot[key], kinds())
+        write(snapshot)
+
+    registry.set_store(state, on_save=save)
+
+
+def _legacy_device_settings(kept):
     settings = kept.get("_device_settings")
-    if isinstance(settings, dict):
-        devices = {device_id: dict(values) for device_id, values in settings.items() if isinstance(values, dict)}
-    # Keep the endpoint ids with each automatic name so an absent row can
-    # follow its own ticks, even when a provider uses a different id prefix.
-    rows = {}
-    saved_rows = kept.get("_device_rows")
-    if isinstance(saved_rows, dict):
-        for device_id, row in saved_rows.items():
-            if (isinstance(row, list) and len(row) == 2 and isinstance(row[0], str)
-                    and isinstance(row[1], list)):
-                rows[device_id] = (row[0], {i for i in row[1] if isinstance(i, str)})
-                devices.setdefault(device_id, {})
+    devices = {device_id: dict(values) for device_id, values in settings.items()
+               if isinstance(values, dict)} if isinstance(settings, dict) else {}
+    rows = kept.get("_device_rows")
     names = kept.get("_devices")
     if isinstance(names, dict):
         for device_id, name in names.items():
-            if device_id not in rows and isinstance(name, str) and name:
-                # An older store does not say how the name was chosen.
-                devices.setdefault(device_id, {}).setdefault("name", name)
-    state["devices"] = devices
-
-    def saved_device(device_id):
-        # rc30 only lists absent devices with a name in the settings.
-        device = endpointkit.Registry._saved_device(registry, device_id)
-        if device is not None or device_id not in rows:
-            return device
-        return endpointkit.Device(device_id, rows[device_id][0], device_id.split(":", 1)[0],
-                                  endpointkit.UNAVAILABLE, [])
-
-    def forget(device_id):
-        # rc30 forgets live endpoints and their ticks. Clear their settings
-        # in the same batch and clear any ticks whose endpoints are absent.
-        device = registry.find_device(device_id)
-        with registry.batch():
-            if device is not None or (device_id not in rows and device_id not in registry._device_settings):
-                endpointkit.Registry.forget(registry, device_id)
-            if device_id in rows:
-                _, ids = rows.pop(device_id)
-                by_kind = {}
-                for kind in endpointkit.KINDS:
-                    remove = [i for i in registry.enabled(kind) if i in ids]
-                    if remove:
-                        by_kind[kind] = remove
-                if by_kind:
-                    registry._toggle(by_kind, False)
-            registry._device_settings.pop(device_id, None)
-            registry._save()
-            registry._notify(endpointkit.DEVICES, None)
-
-    def save(snapshot):
-        out = _kept_lists(registry, snapshot["selection"], kinds())
-        enabled = _kept_lists(registry, snapshot["enabled"], kinds())
-        ticked = {endpoint_id for ids in enabled.values() for endpoint_id in ids}
-        names = {}
-        settings = {}
-        for device_id, values in snapshot["devices"].items():
-            if not values.get("name"):
-                values.pop("name", None)
-            if values:
-                settings[device_id] = values
-        for device in registry.devices():
-            ids = {service.endpoint.id for service in device.services}
-            if device.id in rows:
-                ids.update(rows[device.id][1])
-            if ids & ticked or device.id in settings:
-                rows[device.id] = (device.name, ids)
-        saved_rows = {}
-        for device_id, (name, ids) in list(rows.items()):
-            if not (ids & ticked or device_id in settings):
-                del rows[device_id]
-                registry._device_settings.pop(device_id, None)
+            if not isinstance(name, str) or not name:
                 continue
-            names[device_id] = name
-            saved_rows[device_id] = [name, sorted(ids)]
-            registry._device_settings.setdefault(device_id, {})
-        for device_id, values in settings.items():
-            if values.get("name"):
-                names[device_id] = values["name"]
-        out["_enabled"] = enabled
-        out["_devices"] = names
-        if saved_rows:
-            out["_device_rows"] = saved_rows
-        if settings:
-            out["_device_settings"] = settings
-        write(out)
-
-    registry._saved_device = saved_device
-    registry.forget = forget
-    if registry is endpointkit.registry:
-        endpointkit.forget = forget
-    registry.set_store(state, on_save=save)
+            row = rows.get(device_id) if isinstance(rows, dict) else None
+            if (isinstance(row, list) and len(row) == 2 and isinstance(row[0], str)
+                    and isinstance(row[1], list)):
+                continue  # This label came from the provider.
+            devices.setdefault(device_id, {}).setdefault("name", name)
+    return devices
 
 
 def _kept_lists(registry, groups, kinds):
