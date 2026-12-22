@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1rc26 (2026-12-22)
+
+- Stompbox, MultiFX: live input on Windows desktop Python (#788)
+- Stompbox, MultiFX: live input on desktop Python without _audioif (#787)
+- Roadmap: browse a phone's files over Bluetooth from Files (#785)
+- docs: say which firmware release reads settings.toml (#784)
+
 ## v0.2.1rc25 (2026-12-21)
 
 - Home: show full app names on narrow screens (#780)
