@@ -4,8 +4,10 @@
 """Make the Wi-Fi, board name and assistant steps from their existing stores."""
 
 import os as _os
-import sys as _sys
 from binascii import hexlify as _hexlify
+from errno import ENOENT as _ENOENT
+
+from applibs.app import host as _host
 
 from . import Field as _Field, Result as _Result, Step as _Step
 
@@ -19,16 +21,12 @@ except ImportError:
     _wifi = None
 
 
-def _on_board():
-    return not (_sys.implementation.name == "cpython" or _sys.platform in
-                ("linux", "darwin", "win32", "android", "webassembly", "emscripten", "wasi"))
-
-
 def _has_wifi():
-    if not (_on_board() and hasattr(_wifi, "join")):
+    host = _host()
+    if host not in ("board", "circuitpython") or not hasattr(_wifi, "join"):
         return False
     try:
-        module, radio = ("wifi", "radio") if _sys.implementation.name == "circuitpython" else ("network", "WLAN")
+        module, radio = ("wifi", "radio") if host == "circuitpython" else ("network", "WLAN")
         return hasattr(__import__(module), radio)
     except ImportError:
         return False
@@ -53,7 +51,9 @@ def wifi():
         if not isinstance(ssid, str) or not ssid:
             return _Result(False, "Choose a network")
         if action == "forget":
-            return _Result(_wifi.forget(ssid), "Forget %s" % ssid)
+            if not _wifi.forget(ssid):
+                return _Result(False, "Could not forget %s" % ssid)
+            return _Result(message="Forgot %s" % ssid)
         if action != "join":
             return _Result(False, "Unknown Wi-Fi action")
 
@@ -91,14 +91,13 @@ def name():
 
     return _Step("name", "Board name", fields=lambda: [_Field("name", "Name", value=_boarddev.name())],
                 apply=apply, done=done,
-                available=lambda: _on_board() and _boarddev is not None)
+                available=lambda: _host() in ("board", "circuitpython") and _boarddev is not None)
 
 
 def assistant():
     """Describe adding or editing an assistant server by name."""
     def fields():
         from applibs.app import assistants as store
-
 
         servers = store.load()
         return [_Field("name", "Name", choices=[s["name"] for s in servers]),
@@ -108,18 +107,24 @@ def assistant():
     def apply(values):
         from applibs.app import assistants as store, data
 
+        label, address = values.get("name"), values.get("base_url")
+        key = values.get("key", "")
+        if not isinstance(label, str) or not isinstance(address, str):
+            return _Result(False, "Enter a name and address as text")
+        if not isinstance(key, str) or "\n" in key or "\r" in key:
+            return _Result(False, "Enter the API key on one line")
+
+        label, address = label.strip(), address.strip()
         servers = store.load()
-        label, address = values["name"].strip(), values["base_url"].strip()
         server = next((s for s in servers if s["name"] == label), None)
         if server is None:
             server = {"name": label}
             servers.append(server)
         server["base_url"] = address
-        key = values.get("key")
         if key:
-            if "\n" in key or "\r" in key:
-                return _Result(False, "Enter the API key on one line")
-            path = data.join(data.root(), "assistant-%s.key" % _hexlify(_os.urandom(8)).decode())
+            previous = server.get("key_file", "")
+            prefix = data.join(data.root(), "assistant-")
+            path = "%s%s.key" % (prefix, _hexlify(_os.urandom(8)).decode())
             server["key_file"] = path
         store.check({"servers": servers}, store.path())
         try:
@@ -134,6 +139,16 @@ def assistant():
                 except OSError:
                     pass
             raise
+        if key and previous != path and previous.startswith(prefix) and previous.endswith(".key"):
+            token = previous[len(prefix):-4]
+            # Keep manually configured keys and keys another server still uses.
+            if (len(token) == 16 and all(c in "0123456789abcdef" for c in token)
+                    and not any(s.get("key_file") == previous for s in servers)):
+                try:
+                    _os.remove(previous)
+                except OSError as exc:
+                    if exc.args[0] != _ENOENT:
+                        return _Result(False, "The new key was saved, but the old key could not be removed")
         return _Result()
 
     def done():

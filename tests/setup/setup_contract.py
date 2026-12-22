@@ -8,8 +8,8 @@ import sys
 
 from applibs import setup
 
-for id in ("wifi", "name", "assistant"):
-    setup.unregister(id)
+for step_id in ("wifi", "name", "assistant"):
+    setup.unregister(step_id)
 
 store = {}
 
