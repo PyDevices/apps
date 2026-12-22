@@ -83,6 +83,7 @@ packages = [
     "apps.stompbox",
     "apps.synthstation",
     "apps.terminal",
+    "apps.texteditor",
     "apps.touchcal",
     "apps.update",
     "apps.wake",
@@ -129,6 +130,7 @@ packages = [
 "apps.stompbox" = ["app.json", "pedals.txt"]
 "apps.synthstation" = ["app.json"]
 "apps.terminal" = ["app.json"]
+"apps.texteditor" = ["app.json"]
 "apps.touchcal" = ["app.json"]
 "apps.update" = ["app.json"]
 "apps.wake" = ["app.json"]
