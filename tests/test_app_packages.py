@@ -141,7 +141,7 @@ class ReleasePackages(unittest.TestCase):
                 deps = json.loads(app_packages.render(folder))["deps"]
                 self.assertEqual(
                     [dep for dep in deps if dep[0] in ("boardweb", "omnipython")],
-                    [["omnipython", ">=0.10.0rc30"]],
+                    [["omnipython", ">=0.10.0rc32"]],
                 )
 
     def test_apps_pin_the_bundle_and_give_outside_deps_floors(self):
