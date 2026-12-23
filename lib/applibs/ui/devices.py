@@ -69,6 +69,27 @@ def _device_rows(registry):
     return [(device, _detail(device)) for device in _devices(registry)]
 
 
+def _pairing_transports(registry):
+    return {p.transport for p in registry.providers() if p.pairs}
+
+
+def _pairing_devices(registry, transports):
+    if not transports:
+        return []
+    return [device for device in registry.devices()
+            if device.transport in transports and device.state == _endpointkit.NEEDS_PAIRING]
+
+
+def _pairing_endpoint(registry, device_id):
+    # Use the same first endpoint as Registry.pair_device.
+    for provider in registry.providers():
+        if provider.transport:
+            for ep in registry.endpoints(provider.kind):
+                if (ep.provider is provider and ep.device == device_id
+                        and ep.state == _endpointkit.NEEDS_PAIRING):
+                    return ep
+
+
 def _detail(device):
     state = {_endpointkit.CONNECTED: "Connected", _endpointkit.UNAVAILABLE: "Unavailable"}.get(device.state)
     return ", ".join(word for word in (_TRANSPORTS.get(device.transport, device.transport), state) if word)
