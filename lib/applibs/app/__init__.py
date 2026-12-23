@@ -110,3 +110,5 @@ def _use_home(launcher):
     if "home" not in launcher.names:
         launcher.add("home", "applibs.app.home")
     launcher.home = "home"
+
+# CI scope check, not for merge.
