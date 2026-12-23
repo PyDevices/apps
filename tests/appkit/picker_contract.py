@@ -1369,7 +1369,7 @@ def _check_grants():
     tap(row(picker, "Choose a Bluetooth MIDI device")[0])
     check(choose.given == [1] and picker.heading.get_text() == "Connections"
           and row(picker, "Choose a Bluetooth MIDI device 1") is not None,
-          "after a chooser the Devices list shows the device it added: %r" % (texts(picker),))
+          "after a chooser the Devices list shows the device it added: %r" % picker.heading.get_text())
     picker.close()
     # The kind page still has the one-tap path to the same grants.
     registry = endpointkit.Registry()
