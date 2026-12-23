@@ -29,7 +29,10 @@ def group_summary(registry: Any, group: str) -> str:
 def summary(registry: Any, kind: str, only: Collection[str] | None = None) -> str:
     """One line on what `kind` uses now, and whose pin it is; `only` names the providers counted."""
 def rows(registry: Any, kind: str, only: Collection[str] | None = None, enabled_only: bool = False) -> list[tuple[Any, bool, str]]:
-    """The endpoints of `kind`, as `(endpoint, chosen, detail)`; `only` names the providers listed."""
+    """The endpoints of `kind`, as `(endpoint, chosen, detail)`: every
+    provider's, or those named by `only`. With `enabled_only`, a device's
+    endpoints must be enabled to appear.
+    """
 def toggle(registry: Any, kind: str, endpoint_id: str, confirm: bool = False) -> list[str]:
     """What tapping `endpoint_id` does: the new choice for `kind`, made; returns the ids now chosen."""
 

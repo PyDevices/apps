@@ -405,14 +405,13 @@ class Picker:
         try:
             _devices._tick(self.registry, self._device, service, role, on=on, confirm=confirm)
         except endpointkit.Conflict as conflict:
-            for item in self.registry.services(self._device):
-                if item.key == service and item.role == role:
-                    self._ask(conflict, item.endpoint.id,
-                              lambda: self._tick_device(service, role, on, confirm=True))
-                    return
+            ep = _devices._service_endpoint(self.registry, self._device, service, role)
+            if ep is not None:
+                self._ask(conflict, ep.id, lambda: self._tick_device(service, role, on, confirm=True))
+                return
         except ValueError:
             # A service can disappear between drawing it and tapping it.
-            if any(item.key == service and item.role == role for item in self.registry.services(self._device)):
+            if _devices._service_endpoint(self.registry, self._device, service, role) is not None:
                 raise
         self._draw()
         self.list.scroll_to_y(scroll, False)

@@ -4,6 +4,7 @@
 """List devices and draw the services you can turn on for each one."""
 
 import endpointkit as _endpointkit
+from endpointkit import device as _device_side
 import lvgl as _lv
 
 
@@ -13,13 +14,54 @@ _SERVICE_ORDER = ("Audio", "Now Playing", "Keyboard", "Mouse", "Storage", "Gamep
                   "MIDI", "Network", "Camera", "Screen", "Serial")
 if set(_SERVICE_ORDER) != set(_endpointkit.SERVICES):
     raise ValueError("Device service order must match endpointkit.SERVICES")
+_BOARD = "bt:local"
+_USB_PORT = "usb:local"
+_KEEP_ON_START = "keep_on_start"
+_HID_KINDS = ("keys.out", "pointer.out", "gamepad.out")
 _TRANSPORTS = {"bt": "BT", "ble": "BLE", "usb": "USB", "midi": "MIDI", "cast": "cast"}
 
 
 def _devices(registry):
     """List paired and plugged-in devices, including saved devices while away."""
-    return [device for device in registry.devices(include_saved=True)
-            if device.state != _endpointkit.NEEDS_PAIRING]
+    devices = [device for device in registry.devices(include_saved=True)
+               if device.state != _endpointkit.NEEDS_PAIRING]
+    board = _board_with_hid(registry)
+    if board is not None:
+        for i, device in enumerate(devices):
+            if device.id == _BOARD:
+                devices[i] = board
+                break
+        else:
+            devices.insert(0, board)
+    return devices
+
+
+def _hid_choices(registry):
+    # The Classic and BLE HID offers predate the device model. Keep their
+    # endpoint ids and present them on the board's page.
+    for kind in _HID_KINDS:
+        providers = {_device_side.provider_name(t, kind): t for t in ("bt", "ble")}
+        if not any(p.name in providers for p in registry.providers(kind)):
+            continue
+        endpoints = [ep for ep in registry.endpoints(kind) if ep.provider.name in providers]
+        name = _endpointkit.service_of(kind)
+        for ep in endpoints:
+            transport = providers[ep.provider.name]
+            label = "%s (%s)" % (name, _TRANSPORTS[transport]) if len(endpoints) > 1 else name
+            yield label, ep
+
+
+def _board_with_hid(registry):
+    hid = list(_hid_choices(registry))
+    if hid:
+        board = registry.find_device(_BOARD)
+        states = [ep.state for _, ep in hid]
+        if board is not None:
+            states.append(board.state)
+        state = _endpointkit.CONNECTED if _endpointkit.CONNECTED in states else _endpointkit.AVAILABLE
+        services = board.services if board is not None else []
+        transport = board.transport if board is not None else hid[0][1].provider.name.split("-", 1)[0]
+        return _endpointkit.Device(_BOARD, "This board", transport, state, services)
 
 
 def _device_rows(registry):
@@ -38,20 +80,78 @@ def _service_rows(registry, device_id):
     A tick is None where that role isn't available.
     """
     ticks = {}
-    for service in registry.services(device_id):
-        key = (service.key, service.role)
-        ticks[key] = ticks.get(key, True) and service.enabled
+    for item in registry.services(device_id):
+        if device_id == _USB_PORT and item.kind == "soundcard.out":
+            continue
+        key = (item.key, item.role)
+        ticks[key] = ticks.get(key, True) and item.enabled
+    choices = list(_direct_choices(registry, device_id))
+    for label, ep in choices:
+        ticks[label, _endpointkit.OFFER] = ep.id in registry.chosen(ep.kind)
     rows = []
-    for word in _SERVICE_ORDER:
+    order = list(_SERVICE_ORDER)
+    for label, ep in choices:
+        if label not in order:
+            service = _endpointkit.service_of(ep.kind)
+            order.insert(order.index(service), label)
+    for word in order:
         use, offer = (ticks.get((word, role)) for role in _ROLES)
         if use is not None or offer is not None:
             rows.append((word, use, offer))
     return rows
 
 
+def _direct_choices(registry, device_id):
+    if device_id == _BOARD:
+        yield from _hid_choices(registry)
+    elif device_id == _USB_PORT:
+        # The sound card's three modes are exclusive choices of one kind.
+        for item in registry.services(device_id):
+            if item.kind == "soundcard.out" and item.role == _endpointkit.OFFER:
+                yield item.endpoint.label, item.endpoint
+
+
+def _direct_choice(registry, device_id, service, role):
+    if role == _endpointkit.OFFER:
+        for label, ep in _direct_choices(registry, device_id):
+            if label == service:
+                return ep
+
+
+def _service_endpoint(registry, device_id, service, role):
+    ep = _direct_choice(registry, device_id, service, role)
+    if ep is not None:
+        return ep
+    for item in registry.services(device_id):
+        if item.key == service and item.role == role:
+            return item.endpoint
+
+
 def _tick(registry, device_id, service, role, on=True, confirm=False):
     """Turn one service role on or off, asking about resource conflicts."""
-    return registry.enable(device_id, service, role, on=on, confirm=confirm)
+    ep = _direct_choice(registry, device_id, service, role)
+    if ep is None:
+        return registry.enable(device_id, service, role, on=on, confirm=confirm)
+    ids = registry.chosen(ep.kind)
+    if not on:
+        ids = [i for i in ids if i != ep.id]
+    elif _endpointkit.KINDS[ep.kind] == _endpointkit.ONE:
+        ids = [ep.id]
+    elif ep.id not in ids:
+        ids.append(ep.id)
+    return registry.select(ep.kind, ids, confirm=confirm)
+
+
+def _startup_switch(picker):
+    registry = picker.registry
+    box = _lv.checkbox(picker.list)
+    box.set_text("Keep on at start")
+    if registry.device_setting(_USB_PORT, _KEEP_ON_START) is True:
+        box.add_state(_lv.STATE.CHECKED)
+    box.add_event_cb(
+        lambda e: registry.set_device_setting(_USB_PORT, _KEEP_ON_START, box.has_state(_lv.STATE.CHECKED)),
+        _lv.EVENT.VALUE_CHANGED, None)
+    picker.group.add_obj(box)
 
 
 def _line(parent, text):
@@ -71,6 +171,8 @@ def _line(parent, text):
 
 def _page(picker, device_id):
     device = picker.registry.find_device(device_id, include_saved=True)
+    if device_id == _BOARD:
+        device = _board_with_hid(picker.registry) or device
     picker.heading.set_text(device.name if device is not None else "Devices")
     picker.back.remove_flag(_lv.obj.FLAG.HIDDEN)
     picker.scan.add_flag(_lv.obj.FLAG.HIDDEN)
@@ -103,4 +205,6 @@ def _page(picker, device_id):
                              _lv.EVENT.CLICKED, None)
             picker.group.add_obj(box)
     if device.transport == "usb" and any(offer is not None for _, _, offer in services):
+        if device_id == _USB_PORT:
+            _startup_switch(picker)
         picker.list.add_text("USB reconnects when you leave this page")
