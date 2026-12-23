@@ -43,6 +43,7 @@ there isn't room for all their names.
 
 import lvgl as lv
 
+from applibs.app import host, settings
 from applibs.ui import symbols
 from applibs.ui.bar import height_for
 from applibs.app.shell import is_round
@@ -445,6 +446,47 @@ def _labels_clear(tv, bar):
     return all(b[0] - a[1] > 4 for a, b in zip(spans, spans[1:]))
 
 
+def _setup_offer(scope, x, y, width, margin):
+    if (host() not in ("board", "circuitpython") or "setup" not in scope.launcher.names
+            or settings.get("setup_offer_dismissed", False)):
+        return 0
+    import boarddev
+    from applibs import setup
+
+    try:
+        setup.discover(scope.launcher)
+        if not setup.pending():
+            return 0
+    except (ImportError, OSError, ValueError) as exc:
+        print("Home: setup offer:", exc)
+        return 0
+
+    def dismiss():
+        settings.put("setup_offer_dismissed", True)
+        scope.switch(scope.name)
+
+    banner = ui.box(scope.root, x + margin, y, width - 2 * margin, lv.SIZE_CONTENT)
+    compact = width <= SMALL_SIDE
+    pad, button_h = (4, 24) if compact else (6, 30)
+    banner.set_style_pad_all(pad, 0)
+    banner.set_style_pad_gap(pad, 0)
+    banner.set_flex_flow(lv.FLEX_FLOW.ROW if width >= 320 else lv.FLEX_FLOW.ROW_WRAP)
+    banner.set_flex_align(lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+    font = ui.tiny if compact else ui.small
+    title = ui.label(banner, "Set up %s?" % boarddev.name(), font, ui.TEXT)
+    title.set_height(font.line_height)
+    title.set_long_mode(lv.label.LONG_MODE.DOTS)
+    if width >= 320:
+        title.set_flex_grow(1)
+    else:
+        title.set_width(lv.pct(100))
+        title.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    ui.button(banner, "Start", lambda: scope.switch("setup"), w=60, h=button_h, font=font, color=ui.ACCENT)
+    ui.button(banner, "Not now", dismiss, w=76, h=button_h, font=font, color=ui.KEY)
+    banner.update_layout()
+    return banner.get_height() + min(margin, pad)
+
+
 def main(scope):
     scr = scope.root
     W, H = scope.size
@@ -458,6 +500,7 @@ def main(scope):
         x, y, width, height = ui.round_area(scope)
         tab_bar = ui.tiny.line_height + 10 if W < 360 else ui.small.line_height + 14
     else:
+        x, y, width, height = 0, 0, W, H
         tab_bar = tab_height(scope)
     # With the status bar's header, its title is the Home icon and the pages
     # take the whole area. Without it, Home draws its own row—matching the
@@ -488,13 +531,11 @@ def main(scope):
                 title.set_y((TOP - 32) // 2 + drop)
                 top += drop
 
+    offer = _setup_offer(scope, x, y + top, width, 0 if round_ else margin)
+    top += offer
     tv = lv.tabview(scr)
-    if round_:
-        tv.set_pos(x, y)
-        tv.set_size(width, height)
-    else:
-        tv.set_pos(0, top)
-        tv.set_size(W, H - top)
+    tv.set_pos(x, y + top)
+    tv.set_size(width, height - top)
     tv.set_tab_bar_position(lv.DIR.BOTTOM)
     tv.set_tab_bar_size(tab_bar)
     tv.set_style_bg_color(ui.BG, 0)
@@ -506,10 +547,13 @@ def main(scope):
     shape = (disp.get_horizontal_resolution(), disp.get_vertical_resolution()) if disp else (W, H)
     cols, rows = (2, 2) if round_ else grid_shape(*shape)
     side = False
-    if not round_ and max(shape) <= SMALL_SIDE:
+    page_h = height - top - tab_bar
+    if offer and page_h < 120:
+        cols, rows, side, margin = 2, 1, True, 2
+    elif not round_ and max(shape) <= SMALL_SIDE:
         titles = [info.get(name, {}).get("title", name) for _, apps in pages for name, _, _ in apps]
         max_apps = max((len(apps) for _, apps in pages), default=0)
-        cols, rows, side = _fit_grid(titles, W - 2 * margin, H - top - tab_bar, cols, rows, margin, max_apps)
+        cols, rows, side = _fit_grid(titles, W - 2 * margin, page_h, cols, rows, margin, max_apps)
     # Every tab keeps the dots' row when one of them needs it, so the tiles
     # are the same size on every tab.
     dots = DOTS if any(len(apps) > cols * rows for _, apps in pages) else 0
@@ -519,10 +563,8 @@ def main(scope):
         page.set_style_pad_all(0, 0)
         page.set_style_bg_color(ui.BG, 0)
         page.remove_flag(lv.obj.FLAG.SCROLLABLE)
-        if round_:
-            tabs.append(_Tab(scope, page, width, height - tab_bar, apps, cols, rows, True, dots))
-        else:
-            tabs.append(_Tab(scope, page, W, H - top - tab_bar, apps, cols, rows, False, dots, side, margin))
+        tabs.append(_Tab(scope, page, width, page_h, apps, cols, rows, round_, dots, side,
+                         None if round_ and not side else margin))
 
     bar = tv.get_tab_bar()
     if round_:

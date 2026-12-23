@@ -367,10 +367,10 @@ def find(obj, text):
     return None
 
 
-def wait_for(name):
+def wait_for(name, previous=None):
     # The launcher switches from a timer on the real clock: wait for it, up to 3 s.
     for _ in range(60):
-        if la.current == name:
+        if la.current == name and la.scope is not previous:
             break
         time.sleep(0.05)
         settle(40)
@@ -745,6 +745,36 @@ if sys.implementation.name != "micropython":
     check(la.current == "info" and bar.title.get_text() == "Info", "Info opens, titled Info: %r" % (bar.title.get_text(),))
 la.switch("home")
 settle()
+
+# The desktop display stands in for a board with an unfinished setup step.
+from applibs import app as appkit, setup  # noqa: E402
+real_host = appkit.host
+appkit.host = lambda: "board"
+setup.pending = lambda: False
+la.switch("home")
+settle()
+offer = "Set up %s?" % boarddev.name()
+check(find(la.scope.root, offer) is None, "completed setup leaves Home clear")
+setup.pending = lambda: True
+la.switch("home")
+settle()
+root = la.scope.root
+offer_title, start, dismiss = (find(root, s) for s in (offer, "Start", "Not now"))
+check(offer_title and start and dismiss, "Home offers unfinished Setup above its tiles")
+if offer_title and start and dismiss:
+    check(coords(dismiss)[1] < coords(walk(root, lv.tabview_class)[0])[1], "Setup actions are above the launcher")
+    shot("home_setup_offer")
+    tap(start.get_parent())
+    wait_for("setup")
+    check(la.current == "setup", "Start opens Setup")
+    la.switch("home")
+    settle()
+    previous = la.scope
+    tap(find(previous.root, "Not now").get_parent())
+    wait_for("home", previous)
+    check(find(la.scope.root, offer) is None, "Not now removes the offer")
+    check("setup" in la.names and "setup" not in la.hidden(), "Setup remains in the app list")
+appkit.host = real_host
 check(restarts == [], "nothing restarted: %r" % (restarts,))
 la.stop()
 

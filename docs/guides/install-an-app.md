@@ -186,6 +186,9 @@ tab per category; Info is on the System tab. On CircuitPython, remove `code.py` 
 CircuitPython runs it ahead of `main.py`, and a freshly erased board has one. Installing Home doesn't touch `main.py`, so a board that
 starts something else keeps doing so until you run this line.
 
+If Setup is installed and still has steps to do, Home offers to open it.
+**Not now** hides the offer and leaves Setup on the System tab.
+
 A board that should start in Eye Camera, as a camera does, takes Eye Camera's
 `main.py` in its place:
 

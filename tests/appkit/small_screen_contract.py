@@ -431,6 +431,24 @@ if (W, H) == (170, 320):
           "the narrow wheel keeps its title on one line")
     check(la.shell.home_button.has_flag(lv.obj.FLAG.HIDDEN), "Clock as the launcher hides the shell button")
 
+if (W, H) in ((240, 240), (320, 170)):
+    from applibs import app as appkit, setup
+
+    real_host, real_pending = appkit.host, setup.pending
+    appkit.host = lambda: "board"
+    setup.pending = lambda: True
+    la.add("setup", "apps.setup")
+    la.switch("home")
+    settle()
+    root = la.scope.root
+    tv = find(root, lambda obj: obj.check_type(lv.tabview_class))
+    start, dismiss = label(root, "Start"), label(root, "Not now")
+    check(start and dismiss and bounds(dismiss)[3] < bounds(tv)[1], "the offer sits above the launcher")
+    page = tv.get_content().get_child(tv.get_tab_active())
+    tile = find(page, lambda obj: obj.check_type(lv.button_class))
+    check(tile is not None and tile.get_height() >= 24, "an app tile still has room for its icon")
+    appkit.host, setup.pending = real_host, real_pending
+
 if W == H and ROUND:
     la.switch("info")
     settle()
