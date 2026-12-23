@@ -52,8 +52,11 @@ class _Wizard:
 
     def _refresh(self):
         self._states = setup.snapshot()
-        self._index = next((i for i, step in enumerate(self._states)
-                            if not step["done"] and not step["skipped"]), len(self._states))
+        self._index = len(self._states)
+        for i, step in enumerate(self._states):
+            if not step["done"] and not step["skipped"]:
+                self._index = i
+                break
 
     def _poll(self, timer):
         if self._working:

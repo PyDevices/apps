@@ -202,7 +202,8 @@ def _request(req):
             req.reply("Open Setup again before submitting.", status=403, headers=_HEADERS)
             return
         id = values.pop("_step", "")
-        step = next((step for step in _setup.snapshot() if step["id"] == id), None)
+        found = [step for step in _setup.snapshot() if step["id"] == id]
+        step = found[0] if found else None
         if step is None:
             req.reply("This step is unavailable.", status=404, headers=_HEADERS)
             return
