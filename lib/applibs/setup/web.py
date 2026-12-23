@@ -54,6 +54,11 @@ def serve(port=None):
     import boardweb
 
     global _route, _token
+    # Load the assistant store before any request can arrive. A MicroPython
+    # board answers a request from the socket's callback, which can fire
+    # while another task is part-way through importing the store, and the
+    # page would see a module that has no `load` yet.
+    from applibs.app import assistants  # noqa: F401
     if _host() not in ("board", "circuitpython"):
         arm_open_window()  # An explicitly started desktop server has its own window.
     server = boardweb.start(port)
