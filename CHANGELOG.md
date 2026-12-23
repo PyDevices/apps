@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.1rc31 (2026-12-23)
+
+- Settings: Bluetooth page draws with the radio off (#828)
+- Setup: a Done button on the finished page (#829)
+- Setup: apps need OmniPython 0.10.0rc35 for the captive hotspot (#832)
+- Setup: offer Wi-Fi setup at boot on screenless boards (#823)
+- Tests: the Improv catalog stub answers is_script (#831)
+- Improv: open Setup after joining Wi-Fi (#826)
+- Spotify: sign in from the device's Setup page (#825)
+- Home: offer setup above the launcher (#822)
+
 ## v0.2.1rc30 (2026-12-23)
 
 - Setup: walk through device setup on the screen or phone (#820)
