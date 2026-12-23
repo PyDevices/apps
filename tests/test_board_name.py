@@ -52,6 +52,7 @@ class _Touchkit(unittest.TestCase):
         self.boarddev = _BoardDev()
         fakes = {
             "boarddev": self.boarddev,
+            "boardssdp": mock.MagicMock(spec=["advertise"]),
             "lvgl": mock.MagicMock(),
             "applibs.app": _bare.package("applibs.app", data=data),
             "applibs.app.data": data,
@@ -64,6 +65,9 @@ class _Touchkit(unittest.TestCase):
         from applibs.app import wifi as net, settings
 
         self.net, self.settings = net, settings
+        timers = mock.patch.object(net, "multimer")
+        timers.start()
+        self.addCleanup(timers.stop)
 
     def write(self, saved):
         with open(os.path.join(self.tmp.name, "settings.json"), "w") as f:
