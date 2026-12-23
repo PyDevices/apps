@@ -7,6 +7,7 @@ import contextlib
 import importlib
 import io
 import os
+import runpy
 import sys
 import types
 import unittest
@@ -141,7 +142,7 @@ class ClockOnJoinTest(unittest.TestCase):
         worker.pending.return_value = False
         localtime = types.SimpleNamespace(due=lambda: due, resync_if_due=object())
         fakes = {
-            "lvgl": mock.MagicMock(),
+            "multimer": mock.MagicMock(),
             "wifi": types.SimpleNamespace(radio=radio),
             "wifi_manager": types.SimpleNamespace(connect=mock.MagicMock(return_value=None)),
             "webrepl": mock.MagicMock(),
@@ -161,7 +162,7 @@ class ClockOnJoinTest(unittest.TestCase):
             from applibs.app import wifi as net
 
             result = net.up()
-            timer = fakes["lvgl"].timer_create.call_args
+            timer = fakes["multimer"].every.call_args
             sys.modules.pop("applibs.app.wifi", None)
             return net, result, timer
 
@@ -170,7 +171,7 @@ class ClockOnJoinTest(unittest.TestCase):
         net, result, timer = self._up(fakes)
         self.assertTrue(result)
         worker.submit.assert_called_once_with(localtime.resync_if_due, key="applibs.app.clock")
-        self.assertEqual(timer.args[1], net._CLOCK_CHECK_MS)  # and checks again each minute
+        self.assertEqual(timer.args[0], net._CLOCK_CHECK_MS)  # and checks again each minute
 
     def test_a_join_asks_once_and_leaves_retries_to_the_timer(self):
         fakes, worker, _ = self._net(connected=True, due=True)
@@ -182,7 +183,7 @@ class ClockOnJoinTest(unittest.TestCase):
             for _ in range(5):  # an app polling up()
                 net.up()
             self.assertEqual(worker.submit.call_count, 1)
-            fakes["lvgl"].timer_create.call_args.args[0](None)  # a minute on, still unset
+            fakes["multimer"].every.call_args.args[1](None)  # a minute on, still unset
             self.assertEqual(worker.submit.call_count, 2)
             sys.modules.pop("applibs.app.wifi", None)
 
@@ -339,10 +340,10 @@ class DroppedNetworkTest(unittest.TestCase):
     """CircuitPython's radio stops retrying, so the board's poll never stops."""
 
     def _boot(self, wifi, joined, cp=True, no_clock=False):
-        lvgl = mock.MagicMock()
+        timers = mock.MagicMock()
         manager = types.SimpleNamespace(connect=mock.MagicMock(return_value="10.0.0.5" if joined else None))
         fakes = {
-            "lvgl": lvgl,
+            "multimer": timers,
             "wifi": wifi,
             "wifi_manager": manager,
             "applibs.app.settings": types.SimpleNamespace(
@@ -359,8 +360,8 @@ class DroppedNetworkTest(unittest.TestCase):
                 net._now_ms = mock.MagicMock(side_effect=AttributeError("monotonic"))
             with mock.patch.object(net, "keep_time"), mock.patch.object(net, "start_webrepl"):
                 net.boot()
-                polls = lvgl.timer_create.call_args_list
-                poll = polls[0].args[0] if polls else None
+                polls = timers.every.call_args_list
+                poll = polls[0].args[1] if polls else None
                 timer = mock.MagicMock()
                 if poll:
                     poll(timer)
@@ -371,24 +372,76 @@ class DroppedNetworkTest(unittest.TestCase):
         wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=True))
         poll, timer = self._boot(wifi, joined=True)
         self.assertIsNotNone(poll)
-        timer.delete.assert_not_called()
+        timer.deinit.assert_not_called()
 
     def test_circuitpython_keeps_polling_after_a_late_join(self):
         wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=True))
         poll, timer = self._boot(wifi, joined=False)
         self.assertIsNotNone(poll)
-        timer.delete.assert_not_called()
+        timer.deinit.assert_not_called()
 
     def test_a_desktop_without_time_monotonic_boots_offline(self):
         # Windows MicroPython has no time.monotonic: only CircuitPython needs it.
-        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False))
+        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False, ipv4_address=None))
         poll, _ = self._boot(wifi, joined=False, cp=False, no_clock=True)
         self.assertIsNotNone(poll)
 
     def test_micropython_stops_polling_once_joined(self):
         wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=True))
         poll, timer = self._boot(wifi, joined=False, cp=False)
-        timer.delete.assert_called_once()
+        timer.deinit.assert_called_once()
+
+
+class ScreenlessHomeTest(unittest.TestCase):
+    def test_home_starts_after_an_offline_board_joins(self):
+        timers = mock.MagicMock()
+        shell = mock.MagicMock()
+        shell.TouchLauncher.return_value.home = "home"
+        shell.TouchLauncher.return_value.names = ("home",)
+        appdev = mock.MagicMock()
+        foreground = mock.MagicMock()
+        portal = mock.MagicMock()
+        improv = mock.MagicMock()
+        address = None
+
+        def serve():
+            nonlocal address
+            if address is not None:
+                return
+            shell.TouchLauncher.assert_not_called()
+            improv.start.assert_called_once()
+            address = "192.0.2.1"
+            for call in timers.every.call_args_list:
+                call.args[1](mock.MagicMock())
+
+        fakes = {
+            "applibs.app": _bare.package(
+                "applibs.app", host=lambda: "board", run_pending_script=lambda: False,
+                serve=serve, foreground=foreground, boardshell=shell,
+            ),
+            "applibs.app.shell": types.SimpleNamespace(fits_home=lambda: True),
+            "applibs.app.settings": types.SimpleNamespace(move_hostname=lambda: None),
+            "applibs.setup.web": types.SimpleNamespace(arm_open_window=lambda: None),
+            "appdev": appdev,
+            "board_config": types.SimpleNamespace(),
+            "multimer": timers,
+            "wifi_manager": types.SimpleNamespace(connect=lambda **kwargs: None),
+        }
+        fakes["applibs"] = _bare.package("applibs", app=fakes["applibs.app"])
+        with mock.patch.dict(sys.modules, fakes):
+            sys.modules.pop("applibs.app.wifi", None)
+            net = importlib.import_module("applibs.app.wifi")
+            with mock.patch.multiple(
+                net, host=lambda: "board", _station_state=lambda: None, keep_time=lambda: None,
+                ip=lambda: address, up=lambda: address is not None,
+                _start_setup_portal=lambda: portal, improv=improv,
+            ):
+                runpy.run_path(os.path.join(ROOT, "apps", "home", "main.py"))
+
+        portal.stop.assert_called_once()
+        improv.stop.assert_called_once()
+        shell.TouchLauncher.return_value.boot.assert_called_once_with("home")
+        foreground.stop.assert_called_once()
 
 
 class _FakeStation:
@@ -434,10 +487,10 @@ class BootPyJoinedTest(unittest.TestCase):
         self.webrepl = types.SimpleNamespace(
             listen_s=object() if listening else None, start=mock.MagicMock()
         )
-        self.lvgl = mock.MagicMock()
+        self.timers = mock.MagicMock()
         return {
             "network": network,
-            "lvgl": self.lvgl,
+            "multimer": self.timers,
             "wifi": types.SimpleNamespace(radio=types.SimpleNamespace(connected=station._connected)),
             "wifi_manager": self.manager,
             "webrepl": self.webrepl,
@@ -457,8 +510,8 @@ class BootPyJoinedTest(unittest.TestCase):
             with mock.patch.object(net, "keep_time") as keep_time:
                 net.boot()
                 self.keep_time = keep_time
-                timers = self.lvgl.timer_create.call_args_list
-                self.poll = timers[0].args[0] if timers else None
+                timers = self.timers.every.call_args_list
+                self.poll = timers[0].args[1] if timers else None
                 self.net = net
                 if self.poll:
                     self.timer = mock.MagicMock()
@@ -546,6 +599,27 @@ class WebreplOnTest(unittest.TestCase):
 class OptionalModulesTest(unittest.TestCase):
     """Apps poll `up`, `ip` and `rssi`: where wifi or network is missing, it is
     looked for once, since a failed import searches the filesystem again."""
+
+    def test_wifi_boot_reports_a_broken_setup_web_import(self):
+        real = __import__
+
+        def broken(name, *args, **kwargs):
+            if name == "applibs.setup.web":
+                raise ImportError("cannot import name 'hold' from 'multimer'", name="multimer")
+            return real(name, *args, **kwargs)
+
+        with mock.patch.dict(sys.modules, {
+            "applibs.app": _bare.package("applibs.app"),
+            "applibs.app.settings": types.SimpleNamespace(move_hostname=lambda: None),
+        }):
+            sys.modules.pop("applibs.app.wifi", None)
+            net = importlib.import_module("applibs.app.wifi")
+            with mock.patch.multiple(
+                net, host=lambda: "board", _station_state=lambda: "connected",
+                start_webrepl=lambda: None, network_folder=lambda: None, keep_time=lambda: None,
+            ), mock.patch("builtins.__import__", broken):
+                with self.assertRaisesRegex(ImportError, "cannot import name 'hold'"):
+                    net.boot()
 
     def test_a_missing_module_is_looked_for_once(self):
         fakes = {

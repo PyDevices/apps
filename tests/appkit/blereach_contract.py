@@ -11,7 +11,7 @@ A plain script so it runs on CPython and MicroPython alike::
     python tests/appkit/blereach_contract.py --plant=repl-beside-hid   # must FAIL
 
 Stand-ins for ``bluetooth``, ``bledev``, ``btdevice``, ``wifi_manager`` and
-LVGL's timers play the board; both features are MicroPython only, so on
+Improv's timers play the board; both features are MicroPython only, so on
 CPython the checks pretend to be MicroPython where they ask. It prints one
 PASS/FAIL line per check and exits non-zero on any failure. ``--plant=NAME``
 breaks one feature in a known way first (see ``PLANTS``), and the check that
@@ -108,16 +108,6 @@ class ImprovServer:
         return "http://10.0.0.9/"
 
 
-class Timer:
-    def __init__(self, cb, ms):
-        self.cb = cb
-        self.ms = ms
-        self.deleted = False
-
-    def delete(self):
-        self.deleted = True
-
-
 class Radio:
     """``bluetooth.BLE()``. It notes each start made from inside a timer's
     callback, where on a Pico W it would never return."""
@@ -137,16 +127,6 @@ class Radio:
         elif on is not None and not on:
             self.on = False
         return self.on
-
-
-class Lvgl:
-    def __init__(self):
-        self.timers = []
-
-    def timer_create(self, cb, ms, user):
-        t = Timer(cb, ms)
-        self.timers.append(t)
-        return t
 
 
 class WifiManager:
@@ -232,8 +212,6 @@ def board():
     bluetooth = Module()
     bluetooth.BLE = lambda: radio
     sys.modules["bluetooth"] = bluetooth
-    lv = Lvgl()
-    sys.modules["lvgl"] = lv
     wm = WifiManager()
     sys.modules["wifi_manager"] = wm
     hid = BtDevice()
@@ -242,8 +220,16 @@ def board():
     from applibs.bt import improv as tk_improv
 
     tk_improv.stop()
+    improv_timers = []
+
+    def every(ms, cb, *, name):
+        timer = Timers(cb)
+        improv_timers.append(timer)
+        return timer
+
+    tk_improv.every = every
     services.boot(App())
-    BOARD.update(repl=repl, lv=lv, wm=wm, hid=hid, improv=tk_improv, radio=radio)
+    BOARD.update(repl=repl, wm=wm, hid=hid, improv=tk_improv, radio=radio, improv_timers=improv_timers)
     return BOARD
 
 
@@ -268,8 +254,8 @@ def _step(b, times=5):
     b["radio"].in_timer = True
     try:
         for _ in range(times):
-            for t in list(b["lv"].timers):
-                if not t.deleted:
+            for t in b["improv_timers"]:
+                if t.running:
                     t.cb(t)
     finally:
         b["radio"].in_timer = False
@@ -398,7 +384,7 @@ def offline_offers_improv_and_joining_remembers_and_stops():
         expect(ImprovServer.made[0].served == 1, "it didn't advertise")
         expect(b["wm"].remembered == [("Attic", "pw")], "the network isn't remembered: %r" % b["wm"].remembered)
         expect(not tk.running(), "it's still offered once joined")
-        expect(all(t.deleted for t in b["lv"].timers), "its timer runs on")
+        expect(all(not t.running for t in b["improv_timers"]), "its timer runs on")
     finally:
         _restore(real)
 
