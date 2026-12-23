@@ -110,7 +110,10 @@ def _escape(value):
 def _field(field, step):
     name, label = _escape(field.id), _escape(field.label)
     if field.kind == "status":
-        return "%s %s" % (label, _escape(field.value or ""))
+        value = _escape(field.value or "")
+        if value.startswith("https://"):
+            return '<p><a href="%s" target="_blank" rel="noopener noreferrer">%s</a></p>' % (value, label)
+        return "<p>%s %s</p>" % (label, value)
     if field.kind == "saved":
         return "".join('<p><button name="_join" value="{0}">Join {0}</button> '
                        '<button name="_forget" value="{0}">Forget {0}</button></p>'.format(_escape(ssid))
@@ -131,7 +134,7 @@ def _field(field, step):
 
 
 def _state(step):
-    status = ("Working…" if step["busy"] else "Done" if step["done"] else
+    status = ("Working..." if step["busy"] else "Done" if step["done"] else
               "Skipped" if step["skipped"] else "")
     return {"id": step["id"], "status": status, "message": _messages.get(step["id"], "")}
 

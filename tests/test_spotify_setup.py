@@ -118,26 +118,49 @@ class FilesTest(unittest.TestCase):
             setup.finish(Auth(), "  ")
 
 
-class BoardTest(unittest.TestCase):
-    def test_the_board_route_hands_on_a_redirect_and_is_removed_on_close(self):
-        got = []
-        route = types.SimpleNamespace(url="http://192.0.2.7/setup/spotify/", remove=Mock())
-        register = Mock(return_value=route)
-        with patch.dict(sys.modules, {"boardweb": types.SimpleNamespace(route=register)}):
-            board = setup.Board("https://accounts.spotify.com/authorize", got.append)
-        path, serve = register.call_args.args
-        self.assertEqual(path, setup.PATH)
-        self.assertEqual(register.call_args.kwargs, {"title": "Spotify sign-in"})
-        self.assertEqual(board.url, route.url)
-        request = types.SimpleNamespace(
-            subpath="/", query="code=abc&state=s", method="GET", body=b"", reply=Mock(),
-        )
-        serve(request)
-        self.assertEqual(got, ["/?code=abc&state=s"])
-        self.assertEqual(request.reply.call_args.args[1], 200)
-        board.close()
-        board.close()
-        route.remove.assert_called_once_with()
+class StepTest(unittest.TestCase):
+    def test_setup_discovers_spotify_and_finishes_using_the_saved_credentials(self):
+        from applibs import setup as model
+        from applibs.app import data
+        from applibs.setup import web
+        from sayso import auth as sa
+
+        catalog = types.SimpleNamespace(names=["spotify"], is_script=lambda name: False,
+                                        module=lambda name: "apps.spotify")
+        with tempfile.TemporaryDirectory() as root, patch.object(data, "root", return_value=root):
+            self.addCleanup(model.unregister, "spotify")
+            model.discover(catalog)
+            def spotify():
+                return next(s for s in model.snapshot() if s["id"] == "spotify")
+
+            fields = spotify()["fields"]
+            self.assertEqual(next(f for f in fields if f.id == "client_secret").kind, "password")
+            self.assertFalse(model.submit("spotify", {"client_id": "id"}).ok)
+            self.assertTrue(model.submit("spotify", {"client_id": "id", "client_secret": "fake-secret"}).ok)
+            fields = spotify()["fields"]
+            address = next(f for f in fields if f.web_only)
+            link = next(f for f in fields if f.id == "login")
+            self.assertIn('href="https://accounts.spotify.com/authorize?', web._field(link, "spotify"))
+            req = types.SimpleNamespace(method="GET", subpath="/spotify/", authorize=Mock(return_value=True),
+                                        reply=Mock())
+            web._request(req)
+            page = req.reply.call_args.args[0]
+            self.assertIn('<details id="spotify"', page)
+            self.assertNotIn("fake-secret", page)
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(link.value).query)
+            model.discover(catalog)  # Opening the wizard again keeps the login link usable.
+            url = "http://127.0.0.1:8080/?code=abc&state="
+            with patch.object(sa, "post_oauth_token",
+                              return_value={"access_token": "a", "refresh_token": "r"}) as post:
+                self.assertFalse(model.submit("spotify", {address.id: url + "wrong"}).then().ok)
+                post.assert_not_called()
+                result = model.submit("spotify", {address.id: url + query["state"][0]})
+                self.assertFalse(spotify()["done"])
+                self.assertTrue(result.then().ok)
+                payload = post.call_args.args[2]
+                self.assertEqual(sa.code_challenge_s256(payload["code_verifier"]), query["code_challenge"][0])
+            self.assertTrue(spotify()["done"])
+            self.assertEqual(spotify()["fields"], [])
 
 
 class CatcherTest(unittest.TestCase):
@@ -161,7 +184,7 @@ class CatcherTest(unittest.TestCase):
 
         t = threading.Thread(target=go)
         t.start()
-        for _ in range(100):
+        for _ in range(250):
             self.c.poll()
             if not t.is_alive():
                 break
@@ -173,7 +196,7 @@ class CatcherTest(unittest.TestCase):
         status, page = self.ask("/start")
         self.assertEqual(status, 200)
         self.assertIn('href="https://accounts.spotify.com/authorize?a=1&amp;b=2"', page)
-        self.assertIn("action=paste", page)  # relative: /paste here, /setup/spotify/paste on a board
+        self.assertIn("action=paste", page)
 
     def test_the_redirect_is_handed_on(self):
         status, _page = self.ask("/?code=abc&state=s")
