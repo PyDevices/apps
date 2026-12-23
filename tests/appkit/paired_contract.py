@@ -84,8 +84,11 @@ class Radio:
     def __init__(self, paired):
         self.kept = list(paired)
         self.unpaired = []
+        self.off = False
 
     def paired(self):
+        if self.off:
+            raise OSError("btclassic: not connected")
         return list(self.kept)
 
     def unpair(self, addr=None):
@@ -174,6 +177,7 @@ def board(classic=(), le=None, speaker=None):
     return radio, sec
 
 
+import apps.settings as settings  # noqa: E402
 import apps.settings.bluetooth as page  # noqa: E402
 import apps.settings.usb  # noqa: E402, F401  registers the USB page's card
 import endpointkit  # noqa: E402
@@ -325,6 +329,70 @@ def nothing_paired_says_how_to_pair():
 
 
 @check
+def a_radio_that_is_off_has_nothing_paired():
+    radio, _ = board(classic=[S21])
+    radio.off = True
+    scope = Scope()
+    card = shown(scope)
+    expect(card is not None and rows(card) == [], "rows: %r" % (rows(card) if card is not None else None,))
+    expect(any(t.startswith("Nothing is paired") for t in texts(card)), "it shows %r" % (texts(card),))
+    radio.off = False
+    scope.tick()
+    expect(rows(card) == ["9C:5F:B0:56:67:1B"], "the radio came on: %r" % (rows(card),))
+
+
+def _failing(error):
+    def card(scope, parent):
+        pages.box(parent, "Broken")
+        raise error
+
+    return card
+
+
+def settings_page(*extra):
+    """Settings' Bluetooth page as the View draws it, with *extra* cards ahead
+    of the registered ones. Returns the page's column."""
+    listed = pages._cards["Bluetooth"]
+    before = listed[:]
+    listed[:0] = [(fn, None) for fn in extra]
+    scope = Scope()
+    scope.launcher = None
+    scope.rect = None
+    try:
+        view = settings.View(scope, lv.obj(scope.root), 480, 320, at="Bluetooth")
+    finally:
+        listed[:] = before
+    return view.body
+
+
+@check
+def one_card_failing_leaves_the_rest_of_the_page():
+    board(classic=[S21])
+    body = settings_page(_failing(OSError("bus off")))
+    said = texts(body)
+    expect("Unavailable" in said and any("bus off" in t for t in said), "no error card: %r" % (said,))
+    expect("Paired devices" in said, "the page stopped at the failing card: %r" % (said,))
+
+
+@check
+def a_programming_error_is_not_swallowed():
+    board(classic=[S21])
+    try:
+        settings_page(_failing(AttributeError("oops")))
+    except AttributeError:
+        return
+    raise AssertionError("an AttributeError in a card was hidden")
+
+
+@check
+def the_page_draws_with_the_radio_off():
+    radio, _ = board(classic=[S21])
+    radio.off = True
+    said = texts(settings_page())
+    expect("Paired devices" in said and "Unavailable" not in said, "page: %r" % (said,))
+
+
+@check
 def no_bluetooth_no_card():
     board(classic=None)
     expect(page.paired_card not in pages.cards("Bluetooth"), "a board without Bluetooth shows the card")
@@ -465,7 +533,19 @@ def _plant_every_transport():
     picker.summary = lambda registry, kind, only=None: real(registry, kind)
 
 
+def _plant_unguarded_radio():
+    # The paired list asks a radio that's off and lets its error out.
+    page.paired = lambda: [(page.CLASSIC, bytes(a), page.address(a)) for a in page._classic().paired()]
+
+
+def _plant_one_card_blanks_the_page():
+    # A card's error stops the page.
+    settings._unavailable = lambda body, error: (_ for _ in ()).throw(error)
+
+
 PLANTS = {
+    "unguarded-radio": (_plant_unguarded_radio, "a_radio_that_is_off_has_nothing_paired"),
+    "blank-page": (_plant_one_card_blanks_the_page, "one_card_failing_leaves_the_rest_of_the_page"),
     "every-transport": (_plant_every_transport, "each_page_lists_its_own_way_to_be_a_device"),
     "forget-all": (_plant_forget_all, "forget_forgets_that_one_only"),
     "no-ask": (_plant_no_ask, "forget_asks_first_and_cancel_keeps_it"),

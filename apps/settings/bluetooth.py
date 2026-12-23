@@ -73,7 +73,11 @@ def paired():
     bt = _classic()
     if bt is not None:
         names = _names()
-        for addr in bt.paired():
+        try:
+            found = bt.paired()
+        except OSError:  # the radio is off, so nothing is paired to list
+            found = ()
+        for addr in found:
             addr = bytes(addr)
             rows.append((CLASSIC, addr, names.get(addr) or address(addr)))
     sec = _le()

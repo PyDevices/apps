@@ -138,7 +138,10 @@ class View:
             self.list.add_flag(lv.obj.FLAG.HIDDEN)
             self.body.remove_flag(lv.obj.FLAG.HIDDEN)
         for card in pages.cards(title):
-            card(self.scope, self.body)
+            try:
+                card(self.scope, self.body)
+            except OSError as e:  # a radio or bus that's off: this card says so, the rest still draw
+                _unavailable(self.body, e)
         self.body.scroll_to_y(0, False)
 
     def back(self):
@@ -149,6 +152,12 @@ class View:
         self.body.clean()
         self.body.add_flag(lv.obj.FLAG.HIDDEN)
         self.list.remove_flag(lv.obj.FLAG.HIDDEN)
+
+
+def _unavailable(body, error):
+    """A card in place of one that raised *error*."""
+    card = pages.box(body, "Unavailable")
+    pages.note(card, "This card couldn't load: %s" % (error,))
 
 
 def main(scope):
