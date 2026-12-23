@@ -6,23 +6,22 @@
 import boarddev as _board
 import json as _json
 import os as _os
-import time as _time
 from binascii import hexlify as _hexlify
 
 from applibs.app import host as _host
+from multimer import after as _after, hold as _hold
 from multimer import every as _every, ticks_diff as _ticks_diff, ticks_ms as _ticks_ms
 
 from applibs import setup as _setup
 
-__all__ = ("OPEN_S", "serve", "stop", "url")
+__all__ = ("OPEN_S", "arm_open_window", "serve", "stop", "url")
 OPEN_S = 15 * 60
 _PATH = "/setup"
 _HEADERS = {"Cache-Control": "no-store"}
 _route = None
 _token = None
 _messages = {}
-_clock = getattr(_time, "monotonic", None)
-_host_start = _clock() if _clock is not None else None
+_open = None  # None before boot, then open or latched shut for this run.
 
 _PAGE = """<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,6 +53,8 @@ def serve(port=None):
     import boardweb
 
     global _route, _token
+    if _host() not in ("board", "circuitpython"):
+        arm_open_window()  # An explicitly started desktop server has its own window.
     server = boardweb.start(port)
     if not _owned(server):
         if _token is None:
@@ -92,14 +93,22 @@ def _password():
     return webrepl_cfg.PASS
 
 
-def _age():
-    host = _host()
-    # A wrapping counter cannot prove that a board is still in its boot window.
-    if host == "board" or _clock is None:
-        return OPEN_S
-    if host == "circuitpython":
-        return _clock()
-    return _clock() - _host_start
+def _close_open_window(_timer):
+    global _open
+    _open = False
+
+
+def arm_open_window():
+    """At boot, allow passwordless Setup for `OPEN_S` seconds, once per run."""
+    global _open
+    if _open is not None:
+        return
+    # Arming the timer stamps the start of the window. Requests only read the
+    # latch, so even a complete tick cycle cannot make an expired window open.
+    with _hold():
+        _open = False
+        _after(OPEN_S * 1000, _close_open_window)
+        _open = not _password()
 
 
 def _escape(value):
@@ -170,7 +179,7 @@ def _reply_then(req, step, finish):
 
 def _request(req):
     password = _password()
-    if not req.authorize(password, allow_open=0 <= _age() < OPEN_S):
+    if not req.authorize(password, allow_open=_open is True):
         return
     if req.method == "POST" and req.subpath == "/":
         values = req.form() if req.body else {}

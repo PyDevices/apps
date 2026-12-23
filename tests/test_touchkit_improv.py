@@ -119,7 +119,7 @@ class ImprovTest(unittest.TestCase):
             self.tasks.append(task)
             return task
 
-        def timer_create(fn, period, arg):
+        def every(period, fn, *, name):
             timer = mock.Mock()
             timer.fn = fn
             self.timers.append(timer)
@@ -134,7 +134,7 @@ class ImprovTest(unittest.TestCase):
             "bledev": bledev,
             "bledev.auto": bledev.auto,
             "bledev.improv": bledev.improv,
-            "lvgl": types.SimpleNamespace(timer_create=timer_create),
+            "multimer": types.SimpleNamespace(every=every),
             "applibs.app": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
         }
         patcher = mock.patch.dict(sys.modules, fakes)
@@ -154,11 +154,11 @@ class ImprovTest(unittest.TestCase):
         self.addCleanup(create.stop)
 
     def tick(self):
-        """LVGL's timers, run as the board runs them: in a scheduled callback."""
+        """Run the timers in a scheduled callback, as on the board."""
         self.board.in_callback = True
         try:
             for timer in list(self.timers):
-                if not timer.delete.called:
+                if not timer.deinit.called:
                     timer.fn(timer)
         finally:
             self.board.in_callback = False
