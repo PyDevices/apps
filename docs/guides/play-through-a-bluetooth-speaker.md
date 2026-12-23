@@ -12,24 +12,22 @@ board needs a firmware with `btclassic`.
    end of the status bar.
 3. Choose **Audio out**.
 4. Tap the refresh button, the circular arrow at the top. The board looks for
-   speakers for about 10 seconds, and yours appears in the list by name.
-5. Tap the speaker. The board pairs with it and connects, and the speaker
-   shows a tick and **Connected**.
-6. Close the picker. The app plays through the speaker.
+   speakers for about 10 seconds. Tap **Add a device** to return to **Devices**.
+5. Open the speaker by name and tick **Use** next to **Audio**. The board
+   pairs with the speaker when it connects.
+6. Under **Audio out**, choose the speaker. Close the picker to return to the app.
 
 The board remembers the speaker. After a restart it connects again without
 pairing mode, as long as the speaker is on.
 
 ## Go back to the board's own output
 
-Open **Audio out** again, tap the speaker to untick it, and tap
-**Built-in audio**.
+Open **Audio out** again and tap **Built-in audio**.
 
 ## Change to another speaker
 
-Tap the speaker that's ticked to untick it first, then tap the other one.
-If you tap the second speaker first, cancel the dialog that appears and
-untick the first.
+Tick **Audio** on the other speaker's device page, then choose it under
+**Audio out**.
 
 ## If something isn't right
 

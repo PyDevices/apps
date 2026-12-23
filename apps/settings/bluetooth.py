@@ -10,9 +10,9 @@ has to pair again before it can connect. A phone playing through the
 Bluetooth speaker shows by its name, the rest by their address. Bluetooth LE
 pairings show their address with a Bluetooth LE label.
 
-Keyboards, mice and gamepads each open the picker's list for it, where a
-Bluetooth one is paired and chosen, and a computer's own are listed beside
-them.
+Keyboards, mice and gamepads each open the picker's list of choices, including
+a computer's own. To pair a new Bluetooth input, open Connections and tap
+Pair new device.
 
 What this board is to a phone or computer shows its Bluetooth keyboard,
 mouse and gamepad choices and opens This board to change them. A board

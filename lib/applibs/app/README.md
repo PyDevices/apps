@@ -35,7 +35,7 @@ omip.install("applibs")
 omip.install("github:PyDevices/apps/apps/home")
 ```
 
-[Install an app](../../docs/guides/install-an-app.md) has the rest, and the
+[Install an app](../../../docs/guides/install-an-app.md) has the rest, and the
 `main.py` that starts Home at boot. On a round or small screen it opens
 Clock when installed. Tap the face to open the app wheel.
 
@@ -415,8 +415,13 @@ keeps it too.
 
 ## Choosing connections
 
-`shell.open_picker()` opens Connections over the running app. The Devices
-list shows paired and plugged-in devices. Saved devices appear dimmed while
+`shell.open_picker()` opens Connections over the running app. Where the
+device can discover peers for pairing, **Pair new device** opens one list for
+Bluetooth Classic and LE. Tap a device and enter its PIN or password when
+asked. Its device page opens with all service ticks off. Leaving the pairing
+list stops discovery.
+
+The Devices list shows paired and plugged-in devices. Saved devices appear dimmed while
 unavailable. Open a device and tick **Use** to use one of its services, or
 **Be** to offer one of your own services to it. A dash means that role is
 unavailable. Service rows show connection status and errors when available. Use
@@ -449,8 +454,7 @@ On a device with nothing else to connect, Connections says so and has a
 button to Settings.
 A kind that takes one endpoint (the network) moves its
 choice to what you tap; one that takes many (audio out, MIDI) adds or drops
-it. Something that needs pairing pairs first: a Wi-Fi network asks for its
-password on the on-screen keyboard, a Bluetooth device for a yes or a PIN.
+it. To join a protected Wi-Fi network, enter its password on the on-screen keyboard.
 A choice that would stop something sharing its radio or bus asks first,
 and a kind an app has pinned says which app, keeping your choice for after.
 Every keypad and encoder works it while it's open, and goes back to the
@@ -518,16 +522,16 @@ chosen under MIDI in play it with no app open; an app that reads MIDI in
 itself pins `midi.in` while it runs (`endpointkit.pin`), and the synth
 leaves the inputs to it. On a computer the SoundFont can be the computer's
 own General MIDI synth instead, and `$SOUNDFONT` is the first choice. The
-details are in [`synth.py`](synth.py).
+details are in [`synth.py`](../media/synth.py).
 
 ## Services
 
 A service is something the device keeps running whatever app is open, or
 with none: the Bluetooth speaker plays a phone through Home, Clock and every
 app in between, Receive files saves what a phone or computer sends over
-Bluetooth (in the `received` folder, [`btfiles.py`](btfiles.py)), the
+Bluetooth (in the `received` folder, [`btfiles.py`](../bt/btfiles.py)), the
 [synth](#the-devices-synth) plays MIDI from any app, the alarms ring over
-whatever is open ([`alarms.py`](alarms.py)), and [Link's listeners](../../../apps/link/README.md)
+whatever is open ([`alarms.py`](../time/alarms.py)), and [Link's listeners](../../../apps/link/README.md)
 play incoming sound or show an alert you can tap to open that mode
 ([`linklisten.py`](linklisten.py)).
 Each one is off until someone turns it on in Settings (the synth and the
@@ -616,7 +620,7 @@ starting quiet and rising over a minute. It keeps the time by the clock
 Clock shows (`applibs.time.localtime` where it's installed), saves what's ringing
 and what's snoozed, and after a restart rings one that came due less than a
 minute ago; later than that, it's skipped. `shed()` never drops an armed
-alarm. [Set an alarm](../../docs/guides/set-an-alarm.md) is the guide.
+alarm. [Set an alarm](../../../docs/guides/set-an-alarm.md) is the guide.
 
 ## Share a hotspot
 
@@ -824,7 +828,7 @@ include("/path/to/apps/lib/applibs/app", apps=os.path.abspath("apps"))
 
 `python -m applibs.app.index apps -o _appkit_apps.py` writes the index alone
 from a shell. To freeze this repository's apps, see
-[Freeze the apps into a firmware](../../docs/guides/freeze-the-apps.md).
+[Freeze the apps into a firmware](../../../docs/guides/freeze-the-apps.md).
 
 ## Memory
 
@@ -857,7 +861,7 @@ runs `micropython.exe` from your `PATH`, where the install guide puts it.
 |---|---|
 | [`lib/applibs/app/`](.) | The package: `AppScope`, `Launcher`, `Shell`, `run()`, the worker, the foreground loop, the data folders and the index generator |
 | [`manifest.py`](manifest.py) | applibs.app's MicroPython manifest, for a frozen build |
-| [`tests/`](../../tests) | The scope's leak test, the launcher's switch and restart runs, the services on `scope`, and a round trip through a script on a sample app set, on CPython and MicroPython, each with planted faults that must fail |
+| [`tests/`](../../../tests) | The scope's leak test, the launcher's switch and restart runs, the services on `scope`, and a round trip through a script on a sample app set, on CPython and MicroPython, each with planted faults that must fail |
 
 ## Tests
 

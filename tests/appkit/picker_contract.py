@@ -1174,5 +1174,102 @@ for transport in ("bt", "ble"):
     device_picker.close()
 
 
+class _PairingPeer(endpointkit.Provider):
+    pairs = True
+    role = endpointkit.USE
+
+    def __init__(self, transport, label, asks=None):
+        super().__init__("keys", transport + "-keys")
+        self.transport = transport
+        self.label = label
+        self.asks = asks
+        self.seen = self.paired = False
+        self.discovery = []
+        self.secrets = []
+
+    def discover(self, on):
+        self.discovery.append(on)
+        self.seen = self.seen or on
+
+    def scan(self):
+        if self.seen or self.paired:
+            state = endpointkit.AVAILABLE if self.paired else endpointkit.NEEDS_PAIRING
+            return [self.endpoint("peer", self.label, state, asks=self.asks,
+                                  device=self.transport + ":peer")]
+        return []
+
+    poll = scan
+
+    def pair(self, endpoint, secret=None):
+        if self.asks and secret != "1234":
+            raise ValueError("Wrong PIN")
+        self.secrets.append(secret)
+        self.paired = True
+
+
+def _check_pairing():
+    registry = endpointkit.Registry()
+    local = _PairingPeer("usb", "USB keyboard")
+    local.pairs = False
+    local.paired = True
+    registry.register(local)
+    picker = P.Picker(registry, poll_ms=0)
+    picker.open()
+    label = "Pair new device"
+    check(label not in texts(picker), "providers without pairing do not show Pair new device")
+    classic = registry.register(_PairingPeer("bt", "Classic keyboard", endpointkit.PIN))
+    ble = registry.register(_PairingPeer("ble", "BLE keyboard"))
+    picker.open()
+    check(texts(picker).count(label) == 1, "pairing providers show one Pair new device button")
+    if row(picker, label) is None:
+        picker.close()
+        return
+    tap(row(picker, label)[0])
+    picker.tick()
+    check(classic.discovery == ble.discovery == [True] and not local.discovery,
+          "Pair new device starts discovery on both radios")
+    check([(r[1], r[2]) for r in rows(picker)] == [(classic.label, "BT"), (ble.label, "BLE")],
+          "one pairing list shows only unpaired devices with BT and BLE tags")
+    tap(picker.back)
+    check(classic.discovery == ble.discovery == [True, False] and label in texts(picker),
+          "Back stops both scans and returns to Devices")
+    tap(row(picker, label)[0])
+    picker.close()
+    check(classic.discovery == ble.discovery == [True, False, True, False],
+          "closing the picker stops both scans")
+    picker.open("keys")
+    check(texts(picker) == [local.label, "Add a device"],
+          "the kind page keeps local choices and sends pairing to Devices")
+    picker.open()
+    tap(row(picker, label)[0])
+    picker.tick()
+    tap(row(picker, classic.label)[0])
+    check(picker.typing is not None and picker.typing.get_placeholder_text() == "PIN",
+          "a device that asks for a PIN uses the pairing question")
+    if picker.typing is not None:
+        type_in("99")
+        tap(picker.asking.get_footer().get_child(0))
+        check(picker.typing is not None and classic.discovery[-1] is True,
+              "a refused PIN can be retried while discovery stays open")
+        type_in("1234")
+        tap(picker.asking.get_footer().get_child(0))
+    check(classic.secrets == ["1234"] and classic.discovery[-1:] == ble.discovery[-1:] == [False],
+          "pairing passes the PIN and stops both scans")
+    checkbox = picker.list.get_child(2).get_child(1) if picker.heading.get_text() == classic.label else None
+    check(checkbox is not None and isinstance(checkbox, lv.checkbox)
+          and not checkbox.has_state(lv.STATE.CHECKED)
+          and not registry.enabled("keys") and not registry.chosen("keys"),
+          "pairing opens the device page with no service ticked")
+    picker.go_back()
+    if row(picker, label) is not None:
+        tap(row(picker, label)[0])
+        picker.tick()
+        tap(row(picker, ble.label)[0])
+        check(ble.secrets == [None] and picker.asking is None and picker.heading.get_text() == ble.label,
+              "a device that asks for no secret pairs at the tap")
+    picker.close()
+
+
+_check_pairing()
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

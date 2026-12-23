@@ -6,7 +6,9 @@
 It opens over the running app, on ``lv.layer_top()``, so an app keeps
 playing while you move its audio. It opens on Devices and the groups below
 them. A device's page has a tick for each service you can use or be over
-that connection. Open a kind to choose among its enabled devices; tap
+that connection. When you see Pair new device, tap it to find Bluetooth
+devices, then open one to pair and choose its services. Open a kind to
+choose among its enabled devices; tap
 Add a device to return to the Devices list. A kind that takes one endpoint at
 a time moves the choice to what you tap; one that takes many adds or drops
 it. The Shell makes one::
@@ -24,9 +26,9 @@ pages. Pass *only* to limit a kind page to the named providers.
 Choices are endpointkit's, for the whole device, so a script or another app
 sees them at once. While the picker is open it polls endpointkit, so what you
 plug in, pair or discover shows up as it's found. A choice that would stop
-something sharing its hardware asks first. Tapping something that needs
-pairing (a Bluetooth device, a Wi-Fi network not yet joined) pairs first,
-asking for its password or PIN on the on-screen keyboard when it needs one.
+something sharing its hardware asks first. Pairing a device leaves its
+service ticks off. You can still join a Wi-Fi network from its kind page.
+The on-screen keyboard opens when a device or network asks for a PIN or password.
 One the browser asks about itself (a page's "Allow MIDI", whose ``caps``
 say ``grant``) pairs at the tap, so the browser's own question opens while
 the tap still counts as the person's.
@@ -238,6 +240,7 @@ class Picker:
         self.said = None   # what an empty list says, while it's on show
         self._device = None
         self._direct_device = False
+        self._pairing = False
         self._batch = None
         self._dirty = False
         self._timer = None
@@ -326,6 +329,7 @@ class Picker:
     def close(self):
         """Hide it; the choices made stay made."""
         self._dismiss()
+        self._leave_pairing()
         self._leave_device()
         if self._listening is not None:
             self.registry.unsubscribe(self._listening)
@@ -388,6 +392,7 @@ class Picker:
 
     def show_device(self, id):
         """Draw the service ticks for the device with this id."""
+        self._leave_pairing()
         if self._device != id:
             self._leave_device()
             self._device = id
@@ -427,9 +432,22 @@ class Picker:
     def show(self, kind):
         """Draw one kind's endpoints, or with *kind* None the list on show:
         the groups, or the kinds of the group `show_group` chose."""
+        self._leave_pairing()
         self._leave_device()
         self.kind = kind
         self._draw()
+
+    def _show_pairing(self):
+        self._pairing = True
+        # Start discovery in the tap so a browser provider can open its chooser.
+        self.registry.discover(True)
+        self._draw()
+
+    def _leave_pairing(self):
+        if self._pairing:
+            self._pairing = False
+            self._dismiss()
+            self.registry.discover(False)
 
     def _draw(self):
         kind = self.kind
@@ -437,7 +455,17 @@ class Picker:
         self.said = None
         self.list.clean()
         self.group.remove_all_objs()
-        if self._device is not None:
+        if self._pairing:
+            self.heading.set_text("Pair new device")
+            self.back.remove_flag(lv.obj.FLAG.HIDDEN)
+            self.scan.add_flag(lv.obj.FLAG.HIDDEN)
+            peers = _devices._pairing_devices(self.registry, _devices._pairing_transports(self.registry))
+            for device in peers:
+                self._row(None, device.name, _devices._detail(device),
+                          lambda e, id=device.id: self._choose_peer(id))
+            if not peers:
+                self._say("Put your device in pairing mode.")
+        elif self._device is not None:
             _devices._page(self, self._device, _endpoint_detail)
         elif kind is None:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
@@ -445,14 +473,17 @@ class Picker:
                 self.heading.set_text("Connections")
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
                 paired = _devices._device_rows(self.registry)
-                if paired:
+                can_pair = bool(_devices._pairing_transports(self.registry))
+                if paired or can_pair:
                     self.list.add_text("Devices")
+                if can_pair:
+                    self._row(None, "Pair new device", None, lambda e: self._show_pairing())
                 for device, detail in paired:
                     row = self._row(None, device.name, detail, lambda e, id=device.id: self.show_device(id))
                     if device.state == endpointkit.UNAVAILABLE:
                         row.set_style_opa(lv.OPA._60, 0)
                 found = groups(self.registry)
-                if paired and found:
+                if (paired or can_pair) and found:
                     self.list.add_text("Where it goes")
                 for g in found:
                     inside = kinds(self.registry, g)
@@ -462,7 +493,7 @@ class Picker:
                         go = lambda e, g=g: self.show_group(g)
                     self._row(group_icon(g), g, group_summary(self.registry, g), go)
                 if not found:
-                    if not paired:
+                    if not (paired or can_pair):
                         self._say(IN_SETTINGS if self._settings is not None else NOTHING)
                     if self._settings is not None:
                         self._row("settings", "Settings", None, lambda e: self.open_settings())
@@ -479,17 +510,22 @@ class Picker:
             self.back.remove_flag(lv.obj.FLAG.HIDDEN)
             self.scan.remove_flag(lv.obj.FLAG.HIDDEN)
             filtered = self.only is None and endpointkit.group(kind) in ("Sound", "MIDI", "Screens")
+            transports = _devices._pairing_transports(self.registry)
+            pairing = {device.id for device in _devices._pairing_devices(self.registry, transports)}
             found = rows(self.registry, kind, self.only, enabled_only=filtered)
+            found = [(ep, chosen, detail) for ep, chosen, detail in found
+                     if ep.device not in pairing or ep.state != endpointkit.NEEDS_PAIRING]
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
             if not found:
                 self._say("Nothing found yet.")
-            if filtered:
+            if filtered or any(p.transport in transports and (self.only is None or p.name in self.only)
+                               for p in self.registry.providers(kind)):
                 self._row(None, "Add a device", None, lambda e: self.show_group(None))
         self._connection_note()
         self.group.add_obj(self.close_button)
-        if kind is not None or self.section is not None or self._device is not None:
+        if kind is not None or self.section is not None or self._device is not None or self._pairing:
             self.group.add_obj(self.back)
         if kind is not None or self._device is not None:
             self.group.add_obj(self.scan)
@@ -501,7 +537,8 @@ class Picker:
         pin = self.registry.pinned(self.kind) if self.kind is not None else None
         if pin is not None:
             status = "%s is using its own choice while it runs. Yours is kept for after." % pin[0]
-        elif self._device is None and self.registry is endpointkit.registry and (self.kind is not None or self.section is None):
+        elif (not self._pairing and self._device is None and self.registry is endpointkit.registry
+              and (self.kind is not None or self.section is None)):
             status = connections.usb_host_status(self.kind)
         if status:
             if self.note.get_text() != status:
@@ -605,10 +642,33 @@ class Picker:
         self.group.add_obj(no)
         lv.group_focus_obj(no)
 
-    def _ask_pair(self, ep, error=None):
+    def _choose_peer(self, device_id):
+        ep = _devices._pairing_endpoint(self.registry, device_id)
+        if ep is not None and ep.asks:
+            self._ask_pair(ep, submit=lambda field: self._pair_peer(device_id, field))
+        else:
+            self._pair_peer(device_id, None)
+
+    def _pair_peer(self, device_id, field):
+        secret = field.get_text() if field is not None else None
+        self._dismiss()
+        try:
+            self.registry.pair_device(device_id, secret)
+        except ValueError as error:
+            ep = _devices._pairing_endpoint(self.registry, device_id)
+            if ep is not None:
+                self._ask_pair(ep, str(error), submit=lambda field: self._pair_peer(device_id, field))
+            else:
+                self._draw()
+        else:
+            self.show_device(device_id)
+
+    def _ask_pair(self, ep, error=None, submit=None):
         """The pairing question: a password or PIN field when *ep* asks for
         one, and *error*, why the last try was refused, above it."""
         self._dismiss()
+        if submit is None:
+            submit = lambda field: self._pair(ep.id, field)
         box = lv.msgbox(self.root)
         box.add_flag(lv.obj.FLAG.IGNORE_LAYOUT)
         box.align(lv.ALIGN.TOP_MID, 0, 8)   # clear of the keyboard
@@ -628,10 +688,10 @@ class Picker:
                 field.set_accepted_chars("0123456789")
             keys.attach(field)
             # Enter on any keyboard pairs.
-            field.add_event_cb(lambda e: self._pair(ep.id, field), lv.EVENT.READY, None)
+            field.add_event_cb(lambda e: submit(field), lv.EVENT.READY, None)
         go = box.add_footer_button("Join" if wifi else "Pair")
         no = box.add_footer_button("Cancel")
-        go.add_event_cb(lambda e: self._pair(ep.id, field), lv.EVENT.CLICKED, None)
+        go.add_event_cb(lambda e: submit(field), lv.EVENT.CLICKED, None)
         no.add_event_cb(lambda e: self._answer(ep.id, False), lv.EVENT.CLICKED, None)
         self.asking = box
         self.typing = field
