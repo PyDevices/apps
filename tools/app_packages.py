@@ -590,7 +590,7 @@ SMALL = (
     "alarms", "battery", "calculator", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "mediaplayer", "midicontroller",
-    "photos", "roku", "rokucam", "settings", "showapps", "snake",
+    "photos", "roku", "rokucam", "settings", "setup", "showapps", "snake",
     "spectrumanalyzer", "spotify", "steps", "terminal", "texteditor", "touchcal", "update", "wake",
     "weather",
 )

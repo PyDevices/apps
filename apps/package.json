@@ -121,6 +121,10 @@
       "main"
     ],
     [
+      "github:PyDevices/apps/apps/setup",
+      "main"
+    ],
+    [
       "github:PyDevices/apps/apps/showapps",
       "main"
     ],

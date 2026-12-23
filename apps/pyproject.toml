@@ -75,6 +75,7 @@ packages = [
     "apps.roku",
     "apps.rokucam",
     "apps.settings",
+    "apps.setup",
     "apps.showapps",
     "apps.snake",
     "apps.spectrumanalyzer",
@@ -122,6 +123,7 @@ packages = [
 "apps.roku" = ["app.json"]
 "apps.rokucam" = ["app.json"]
 "apps.settings" = ["app.json"]
+"apps.setup" = ["app.json"]
 "apps.showapps" = ["app.json"]
 "apps.snake" = ["app.json"]
 "apps.spectrumanalyzer" = ["app.json"]
