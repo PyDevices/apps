@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc33 (2026-12-23)
+
+- Home: a screenless board with no remote password keeps serving (#847)
+- Setup: Skip, Save and Join work on CircuitPython (#845)
+
 ## v0.2.1rc32 (2026-12-23)
 
 - Connections: keep This board Bluetooth roles on at start (#839)
