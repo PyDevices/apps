@@ -39,8 +39,6 @@ setup.register(setup.Step("name", "Board <name>",
                           fields=lambda: [setup.Field("name", "Name"),
                                           setup.Field("key", "Key", "password", "stored-key")],
                           apply=apply, done=lambda: bool(applied)))
-boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "test-pass")
-sys.modules["webrepl_cfg"] = type("Config", (), {"PASS": "fallback"})()
 auth = "Authorization: Basic dTp0ZXN0LXBhc3M=\r\n"
 fallback = "Authorization: Basic dTpmYWxsYmFjaw==\r\n"
 
@@ -73,7 +71,15 @@ def request(path, authorization="", body=None):
 
 assert web.url() is None
 try:
+    # A first serve long after boot can see a small tick value again.
+    web._host = lambda: "board"
+    web._time = type("WrappedClock", (), {"ticks_ms": lambda self: 1000})()
+    boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     web.serve()
+    assert request("/setup/").startswith(b"HTTP/1.1 401"), "wrapped board clock"
+
+    boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "test-pass")
+    sys.modules["webrepl_cfg"] = type("Config", (), {"PASS": "fallback"})()
     web.serve(port)
     assert boardweb.server() is server and request("/display/").endswith(b"Display"), "shared server"
     assert request("/generate_204").startswith(b"HTTP/1.1 303")
@@ -93,9 +99,11 @@ try:
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     assert request("/setup/", fallback).startswith(b"HTTP/1.1 200"), "WebREPL fallback"
     del sys.modules["webrepl_cfg"]
+    # CircuitPython supplies a non-wrapping clock starting at boot.
+    web._host = lambda: "circuitpython"
+    web._clock = lambda: web.OPEN_S - 1
     assert request("/setup/").startswith(b"HTTP/1.1 200"), "boot window"
-    # Sample the cutoff without waiting for the open window to elapse.
-    web._host_start -= web.OPEN_S * 1000
+    web._clock = lambda: web.OPEN_S
     assert request("/setup/").startswith(b"HTTP/1.1 401"), "boot window expired"
 
     server.port = 80

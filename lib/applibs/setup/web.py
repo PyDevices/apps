@@ -10,7 +10,7 @@ import time as _time
 from binascii import hexlify as _hexlify
 
 from applibs.app import host as _host
-from multimer import after as _after, every as _every, ticks_diff as _ticks_diff, ticks_ms as _ticks_ms
+from multimer import every as _every, ticks_diff as _ticks_diff, ticks_ms as _ticks_ms
 
 from applibs import setup as _setup
 
@@ -21,9 +21,8 @@ _HEADERS = {"Cache-Control": "no-store"}
 _route = None
 _token = None
 _messages = {}
-_expired = False
-_started = False
-_host_start = _ticks_ms()
+_clock = getattr(_time, "monotonic", None)
+_host_start = _clock() if _clock is not None else None
 
 _PAGE = """<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,19 +53,11 @@ def serve(port=None):
     """Start serving setup on the shared server, optionally on a given port."""
     import boardweb
 
-    global _route, _token, _started
+    global _route, _token
     server = boardweb.start(port)
     if not _owned(server):
         if _token is None:
             _token = _hexlify(_os.urandom(16)).decode()
-        if not _started:
-            # Close the window even while no browser is polling.
-            age = _age()
-            if 0 <= age < OPEN_S:
-                _after(max(1, int((OPEN_S - age) * 1000)), _expire)
-            else:
-                _expire()
-            _started = True
         _route = server.add(_PATH, _request, "Setup")
 
 
@@ -103,16 +94,12 @@ def _password():
 
 def _age():
     host = _host()
+    # A wrapping counter cannot prove that a board is still in its boot window.
+    if host == "board" or _clock is None:
+        return OPEN_S
     if host == "circuitpython":
-        return _time.monotonic()
-    if host == "board":
-        return _time.ticks_ms() / 1000
-    return _ticks_diff(_ticks_ms(), _host_start) / 1000
-
-
-def _expire(_timer=None):
-    global _expired
-    _expired = True
+        return _clock()
+    return _clock() - _host_start
 
 
 def _escape(value):
@@ -186,7 +173,7 @@ def _reply_then(req, step, finish):
 
 def _request(req):
     password = _password()
-    if not req.authorize(password, allow_open=not _expired and 0 <= _age() < OPEN_S):
+    if not req.authorize(password, allow_open=0 <= _age() < OPEN_S):
         return
     if req.method == "POST" and req.subpath == "/":
         values = req.form() if req.body else {}
