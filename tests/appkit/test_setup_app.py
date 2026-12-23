@@ -100,8 +100,12 @@ def _screen():
         click("Join")
         wait_for(lambda: label("Step 2 of 2"))
         join.assert_called_with("Test Wi-Fi", "test-only", False)
+        launcher.home = "settings"
         click("Skip")
         assert label("Setup finished")
+        with patch.object(launcher, "request") as request:
+            click("Done")
+        request.assert_called_once_with("settings")
         launcher.stop()
     print("Setup screen and Settings entry: 0 failed")
 
