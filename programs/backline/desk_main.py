@@ -198,7 +198,7 @@ def start(argv=()):
         return on_key
 
     try:
-        from omnipython import events
+        import inputevents as events
 
         app.on(events.KEYDOWN, key(True))
         app.on(events.KEYUP, key(False))

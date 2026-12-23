@@ -11,7 +11,8 @@ import unittest
 
 import _paths  # noqa: F401  castdisplay and omnipython first on the path
 
-from omnipython import events, keys  # noqa: E402
+import inputevents as events  # noqa: E402
+import keycodes as keys  # noqa: E402
 from appdev import Keyboard, Touch  # noqa: E402
 
 from castdisplay import uibcinput  # noqa: E402

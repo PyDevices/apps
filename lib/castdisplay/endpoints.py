@@ -24,7 +24,7 @@ answers appears with its own name::
     if tv:
         RokuScreen(tv[0].caps["host"]).cast(fb)
 
-The provider asks with SSDP (``roku:ecp``, through `omnipython.ssdp.Search`) every
+The provider asks with SSDP (``roku:ecp``, through `boardssdp.Search`) every
 ``rescan_ms`` and reads the answers without blocking. It asks each new Roku for its name once, with a
 short HTTP request, and keeps an endpoint until it misses ``MISSES`` rounds
 in a row. An endpoint's id holds the Roku's serial number, from the SSDP
@@ -39,7 +39,7 @@ import socket
 import time
 
 import endpointkit
-from omnipython import ssdp
+import boardssdp
 
 from . import dlna
 
@@ -93,7 +93,7 @@ def device_info(host, timeout=1.5):
 
 
 def _parse(answer):
-    """``(host, serial)`` from an SSDP answer (a dict from `omnipython.ssdp.Search.read`); either may be None."""
+    """``(host, serial)`` from an SSDP answer (a dict from `boardssdp.Search.read`); either may be None."""
     host = serial = None
     url = answer.get("location")
     if url:
@@ -144,7 +144,7 @@ class Rokus(endpointkit.Provider):
 
     def _question(self):
         if self._q is None:
-            self._q = ssdp.Search(self.st, mx=2, sock=self._sock)
+            self._q = boardssdp.Search(self.st, mx=2, sock=self._sock)
         return self._q
 
     def _search(self):
@@ -534,7 +534,7 @@ class _Input:
     # through push_key, read each time LVGL reads the pointer.
 
     def __init__(self, lv, server, push_key):
-        from omnipython import keys
+        import keycodes as keys
 
         self._lv = lv
         self._server = server
@@ -567,7 +567,7 @@ class _Input:
         return None
 
     def _read(self, indev, data):
-        from omnipython import events
+        import inputevents as events
 
         # One button change a read: a quick click's press and release can
         # arrive together, and LVGL has to see the press to click. What is

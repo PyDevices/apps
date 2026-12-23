@@ -5,18 +5,10 @@
 """uibcinput: a touchscreen's and a remote's HID reports, read by their
 report descriptors, become touches and keys."""
 import os
-import sys
-import types
 import unittest
 
 HERE = os.path.dirname(__file__)
 import _paths  # noqa: E402,F401  castdisplay and omnipython first on the path
-try:
-    from omnipython import keys  # noqa: F401
-except ImportError:
-    # Alone, without OmniPython's lib/, the table in uibcinput stands in.
-    # Never in front of a real keys: the tests run after this one need it.
-    sys.modules["omnipython.keys"] = types.ModuleType("omnipython.keys")
 
 from castdisplay import uibcinput  # noqa: E402
 

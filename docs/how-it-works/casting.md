@@ -34,8 +34,8 @@ compares pycast's muxer with `castio`'s output.
 Windows sends the laptop's mouse, keyboard, touchscreen and remote over
 Miracast's back channel (UIBC) as HID reports. `castdisplay.uibcinput` reads
 each device's report descriptor, integrates the mouse's relative moves into a
-cursor, turns clicks and fingers into touches and keys into `omnipython.keys` codes, and
-merges them into the board's own touch and key input.
+cursor, turns clicks and fingers into touches, maps keys with `keycodes`, and merges
+them into the board's own touch and key input.
 
 Windows sends input only when the board offers its whole list of devices
 (keyboard, mouse, multi-touch, gesture and remote control), so every session

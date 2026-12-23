@@ -272,10 +272,9 @@ def _can_encode():
 # Register CastDisplay with OmniPython's experimental backend registry, so a
 # config that says ``backends.require("display", "cast", module="castdisplay.cast_display")``
 # gets it from AutoDisplay(width, height, sink=ADDRESS, kind="windows").
-# OmniPython before 0.7.7 has no registry; there the display is still built by
-# hand.
+# Without the registry, the display can still be built by hand.
 try:
-    from omnipython import backends
+    import backends
 except ImportError:
     pass
 else:

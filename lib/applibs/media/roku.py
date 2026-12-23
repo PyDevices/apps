@@ -9,7 +9,7 @@ an app closes. The TV must have "Control by mobile apps" on (it is by
 default).
 """
 
-from omnipython import ssdp
+import boardssdp
 
 from applibs.app import net
 
@@ -78,7 +78,7 @@ def device_info(host):
 def discover(seconds=2.5):
     """``[{host, name, model, power}]`` for every Roku that answers SSDP."""
     hosts = []
-    for answer in ssdp.search("roku:ecp", seconds=seconds):
+    for answer in boardssdp.search("roku:ecp", seconds=seconds):
         url = answer.get("location", "")
         host = url.split("//", 1)[-1].split("/", 1)[0].split(":")[0]
         if host and host not in hosts:

@@ -243,12 +243,12 @@ at 1280 wide, 69 KB at 960 and 46 KB at 640.
 
 ## Let AutoDisplay pick a cast display
 
-Each display registers itself with the `omnipython.backends` registry when its module is
+Each display registers itself with the `backends` registry when its module is
 imported, so a board config can ask for one by name and an app that calls
 `AutoDisplay(...)` gets it:
 
 ```python
-from omnipython import backends
+import backends
 from displaydev.auto import AutoDisplay
 
 backends.require("display", "hls", module="castdisplay.hls_display")

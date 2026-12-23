@@ -16,8 +16,8 @@ knob (``controls.py``).
 """
 
 import appdev
-from omnipython import events
-from omnipython import keys
+import inputevents as events
+import keycodes as keys
 
 from applibs.ui import look as ui
 

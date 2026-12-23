@@ -171,7 +171,7 @@ class _Data:
 
 class PointerTest(unittest.TestCase):
     def test_a_quick_click_is_seen(self):
-        from omnipython import events
+        import inputevents as events
 
         queue = [[
             events.Button(events.MOUSEBUTTONDOWN, (40, 50), 1, False, None),

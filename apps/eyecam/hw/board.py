@@ -336,12 +336,12 @@ class Recorder:
 
     def start(self, magnify, resolution="1080P"):
         """Begin a recording. False when this board can't make one (no encoder,
-        no ``mp4mux`` package), so the page doesn't claim it is recording."""
+        no ``avmp4mux`` module), so the page doesn't claim it is recording."""
         try:
-            from omnipython import mp4mux
+            import avmp4mux
         except ImportError:
-            print("eyecam: no mp4mux: no video (it comes with OmniPython 0.8.1 and later)")
-            self.why = "No video: this OmniPython has no mp4mux"
+            print("eyecam: no avmp4mux: no video")
+            self.why = "No video: this OmniPython has no avmp4mux"
             return False
         self.why = None
         self.magnify = max(1, min(4, magnify))
@@ -350,7 +350,7 @@ class Recorder:
             return False
         w, h = self.size
         self._enc.force_idr()  # a new file starts on a keyframe with its SPS and PPS
-        self._mp4 = mp4mux.Writer(self.storage.next_video(), w, h, fps_hint=FPS, audio_rate=16000)
+        self._mp4 = avmp4mux.Writer(self.storage.next_video(), w, h, fps_hint=FPS, audio_rate=16000)
         self._mic = None
         if self._make_mic is not None:
             try:
@@ -663,7 +663,7 @@ class Accel:
     hysteresis (two agreeing readings before it changes)."""
 
     def __init__(self, sensor):
-        from omnipython.orientation import Orientation
+        from orientation import Orientation
 
         self.sensor = sensor
         self._o = Orientation()

@@ -39,7 +39,7 @@ try:
     import board_peripherals
 except ImportError:  # a board with no audio out: the game runs silent
     board_peripherals = None
-from omnipython import keys
+import keycodes as keys
 from multimer import ticks_diff, ticks_ms
 
 try:

@@ -68,9 +68,9 @@ def _find_requests():
         import ssl
 
         import adafruit_requests
-        from omnipython import sockets
+        import netsockets
 
-        return adafruit_requests.Session(sockets.pool(), ssl.create_default_context())
+        return adafruit_requests.Session(netsockets.pool(), ssl.create_default_context())
     except ImportError:
         pass
 

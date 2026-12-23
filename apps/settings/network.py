@@ -16,7 +16,7 @@ says which it is. A board without ``wifi_manager`` has no such card.
 Network folder lists the board in computers' Network folder (Windows' File
 Explorer) under its name, where a double click opens its WebREPL page. It's on
 by default. The card is left out where the board can't be listed: firmware
-without OmniPython's ``ssdp`` module, and CircuitPython.
+without OmniPython's ``boardssdp`` module, and CircuitPython.
 
 Share a hotspot, the network the board runs of its own, has its card in
 `hotspot`.
@@ -39,9 +39,9 @@ except ImportError:
     wifi_manager = None  # no Wi-Fi here: no power saving card
 
 try:
-    from omnipython import ssdp
+    import boardssdp
 except ImportError:
-    ssdp = None  # firmware older than the module: no Network folder card
+    boardssdp = None  # firmware older than the module: no Network folder card
 
 
 pages.connections("Network", "Networks", ("net",))
@@ -77,7 +77,7 @@ def _has_power_saving():
 
 
 def _has_network_folder():
-    return ssdp is not None and sys.implementation.name != "circuitpython"
+    return boardssdp is not None and sys.implementation.name != "circuitpython"
 
 
 @pages.card("Network", has=_has_power_saving)

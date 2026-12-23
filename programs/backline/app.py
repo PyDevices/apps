@@ -444,7 +444,7 @@ def start(scope):
             floor.pedal(1, False)
 
     try:
-        from omnipython import events
+        import inputevents as events
 
         scope.on(events.KEYDOWN, key_down)
         scope.on(events.KEYUP, key_up)

@@ -556,7 +556,7 @@ check(sent and sent[-1][:3] == (0xB, 0xB0, 1), "the mod wheel sends CC 1: %r" % 
 
 # -- Chords: a screen that reports every finger --------------------------------------------
 
-from omnipython import events  # noqa: E402
+import inputevents as events  # noqa: E402
 from appdev import HOST  # noqa: E402
 from applibs.ui.controls.multitouch import MultiTouch  # noqa: E402
 

@@ -6,8 +6,9 @@
 import lvgl as lv
 import medialink
 import multimer
+import inputevents as events
+import keycodes as keys
 from audiodev import AudioFormat
-from omnipython import events, keys
 
 from applibs.app import connections, linkapps, linklisten, services
 from applibs.app.shell import is_round

@@ -16,7 +16,7 @@ not checked, as with MicroPython's ``requests``.
 
 import time
 
-from omnipython import sockets
+import netsockets
 
 try:
     import select
@@ -139,7 +139,7 @@ def _connect(secure, host, port, timeout):
     """
     if secure and ssl is None:
         raise OSError("this Python has no TLS, which https needs")
-    pool = sockets.pool()
+    pool = netsockets.pool()
     info = pool.getaddrinfo(host, port, 0, pool.SOCK_STREAM)[0]
     raw = sock = pool.socket(info[0], info[1], info[2])
     try:
@@ -161,13 +161,13 @@ def _send(sock, host, path, headers, pieces, keep):
     head.append("Content-Length: %d" % sum(len(piece) for piece in pieces))
     for name in headers:
         head.append("%s: %s" % (name, headers[name]))
-    sockets.sendall(sock, ("\r\n".join(head) + "\r\n\r\n").encode())
+    netsockets.sendall(sock, ("\r\n".join(head) + "\r\n\r\n").encode())
     for piece in pieces:
-        sockets.sendall(sock, piece)
+        netsockets.sendall(sock, piece)
 
 
 def _stream(sock):
-    return sockets.reader(sock)
+    return netsockets.reader(sock)
 
 
 def post(url, headers, pieces, timeout=30):
