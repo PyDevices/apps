@@ -10,6 +10,7 @@ import boarddev
 import boardweb
 from multimer import sleep_ms
 from applibs import setup
+from applibs.app import wifi
 from applibs.setup import web
 
 for id in ("wifi", "name", "assistant"):
@@ -71,11 +72,30 @@ def request(path, authorization="", body=None):
 
 assert web.url() is None
 try:
-    # A MicroPython board has no trusted boot age, so Setup always asks for a password.
-    web._host = lambda: "board"
+    # Keep the board offline until the boot hook runs; serving alone opens nothing.
+    web._host = wifi.host = lambda: "board"
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     web.serve()
     assert request("/setup/").startswith(b"HTTP/1.1 401"), "board requires a password"
+
+    expiry = []
+    tick = [100]
+    web._ticks_ms = lambda: tick[0]
+    web._after = lambda ms, callback: expiry.append((ms, callback))
+    wifi.settings.move_hostname = lambda: None
+    wifi._station_state = lambda: "connected"
+    wifi.start_webrepl = wifi.network_folder = wifi.keep_time = lambda: None
+    wifi.boot()
+    assert request("/setup/").startswith(b"HTTP/1.1 200"), "boot opens the passwordless window"
+    assert len(expiry) == 1 and expiry[0][0] == web.OPEN_S * 1000, "one deadline from boot"
+    tick[0] += expiry[0][0]
+    expiry[0][1](None)
+    assert request("/setup/").startswith(b"HTTP/1.1 401"), "one-shot closes the window"
+    tick[0] = 100  # The counter wrapped all the way back to its boot value.
+    web.stop()
+    web.serve()
+    wifi.boot()
+    assert len(expiry) == 1 and request("/setup/").startswith(b"HTTP/1.1 401"), "wrap cannot reopen Setup"
 
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "test-pass")
     sys.modules["webrepl_cfg"] = type("Config", (), {"PASS": "fallback"})()
@@ -104,12 +124,7 @@ try:
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     assert request("/setup/", fallback).startswith(b"HTTP/1.1 200"), "WebREPL fallback"
     del sys.modules["webrepl_cfg"]
-    # CircuitPython supplies a non-wrapping clock starting at boot.
-    web._host = lambda: "circuitpython"
-    web._clock = lambda: web.OPEN_S - 1
-    assert request("/setup/").startswith(b"HTTP/1.1 200"), "boot window"
-    web._clock = lambda: web.OPEN_S
-    assert request("/setup/").startswith(b"HTTP/1.1 401"), "boot window expired"
+    assert request("/setup/").startswith(b"HTTP/1.1 401"), "removing the password after expiry leaves Setup closed"
 
     server.port = 80
     assert web.url() == server.url("/setup/") and ":80/" not in web.url(), "port 80 URL"

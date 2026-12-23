@@ -4,10 +4,14 @@
 """Exercise the captive Setup lifecycle with a simulated radio and DNS socket."""
 
 import socket
+import sys
 
 import boardweb
 import netsockets
 import wifi_manager
+from appdev import App
+from multimer import stop_all
+from applibs.app import wifi
 from applibs.setup import portal, web
 
 ADDRESS = "192.0.2.1"
@@ -147,9 +151,32 @@ try:
 
     dns.fail = False
     assert portal.start() == url and radio.password == password, "restart keeps the saved password"
+    portal.stop()
+
+    wifi.host = web._host = lambda: "board"
+    wifi._station_state = lambda: None
+    wifi_manager.connect = lambda **kwargs: None
+    wifi.up = lambda: False
+    wifi.ip = lambda: None
+    wifi.keep_time = lambda: None
+    improv = []
+    wifi.improv.start = lambda: improv.append("started")
+    index = type("Index", (), {"PACKAGE": "frozen_apps", "APPS": ()})
+    sys.modules["_appkit_apps"] = index
+    wifi.boot()
+    assert not radio.on and improv == ["started"], "Improv runs without Setup installed"
+    index.APPS = (("setup", {"name": "setup"}),)
+    current = App.current
+    App.current = lambda: type("ScreenApp", (), {"primary": True})()
+    wifi.boot()
+    App.current = current
+    assert not radio.on and improv == ["started", "started"], "a screen board leaves the hotspot off"
+    wifi.boot()
+    assert radio.on and len(improv) == 3 and printed[-1].endswith(url), "headless boot offers Setup beside Improv"
 finally:
     portal.stop()
     web.stop()
     if boardweb.server() is not None:
         boardweb.server().close()
+    stop_all()
 print("Setup portal: 0 failed")
