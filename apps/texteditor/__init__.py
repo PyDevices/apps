@@ -509,11 +509,13 @@ class Editor:
     def close(self):
         if self.listener is not None:
             host.off_key(self.listener)
-        keys.hide()
-        if self._modal():
-            self.dialog.close()
-        keys.release(self.group)
-        self.group.delete()
+        # The desktop can deinitialize LVGL before closing the app scope.
+        if lv.is_initialized():
+            keys.hide()
+            if self._modal():
+                self.dialog.close()
+            keys.release(self.group)
+            self.group.delete()
         if self.doc.dirty and self.draft_path is not None:
             try:
                 write(self.draft_path, self.doc.bytes(), self.draft)
