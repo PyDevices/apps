@@ -19,15 +19,9 @@ A page's cards show in the order they were registered, but for one
 registered with ``first=True``, which goes to the top. *has* says whether
 the card is there on this device; a card without it always is.
 
-What you connect to that belongs to a page rather than to Connections (the
-network, paired keyboards, storage, the board's USB roles, the assistant) is
-a `connections` card: a row for each endpointkit kind, saying what's chosen,
-that opens the picker at it. A card for one way of connecting names its
-*transports*, as endpointkit's device-side providers are named, and lists
-only what they offer: the USB page has the board as a keyboard over USB,
-and the Bluetooth page the same keyboard over Bluetooth::
-
-    pages.connections("USB", "What this board is to a computer", ("keys.out", "net.out"), ("usb",))
+A `connections` card opens the picker for each kind it lists, with a live
+summary of what's chosen. The board's USB and Bluetooth offer cards show
+the same summaries for their own transport and open a single device page.
 """
 
 import lvgl as lv
@@ -103,6 +97,11 @@ def connections(page, title, kinds, transports=None, first=False):
             takes them), to list only their providers of *kinds*; every
             provider's when None.
     """
+    return _connections(page, title, kinds, transports, first=first)
+
+
+def _connections(page, title, kinds, transports, first=False, target=None):
+    """Register the card, with one button for a device target ``(id, title)``."""
     def only(kind):
         if transports is None:
             return None
@@ -112,10 +111,15 @@ def connections(page, title, kinds, transports=None, first=False):
 
     def found(reg, kind):
         names = only(kind)
-        return [p for p in reg.providers(kind) if names is None or p.name in names]
+        return any(names is None or p.name in names for p in reg.providers(kind))
 
     def has():
         reg = _registry()
+        if target is not None:
+            if transports == ("usb",) and reg.find_device(target[0]) is None:
+                return False
+            # The picker also builds This board from legacy HID endpoints.
+            return any(ep.provider.name in only(k) for k in kinds if found(reg, k) for ep in reg.endpoints(k))
         return any(found(reg, k) for k in kinds)
 
     @card(page, has, first)
@@ -124,17 +128,25 @@ def connections(page, title, kinds, transports=None, first=False):
 
         reg = _registry()
         box_ = box(parent, title)
+        words = None
+        if target is not None:
+            device_id, device_title = target
+            words = _connection_row(box_, icon(page), device_title,
+                                    lambda e: scope.launcher.shell.open_picker(device=device_id))
         said = {}
         for kind in kinds:
             if found(reg, kind):
-                said[kind] = _kind_row(scope, box_, kind, only(kind))
+                said[kind] = _kind_row(scope, box_, kind, only(kind)) if words is None else _summary_label(words)
 
         def changed(event, kind):
             if kind in said:
-                said[kind].set_text(picker.summary(reg, kind, only(kind)))
+                text = picker.summary(reg, kind, only(kind))
+                if target is not None:
+                    text = "%s: %s" % (picker.title(kind), text)
+                said[kind].set_text(text)
 
-        for kind, label in said.items():
-            label.set_text(picker.summary(reg, kind, only(kind)))
+        for kind in said:
+            changed(None, kind)
         reg.subscribe(None, changed)
         box_.add_event_cb(lambda e: reg.unsubscribe(changed), lv.EVENT.DELETE, None)
         return box_
@@ -147,6 +159,12 @@ def _kind_row(scope, parent, kind, only=None):
     when it isn't None; returns its what's-chosen label."""
     from applibs.ui import picker
 
+    words = _connection_row(parent, picker.icon(kind), picker.title(kind),
+                            lambda e: scope.launcher.shell.open_picker(kind, only))
+    return _summary_label(words)
+
+
+def _connection_row(parent, icon_name, title, clicked):
     b = lv.button(parent)
     b.set_size(lv.pct(100), lv.SIZE_CONTENT)
     b.set_style_bg_color(ui.PANEL, 0)
@@ -155,19 +173,23 @@ def _kind_row(scope, parent, kind, only=None):
     b.set_style_pad_column(GAP, 0)
     b.set_flex_flow(lv.FLEX_FLOW.ROW)
     b.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
-    symbols.image(b, picker.icon(kind), 24, ui.WHITE)
+    symbols.image(b, icon_name, 24, ui.WHITE)
     words = ui.plain(lv.obj(b))
     words.set_height(lv.SIZE_CONTENT)
     words.set_flex_grow(1)
     words.set_flex_flow(lv.FLEX_FLOW.COLUMN)
     words.remove_flag(lv.obj.FLAG.CLICKABLE)
     words.add_flag(lv.obj.FLAG.EVENT_BUBBLE)
-    ui.label(words, picker.title(kind), ui.font, ui.WHITE)
+    ui.label(words, title, ui.font, ui.WHITE)
+    symbols.image(b, "chevron_right", 24, ui.MUTED)
+    b.add_event_cb(clicked, lv.EVENT.CLICKED, None)
+    return words
+
+
+def _summary_label(words):
     chosen = ui.label(words, "", ui.small, ui.MUTED)
     chosen.set_width(lv.pct(100))
     chosen.set_long_mode(lv.label.LONG_MODE.WRAP)
-    symbols.image(b, "chevron_right", 24, ui.MUTED)
-    b.add_event_cb(lambda e: scope.launcher.shell.open_picker(kind, only), lv.EVENT.CLICKED, None)
     return chosen
 
 

@@ -426,6 +426,9 @@ Microphone or Headset where your board supports them. USB changes take effect
 together when you leave the page. Turn on **Keep on at start** to restore your
 USB choices when the board starts again.
 
+Settings opens **This board** from Bluetooth and **USB port** from USB.
+Each card shows the current choices for its transport.
+
 Below Devices, open Sound, MIDI or Screens to choose where a connection goes.
 These kind pages list devices with the matching service ticked, along with any
 local options. Choose **Add a device** to return to Devices and enable a service.

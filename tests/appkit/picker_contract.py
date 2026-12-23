@@ -668,7 +668,7 @@ check(reached == [k for g in P.groups(reg) for k in P.kinds(reg, g)],
 check("net" not in reached, "the network isn't in Connections")
 check(p.kind is None and p.section is None, "back from a group goes to the groups")
 
-# Opened at some of a kind's providers (Settings' USB page), it lists only
+# Opened at some of a kind's providers, it lists only
 # theirs, and the summary counts only what they found.
 class _BoardAs(endpointkit.Provider):
     kind = "keys.out"
