@@ -128,7 +128,10 @@ class ImprovTest(unittest.TestCase):
         bledev = types.ModuleType("bledev")
         bledev.step = step
         bledev.auto = types.SimpleNamespace(adapter=lambda: object())
-        bledev.improv = types.SimpleNamespace(Server=lambda ble, on_join=None: _Server(board, ble, on_join))
+        self.server = mock.Mock(side_effect=lambda ble, **options: _Server(board, ble, options.get("on_join")))
+        bledev.improv = types.SimpleNamespace(Server=self.server)
+        self.catalog = types.SimpleNamespace(names=[])
+        self.web = mock.Mock()
         fakes = {
             "bluetooth": types.SimpleNamespace(BLE=lambda: _Radio(board)),
             "bledev": bledev,
@@ -136,6 +139,8 @@ class ImprovTest(unittest.TestCase):
             "bledev.improv": bledev.improv,
             "lvgl": types.SimpleNamespace(timer_create=timer_create),
             "applibs.app": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
+            "applibs.app.boardshell": types.SimpleNamespace(launcher=self.catalog),
+            "applibs.setup": types.SimpleNamespace(web=self.web, discover=mock.Mock()),
         }
         patcher = mock.patch.dict(sys.modules, fakes)
         patcher.start()
@@ -146,6 +151,7 @@ class ImprovTest(unittest.TestCase):
         improv = importlib.import_module("applibs.bt.improv")
 
         self.improv = improv
+        self.addCleanup(improv.stop)
         possible = mock.patch.object(improv, "possible", return_value=True)
         possible.start()
         self.addCleanup(possible.stop)
@@ -171,6 +177,13 @@ class StartTest(ImprovTest):
             self.tick()
         self.assertEqual(self.board.turned_on, [False])
         self.assertTrue(self.improv.running())
+        self.assertEqual(self.server.call_args.kwargs["redirect"], "http://{ip}/")
+
+    def test_setup_is_the_redirect_when_installed(self):
+        self.catalog.names.append("setup")
+        self.assertTrue(self.improv.start())
+        self.web.serve.assert_called_once_with()
+        self.assertEqual(self.server.call_args.kwargs["redirect"], "http://{ip}/setup/")
 
     def test_a_start_from_a_timer_waits_for_the_loop(self):
         self.board.in_callback = True

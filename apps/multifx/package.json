@@ -132,6 +132,7 @@
   "applibs": [
     "applibs.app",
     "applibs.bt",
+    "applibs.setup",
     "applibs.time",
     "applibs.ui"
   ],

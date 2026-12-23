@@ -85,6 +85,7 @@
     "applibs.app",
     "applibs.bt",
     "applibs.media",
+    "applibs.setup",
     "applibs.time",
     "applibs.ui"
   ],
