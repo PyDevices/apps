@@ -51,6 +51,7 @@ applibs.program.board
 applibs.program.press
 applibs.program.rows
 applibs.setup
+applibs.setup.portal
 applibs.setup.steps
 applibs.setup.web
 applibs.time

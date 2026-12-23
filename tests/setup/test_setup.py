@@ -25,3 +25,11 @@ class SetupWebTest(ContractCase):
 
     def test_micropython_web(self):
         self.assertPasses(run([need_micropython(self), CONTRACT.with_name("web_contract.py")], timeout=15))
+
+
+class SetupPortalTest(ContractCase):
+    def test_cpython_portal(self):
+        self.assertPasses(run([sys.executable, CONTRACT.with_name("portal_contract.py")], timeout=15))
+
+    def test_micropython_portal(self):
+        self.assertPasses(run([need_micropython(self), CONTRACT.with_name("portal_contract.py")], timeout=15))
