@@ -145,8 +145,16 @@ class ReleasePackages(unittest.TestCase):
                 deps = json.loads(app_packages.render(folder))["deps"]
                 self.assertEqual(
                     [dep for dep in deps if dep[0] in ("boardweb", "omnipython")],
-                    [["omnipython", ">=0.10.0rc33"]],
+                    [["omnipython", ">=" + app_packages.MINIMUMS["omnipython"]]],
                 )
+                # boardweb shipped in 0.10.0rc33; the floor never drops below it.
+                self.assertGreaterEqual(int(app_packages.MINIMUMS["omnipython"].split("rc")[1]), 33)
+
+    def test_setup_requires_the_wifi_manager_that_serves_a_captive_hotspot(self):
+        # start_hotspot(captive=True) came in 0.10.0rc35.
+        with open(os.path.join(ROOT, "apps", "setup", "package.json"), encoding="utf-8") as f:
+            floor = dict(json.load(f)["deps"])["wifi_manager"]
+        self.assertGreaterEqual(int(floor.split("rc")[1]), 35)
 
     def test_an_app_declares_its_input_audio_and_link_families(self):
         folder = os.path.join(ROOT, "apps", "link")
