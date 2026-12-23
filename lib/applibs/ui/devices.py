@@ -80,6 +80,23 @@ def _pairing_devices(registry, transports):
             if device.transport in transports and device.state == _endpointkit.NEEDS_PAIRING]
 
 
+def _pairing_detail(registry, device):
+    # A grant says what a tap does; any other device says how it connects.
+    ep = _pairing_endpoint(registry, device.id)
+    if ep is not None and ep.caps.get("grant") and ep.caps.get("why"):
+        return ep.caps["why"]
+    return _detail(device)
+
+
+def _listed_with_kind(ep, pairing):
+    """Whether a kind's page lists *ep*, given the ids of the devices to pair.
+
+    A device to pair belongs on the Pair list, except a browser grant: its tap
+    asks the browser, so the kind page keeps it too.
+    """
+    return ep.state != _endpointkit.NEEDS_PAIRING or ep.device not in pairing or bool(ep.caps.get("grant"))
+
+
 def _pairing_endpoint(registry, device_id):
     # Use the same first endpoint as Registry.pair_device.
     for provider in registry.providers():

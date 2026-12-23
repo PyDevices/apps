@@ -166,8 +166,10 @@ def rows(registry, kind, only=None, enabled_only=False):
     for ep in registry.endpoints(kind):
         if not _from(only, ep.id):
             continue
-        # Local endpoints and browser grants have no device page.
-        if enabled is not None and ep.device and ep.provider.transport and ep.id not in enabled:
+        # Local endpoints have no device page, and a browser grant is a device
+        # with nothing to tick: its tap asks the browser.
+        if (enabled is not None and ep.device and ep.provider.transport and ep.id not in enabled
+                and not ep.caps.get("grant")):
             continue
         out.append((ep, ep.id in chosen, _endpoint_detail(ep)))
     return out
@@ -461,7 +463,7 @@ class Picker:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
             peers = _devices._pairing_devices(self.registry, _devices._pairing_transports(self.registry))
             for device in peers:
-                self._row(None, device.name, _devices._detail(device),
+                self._row(None, device.name, _devices._pairing_detail(self.registry, device),
                           lambda e, id=device.id: self._choose_peer(id))
             if not peers:
                 self._say("Put your device in pairing mode.")
@@ -514,7 +516,7 @@ class Picker:
             pairing = {device.id for device in _devices._pairing_devices(self.registry, transports)}
             found = rows(self.registry, kind, self.only, enabled_only=filtered)
             found = [(ep, chosen, detail) for ep, chosen, detail in found
-                     if ep.device not in pairing or ep.state != endpointkit.NEEDS_PAIRING]
+                     if _devices._listed_with_kind(ep, pairing)]
             for ep, chosen, detail in found:
                 self._row("check" if chosen else None, ep.label, detail,
                           lambda e, i=ep.id: self.choose(i))
@@ -661,7 +663,13 @@ class Picker:
             else:
                 self._draw()
         else:
-            self.show_device(device_id)
+            device = self.registry.find_device(device_id)
+            if device is None or device.state == endpointkit.NEEDS_PAIRING:
+                # A grant leaves the list once given, and a chooser stays for
+                # the next tap: either way the new devices are on the list.
+                self.show(None)
+            else:
+                self.show_device(device_id)
 
     def _ask_pair(self, ep, error=None, submit=None):
         """The pairing question: a password or PIN field when *ep* asks for
