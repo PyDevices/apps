@@ -125,12 +125,9 @@ def _field(field, step):
         return '<label>%s <input name="%s" value="%s"></label>' % (
             label, name, _escape(field.value or ""))
     list_id = _escape("choices-" + step + "-" + field.id)
-    choices = field.choices
-    if isinstance(choices, dict) and field.id == "base_url":
-        choices = choices.values()
     return ('<label>%s <input name="%s" value="%s" list="%s"></label><datalist id="%s">%s</datalist>'
             % (label, name, _escape(field.value or ""), list_id, list_id,
-               "".join('<option value="%s">' % _escape(choice) for choice in choices)))
+               "".join('<option value="%s">' % _escape(choice) for choice in field.choices)))
 
 
 def _state(step):

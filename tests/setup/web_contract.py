@@ -71,12 +71,11 @@ def request(path, authorization="", body=None):
 
 assert web.url() is None
 try:
-    # A first serve long after boot can see a small tick value again.
+    # A MicroPython board has no trusted boot age, so Setup always asks for a password.
     web._host = lambda: "board"
-    web._time = type("WrappedClock", (), {"ticks_ms": lambda self: 1000})()
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     web.serve()
-    assert request("/setup/").startswith(b"HTTP/1.1 401"), "wrapped board clock"
+    assert request("/setup/").startswith(b"HTTP/1.1 401"), "board requires a password"
 
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "test-pass")
     sys.modules["webrepl_cfg"] = type("Config", (), {"PASS": "fallback"})()
@@ -95,6 +94,12 @@ try:
     sleep_ms(40)
     assert submitted == [("name", {"name": "A&B"})] and applied == ["A&B"], "submit step"
     assert b'"status": "Done"' in request("/setup/state", auth)
+
+    setup.register(setup.steps.assistant())
+    assert submit("assistant", {"name": "Desk", "base_url": "http://desk.local/v1"}).ok
+    assistant_page = request("/setup/assistant/", auth)
+    assert b'<option value="Desk">' in assistant_page, "assistant name choice"
+    assert b'<option value="http://desk.local/v1">' in assistant_page, "assistant address choice"
 
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "")
     assert request("/setup/", fallback).startswith(b"HTTP/1.1 200"), "WebREPL fallback"

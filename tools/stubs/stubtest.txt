@@ -52,6 +52,7 @@ applibs.program.press
 applibs.program.rows
 applibs.setup
 applibs.setup.steps
+applibs.setup.web
 applibs.time
 applibs.time.alarmcard
 applibs.time.alarms

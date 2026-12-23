@@ -101,7 +101,7 @@ def assistant():
 
         servers = store.load()
         return [_Field("name", "Name", choices=[s["name"] for s in servers]),
-                _Field("base_url", "Address", choices={s["name"]: s["base_url"] for s in servers}),
+                _Field("base_url", "Address", choices=[s["base_url"] for s in servers]),
                 _Field("key", "API key", "password")]
 
     def apply(values):
