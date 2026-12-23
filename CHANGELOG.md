@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc35 (2026-12-23)
+
+- Setup: tell a phone to keep the network when the page isn't on port 80 (#853)
+- Setup: the first page load no longer fails on the Assistant step (#852)
+
 ## v0.2.1rc34 (2026-12-23)
 
 - Setup: a phone can join the hotspot on CircuitPython (#851)
