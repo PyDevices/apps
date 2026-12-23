@@ -35,12 +35,6 @@ What each app in `apps/` does. These are the apps Home lists and applibs.app run
 | [About](../../apps/about) | What the board and its software are: its name and chip, the firmware and its build date, the OmniPython and package versions, memory and storage free, the network and its address, then the open-source licences and credits. A line is left out when the platform can't say it. |
 | [Settings](../../apps/settings) | What you can change about the device, a page for each part it has: Device (its name, which its network, Bluetooth and USB sound card show, and brightness), Network (the networks to join, Wi-Fi power saving, which says whether it's on by default or by your choice, the Network folder, and Share a hotspot, a Wi-Fi network of the board's own for a phone or computer to join), Bluetooth (the devices it is paired with, each with Forget, choices for keyboards, mice and gamepads, This board for the Bluetooth roles it can offer, the Bluetooth speaker with its calls and texts, and Receive files, which saves what a paired phone or computer sends), Storage (drives, and sharing one over USB), USB (USB port for the roles the board can offer to a computer), Second screen (a TV or Windows PC to cast to, found as the page opens, and what it shows), Assistants and Link (how each Link mode is set up: which side the device is, the names and an address, and the Doorbell chime and Baby monitor listener, which keep listening with any app open). A wide screen shows the list of pages beside the page. |
 
-## Connections
-
-Open **Pair new device** from **Devices** when your board can discover devices
-for pairing. The list marks Bluetooth Classic devices **BT** and Bluetooth LE
-devices **BLE**. Tap one and enter its PIN or password if asked. On its device
-page, tick the services you want to use. Leaving the pairing list stops the scan.
 | [Update](../../apps/update) | Check for newer versions of the board's apps and libraries over Wi-Fi. Untick any you want to keep as they are, then tap Update. Packages that need a firmware update are listed separately. |
 | [Battery](../../apps/battery) | The battery's charge, voltage and state, USB's voltage, a switch for a charger that can be switched, and the screen's brightness. Needs a board with a `battery` role. |
 | [Steps](../../apps/steps) | Today's steps, what you're doing (still, walking, running) and the accelerometer live, with Reset steps. Needs an accelerometer that counts steps, as the T-Watch S3's does. |
@@ -56,3 +50,10 @@ page, tick the services you want to use. Leaving the pairing list stops the scan
 | [Bit World](../../apps/bitworld) | Bit, a pixel-art robot, as a desk pet, in a platformer and on a reactor deck with a sequencer, scored with synthio. It plays itself until touched. A script app: while it runs the board has no WebREPL, so connect again after it quits ([plain scripts](../../lib/applibs/app/README.md#plain-scripts)). |
 | [Home](../../apps/home) | The home screen: a tile for each installed app, on a tab per category; a tab with more apps than fit turns in pages. Info, Settings, Files, Show apps and Terminal are on System, and Gamepad on Games. Its `main.py` starts it when the board does. |
 | [Link](../../apps/link) | Talk, listen or share pictures with another device. Choose Walkie-talkie, Hands free, Baby monitor, Doorbell, Video doorbell, Videophone or Surveillance camera. Set up each side in Settings on the Link page. |
+
+## Connections
+
+Open **Pair new device** from **Devices** when your board can discover devices
+for pairing. The list marks Bluetooth Classic devices **BT** and Bluetooth LE
+devices **BLE**. Tap one and enter its PIN or password if asked. On its device
+page, tick the services you want to use. Leaving the pairing list stops the scan.

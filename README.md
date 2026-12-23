@@ -75,9 +75,6 @@ soundmodule: cpython 3.12.3 (linux): 0 bytes of MIDI, 0 Identity Requests answer
 
 `played` equals `notes` when every note sounded. The `render` and interpreter lines are yours to differ on.
 
-When Connections offers **Pair new device**, use it to pair a Bluetooth
-input and turn on its services. See [Connections](docs/reference/apps.md#connections).
-
 [Docs](docs/index.md) | [Examples](https://gallery.omnipython.org) | [Roadmap](ROADMAP.md)
 
 Made by [PyDevices](https://pydevices.com).
