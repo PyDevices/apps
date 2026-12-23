@@ -1173,6 +1173,8 @@ class _BluetoothHid(endpointkit.Provider):
 
 for transport in ("bt", "ble"):
     links = endpointkit.Registry()
+    snapshots = []
+    links.set_store({}, on_save=snapshots.append)
     for kind in ("keys.out", "pointer.out", "gamepad.out"):
         endpointkit.device.add(kind)
         resource = "bt.hid" if transport == "bt" else "ble.server"
@@ -1204,7 +1206,37 @@ for transport in ("bt", "ble"):
             tap(device_picker.asking.get_footer().get_child(0))
         check(not links.chosen("keys.out") and links.chosen("pointer.out") == ["bt-device-pointer-out:0"],
               "accepting the Classic HID conflict starts the mouse")
+    box = _startup_box(device_picker)
+    check(box is not None and not box.has_state(lv.STATE.CHECKED), "%s startup is off by default" % transport)
+    if box is not None:
+        tap(box)
     device_picker.close()
+    restored = endpointkit.Registry()
+    if snapshots:
+        restored.set_store(snapshots[-1])
+    check(restored.device_setting("bt:local", "keep_on_start") is True,
+          "%s startup switch survives in device settings" % transport)
+    kind = "keys.out"
+    restored.register(_BluetoothHid(kind, endpointkit.device.provider_name(transport, kind)))
+    device_picker = P.Picker(restored, poll_ms=0)
+    device_picker.open(device="bt:local")
+    box = _startup_box(device_picker)
+    check(box is not None and box.has_state(lv.STATE.CHECKED), "%s page shows the saved startup switch" % transport)
+    if box is not None:
+        tap(box)
+    check(restored.device_setting("bt:local", "keep_on_start") is False, "%s startup can be turned off again" % transport)
+    device_picker.close()
+
+    if transport == "ble":
+        before = D._CIRCUITPYTHON
+        try:
+            D._CIRCUITPYTHON = True
+            device_picker.open(device="bt:local")
+            check(_offer_box(device_picker, "Keyboard") is not None and _startup_box(device_picker) is None,
+                  "CircuitPython still offers BLE roles while hiding the startup switch")
+            device_picker.close()
+        finally:
+            D._CIRCUITPYTHON = before
 
 
 class _PairingPeer(endpointkit.Provider):
