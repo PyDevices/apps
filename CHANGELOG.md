@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1rc32 (2026-12-23)
+
+- Connections: keep This board Bluetooth roles on at start (#839)
+- tests: import apps and applibs from the checkout, not installed wheels (#840)
+- Connections: allow browser permissions from the Pair list (#838)
+- Setup: finish on the board when the phone finishes (#837)
+
 ## v0.2.1rc31 (2026-12-23)
 
 - Settings: Bluetooth page draws with the radio off (#828)
