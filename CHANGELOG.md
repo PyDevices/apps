@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.1rc29 (2026-12-23)
+
+- Apps: use the top-level OmniPython modules (#799)
+- Connections: choose services from the device list (#802)
+- app_packages.py: generate and check in seconds, not minutes (#806)
+- Media Player: browse music and pictures from Home (#805)
+- Connections: remember device ticks across restarts (#800)
+- Text Editor: edit plain-text files from Home and Files (#804)
+- castdisplay: keep mirroring before LVGL starts (#803)
+- applibs.setup: add Wi-Fi, board name and assistant steps (#797)
+- applibs.setup: share setup steps and their live state (#796)
+- Release: hold the Apps index dispatch (#798)
+
 ## v0.2.1rc28 (2026-12-22)
 
 - Camera and Spotify: use the shared boardweb server (#794)
