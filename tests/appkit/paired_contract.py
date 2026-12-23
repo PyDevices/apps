@@ -85,10 +85,16 @@ class Radio:
         self.kept = list(paired)
         self.unpaired = []
         self.off = False
+        self.fails = None  # an error paired() raises with the radio on
+
+    def active(self):
+        return not self.off
 
     def paired(self):
         if self.off:
             raise OSError("btclassic: not connected")
+        if self.fails is not None:
+            raise self.fails
         return list(self.kept)
 
     def unpair(self, addr=None):
@@ -372,6 +378,16 @@ def one_card_failing_leaves_the_rest_of_the_page():
     said = texts(body)
     expect("Unavailable" in said and any("bus off" in t for t in said), "no error card: %r" % (said,))
     expect("Paired devices" in said, "the page stopped at the failing card: %r" % (said,))
+    expect("Broken" not in said, "the failed card's half-drawn title stayed: %r" % (said,))
+
+
+@check
+def an_error_that_is_not_the_radio_being_off_shows_unavailable():
+    radio, _ = board(classic=[S21])
+    radio.fails = OSError(12, "ENOMEM")
+    said = texts(settings_page())
+    expect("Unavailable" in said, "no error card: %r" % (said,))
+    expect(not any(t.startswith("Nothing is paired") for t in said), "it said nothing is paired: %r" % (said,))
 
 
 @check
@@ -538,12 +554,31 @@ def _plant_unguarded_radio():
     page.paired = lambda: [(page.CLASSIC, bytes(a), page.address(a)) for a in page._classic().paired()]
 
 
+def _plant_any_error_is_off():
+    # Any OSError from the radio reads as nothing paired.
+    def paired():
+        try:
+            return [(page.CLASSIC, bytes(a), page.address(a)) for a in page._classic().paired()]
+        except OSError:
+            return []
+
+    page.paired = paired
+
+
+def _plant_half_drawn_stays():
+    # A failed card's children stay on the page.
+    real = settings._unavailable
+    settings._unavailable = lambda body, error, drawn: real(body, error, body.get_child_count())
+
+
 def _plant_one_card_blanks_the_page():
     # A card's error stops the page.
-    settings._unavailable = lambda body, error: (_ for _ in ()).throw(error)
+    settings._unavailable = lambda body, error, drawn: (_ for _ in ()).throw(error)
 
 
 PLANTS = {
+    "any-error-is-off": (_plant_any_error_is_off, "an_error_that_is_not_the_radio_being_off_shows_unavailable"),
+    "half-drawn": (_plant_half_drawn_stays, "one_card_failing_leaves_the_rest_of_the_page"),
     "unguarded-radio": (_plant_unguarded_radio, "a_radio_that_is_off_has_nothing_paired"),
     "blank-page": (_plant_one_card_blanks_the_page, "one_card_failing_leaves_the_rest_of_the_page"),
     "every-transport": (_plant_every_transport, "each_page_lists_its_own_way_to_be_a_device"),
