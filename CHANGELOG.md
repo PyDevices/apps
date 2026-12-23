@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc34 (2026-12-23)
+
+- Setup: a phone can join the hotspot on CircuitPython (#851)
+- CI: Ostinato's job back on the newest Python (#849)
+
 ## v0.2.1rc33 (2026-12-23)
 
 - Home: a screenless board with no remote password keeps serving (#847)
