@@ -180,7 +180,7 @@ class _Wizard:
         step = self._states[self._index]
         keys.hide()
         self._working = True
-        self._message.set_text("Scanning…" if scan else "Working…")
+        self._message.set_text("Scanning..." if scan else "Working...")
 
         def work():
             result = setup.submit(step["id"], values)

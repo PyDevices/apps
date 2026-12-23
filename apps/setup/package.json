@@ -58,7 +58,7 @@
     ],
     [
       "wifi_manager",
-      ">=0.10.0rc35"
+      ">=0.10.0rc33"
     ],
     [
       "github:PyDevices/apps/apps/apps-init.json",
