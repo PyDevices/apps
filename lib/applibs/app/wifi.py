@@ -69,7 +69,7 @@ _modules = {}
 def _module(name):
     if name not in _modules:
         try:
-            _modules[name] = __import__(name, None, None, ("__name__",))
+            _modules[name] = __import__(name)
         except ImportError:
             _modules[name] = None
     return _modules[name]
@@ -321,14 +321,19 @@ def _start_setup_portal():
     except OSError:
         return  # no app catalog to offer Setup from
     if "setup" in catalog.names:
+        setup = __import__("applibs.setup", None, None, ("discover",))
+        portal = __import__("applibs.setup.portal", None, None, ("start",))
+        setup.discover(catalog)
         try:
-            setup = __import__("applibs.setup", None, None, ("discover",))
-            portal = __import__("applibs.setup.portal", None, None, ("start",))
-            setup.discover(catalog)
             portal.start()
-            return portal
-        except (ImportError, OSError, RuntimeError, TypeError, ValueError) as e:
+        except OSError as e:
             print("applibs: setup portal:", e)
+        except RuntimeError as e:
+            if str(e) != "an access point is already active":
+                raise
+            print("applibs: setup portal:", e)
+        else:
+            return portal
 
 
 def boot():
@@ -343,12 +348,17 @@ def boot():
     second WebREPL, so a board set up with
     ``mcuctl wifi enable`` keeps its connection."""
     # Setup is optional for app sets that do not install Home or Setup.
-    web = _module("applibs.setup.web") if host() in ("board", "circuitpython") else None
-    if web is not None:
+    if host() in ("board", "circuitpython"):
         try:
+            web = __import__("applibs.setup.web", None, None, ("arm_open_window",))
+        except ImportError as exc:
+            if (getattr(exc, "name", None) or str(exc)) not in (
+                "applibs.setup", "applibs.setup.web",
+                "no module named 'applibs.setup'", "no module named 'applibs.setup.web'",
+            ):
+                raise
+        else:
             web.arm_open_window()
-        except (OSError, RuntimeError) as e:
-            print("applibs: setup window:", e)
     settings.move_hostname()
     portal = None
     if _station_state() == "connected":

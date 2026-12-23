@@ -59,8 +59,22 @@ def _start():
     if headless:
         net.boot()
         if not net.ip():
-            # An offline board has no browser display to start yet.
-            return applibs.app.serve()
+            import multimer
+            from applibs.app import foreground
+
+            def joined(_timer):
+                if net.ip():
+                    foreground.stop()
+
+            # Serve Setup, Improv and the console until the browser display
+            # has a station address. Start the display from the main loop.
+            timer = multimer.every(1000, joined, name="home.wait_for_wifi")
+            try:
+                applibs.app.serve()
+            finally:
+                timer.deinit()
+            if not net.ip():
+                return
         from appdev import App, load_board_config
 
         app = App(load_board_config())

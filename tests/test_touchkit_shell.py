@@ -7,6 +7,7 @@ import contextlib
 import importlib
 import io
 import os
+import runpy
 import sys
 import types
 import unittest
@@ -391,6 +392,58 @@ class DroppedNetworkTest(unittest.TestCase):
         timer.deinit.assert_called_once()
 
 
+class ScreenlessHomeTest(unittest.TestCase):
+    def test_home_starts_after_an_offline_board_joins(self):
+        timers = mock.MagicMock()
+        shell = mock.MagicMock()
+        shell.TouchLauncher.return_value.home = "home"
+        shell.TouchLauncher.return_value.names = ("home",)
+        appdev = mock.MagicMock()
+        foreground = mock.MagicMock()
+        portal = mock.MagicMock()
+        improv = mock.MagicMock()
+        address = None
+
+        def serve():
+            nonlocal address
+            if address is not None:
+                return
+            shell.TouchLauncher.assert_not_called()
+            improv.start.assert_called_once()
+            address = "192.0.2.1"
+            for call in timers.every.call_args_list:
+                call.args[1](mock.MagicMock())
+
+        fakes = {
+            "applibs.app": _bare.package(
+                "applibs.app", host=lambda: "board", run_pending_script=lambda: False,
+                serve=serve, foreground=foreground, boardshell=shell,
+            ),
+            "applibs.app.shell": types.SimpleNamespace(fits_home=lambda: True),
+            "applibs.app.settings": types.SimpleNamespace(move_hostname=lambda: None),
+            "applibs.setup.web": types.SimpleNamespace(arm_open_window=lambda: None),
+            "appdev": appdev,
+            "board_config": types.SimpleNamespace(),
+            "multimer": timers,
+            "wifi_manager": types.SimpleNamespace(connect=lambda **kwargs: None),
+        }
+        fakes["applibs"] = _bare.package("applibs", app=fakes["applibs.app"])
+        with mock.patch.dict(sys.modules, fakes):
+            sys.modules.pop("applibs.app.wifi", None)
+            net = importlib.import_module("applibs.app.wifi")
+            with mock.patch.multiple(
+                net, host=lambda: "board", _station_state=lambda: None, keep_time=lambda: None,
+                ip=lambda: address, up=lambda: address is not None,
+                _start_setup_portal=lambda: portal, improv=improv,
+            ):
+                runpy.run_path(os.path.join(ROOT, "apps", "home", "main.py"))
+
+        portal.stop.assert_called_once()
+        improv.stop.assert_called_once()
+        shell.TouchLauncher.return_value.boot.assert_called_once_with("home")
+        foreground.stop.assert_called_once()
+
+
 class _FakeStation:
     """One ``network.WLAN(STA_IF)``: what it was told, and what it reports."""
 
@@ -546,6 +599,27 @@ class WebreplOnTest(unittest.TestCase):
 class OptionalModulesTest(unittest.TestCase):
     """Apps poll `up`, `ip` and `rssi`: where wifi or network is missing, it is
     looked for once, since a failed import searches the filesystem again."""
+
+    def test_wifi_boot_reports_a_broken_setup_web_import(self):
+        real = __import__
+
+        def broken(name, *args, **kwargs):
+            if name == "applibs.setup.web":
+                raise ImportError("cannot import name 'hold' from 'multimer'", name="multimer")
+            return real(name, *args, **kwargs)
+
+        with mock.patch.dict(sys.modules, {
+            "applibs.app": _bare.package("applibs.app"),
+            "applibs.app.settings": types.SimpleNamespace(move_hostname=lambda: None),
+        }):
+            sys.modules.pop("applibs.app.wifi", None)
+            net = importlib.import_module("applibs.app.wifi")
+            with mock.patch.multiple(
+                net, host=lambda: "board", _station_state=lambda: "connected",
+                start_webrepl=lambda: None, network_folder=lambda: None, keep_time=lambda: None,
+            ), mock.patch("builtins.__import__", broken):
+                with self.assertRaisesRegex(ImportError, "cannot import name 'hold'"):
+                    net.boot()
 
     def test_a_missing_module_is_looked_for_once(self):
         fakes = {
