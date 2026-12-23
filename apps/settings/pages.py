@@ -33,6 +33,7 @@ from applibs.ui import look as ui
 #: Material Symbols name.
 PAGES = (
     ("Device", "smartphone"),
+    ("Setup", "tune"),
     ("Network", "wifi"),
     ("Bluetooth", "bluetooth"),
     ("Sound", "volume_up"),

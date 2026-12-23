@@ -408,7 +408,11 @@ def needs_and_libraries(folder):
     for package in sorted(index):
         lib_needs(package, closure)
     libraries = sorted(package for package in closure if package in LIBS)
-    deps = [[package, ">=" + MINIMUMS[package]] for package in sorted(closure - set(libraries))]
+    minimums = MINIMUMS
+    if "applibs.setup.portal" in imported(python_files(folder), dotted=True):
+        # The portal uses the captive mode added in rc35.
+        minimums = dict(MINIMUMS, wifi_manager="0.10.0rc35")
+    deps = [[package, ">=" + minimums[package]] for package in sorted(closure - set(libraries))]
     if libraries:
         deps.insert(0, [APPLIBS, VERSION])
     # The apps folder's own __init__.py comes with every app, so nothing has
@@ -590,7 +594,7 @@ SMALL = (
     "alarms", "battery", "calculator", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "mediaplayer", "midicontroller",
-    "photos", "roku", "rokucam", "settings", "showapps", "snake",
+    "photos", "roku", "rokucam", "settings", "setup", "showapps", "snake",
     "spectrumanalyzer", "spotify", "steps", "terminal", "texteditor", "touchcal", "update", "wake",
     "weather",
 )

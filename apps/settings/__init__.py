@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Settings: what you can change about this device, a page for each part of it.
 
-The pages are Device, Network, Bluetooth, Sound, Second screen, Storage, USB,
+The pages are Device, Setup, Network, Bluetooth, Sound, Second screen, Storage, USB,
 Assistants and Link, and only the ones this device has a setting on are listed.
 On a narrow screen the list comes first and a page opens over it, with a
 back button; on a wide one the list stays on the left and the page is on the
@@ -56,7 +56,8 @@ class View:
         self.wide = w >= WIDE and not round_screen
         self.compact = round_screen and w < 360
         self.row_height = 40 if self.compact else 48
-        self.titles = [p[0] for p in pages.pages()]
+        has_setup = scope.launcher is not None and "setup" in scope.launcher.names
+        self.titles = [title for title, _ in pages.pages() if title != "Setup" or has_setup]
         self.rows = {}
         if self.wide:
             parent.set_flex_flow(lv.FLEX_FLOW.ROW)
@@ -185,3 +186,37 @@ def _forget():
     global view
     view = None
     pages.on_look = None
+
+
+@pages.card("Setup")
+def _setup_card(scope, parent):
+    from applibs.app import host
+    from applibs import setup
+
+    card = pages.box(parent, "Set up this device")
+    ui.button(card, "Open Setup", lambda: scope.switch("setup"), font=ui.small)
+    if host() not in ("board", "circuitpython"):
+        return
+    try:
+        from boardssdp import own_address
+        from applibs.setup import web
+
+        if not own_address():
+            pages.note(card, "Join a network to open Setup on your phone.")
+            return
+        setup.discover(scope.launcher)
+        web.serve()
+        url = web.url()
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        pages.note(card, "Could not open the Setup page. %s" % exc)
+        return
+    if url is None:
+        return
+    pages.note(card, url)
+    if hasattr(lv, "qrcode"):
+        qr = lv.qrcode(card)
+        qr.set_size(128)
+        qr.set_style_border_width(16, 0)
+        qr.set_style_border_color(lv.color_hex(0xFFFFFF), 0)
+        data = url.encode()
+        qr.update(data, len(data))

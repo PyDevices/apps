@@ -442,6 +442,7 @@ if W == H and ROUND:
 
     # Include pages whose hardware isn't present on the desktop.
     settings.pages.pages = lambda: settings.pages.PAGES
+    la.add("setup", "apps.setup")
     la.switch("settings")
     settle()
     view = settings.view
