@@ -188,7 +188,11 @@ def up():
         return True
     if _CP:
         # CircuitPython's join blocks while it tries; wifi_manager joins what
-        # settings.toml holds.
+        # settings.toml holds.  A join scans every channel, which drags a
+        # running hotspot off its channel: a phone can't finish joining it.
+        # Wait until the hotspot ends.
+        if wifi.radio.ap_active:
+            return False
         if _join_due():
             try:
                 import wifi_manager
