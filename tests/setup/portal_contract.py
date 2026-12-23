@@ -5,13 +5,14 @@
 
 import socket
 import sys
+from errno import EAGAIN
 
 import boardweb
 import netsockets
 import wifi_manager
 from appdev import App
 from multimer import stop_all
-from applibs.app import wifi
+from applibs.app import launcher, wifi
 from applibs.setup import portal, web
 
 ADDRESS = "192.0.2.1"
@@ -53,6 +54,9 @@ class DNS:
 
     def setblocking(self, blocking):
         assert not blocking
+
+    def recvfrom(self, size):
+        raise OSError(EAGAIN)
 
     def close(self):
         self.closed = True
@@ -161,6 +165,8 @@ try:
     wifi.keep_time = lambda: None
     improv = []
     wifi.improv.start = lambda: improv.append("started")
+    # Use the test catalog even when a desktop environment has apps installed.
+    launcher._installed = lambda package: ()
     index = type("Index", (), {"PACKAGE": "frozen_apps", "APPS": ()})
     sys.modules["_appkit_apps"] = index
     wifi.boot()

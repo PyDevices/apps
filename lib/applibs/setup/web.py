@@ -9,6 +9,7 @@ import os as _os
 from binascii import hexlify as _hexlify
 
 from applibs.app import host as _host
+from applibs.app import settings as _settings
 from multimer import after as _after, hold as _hold
 from multimer import every as _every, ticks_diff as _ticks_diff, ticks_ms as _ticks_ms
 
@@ -163,6 +164,17 @@ def _section(step):
                state["status"], _escape(state["message"]), _token, id, fields, actions, saved))
 
 
+def _dismiss_offer_if_finished():
+    if not _settings.get("setup_offer_dismissed", False) and not _setup.pending():
+        _settings.put("setup_offer_dismissed", True)
+
+
+def _save_result(step, result):
+    _messages[step] = result.message
+    if result.ok and not result.wait:
+        _dismiss_offer_if_finished()
+
+
 def _reply_then(req, step, finish):
     from boardweb import response, TIMEOUT_MS
 
@@ -175,7 +187,7 @@ def _reply_then(req, step, finish):
             return
         timer.deinit()
         conn.close()
-        _messages[step] = finish().message
+        _save_result(step, finish())
 
     _every(20, complete)
 
@@ -197,6 +209,7 @@ def _request(req):
         if values.pop("_skip", None):
             _setup.skip(id)
             _messages.pop(id, None)
+            _dismiss_offer_if_finished()
         else:
             for field in step["fields"]:
                 if field.kind == "checkbox":
@@ -211,7 +224,7 @@ def _request(req):
                 elif values.pop("_scan", None):
                     values["action"] = "scan"
             result = _setup.submit(id, values)
-            _messages[id] = result.message
+            _save_result(id, result)
             if result.wait:
                 _reply_then(req, id, result.then)
                 return

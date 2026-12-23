@@ -15,8 +15,12 @@ class SetupAppTest(ContractCase):
         here = Path(__file__).resolve()
         self.assertPasses(run([sys.executable, here], cwd=here.parents[2], timeout=25))
 
+    def test_phone_finishes_setup(self):
+        here = Path(__file__).resolve()
+        self.assertPasses(run([sys.executable, here, "phone"], cwd=here.parents[2], timeout=25))
 
-def _screen():
+
+def _screen(phone):
     from unittest.mock import patch
 
     sys.path[:0] = [os.getcwd(), str(Path(__file__).resolve().parents[1])]
@@ -25,15 +29,17 @@ def _screen():
 
     _headless.display(480, 320)
     from multimer import sleep_ms
+    import boarddev
     import boardssdp
     import wifi_manager
     from applibs import app, setup
-    from applibs.app import keys
+    from applibs.app import keys, settings
     from applibs.app.launcher import Launcher
     from applibs.app.shell import Shell
     from applibs.setup import portal, web
 
-    launcher = Launcher(apps={"settings": "apps.settings", "setup": "apps.setup"})
+    launcher = Launcher(apps={"home": "apps.home", "settings": "apps.settings", "setup": "apps.setup"},
+                        home="home")
     launcher.shell = Shell(launcher)
 
     def objects(obj):
@@ -46,7 +52,7 @@ def _screen():
                      if isinstance(o, lv.label) and o.get_text() == text), None)
 
     def wait_for(check):
-        for _ in range(80):
+        for _ in range(160):
             if check():
                 return
             sleep_ms(20)
@@ -71,6 +77,9 @@ def _screen():
         wifi = setup.steps.wifi()
         wifi.available = lambda: True
         setup.register(wifi)
+        offer = "Set up %s?" % boarddev.name()
+        launcher.switch("home")
+        assert label(offer), "Home offers Setup before it is finished"
         launcher.switch("settings", at="Setup")
         assert label("http://192.0.2.8:8080/setup/")
         assert any(isinstance(o, lv.qrcode) for o in objects(launcher.scope.root))
@@ -84,6 +93,21 @@ def _screen():
         click("Use my phone instead")
         start.assert_called_once_with()
         assert label("Then open http://192.168.4.1/setup/")
+        if phone:
+            setup.skip("assistant")
+            sleep_ms(2100)
+            assert label("Back to Setup"), "partial phone progress keeps the hotspot screen open"
+            stop.assert_not_called()
+            click("Back to Setup")
+            assert label("Step 1 of 2")
+            click("Use my phone instead")
+            saved.append("Test Wi-Fi")
+            wait_for(lambda: label("Setup finished"))
+            assert stop.call_count == 2, "the hotspot closes when the phone completes the last step"
+            launcher.stop()
+            assert stop.call_count == 2, "closing Setup leaves the already closed hotspot alone"
+            return
+
         click("Back to Setup")
         stop.assert_called_once_with()
 
@@ -100,15 +124,21 @@ def _screen():
         click("Join")
         wait_for(lambda: label("Step 2 of 2"))
         join.assert_called_with("Test Wi-Fi", "test-only", False)
-        launcher.home = "settings"
         click("Skip")
         assert label("Setup finished")
         with patch.object(launcher, "request") as request:
             click("Done")
-        request.assert_called_once_with("settings")
+        request.assert_called_once_with("home")
+        assert settings.get("setup_offer_dismissed"), "Done saves that Home should stop offering Setup"
         launcher.stop()
-    print("Setup screen and Settings entry: 0 failed")
+        setup.unregister("assistant")
+        setup.register(setup.steps.assistant())
+        assert setup.pending(), "reloading the step loses the session skip"
+        launcher.switch("home")
+        assert not label(offer), "Home stays clear after the session skip is lost"
+        launcher.stop()
 
 
 if __name__ == "__main__":
-    _screen()
+    _screen(sys.argv[1:] == ["phone"])
+    print("Setup screen and Settings entry: 0 failed")
