@@ -321,7 +321,7 @@ def lib_needs(name, seen):
 DESKTOP_MINIMUM = "0.9.1rc4"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 #: The minimum version of the core and its indexed families for the apps.
-OMNIPYTHON_MINIMUM = "0.10.0rc35"
+OMNIPYTHON_MINIMUM = "0.10.0rc41"
 MINIMUMS = {
     "audioeffects": "0.5.4rc4",
     "audioinstruments": "0.5.6rc5",

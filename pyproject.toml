@@ -23,7 +23,7 @@ keywords = ["lvgl", "controls", "apps", "micropython"]
 dependencies = []
 
 [project.optional-dependencies]
-apps = ["omnipython-desktop>=0.10.0rc35", "omnipython-lvgl"]
+apps = ["omnipython-desktop>=0.10.0rc41", "omnipython-lvgl"]
 
 [tool.setuptools.dynamic]
 version = { file = "VERSION" }

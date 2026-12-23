@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
-          ref: v0.10.0rc35
+          ref: v0.10.0rc41
           path: omnipython
       - name: Install the Unix interpreter's SDL runtime
         run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
@@ -30,7 +30,7 @@ jobs:
         id: mp
         with:
           # Match the OmniPython source checked out above.
-          release: v0.10.0rc35
+          release: v0.10.0rc41
           imports: wifi_manager
           token: ${{ github.token }}
       - name: Setup contract on CPython and MicroPython

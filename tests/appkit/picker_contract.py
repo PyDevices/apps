@@ -253,7 +253,40 @@ def _plant_hide_bt_hid():
     D._hid_choices = lambda registry: ()
 
 
+def _plant_grant_leaves_kind():
+    # A kind page hides a browser grant that has a device to pair.
+    D._listed_with_kind = lambda ep, pairing: (
+        ep.state != endpointkit.NEEDS_PAIRING or ep.device not in pairing)
+
+
+def _plant_grant_unexplained():
+    # The Pair list tags a grant with its transport, as any other device.
+    D._pairing_detail = lambda registry, device: D._detail(device)
+
+
+def _plant_pairs_into_nothing():
+    # Pairing opens the paired device's page, even when it is no longer there.
+    def pair_peer(self, device_id, field):
+        secret = field.get_text() if field is not None else None
+        self._dismiss()
+        try:
+            self.registry.pair_device(device_id, secret)
+        except ValueError as error:
+            ep = D._pairing_endpoint(self.registry, device_id)
+            if ep is None:
+                self._draw()
+            else:
+                self._ask_pair(ep, str(error), submit=lambda field: self._pair_peer(device_id, field))
+        else:
+            self.show_device(device_id)
+
+    P.Picker._pair_peer = pair_peer
+
+
 PLANTS = {
+    "grant_leaves_kind": _plant_grant_leaves_kind,
+    "grant_unexplained": _plant_grant_unexplained,
+    "pairs_into_nothing": _plant_pairs_into_nothing,
     "fold_usb_audio": _plant_fold_usb_audio,
     "forget_startup": _plant_forget_startup,
     "hide_bt_hid": _plant_hide_bt_hid,
@@ -1270,6 +1303,88 @@ def _check_pairing():
     picker.close()
 
 
+class _Page(endpointkit.Provider):
+    """A browser page's permission: a device to pair that is gone once allowed,
+    or, with *again*, one that stays so each tap adds a device."""
+
+    pairs = True
+    role = endpointkit.USE
+
+    def __init__(self, name, transport, kind, label, why, again=False):
+        super().__init__(kind, name)
+        self.transport = transport
+        self.label = label
+        self.why = why
+        self.again = again
+        self.given = []
+
+    def scan(self):
+        found = [self.endpoint("port%d" % i, "%s %d" % (self.label, i), device="%s:%s:port%d" % (
+            self.transport, self.name, i)) for i in self.given]
+        if self.again or not self.given:
+            found.append(self.endpoint("ask", self.label, endpointkit.NEEDS_PAIRING, caps={
+                "grant": True, "why": self.why}, device="%s:%s:ask" % (self.transport, self.name)))
+        return found
+
+    def pair(self, endpoint, secret=None):
+        self.given.append(len(self.given) + 1)
+
+
+class _Refused(endpointkit.Provider):
+    # What a browser without the API gives: an unavailable grant with no device.
+    transport = "serial"
+    pairs = True
+    role = endpointkit.USE
+
+    def scan(self):
+        return [self.endpoint("ask", "Choose a serial port", endpointkit.UNAVAILABLE, caps={"why": "No Web Serial here"})]
+
+
+def _check_grants():
+    registry = endpointkit.Registry()
+    allow = registry.register(_Page("webmidi", "midi", "midi.out", "Allow MIDI", "Tap to have the browser ask"))
+    choose = registry.register(_Page("webble", "ble", "midi.in", "Choose a Bluetooth MIDI device",
+                                     "Tap to choose", again=True))
+    registry.register(_Refused("serial", "serial.page"))
+    picker = P.Picker(registry, poll_ms=0)
+    picker.open()
+    tap(row(picker, "Pair new device")[0])
+    picker.tick()
+    names = [(r[1], r[2]) for r in rows(picker)]
+    check(("Allow MIDI", "Tap to have the browser ask") in names and
+          ("Choose a Bluetooth MIDI device", "Tap to choose") in names,
+          "the Pair list offers each grant with what a tap does: %r" % (names,))
+    check(all(r[1] != "Choose a serial port" for r in rows(picker)),
+          "a grant the browser can't give is not offered")
+    tap(row(picker, "Allow MIDI")[0])
+    check(picker.asking is None and allow.given == [1], "one tap on a grant has the browser ask: %r" % (allow.given,))
+    check(picker.heading.get_text() == "Connections" and row(picker, "Allow MIDI 1") is not None,
+          "after a grant the Devices list shows the new device: %r" % picker.heading.get_text())
+    check(row(picker, "Allow MIDI") is None, "a grant that was given leaves the list")
+    picker.show(None)
+    tap(row(picker, "Pair new device")[0])
+    picker.tick()
+    check(row(picker, "Allow MIDI") is None and row(picker, "Choose a Bluetooth MIDI device") is not None,
+          "the Pair list keeps a chooser and drops the grant")
+    tap(row(picker, "Choose a Bluetooth MIDI device")[0])
+    check(choose.given == [1] and picker.heading.get_text() == "Connections"
+          and row(picker, "Choose a Bluetooth MIDI device 1") is not None,
+          "after a chooser the Devices list shows the device it added: %r" % picker.heading.get_text())
+    picker.close()
+    # The kind page still has the one-tap path to the same grants.
+    registry = endpointkit.Registry()
+    page = registry.register(_Page("webmidi", "midi", "midi.out", "Allow MIDI", "Tap to have the browser ask"))
+    picker = P.Picker(registry, poll_ms=0)
+    picker.open("midi.out")
+    check(row(picker, "Allow MIDI") is not None, "the kind page lists a grant that has a device: %r" % (texts(picker),))
+    if row(picker, "Allow MIDI") is not None:
+        tap(row(picker, "Allow MIDI")[0])
+        check(page.given == [1] and picker.asking is None,
+              "one tap on the kind page's grant has the browser ask, with no question of the picker's")
+    picker.close()
+
+
 _check_pairing()
+_check_grants()
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
