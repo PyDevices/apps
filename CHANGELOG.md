@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.1rc30 (2026-12-23)
+
+- Setup: walk through device setup on the screen or phone (#820)
+- Connections: one Pair new device button for Bluetooth (#818)
+- Setup: open the phone page through a captive hotspot (#815)
+- Tests: run against OmniPython 0.10.0rc35 (#819)
+- Settings: Bluetooth and USB cards open This board and USB port (#817)
+- Connections: device pages refresh, show service status and close to Settings (#816)
+- Tests: a pull request touching only the shared UI or setup libraries runs the appkit job (#811)
+- Setup: serve guarded forms on the shared board web server (#810)
+- Connections: Bluetooth HID and USB audio on device pages (#814)
+- Text Editor: close safely after LVGL shuts down (#809)
+
 ## v0.2.1rc29 (2026-12-23)
 
 - Apps: use the top-level OmniPython modules (#799)
