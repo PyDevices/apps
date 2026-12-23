@@ -10,7 +10,7 @@ import boarddev
 import boardweb
 from multimer import sleep_ms
 from applibs import setup
-from applibs.app import wifi
+from applibs.app import settings, wifi
 from applibs.setup import web
 
 for id in ("wifi", "name", "assistant"):
@@ -108,15 +108,28 @@ try:
     assert b"stored-key" not in request("/setup/state", auth)
     token = page.split(b'name="_token" value="')[1].split(b'"')[0].decode()
     body = "_step=name&name=A%26B&_token=" + token
+    assert not settings.get("setup_offer_dismissed", False)
     assert request("/setup/", body=body).startswith(b"HTTP/1.1 401") and not submitted, "password guard"
     assert request("/setup/", auth, "_step=name").startswith(b"HTTP/1.1 403") and not submitted, "form token"
     assert request("/setup/", auth, body).startswith(b"HTTP/1.1 303"), "form reply"
     sleep_ms(40)
     assert submitted == [("name", {"name": "A&B"})] and applied == ["A&B"], "submit step"
     assert b'"status": "Done"' in request("/setup/state", auth)
+    assert settings.get("setup_offer_dismissed"), "the last deferred save clears the Home offer"
 
     setup.register(setup.steps.assistant())
-    assert submit("assistant", {"name": "Desk", "base_url": "http://desk.local/v1"}).ok
+    settings.put("setup_offer_dismissed", False)
+    assert request("/setup/", auth, "_step=assistant&_skip=1&_token=" + token).startswith(b"HTTP/1.1 303")
+    assert settings.get("setup_offer_dismissed"), "the last skip clears the Home offer"
+    setup.unregister("assistant")
+    setup.register(setup.steps.assistant())
+    assert setup.pending() and settings.get("setup_offer_dismissed"), "the setting outlasts session skips"
+    settings.put("setup_offer_dismissed", False)
+    assistant_body = "_step=assistant&_token=" + token
+    assert request("/setup/", auth, assistant_body + "&name=Desk").startswith(b"HTTP/1.1 303")
+    assert not settings.get("setup_offer_dismissed") and setup.pending(), "a failed save leaves Setup pending"
+    assert request("/setup/", auth, assistant_body + "&name=Desk&base_url=http%3A%2F%2Fdesk.local%2Fv1").startswith(b"HTTP/1.1 303")
+    assert settings.get("setup_offer_dismissed"), "the last immediate save clears the Home offer"
     assistant_page = request("/setup/assistant/", auth)
     assert b'<option value="Desk">' in assistant_page, "assistant name choice"
     assert b'<option value="http://desk.local/v1">' in assistant_page, "assistant address choice"

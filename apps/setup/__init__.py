@@ -6,7 +6,7 @@
 import lvgl as lv
 
 from applibs import setup
-from applibs.app import host, keys
+from applibs.app import host, keys, settings
 from applibs.app.shell import is_round
 from applibs.ui import look as ui
 from applibs.ui.textfield import TextField
@@ -41,41 +41,47 @@ class _Wizard:
         if not is_round():
             self._col.set_style_pad_top(12, 0)
         self._col.set_style_pad_row(8, 0)
-        self._index = 0
-        self._states = setup.snapshot()
         self._working = False
         self._phone_stop = None
+        self._refresh()
         self._draw()
-        if self._states and self._states[0]["id"] == "wifi":
+        if self._index < len(self._states) and self._states[self._index]["id"] == "wifi":
             self._submit({"action": "scan"}, scan=True)
         scope.every(2000, self._poll)
         scope.on_close(self._stop_phone)
 
-    def _poll(self, timer):
-        if self._working or self._phone_stop:
-            return
-        old = self._states
+    def _refresh(self):
         self._states = setup.snapshot()
-        if self._index < len(old) and self._index < len(self._states):
-            before, now = old[self._index], self._states[self._index]
-            if before["id"] == now["id"]:
-                if any(now[k] and not before[k] for k in ("done", "skipped")):
-                    self._next()
-                    return
-                if [(f.id, f.web_only) for f in before["fields"]] != [(f.id, f.web_only) for f in now["fields"]]:
-                    self._draw()
-                    return
-        if [s["id"] for s in old] != [s["id"] for s in self._states]:
-            self._draw()
+        self._index = next((i for i, step in enumerate(self._states)
+                            if not step["done"] and not step["skipped"]), len(self._states))
 
-    def _next(self):
-        self._index += 1
-        self._draw()
+    def _poll(self, timer):
+        if self._working:
+            return
+        old, index = self._states, self._index
+        self._refresh()
+        if self._phone_stop:
+            if self._index == len(self._states) and not any(step["busy"] for step in self._states):
+                self._stop_phone()
+                self._draw()
+            return
+        if index != self._index or [s["id"] for s in old] != [s["id"] for s in self._states]:
+            self._draw()
+        elif index < len(self._states):
+            before, now = old[index], self._states[index]
+            if [(f.id, f.web_only) for f in before["fields"]] != [(f.id, f.web_only) for f in now["fields"]]:
+                self._draw()
 
     def _skip(self):
         if not self._working:
             setup.skip(self._states[self._index]["id"])
-            self._next()
+            self._refresh()
+            self._draw()
+
+    def _done(self, home):
+        if not settings.get("setup_offer_dismissed", False):
+            settings.put("setup_offer_dismissed", True)
+        self._scope.switch(home)
 
     def _clear(self):
         keys.hide()
@@ -88,12 +94,12 @@ class _Wizard:
             ui.line(self._col, "Setup finished", ui.font, ui.TEXT)
             home = getattr(self._scope.launcher, "home", None)
             if home is not None:
-                ui.button(self._col, "Done", lambda: self._scope.switch(home), font=ui.small)
+                ui.button(self._col, "Done", lambda: self._done(home), font=ui.small)
             return
         step = self._states[self._index]
         ui.line(self._col, "Step %d of %d" % (self._index + 1, len(self._states)), ui.small, ui.MUTED)
         ui.line(self._col, step["title"], ui.font, ui.TEXT)
-        self._message = ui.line(self._col, message or ("Saved" if step["done"] else ""), ui.small, ui.MUTED)
+        self._message = ui.line(self._col, message, ui.small, ui.MUTED)
         actions = ui.plain(lv.obj(self._col))
         actions.set_size(lv.pct(100), lv.SIZE_CONTENT)
         actions.set_flex_flow(lv.FLEX_FLOW.ROW_WRAP)
@@ -191,16 +197,14 @@ class _Wizard:
 
         def done(result, error):
             self._working = False
-            self._states = setup.snapshot()
+            self._refresh()
             message = str(error) if error else result.message
-            if scan:
+            if self._index >= len(self._states) or self._states[self._index]["id"] != step["id"]:
+                self._draw()
+            elif scan:
                 self._draw(message)
             elif error or not result.ok:
                 self._message.set_text(message or "Try again.")
-            elif self._index >= len(self._states) or self._states[self._index]["id"] != step["id"]:
-                self._draw(message)
-            elif self._states[self._index]["done"]:
-                self._next()
             else:
                 self._draw(message)
 
@@ -235,5 +239,5 @@ class _Wizard:
 
     def _stop_phone_view(self):
         self._stop_phone()
-        self._poll(None)
+        self._refresh()
         self._draw()
