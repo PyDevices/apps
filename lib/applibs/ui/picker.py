@@ -15,13 +15,11 @@ it. The Shell makes one::
     shell.open_picker("audio.out")  # straight to one kind
     shell.open_picker("keys.out", only=("usb-device-keys-out",))   # its USB endpoints
 
-The kinds endpointkit puts in `SETTINGS <endpointkit.SETTINGS>` (the
-network, keyboards and other paired devices, storage, the board's USB roles,
-the assistant) aren't in any group: the Settings app's pages open the picker
-straight at them, and back closes it there. A page can open a kind with
-*only* some of its providers, by their names: Settings' USB page lists the
-board as a keyboard over USB, and its Bluetooth page the same keyboard over
-Bluetooth.
+The kinds endpointkit puts in `SETTINGS <endpointkit.SETTINGS>`, such as
+network, keyboards, storage and the assistant, stay outside the groups.
+Settings opens their kind pages directly, or opens This board and USB port
+for the board's Bluetooth and USB roles. Back closes the picker from those
+pages. Pass *only* to limit a kind page to the named providers.
 
 Choices are endpointkit's, for the whole device, so a script or another app
 sees them at once. While the picker is open it polls endpointkit, so what you

@@ -180,6 +180,7 @@ import endpointkit  # noqa: E402
 from endpointkit import device  # noqa: E402
 from apps.settings import pages  # noqa: E402
 from applibs.app import services  # noqa: E402
+from applibs.ui import picker  # noqa: E402
 
 TESTS = []
 
@@ -344,6 +345,8 @@ class BoardAs(endpointkit.Provider):
     """The board as a keyboard, mouse or gamepad over one transport."""
 
     def scan(self):
+        if self.transport == "usb":
+            return [self.endpoint("0", self.name, caps={"device_name": "USB port"}, device="usb:local")]
         return [self.endpoint("0", self.name)]
 
 
@@ -354,45 +357,82 @@ def offers(*transports):
     for kind in ("keys.out", "pointer.out", "gamepad.out"):
         device.add(kind)
         for t in transports:
-            reg.register(BoardAs(kind, device.provider_name(t, kind)))
+            provider = BoardAs(kind, device.provider_name(t, kind))
+            if t == "usb":
+                provider.transport = t
+                provider.role = endpointkit.OFFER
+            reg.register(provider)
     reg.refresh()
     pages._registry = lambda: reg
     return reg
 
 
-def opened(page_title, card_title):
-    """What each row of *card_title* on *page_title* opens the picker at:
-    ``(kind, only)``, or None when the page hasn't the card."""
+def role_card(reg, page_title, card_title):
+    """Build the role card and record where its button opens Connections."""
     scope = Scope()
     asked = []
+    panel = picker.Picker(reg, poll_ms=0)
+
+    def open_picker(kind=None, only=None, device=None):
+        asked.append((kind, only, device))
+        panel.open(kind, only, device)
+
     scope.launcher = _Module()
     scope.launcher.shell = _Module()
-    scope.launcher.shell.open_picker = lambda kind=None, only=None: asked.append((kind, only))
+    scope.launcher.shell.open_picker = open_picker
     col = lv.obj(scope.root)
     for card in pages.cards(page_title):
         made = card(scope, col)
         if card_title in texts(made):
-            for b in walk(made, lv.button_class):
-                click(b)
-            return asked
-    return None
+            return made, asked, panel
+    return None, asked, panel
 
 
 @check
 def each_page_lists_its_own_way_to_be_a_device():
     board(classic=[], le=[])
-    offers("usb", "bt", "ble")
-    usb = opened("USB", "What this board is to a computer")
-    expect(usb == [(k, (device.provider_name("usb", k),)) for k in ("keys.out", "pointer.out", "gamepad.out")],
-           "the USB page opens %r" % (usb,))
-    bt = opened("Bluetooth", "What this board is to a phone or computer")
-    expect(bt == [(k, (device.provider_name("bt", k), device.provider_name("ble", k)))
-                  for k in ("keys.out", "pointer.out", "gamepad.out")], "the Bluetooth page opens %r" % (bt,))
-    offers("ble")
-    expect(opened("USB", "What this board is to a computer") is None, "a board with only Bluetooth HID has a USB card")
-    offers("usb")
-    expect(opened("Bluetooth", "What this board is to a phone or computer") is None,
-           "a board with only USB HID has the Bluetooth card")
+    reg = offers("usb", "bt", "ble")
+    usb, usb_asked, usb_picker = role_card(reg, "USB", "What this board is to a computer")
+    bt, bt_asked, bt_picker = role_card(reg, "Bluetooth", "What this board is to a phone or computer")
+    for card, asked, panel, id, title in ((usb, usb_asked, usb_picker, "usb:local", "USB port"),
+                                         (bt, bt_asked, bt_picker, "bt:local", "This board")):
+        buttons = walk(card, lv.button_class)
+        click(buttons[0])
+        expect(asked == [(None, None, id)], "%s opens %r" % (title, asked))
+        expect(len(buttons) == 1 and panel.heading.get_text() == title, "%s opens its device page" % title)
+        click(panel.back)
+        expect(not panel.is_open(), "Back returns to Settings from %s" % title)
+
+    kind = "keys.out"
+    label = picker.title(kind)
+    usb_keys, bt_keys, ble_keys = (device.provider_name(t, kind) for t in ("usb", "bt", "ble"))
+    reg.select(kind, usb_keys + ":0")
+    expect("%s: %s" % (label, usb_keys) in texts(usb), "USB shows the chosen keyboard")
+    expect("%s: Nothing chosen" % label in texts(bt), "Bluetooth excludes the USB keyboard")
+    reg.select(kind, [bt_keys + ":0", ble_keys + ":0"])
+    expect("%s: 2 chosen" % label in texts(bt), "Bluetooth counts both of its chosen keyboards")
+    expect("%s: Nothing chosen" % label in texts(usb), "USB excludes the Bluetooth keyboards")
+    reg.pin(kind, [bt_keys + ":0"], "Example app")
+    expect("%s: %s (pinned by Example app)" % (label, bt_keys) in texts(bt),
+           "Bluetooth shows the pinned keyboard and its owner")
+    usb.delete()
+    bt.delete()
+    reg.unpin(kind, "Example app")
+    reg.select(kind, None)
+
+
+@check
+def role_cards_hide_without_their_providers():
+    board(classic=None)
+    reg = offers()
+    bt, _, _ = role_card(reg, "Bluetooth", "What this board is to a phone or computer")
+    expect(bt is None, "a desktop without Bluetooth HID shows the Bluetooth role card")
+    reg = offers("ble")
+    usb, _, _ = role_card(reg, "USB", "What this board is to a computer")
+    expect(usb is None, "a board with only Bluetooth HID shows the USB role card")
+    reg = offers("usb")
+    bt, _, _ = role_card(reg, "Bluetooth", "What this board is to a phone or computer")
+    expect(bt is None, "a board with only USB HID shows the Bluetooth role card")
 
 
 # -- plants ----------------------------------------------------------------------
@@ -420,9 +460,9 @@ def _plant_by_address():
 
 
 def _plant_every_transport():
-    # Each row opens the picker at every provider of its kind.
-    real = pages._kind_row
-    pages._kind_row = lambda scope, parent, kind, only=None: real(scope, parent, kind)
+    # The summary counts providers on other transports too.
+    real = picker.summary
+    picker.summary = lambda registry, kind, only=None: real(registry, kind)
 
 
 PLANTS = {

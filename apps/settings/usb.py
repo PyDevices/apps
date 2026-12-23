@@ -3,15 +3,13 @@
 # SPDX-License-Identifier: MIT
 """Settings' USB page: what this board is to a computer it's plugged into.
 
-A keyboard, a mouse, a gamepad, a network adapter, a webcam or a sound card
-(a speaker, a microphone or a headset), each chosen in the picker's list for
-it. Only what the board offers over USB is here: the keyboard, mouse and
-gamepad it is over Bluetooth are on the Bluetooth page. A computer has no
-such page.
+Open USB port to change what the board offers over USB, from a keyboard
+or a gamepad to a webcam or a sound card. The card shows what's chosen now.
+A computer without a USB device provider leaves out this page.
 """
 
 from . import pages
 
-pages.connections("USB", "What this board is to a computer",
-                  ("keys.out", "pointer.out", "gamepad.out", "net.out", "camera.out",
-                   "soundcard.out"), ("usb",))
+pages._connections("USB", "What this board is to a computer",
+                   ("keys.out", "pointer.out", "gamepad.out", "net.out", "camera.out",
+                    "soundcard.out"), ("usb",), target=("usb:local", "USB port"))

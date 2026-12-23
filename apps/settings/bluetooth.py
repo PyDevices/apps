@@ -14,10 +14,9 @@ Keyboards, mice and gamepads each open the picker's list for it, where a
 Bluetooth one is paired and chosen, and a computer's own are listed beside
 them.
 
-What this board is to a phone or computer lists the board as a Bluetooth
-keyboard, mouse and gamepad, each chosen in the picker's list for it. A
-board without Bluetooth HID doesn't show it, and what the board is over USB
-is on the USB page.
+What this board is to a phone or computer shows its Bluetooth keyboard,
+mouse and gamepad choices and opens This board to change them. A board
+without Bluetooth HID leaves out this card. The USB page has its own card.
 """
 
 import lvgl as lv
@@ -172,5 +171,6 @@ def paired_card(scope, parent):
 
 
 pages.connections("Bluetooth", "Keyboards, mice and gamepads", ("keys", "pointer", "gamepad"))
-pages.connections("Bluetooth", "What this board is to a phone or computer",
-                  ("keys.out", "pointer.out", "gamepad.out"), ("bt", "ble"))
+pages._connections("Bluetooth", "What this board is to a phone or computer",
+                   ("keys.out", "pointer.out", "gamepad.out"), ("bt", "ble"),
+                   target=("bt:local", "This board"))

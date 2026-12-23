@@ -6,7 +6,7 @@ what it plays under the header.
 
 The board can be the computer's speaker, its microphone, or a headset that
 is both, over its USB port. That choice is the device's ``soundcard.out``
-role, the same one Settings' USB page shows: choose it on either and the
+role, the same one on USB port under Settings > USB. Choose it on either and the
 other follows, and closing the app leaves it as it is. The app shows the
 choices, what the computer is doing with the one chosen, and what the board
 plays.

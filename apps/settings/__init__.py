@@ -13,10 +13,10 @@ a page by its title: ``scope.switch("settings", at="Bluetooth")``.
 Each page is a column of cards, and each card is a function registered on
 its page in `pages`, in the module for that page (`device`, `network`,
 `bluetooth`, `sound`, `storage`, `usb`, `assistants`, `link`). Another setting is
-another card function there, or a new module imported below. What the device
-connects to that is set here rather than in Connections (the network,
-keyboards, storage, the board's USB roles, the assistant) is a
-`pages.connections` card, which opens the picker at it.
+another card function there, or a new module imported below. A
+`pages.connections` card opens the picker's kind pages for settings such as
+network, keyboards, storage and the assistant. The board's Bluetooth and
+USB role cards open This board and USB port.
 What the device keeps running for every app, such as the Bluetooth speaker,
 has a card on its own page from `services`.
 """
