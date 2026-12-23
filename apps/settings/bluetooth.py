@@ -73,7 +73,8 @@ def paired():
     bt = _classic()
     if bt is not None:
         names = _names()
-        for addr in bt.paired():
+        # A radio that is off has nothing paired to list; any other error is the page's to show.
+        for addr in (bt.paired() if bt.active() else ()):
             addr = bytes(addr)
             rows.append((CLASSIC, addr, names.get(addr) or address(addr)))
     sec = _le()

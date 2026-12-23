@@ -138,7 +138,11 @@ class View:
             self.list.add_flag(lv.obj.FLAG.HIDDEN)
             self.body.remove_flag(lv.obj.FLAG.HIDDEN)
         for card in pages.cards(title):
-            card(self.scope, self.body)
+            drawn = self.body.get_child_count()
+            try:
+                card(self.scope, self.body)
+            except OSError as e:  # a radio or bus that's off: this card says so, the rest still draw
+                _unavailable(self.body, e, drawn)
         self.body.scroll_to_y(0, False)
 
     def back(self):
@@ -149,6 +153,15 @@ class View:
         self.body.clean()
         self.body.add_flag(lv.obj.FLAG.HIDDEN)
         self.list.remove_flag(lv.obj.FLAG.HIDDEN)
+
+
+def _unavailable(body, error, drawn):
+    """A card in place of one that raised *error*, after the *drawn* children
+    already on *body*: what the failed card drew before it raised goes."""
+    while body.get_child_count() > drawn:
+        body.get_child(drawn).delete()
+    card = pages.box(body, "Unavailable")
+    pages.note(card, "This card couldn't load: %s" % (error,))
 
 
 def main(scope):

@@ -15,7 +15,7 @@ import unittest
 from _harness import TESTS, need_micropython, run
 
 CONTRACT = TESTS / "paired_contract.py"
-PLANTS = ("forget-all", "no-ask", "stale", "by-address", "every-transport")
+PLANTS = ("forget-all", "no-ask", "stale", "by-address", "every-transport", "unguarded-radio", "blank-page", "any-error-is-off", "half-drawn")
 
 
 def _run(case, interpreter, plant=None):
