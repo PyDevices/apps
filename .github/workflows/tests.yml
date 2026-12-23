@@ -106,7 +106,7 @@ jobs:
             run_all "a manual run, or no earlier commit to compare with"
           fi
           # If the list of changed files can't be read, or comes back empty, run everything.
-          files=$(git diff --name-only "$BASE...$GITHUB_SHA") || run_all "the changed files couldn't be listed"
+          files=$(git diff --name-only --no-renames "$BASE...$GITHUB_SHA") || run_all "the changed files couldn't be listed"
           [ -n "$files" ] || run_all "the change lists no files"
           echo "$files"
           # A pull request that touches only the shared UI or setup libraries runs the
