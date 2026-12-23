@@ -191,7 +191,7 @@ def up():
         # settings.toml holds.  A join scans every channel, which drags a
         # running hotspot off its channel: a phone can't finish joining it.
         # Wait until the hotspot ends.
-        if getattr(wifi.radio, "ap_active", False):
+        if wifi.radio.ap_active:
             return False
         if _join_due():
             try:

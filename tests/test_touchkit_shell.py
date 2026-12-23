@@ -281,7 +281,7 @@ class OfflineJoinTest(unittest.TestCase):
 
     def test_circuitpython_joins_through_wifi_manager_without_printing_an_error(self):
         # CircuitPython's built-in wifi has a radio and nothing else.
-        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False))
+        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False, ap_active=False))
         manager = types.SimpleNamespace(connect=mock.MagicMock(return_value=None))
         results, printed = self._up(wifi, manager)
         self.assertEqual(results, [False, False, False])
@@ -289,7 +289,7 @@ class OfflineJoinTest(unittest.TestCase):
         self.assertEqual(manager.connect.call_args.kwargs["setup"], False)
 
     def test_micropython_starts_one_join_in_the_background(self):
-        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False))
+        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False, ap_active=False))
         manager = types.SimpleNamespace(connect=mock.MagicMock(return_value=None))
         results, printed = self._up(wifi, manager, cp=False)
         self.assertEqual(results, [False, False, False])
@@ -299,7 +299,7 @@ class OfflineJoinTest(unittest.TestCase):
     def test_circuitpython_waits_longer_after_each_failed_join(self):
         # Its join blocks for seconds: an app polling every 500 ms mustn't
         # start one on every poll.
-        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False))
+        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False, ap_active=False))
         manager = types.SimpleNamespace(connect=mock.MagicMock(return_value=None))
         now = [0]
         fakes = {
@@ -334,7 +334,6 @@ class OfflineJoinTest(unittest.TestCase):
                 net.up()
                 self.assertEqual(net._retry_ms, net._CP_RETRY_MS)
             sys.modules.pop("applibs.app.wifi", None)
-
 
     def test_circuitpython_waits_for_the_hotspot_before_it_joins(self):
         # A join scans every channel and drags a running hotspot off its own,
