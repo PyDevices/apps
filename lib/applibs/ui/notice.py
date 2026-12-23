@@ -225,3 +225,5 @@ def toast_text():
     if _toast is None or _toast.box.has_flag(lv.obj.FLAG.HIDDEN):
         return None
     return _toast.label.get_text()
+
+# CI scope check, not for merge.
