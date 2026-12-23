@@ -336,6 +336,34 @@ class OfflineJoinTest(unittest.TestCase):
             sys.modules.pop("applibs.app.wifi", None)
 
 
+    def test_circuitpython_waits_for_the_hotspot_before_it_joins(self):
+        # A join scans every channel and drags a running hotspot off its own,
+        # so a phone can't finish joining it.
+        wifi = types.SimpleNamespace(radio=types.SimpleNamespace(connected=False, ap_active=True))
+        manager = types.SimpleNamespace(connect=mock.MagicMock(return_value=None))
+        fakes = {
+            "lvgl": mock.MagicMock(),
+            "wifi": wifi,
+            "wifi_manager": manager,
+            "applibs.app.settings": types.SimpleNamespace(
+                get=lambda key, default=None: default, move_hostname=lambda: None
+            ),
+        }
+        with mock.patch.dict(sys.modules, fakes):
+            sys.modules["applibs.app"] = _bare.package("applibs.app")
+            sys.modules.pop("applibs.app.wifi", None)
+            from applibs.app import wifi as net
+
+            net._CP = True
+            with mock.patch.object(net, "_now_ms", lambda: 0):
+                self.assertFalse(net.up())
+                manager.connect.assert_not_called()
+                wifi.radio.ap_active = False
+                net.up()
+                manager.connect.assert_called_once()
+            sys.modules.pop("applibs.app.wifi", None)
+
+
 class DroppedNetworkTest(unittest.TestCase):
     """CircuitPython's radio stops retrying, so the board's poll never stops."""
 
