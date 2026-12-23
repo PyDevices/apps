@@ -104,6 +104,8 @@ class _Task:
 
 class ImprovTest(unittest.TestCase):
     def setUp(self, fail=None):
+        import applibs
+
         self.board = board = _Board(fail)
         self.tasks = []
         self.timers = []
@@ -132,6 +134,7 @@ class ImprovTest(unittest.TestCase):
         bledev.improv = types.SimpleNamespace(Server=self.server)
         self.catalog = types.SimpleNamespace(names=[])
         self.web = mock.Mock()
+        setup = types.SimpleNamespace(web=self.web, discover=mock.Mock())
         fakes = {
             "bluetooth": types.SimpleNamespace(BLE=lambda: _Radio(board)),
             "bledev": bledev,
@@ -140,11 +143,15 @@ class ImprovTest(unittest.TestCase):
             "multimer": types.SimpleNamespace(every=every),
             "applibs.app": types.SimpleNamespace(foreground=types.SimpleNamespace(next_turn=board.next_turn)),
             "applibs.app.boardshell": types.SimpleNamespace(launcher=self.catalog),
-            "applibs.setup": types.SimpleNamespace(web=self.web, discover=mock.Mock()),
+            "applibs.setup": setup,
         }
         patcher = mock.patch.dict(sys.modules, fakes)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # The from-import also sees a real Setup imported by an earlier test.
+        setup_attr = mock.patch.object(applibs, "setup", setup, create=True)
+        setup_attr.start()
+        self.addCleanup(setup_attr.stop)
         # A fresh module each time: another test's import leaves the old one
         # on the applibs.bt package, where "from applibs.bt import improv" finds it.
         sys.modules.pop("applibs.bt.improv", None)
