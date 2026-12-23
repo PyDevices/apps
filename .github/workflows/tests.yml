@@ -5,7 +5,9 @@ name: Tests
 # checks: ostinato for programs/ostinato and lib/ (its page loads studio's lib/), and
 # engines for lib/, tests/, apps/synthstation/ and this workflow (which holds its pins). A push to
 # main is scoped to what that push changed. A manual run, or a push with no
-# earlier commit to compare with, runs both.
+# earlier commit to compare with, runs both. A pull request that touches only
+# lib/applibs/ui or lib/applibs/setup runs just the appkit job; if its changed files
+# can't be listed, every job runs.
 on:
   push:
     branches: [main]
@@ -92,33 +94,31 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
+          jobs="ostinato engines synthstation fmsynth appkit bitworld camera camera_apps app_packages gamepad touchcal perch btreceiver huey midicontroller backline chess photos card castdisplay"
+          run_all() {
+            echo "Every job: $1."
+            for j in $jobs; do echo "$j=true" >> "$GITHUB_OUTPUT"; done
+            cat "$GITHUB_OUTPUT"
+            exit 0
+          }
           if [ "$EVENT" = workflow_dispatch ] || [ -z "${BASE//0/}" ] \
               || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "Both jobs: a manual run, or no earlier commit to compare with."
-            echo "ostinato=true" >> "$GITHUB_OUTPUT"
-            echo "engines=true" >> "$GITHUB_OUTPUT"
-            echo "synthstation=true" >> "$GITHUB_OUTPUT"
-            echo "fmsynth=true" >> "$GITHUB_OUTPUT"
-            echo "appkit=true" >> "$GITHUB_OUTPUT"
-            echo "bitworld=true" >> "$GITHUB_OUTPUT"
-            echo "camera=true" >> "$GITHUB_OUTPUT"
-            echo "camera_apps=true" >> "$GITHUB_OUTPUT"
-            echo "app_packages=true" >> "$GITHUB_OUTPUT"
-            echo "gamepad=true" >> "$GITHUB_OUTPUT"
-            echo "touchcal=true" >> "$GITHUB_OUTPUT"
-            echo "perch=true" >> "$GITHUB_OUTPUT"
-            echo "btreceiver=true" >> "$GITHUB_OUTPUT"
-            echo "huey=true" >> "$GITHUB_OUTPUT"
-            echo "midicontroller=true" >> "$GITHUB_OUTPUT"
-            echo "backline=true" >> "$GITHUB_OUTPUT"
-            echo "chess=true" >> "$GITHUB_OUTPUT"
-            echo "photos=true" >> "$GITHUB_OUTPUT"
-            echo "card=true" >> "$GITHUB_OUTPUT"
-            echo "castdisplay=true" >> "$GITHUB_OUTPUT"
+            run_all "a manual run, or no earlier commit to compare with"
+          fi
+          # If the list of changed files can't be read, or comes back empty, run everything.
+          files=$(git diff --name-only --no-renames "$BASE...$GITHUB_SHA") || run_all "the changed files couldn't be listed"
+          [ -n "$files" ] || run_all "the change lists no files"
+          echo "$files"
+          # A pull request that touches only the shared UI or setup libraries runs the
+          # appkit job, which holds the picker and every other UI contract; setup.yml
+          # runs the setup tests for lib/applibs/setup. Anything else, and every push
+          # to main, runs what its paths call for.
+          if [ "$EVENT" = pull_request ] && ! grep -qvE '^lib/applibs/(ui|setup)/' <<< "$files"; then
+            echo "Only lib/applibs/ui or lib/applibs/setup changed: the short set."
+            for j in $jobs; do echo "$j=$([ "$j" = appkit ] && echo true || echo false)" >> "$GITHUB_OUTPUT"; done
+            cat "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(git diff --name-only "$BASE...$GITHUB_SHA")
-          echo "$files"
           has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
           echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "engines=$(has '^(lib/|tests/|apps/multifx/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
