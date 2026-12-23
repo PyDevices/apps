@@ -74,20 +74,34 @@ def _detail(device):
     return ", ".join(word for word in (_TRANSPORTS.get(device.transport, device.transport), state) if word)
 
 
-def _service_rows(registry, device_id):
-    """Return each short service name and its Use and Be ticks.
+def _service_rows(registry, device_id, endpoint_detail):
+    """Return each service name, its Use and Be ticks, and its endpoint details.
 
     A tick is None where that role isn't available.
     """
     ticks = {}
+    details = {}
     for item in registry.services(device_id):
         if device_id == _USB_PORT and item.kind == "soundcard.out":
             continue
         key = (item.key, item.role)
-        ticks[key] = ticks.get(key, True) and item.enabled
+        enabled = item.enabled
+        off = _off_choice(registry, item.endpoint)
+        if off is not None and registry.chosen(item.kind) in ([], [off]):
+            enabled = False
+        ticks[key] = ticks.get(key, True) and enabled
+        detail = endpoint_detail(item.endpoint)
+        if detail:
+            parts = details.setdefault(key, [])
+            if detail not in parts:
+                parts.append(detail)
     choices = list(_direct_choices(registry, device_id))
     for label, ep in choices:
-        ticks[label, _endpointkit.OFFER] = ep.id in registry.chosen(ep.kind)
+        key = (label, _endpointkit.OFFER)
+        ticks[key] = ep.id in registry.chosen(ep.kind)
+        detail = endpoint_detail(ep)
+        if detail:
+            details.setdefault(key, []).append(detail)
     rows = []
     order = list(_SERVICE_ORDER)
     for label, ep in choices:
@@ -97,7 +111,13 @@ def _service_rows(registry, device_id):
     for word in order:
         use, offer = (ticks.get((word, role)) for role in _ROLES)
         if use is not None or offer is not None:
-            rows.append((word, use, offer))
+            lines = []
+            for role, title in zip(_ROLES, ("Use", "Be")):
+                parts = details.get((word, role))
+                if parts:
+                    text = ", ".join(parts)
+                    lines.append("%s: %s" % (title, text) if use is not None and offer is not None else text)
+            rows.append((word, use, offer, lines))
     return rows
 
 
@@ -122,24 +142,61 @@ def _service_endpoint(registry, device_id, service, role):
     ep = _direct_choice(registry, device_id, service, role)
     if ep is not None:
         return ep
+    first = None
     for item in registry.services(device_id):
         if item.key == service and item.role == role:
-            return item.endpoint
+            if item.endpoint.id in registry.chosen(item.kind):
+                return item.endpoint
+            if first is None:
+                first = item.endpoint
+    return first
+
+
+def _off_choice(registry, ep):
+    # USB providers with an explicit Off choice advertise it as a separate
+    # endpoint outside the device page.
+    if _endpointkit.KINDS[ep.kind] == _endpointkit.ONE:
+        off = registry.find(ep.provider.name + ":off")
+        if off is not None:
+            return off.id
 
 
 def _tick(registry, device_id, service, role, on=True, confirm=False):
     """Turn one service role on or off, asking about resource conflicts."""
     ep = _direct_choice(registry, device_id, service, role)
     if ep is None:
+        ep = _service_endpoint(registry, device_id, service, role)
+        off = _off_choice(registry, ep) if ep is not None else None
+        if off is not None:
+            chosen = registry.chosen(ep.kind)
+            if on and chosen == [off]:
+                # enable() keeps an existing ONE choice, even when it means Off.
+                with registry.batch():
+                    registry.select(ep.kind, ep.id, confirm=confirm)
+                    return registry.enable(device_id, service, role, confirm=confirm)
+            if not on and chosen == [ep.id]:
+                with registry.batch():
+                    registry.select(ep.kind, off, confirm=confirm)
+                    return registry.enable(device_id, service, role, on=False, confirm=confirm)
         return registry.enable(device_id, service, role, on=on, confirm=confirm)
     ids = registry.chosen(ep.kind)
     if not on:
-        ids = [i for i in ids if i != ep.id]
+        if ep.id not in ids:
+            return
+        off = _off_choice(registry, ep)
+        ids = [off] if off is not None else [i for i in ids if i != ep.id]
     elif _endpointkit.KINDS[ep.kind] == _endpointkit.ONE:
         ids = [ep.id]
     elif ep.id not in ids:
         ids.append(ep.id)
     return registry.select(ep.kind, ids, confirm=confirm)
+
+
+def _refresh(registry, device_id):
+    kinds = {item.kind for item in registry.services(device_id)}
+    kinds.update(ep.kind for _, ep in _direct_choices(registry, device_id))
+    for kind in kinds or (None,):
+        registry.refresh(kind)
 
 
 def _startup_switch(picker):
@@ -169,18 +226,18 @@ def _line(parent, text):
     return line
 
 
-def _page(picker, device_id):
+def _page(picker, device_id, endpoint_detail):
     device = picker.registry.find_device(device_id, include_saved=True)
     if device_id == _BOARD:
         device = _board_with_hid(picker.registry) or device
     picker.heading.set_text(device.name if device is not None else "Devices")
     picker.back.remove_flag(_lv.obj.FLAG.HIDDEN)
-    picker.scan.add_flag(_lv.obj.FLAG.HIDDEN)
+    picker.scan.remove_flag(_lv.obj.FLAG.HIDDEN)
     if device is None:
         picker._say("Unavailable")
         return
     picker.list.add_text(_detail(device))
-    services = _service_rows(picker.registry, device_id)
+    services = _service_rows(picker.registry, device_id, endpoint_detail)
     if not services:
         return
     header = _line(picker.list, "")
@@ -188,8 +245,8 @@ def _page(picker, device_id):
         label = _lv.label(header)
         label.set_width(50)
         label.set_text(role)
-    for name, use, offer in services:
-        line = _line(picker.list, name)
+    for name, use, offer, details in services:
+        line = _line(picker.list, "\n".join([name] + details))
         for role, checked in zip(_ROLES, (use, offer)):
             if checked is None:
                 dash = _lv.label(line)
@@ -204,7 +261,7 @@ def _page(picker, device_id):
             box.add_event_cb(lambda e, n=name, r=role, on=not checked: picker._tick_device(n, r, on),
                              _lv.EVENT.CLICKED, None)
             picker.group.add_obj(box)
-    if device.transport == "usb" and any(offer is not None for _, _, offer in services):
+    if device.transport == "usb" and any(offer is not None for _, _, offer, _ in services):
         if device_id == _USB_PORT:
             _startup_switch(picker)
         picker.list.add_text("USB reconnects when you leave this page")

@@ -235,11 +235,11 @@ def _plant_only_ignored():
 def _plant_fold_usb_audio():
     real = D._service_rows
 
-    def service_rows(registry, device_id):
-        rows = real(registry, device_id)
+    def service_rows(registry, device_id, endpoint_detail):
+        rows = real(registry, device_id, endpoint_detail)
         if device_id == "usb:local":
             rows = [row for row in rows if row[0] not in ("Speaker", "Microphone", "Headset")]
-            rows.append(("Audio", None, False))
+            rows.append(("Audio", None, False, []))
         return rows
 
     D._service_rows = service_rows
@@ -935,6 +935,8 @@ if add is not None:
           "both Audio roles can be ticked")
     check(applied == [], "USB choices wait until you leave the page")
     tap(device_picker.back)
+    check(device_picker.is_open() and row(device_picker, "USB port") is not None,
+          "Back from a device in the list returns to Connections")
     check(sorted(applied) == [("audio.in", True), ("audio.out", True)],
           "leaving the USB page applies the ticks")
     device_picker.open("audio.out")
@@ -973,7 +975,7 @@ for kind, label in (("camera", "Camera"), ("serial", "Serial")):
 def _offer_box(picker, name):
     for i in range(picker.list.get_child_count()):
         line = picker.list.get_child(i)
-        if line.get_child_count() == 3 and line.get_child(0).get_text() == name:
+        if line.get_child_count() == 3 and line.get_child(0).get_text().split("\n", 1)[0] == name:
             return line.get_child(2)
 
 
@@ -988,8 +990,9 @@ class _SoundCard(_Usb):
     role = endpointkit.OFFER
 
     def scan(self):
-        return [self.endpoint(local_id, label, device="usb:local", caps={"device_name": "USB port"})
-                for local_id, label in (("speaker", "Speaker"), ("mic", "Microphone"), ("headset", "Headset"))]
+        modes = [self.endpoint(local_id, label, device="usb:local", caps={"device_name": "USB port"})
+                 for local_id, label in (("speaker", "Speaker"), ("mic", "Microphone"), ("headset", "Headset"))]
+        return modes + [self.endpoint("off", "Off")]
 
 
 def _check_usb_audio():
@@ -1008,7 +1011,7 @@ def _check_usb_audio():
             check(links.chosen(sound.kind) == [sound.name + ":" + mode], "the USB %s tick selects its own mode" % name)
             check(_offer_box(device_picker, name).has_state(lv.STATE.CHECKED), "USB %s stays checked" % name)
             tap(_offer_box(device_picker, name))
-            check(links.chosen(sound.kind) == [], "the USB %s tick turns its mode off" % name)
+            check(links.chosen(sound.kind) == [sound.name + ":off"], "the USB %s tick chooses Off" % name)
     speaker = _offer_box(device_picker, "Speaker")
     headset = _offer_box(device_picker, "Headset")
     if speaker is not None and headset is not None:
@@ -1038,6 +1041,95 @@ def _check_usb_audio():
 
 
 _check_usb_audio()
+
+
+class _Webcam(_Usb):
+    role = endpointkit.OFFER
+    state = endpointkit.AVAILABLE
+    scans = 0
+    fail = False
+
+    def scan(self):
+        self.scans += 1
+        camera = self.endpoint("0", "Connected USB host", self.state,
+                               {"device_name": "USB port"}, device="usb:local")
+        return [camera, self.endpoint("off", "Off")]
+
+    def apply(self, endpoint, chosen):
+        if self.fail and chosen and endpoint.local_id == "0":
+            raise OSError("Webcam couldn't start")
+        super().apply(endpoint, chosen)
+
+
+endpointkit.device.add("camera.out")
+links = endpointkit.Registry()
+webcam = links.register(_Webcam("camera.out", "usb-device-camera-out"))
+camera_id, off_id = webcam.name + ":0", webcam.name + ":off"
+links.select(webcam.kind, off_id)
+webcam_shell = Shell(_Launcher(("settings",)))
+webcam_shell.picker = P.Picker(links, poll_ms=0)
+device_picker = webcam_shell.open_picker(device="usb:local")
+tap(_offer_box(device_picker, "Camera"))
+check(links.chosen(webcam.kind) == [camera_id], "ticking Camera replaces the old Off choice")
+tap(_offer_box(device_picker, "Camera"))
+check(links.chosen(webcam.kind) == [off_id], "unticking Camera restores the old Off choice")
+check(camera_id not in links.enabled(webcam.kind), "unticking Camera disables the endpoint")
+links.enable("usb:local", "Camera", endpointkit.OFFER)
+device_picker.open(device="usb:local")
+check(not _offer_box(device_picker, "Camera").has_state(lv.STATE.CHECKED),
+      "a Camera endpoint ticked by older code still shows as off when Off is selected")
+links.select(webcam.kind, None)
+device_picker.open(device="usb:local")
+tap(_offer_box(device_picker, "Camera"))
+check(links.chosen(webcam.kind) == [camera_id], "ticking Camera also works with no previous choice")
+
+scans = webcam.scans
+webcam.state = endpointkit.CONNECTED
+check(not device_picker.scan.has_flag(lv.obj.FLAG.HIDDEN), "the device page shows Refresh")
+tap(device_picker.scan)
+check(webcam.scans == scans + 1 and device_picker.heading.get_text() == "USB port",
+      "Refresh scans again and stays on the device page")
+box = _offer_box(device_picker, "Camera")
+check(box is not None and box.get_parent().get_child(0).get_text() == "Camera\nConnected",
+      "the Camera row says when its endpoint is connected")
+tap(device_picker.back)
+check(not device_picker.is_open(), "Back closes a device page opened directly")
+device_picker.close()
+
+links.select(webcam.kind, off_id)
+webcam.fail = True
+links.select(webcam.kind, camera_id)
+device_picker.open(device="usb:local")
+box = _offer_box(device_picker, "Camera")
+check(box is not None and box.get_parent().get_child(0).get_text() ==
+      "Camera\nConnected: Webcam couldn't start", "the Camera row shows the endpoint error")
+device_picker.close()
+
+
+class _UsbStorage(_Usb):
+    role = endpointkit.OFFER
+
+    def scan(self):
+        modes = [self.endpoint(mode, label, caps={"device_name": "USB port"}, device="usb:local")
+                 for mode, label in (("files", "Files"), ("drive", "SD card"))]
+        return modes + [self.endpoint("off", "Not shared")]
+
+
+endpointkit.device.add("storage.out")
+links = endpointkit.Registry()
+storage = links.register(_UsbStorage("storage.out", "usb-device-storage-out"))
+links.select(storage.kind, storage.name + ":off")
+device_picker = P.Picker(links, poll_ms=0)
+device_picker.open(device="usb:local")
+tap(_offer_box(device_picker, "Storage"))
+check(links.chosen(storage.kind) == [storage.name + ":files"] and
+      _offer_box(device_picker, "Storage").has_state(lv.STATE.CHECKED),
+      "the Storage tick enables both modes while selecting the first")
+links.select(storage.kind, storage.name + ":drive")
+tap(_offer_box(device_picker, "Storage"))
+check(links.chosen(storage.kind) == [storage.name + ":off"],
+      "unticking Storage restores Off from its second mode too")
+device_picker.close()
 
 
 class _BluetoothHid(endpointkit.Provider):

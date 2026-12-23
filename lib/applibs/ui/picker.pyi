@@ -29,9 +29,12 @@ def group_summary(registry: Any, group: str) -> str:
 def summary(registry: Any, kind: str, only: Collection[str] | None = None) -> str:
     """One line on what `kind` uses now, and whose pin it is; `only` names the providers counted."""
 def rows(registry: Any, kind: str, only: Collection[str] | None = None, enabled_only: bool = False) -> list[tuple[Any, bool, str]]:
-    """The endpoints of `kind`, as `(endpoint, chosen, detail)`: every
-    provider's, or those named by `only`. With `enabled_only`, a device's
-    endpoints must be enabled to appear.
+    """Return one ``(endpoint, chosen, detail)`` tuple per found endpoint.
+
+    `chosen` reports the device's saved choice regardless of any app pin.
+    `detail` is the endpoint's status and any provider error, or an empty string.
+    `only` filters by provider name. `enabled_only` filters out disabled endpoints
+    that belong to a device page.
     """
 def toggle(registry: Any, kind: str, endpoint_id: str, confirm: bool = False) -> list[str]:
     """What tapping `endpoint_id` does: the new choice for `kind`, made; returns the ids now chosen."""
@@ -66,7 +69,7 @@ class Picker:
     def show_group(self, group: str | None) -> None:
         """Draw `group`'s kinds, or the list of groups when None."""
     def go_back(self) -> None:
-        """What the back button does: to the kind's group, the groups, or closed for a kind in Settings."""
+        """Return to the previous list or close from a Settings kind or a device opened directly."""
     def open_settings(self) -> None:
         """Close the picker and open Settings, from an empty Connections."""
     def choose(self, endpoint_id: str, confirm: bool = False) -> None:
