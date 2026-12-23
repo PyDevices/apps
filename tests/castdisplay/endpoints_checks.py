@@ -81,7 +81,11 @@ def t_cast():
         sock.inbox = [answer("10.0.0.5")]
         r.poll()
     eps = r.endpoints("cast.target")
-    check(eps[0].caps == {"host": "10.0.0.5", "model": "Roku Ultra", "type": "roku"}, "caps hold the host")
+    check(eps[0].caps == {"host": "10.0.0.5", "model": "Roku Ultra", "type": "roku", "device_name": "Den TV"}, "caps hold the host")
+    device = r.find_device("cast:roku:X1")
+    check(device is not None and device.name == "Den TV" and
+          [(s.key, s.role) for s in device.services] == [("Screen", endpointkit.USE)],
+          "a cast target is a device with a Use Screen tick")
     check(asked.count("10.0.0.5") == 1, "its name is asked once")
     r.select("cast.target", "roku:X1")
     # A round is judged by the next search, so MISSES quiet rounds take one poll more.
@@ -205,7 +209,7 @@ def t_dlna():
     eps = r.endpoints("cast.target")
     check(ids(eps) == ["dlna:abc-123", "dlna:def-456"] and eps[0].label == "DLNA: Den TV", "renderers appear by UDN, with their names: %r" % [(ep.id, ep.label) for ep in eps])
     check(eps[1].label == "Renderer at 10.0.0.30", "one whose description won't load is listed by address")
-    check(eps[0].caps == {"host": "10.0.0.20", "model": "Acme R1", "type": "dlna", "location": "http://10.0.0.20:49152/desc/root.xml"}, "caps hold the description's URL: %r" % (eps[0].caps,))
+    check(eps[0].caps == {"host": "10.0.0.20", "model": "Acme R1", "type": "dlna", "location": "http://10.0.0.20:49152/desc/root.xml", "device_name": "Den TV"}, "caps hold the description's URL: %r" % (eps[0].caps,))
     check(asked.count("http://10.0.0.20:49152/desc/root.xml") == 1, "each description is read once")
     r.select("cast.target", "dlna:abc-123")
     for _ in range(ce.MISSES + 1):

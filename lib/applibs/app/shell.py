@@ -442,10 +442,12 @@ class Shell:
         b.add_event_cb(lambda e: launcher.request(launcher.home), lv.EVENT.CLICKED, None)
         return b
 
-    def open_picker(self, kind=None, only=None):
-        """Open the picker over the running app: the list of groups, or
-        *kind*'s page (``"audio.out"``), listing only the providers named in
-        *only* when it isn't None. It's made the first time; returns it."""
+    def open_picker(self, kind=None, only=None, device=None):
+        """Open Connections over the app and return the picker.
+
+        Pass a *device* id or a *kind* to open its page. *only* limits the
+        kind's list to the providers named there.
+        """
         if self.picker is None:
             from . import connections
             from applibs.ui.picker import Picker
@@ -454,7 +456,7 @@ class Shell:
             connections.register()
             has = "settings" in self.launcher.names
             self.picker = Picker(settings=self._open_settings if has else None, opens=self.open_for)
-        self.picker.open(kind, only)
+        self.picker.open(kind, only, device)
         return self.picker
 
     def open_quick(self):

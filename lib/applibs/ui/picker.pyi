@@ -28,7 +28,7 @@ def group_summary(registry: Any, group: str) -> str:
     """One line on what `group` uses now, or its kinds' titles when nothing is."""
 def summary(registry: Any, kind: str, only: Collection[str] | None = None) -> str:
     """One line on what `kind` uses now, and whose pin it is; `only` names the providers counted."""
-def rows(registry: Any, kind: str, only: Collection[str] | None = None) -> list[tuple[Any, bool, str]]:
+def rows(registry: Any, kind: str, only: Collection[str] | None = None, enabled_only: bool = False) -> list[tuple[Any, bool, str]]:
     """The endpoints of `kind`, as `(endpoint, chosen, detail)`; `only` names the providers listed."""
 def toggle(registry: Any, kind: str, endpoint_id: str, confirm: bool = False) -> list[str]:
     """What tapping `endpoint_id` does: the new choice for `kind`, made; returns the ids now chosen."""
@@ -50,8 +50,10 @@ class Picker:
         self, registry: Any = None, parent: Any = None, poll_ms: int = ..., settings: Any = None, opens: Any = None
     ) -> None: ...
     def is_open(self) -> bool: ...
-    def open(self, kind: str | None = None, only: Collection[str] | None = None) -> None:
-        """Show the picker over everything, at `kind`'s page or the list of groups; `only` names the providers listed."""
+    def open(self, kind: str | None = None, only: Collection[str] | None = None, device: str | None = None) -> None:
+        """Show Devices and groups, a kind's page, or the page for a device id."""
+    def show_device(self, id: str) -> None:
+        """Draw the service ticks for the device with this id."""
     def close(self) -> None:
         """Hide it; the choices made stay made."""
     def tick(self) -> None:

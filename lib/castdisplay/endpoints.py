@@ -104,6 +104,12 @@ def _parse(answer):
     return host, serial
 
 
+def _target(provider, local, label, caps, state=endpointkit.AVAILABLE, device_name=None):
+    caps["device_name"] = device_name or label
+    return provider.endpoint(local, label, state, caps=caps,
+                             device="cast:%s:%s" % (provider.name, local))
+
+
 class Rokus(endpointkit.Provider):
     """Rokus that answer SSDP on the local network.
 
@@ -117,6 +123,9 @@ class Rokus(endpointkit.Provider):
     """
 
     kind = "cast.target"
+    transport = "cast"
+    role = endpointkit.USE
+    resource_group = "cast.target"
     name = "roku"
 
     def __init__(self, rescan_ms=RESCAN_MS, info=None, sock=None, ask=None):
@@ -150,7 +159,8 @@ class Rokus(endpointkit.Provider):
 
     def _entry(self, key, d):
         label = ("Roku %s" if d["name"].startswith("at ") else "Roku: %s") % d["name"]
-        return self.endpoint(d["serial"], label, caps={"host": key, "model": d["model"], "type": "roku"})
+        return _target(self, d["serial"], label, {"host": key, "model": d["model"], "type": "roku"},
+                       device_name=label if d["name"].startswith("at ") else d["name"])
 
     def _parse(self, answer):
         return _parse(answer)
@@ -262,7 +272,9 @@ class Renderers(Rokus):
 
     def _entry(self, key, d):
         label = ("Renderer %s" if d["name"].startswith("at ") else "DLNA: %s") % d["name"]
-        return self.endpoint(d["serial"], label, caps={"host": d["host"], "model": d["model"], "type": "dlna", "location": key})
+        return _target(self, d["serial"], label,
+                       {"host": d["host"], "model": d["model"], "type": "dlna", "location": key},
+                       device_name=label if d["name"].startswith("at ") else d["name"])
 
 
 _renderers = []
@@ -314,6 +326,9 @@ class Receivers(endpointkit.Provider):
     """
 
     kind = "cast.target"
+    transport = "cast"
+    role = endpointkit.USE
+    resource_group = "cast.target"
     name = "castio"
 
     def __init__(self, keep=None, castio=None):
@@ -366,7 +381,8 @@ class Receivers(endpointkit.Provider):
                 if r["host"] in seen:
                     continue
                 seen[r["host"]] = True
-                out.append(self.endpoint(r["host"], r["name"], caps={"host": r["host"], "model": "", "type": r.get("kind") or "windows"}))
+                out.append(_target(self, r["host"], r["name"],
+                                   {"host": r["host"], "model": "", "type": r.get("kind") or "windows"}))
         for local, label, cls, port in STREAMS:
             if hasattr(self._castif, cls):
                 out.append(self.endpoint(local, label, caps={"host": None, "model": "", "type": local, "port": port}))
@@ -609,6 +625,9 @@ class Mirror(endpointkit.Provider):
     """
 
     kind = "cast.target"
+    transport = "cast"
+    role = endpointkit.USE
+    resource_group = "cast.target"
     name = "mirror"
     remember = False
 

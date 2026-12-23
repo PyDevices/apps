@@ -52,6 +52,7 @@ class ReceiversTest(unittest.TestCase):
         )
         ep = self.registry.endpoints("cast.target")[1]
         self.assertEqual(ep.caps["port"], 8554)
+        self.assertEqual(self.registry.devices(), [])
 
     def test_only_what_castif_has(self):
         self.provider("Hls")
