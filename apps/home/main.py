@@ -77,7 +77,15 @@ def _start():
                 return
         from appdev import App, load_board_config
 
-        app = App(load_board_config())
+        try:
+            config = load_board_config()
+        except RuntimeError as exc:
+            # No remote password, say: the browser display can't open. The
+            # board stays up for Setup, Improv and the console instead.
+            print("Home: no browser display:", exc)
+            applibs.app.serve()
+            return
+        app = App(config)
 
     from appdev import lvgl
     from applibs.app import boardshell as shell
