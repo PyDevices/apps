@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: MIT
 """List devices and draw the services you can turn on for each one."""
 
+import sys
+
 import endpointkit as _endpointkit
 from endpointkit import device as _device_side
 import lvgl as _lv
@@ -17,6 +19,7 @@ if set(_SERVICE_ORDER) != set(_endpointkit.SERVICES):
 _BOARD = "bt:local"
 _USB_PORT = "usb:local"
 _KEEP_ON_START = "keep_on_start"
+_CIRCUITPYTHON = sys.implementation.name == "circuitpython"
 _HID_KINDS = ("keys.out", "pointer.out", "gamepad.out")
 _TRANSPORTS = {"bt": "BT", "ble": "BLE", "usb": "USB", "midi": "MIDI", "cast": "cast"}
 
@@ -237,14 +240,14 @@ def _refresh(registry, device_id):
         registry.refresh(kind)
 
 
-def _startup_switch(picker):
+def _startup_switch(picker, device_id):
     registry = picker.registry
     box = _lv.checkbox(picker.list)
     box.set_text("Keep on at start")
-    if registry.device_setting(_USB_PORT, _KEEP_ON_START) is True:
+    if registry.device_setting(device_id, _KEEP_ON_START) is True:
         box.add_state(_lv.STATE.CHECKED)
     box.add_event_cb(
-        lambda e: registry.set_device_setting(_USB_PORT, _KEEP_ON_START, box.has_state(_lv.STATE.CHECKED)),
+        lambda e: registry.set_device_setting(device_id, _KEEP_ON_START, box.has_state(_lv.STATE.CHECKED)),
         _lv.EVENT.VALUE_CHANGED, None)
     picker.group.add_obj(box)
 
@@ -265,9 +268,9 @@ def _line(parent, text):
 
 
 def _page(picker, device_id, endpoint_detail):
-    device = picker.registry.find_device(device_id, include_saved=True)
-    if device_id == _BOARD:
-        device = _board_with_hid(picker.registry) or device
+    registry = picker.registry
+    board = _board_with_hid(registry) if device_id == _BOARD else None
+    device = board or registry.find_device(device_id, include_saved=True)
     picker.heading.set_text(device.name if device is not None else "Devices")
     picker.back.remove_flag(_lv.obj.FLAG.HIDDEN)
     picker.scan.remove_flag(_lv.obj.FLAG.HIDDEN)
@@ -275,7 +278,7 @@ def _page(picker, device_id, endpoint_detail):
         picker._say("Unavailable")
         return
     picker.list.add_text(_detail(device))
-    services = _service_rows(picker.registry, device_id, endpoint_detail)
+    services = _service_rows(registry, device_id, endpoint_detail)
     if not services:
         return
     header = _line(picker.list, "")
@@ -299,7 +302,9 @@ def _page(picker, device_id, endpoint_detail):
             box.add_event_cb(lambda e, n=name, r=role, on=not checked: picker._tick_device(n, r, on),
                              _lv.EVENT.CLICKED, None)
             picker.group.add_obj(box)
+    if board is not None and not _CIRCUITPYTHON:
+        _startup_switch(picker, device_id)
     if device.transport == "usb" and any(offer is not None for _, _, offer, _ in services):
         if device_id == _USB_PORT:
-            _startup_switch(picker)
+            _startup_switch(picker, device_id)
         picker.list.add_text("USB reconnects when you leave this page")

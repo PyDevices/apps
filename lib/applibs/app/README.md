@@ -426,7 +426,9 @@ unavailable. Open a device and tick **Use** to use one of its services, or
 **Be** to offer one of your own services to it. A dash means that role is
 unavailable. Service rows show connection status and errors when available. Use
 **Refresh** to scan again. Open **This board** for the Bluetooth keyboard,
-mouse or gamepad your board can offer. On **USB port**, choose Speaker,
+mouse or gamepad your board can offer. On MicroPython, turn on **Keep on at
+start** to restore those **Be** choices when the board starts again. On
+**USB port**, choose Speaker,
 Microphone or Headset where your board supports them. USB changes take effect
 together when you leave the page. Turn on **Keep on at start** to restore your
 USB choices when the board starts again.
