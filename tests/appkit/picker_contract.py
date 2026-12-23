@@ -992,48 +992,52 @@ class _SoundCard(_Usb):
                 for local_id, label in (("speaker", "Speaker"), ("mic", "Microphone"), ("headset", "Headset"))]
 
 
-endpointkit.device.add("soundcard.out")
-links = endpointkit.Registry()
-snapshots = []
-links.set_store({}, on_save=snapshots.append)
-sound = links.register(_SoundCard("soundcard.out", "usb-device-soundcard-out"))
-device_picker = P.Picker(links, poll_ms=0)
-device_picker.open(device="usb:local")
-for mode, name in (("mic", "Microphone"), ("headset", "Headset"), ("speaker", "Speaker")):
-    box = _offer_box(device_picker, name)
-    check(box is not None, "USB %s has its own Be tick" % name)
+def _check_usb_audio():
+    endpointkit.device.add("soundcard.out")
+    links = endpointkit.Registry()
+    snapshots = []
+    links.set_store({}, on_save=snapshots.append)
+    sound = links.register(_SoundCard("soundcard.out", "usb-device-soundcard-out"))
+    device_picker = P.Picker(links, poll_ms=0)
+    device_picker.open(device="usb:local")
+    for mode, name in (("mic", "Microphone"), ("headset", "Headset"), ("speaker", "Speaker")):
+        box = _offer_box(device_picker, name)
+        check(box is not None, "USB %s has its own Be tick" % name)
+        if box is not None:
+            tap(box)
+            check(links.chosen(sound.kind) == [sound.name + ":" + mode], "the USB %s tick selects its own mode" % name)
+            check(_offer_box(device_picker, name).has_state(lv.STATE.CHECKED), "USB %s stays checked" % name)
+            tap(_offer_box(device_picker, name))
+            check(links.chosen(sound.kind) == [], "the USB %s tick turns its mode off" % name)
+    speaker = _offer_box(device_picker, "Speaker")
+    headset = _offer_box(device_picker, "Headset")
+    if speaker is not None and headset is not None:
+        tap(speaker)
+        tap(_offer_box(device_picker, "Headset"))
+        check(links.chosen(sound.kind) == [sound.name + ":headset"] and
+              not _offer_box(device_picker, "Speaker").has_state(lv.STATE.CHECKED),
+              "switching USB audio modes leaves only the new mode checked")
+    box = _startup_box(device_picker)
+    check(box is not None and not box.has_state(lv.STATE.CHECKED), "USB startup is off by default")
     if box is not None:
         tap(box)
-        check(links.chosen(sound.kind) == [sound.name + ":" + mode], "the USB %s tick selects its own mode" % name)
-        check(_offer_box(device_picker, name).has_state(lv.STATE.CHECKED), "USB %s stays checked" % name)
-        tap(_offer_box(device_picker, name))
-        check(links.chosen(sound.kind) == [], "the USB %s tick turns its mode off" % name)
-speaker = _offer_box(device_picker, "Speaker")
-headset = _offer_box(device_picker, "Headset")
-if speaker is not None and headset is not None:
-    tap(speaker)
-    tap(_offer_box(device_picker, "Headset"))
-    check(links.chosen(sound.kind) == [sound.name + ":headset"] and
-          not _offer_box(device_picker, "Speaker").has_state(lv.STATE.CHECKED),
-          "switching USB audio modes leaves only the new mode checked")
-box = _startup_box(device_picker)
-check(box is not None and not box.has_state(lv.STATE.CHECKED), "USB startup is off by default")
-if box is not None:
-    tap(box)
-device_picker.close()
-restored = endpointkit.Registry()
-if snapshots:
-    restored.set_store(snapshots[-1])
-check(restored.device_setting("usb:local", "keep_on_start") is True, "the USB startup switch survives in device settings")
-restored.register(_SoundCard(sound.kind, sound.name))
-device_picker = P.Picker(restored, poll_ms=0)
-device_picker.open(device="usb:local")
-box = _startup_box(device_picker)
-check(box is not None and box.has_state(lv.STATE.CHECKED), "the USB page shows the saved startup switch")
-if box is not None:
-    tap(box)
-check(restored.device_setting("usb:local", "keep_on_start") is False, "USB startup can be turned off again")
-device_picker.close()
+    device_picker.close()
+    restored = endpointkit.Registry()
+    if snapshots:
+        restored.set_store(snapshots[-1])
+    check(restored.device_setting("usb:local", "keep_on_start") is True, "the USB startup switch survives in device settings")
+    restored.register(_SoundCard(sound.kind, sound.name))
+    device_picker = P.Picker(restored, poll_ms=0)
+    device_picker.open(device="usb:local")
+    box = _startup_box(device_picker)
+    check(box is not None and box.has_state(lv.STATE.CHECKED), "the USB page shows the saved startup switch")
+    if box is not None:
+        tap(box)
+    check(restored.device_setting("usb:local", "keep_on_start") is False, "USB startup can be turned off again")
+    device_picker.close()
+
+
+_check_usb_audio()
 
 
 class _BluetoothHid(endpointkit.Provider):
