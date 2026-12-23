@@ -58,10 +58,7 @@ def serve(port=None):
     # board answers a request from the socket's callback, which can fire
     # while another task is part-way through importing the store, and the
     # page would see a module that has no `load` yet.
-    try:
-        from applibs.app import assistants  # noqa: F401
-    except Exception:
-        pass  # The Assistant step reports it on its own page; Wi-Fi setup must still serve.
+    from applibs.app import assistants  # noqa: F401
     if _host() not in ("board", "circuitpython"):
         arm_open_window()  # An explicitly started desktop server has its own window.
     server = boardweb.start(port)
