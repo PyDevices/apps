@@ -17,6 +17,7 @@ HAS_DISPLAY = find_spec("lvgl") is not None and find_spec("appdev") is not None
 if HAS_DISPLAY:
     import lvgl as lv
     import _headless
+    from appdev import lvgl as host
     from applibs.app import keys, openwith
     from apps.texteditor import Editor, document
 
@@ -30,6 +31,27 @@ class TextEditorFiles(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "notes.txt"
+
+    def test_close_after_lvgl_deinit_still_writes_the_draft(self):
+        doc = document.Document()
+        doc.edit("unsaved text", 12, 0)
+        editor = SimpleNamespace(
+            listener=object(), group=mock.Mock(), _modal=mock.Mock(return_value=False),
+            doc=doc, draft_path=str(self.path), draft=None,
+        )
+        with (
+            mock.patch.object(lv, "is_initialized", return_value=False),
+            mock.patch.object(host, "off_key") as off_key,
+            mock.patch.object(keys, "hide") as hide,
+            mock.patch.object(keys, "release") as release,
+        ):
+            Editor.close(editor)
+        off_key.assert_called_once_with(editor.listener)
+        hide.assert_not_called()
+        editor._modal.assert_not_called()
+        release.assert_not_called()
+        editor.group.delete.assert_not_called()
+        self.assertEqual(self.path.read_bytes(), b"unsaved text")
 
     def test_utf8_bom_and_mixed_line_endings_survive_an_edit(self):
         original = document.BOM + "Café\r\nSecond\rThird\nEnd".encode()
