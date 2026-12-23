@@ -116,7 +116,8 @@ def assistant():
 
         label, address = label.strip(), address.strip()
         servers = store.load()
-        server = next((s for s in servers if s["name"] == label), None)
+        matches = [s for s in servers if s["name"] == label]
+        server = matches[0] if matches else None
         if server is None:
             server = {"name": label}
             servers.append(server)
