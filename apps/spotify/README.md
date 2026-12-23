@@ -18,9 +18,9 @@ omip.install("github:PyDevices/apps/apps/spotify")
 ```
 
 Home shows it on the Audio page. It needs Wi-Fi and the account's say-so
-files in its data folder, `/data/spotify`: `sayso.local.json` and
-`tokens.json`, made once with say-so's login on a computer. The docstring in
-[`__init__.py`](__init__.py) lists everything that folder can hold.
+files in its data folder, `/data/spotify`. Open Setup on a board or follow
+Spotify's sign-in screen on a computer to make `sayso.local.json` and
+`tokens.json`. Files made with say-so's login on a computer also work.
 
 ## In a browser
 

@@ -1,37 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Spotify's setup and sign-in, done on the screen.
+"""Spotify's computer setup and sign-in, done on the screen.
 
-Spotify only lets a program sign in as an app its user made. So the first
-time, the screen walks through making one at developer.spotify.com (a code
-for the page, on a small screen), takes the app's client ID and secret in
-two fields, saves them in the data folder, and signs in:
+Spotify only lets a program sign in as an app its user made. The screen
+walks through making one at developer.spotify.com and saves its client ID
+and secret. It opens the browser at Spotify's login page and catches the
+redirect itself, on ``http://127.0.0.1:8080``.
 
-* On a computer it opens the browser at Spotify's login page and catches
-  the redirect itself, on ``http://127.0.0.1:8080``.
-* On a board that redirect can't come back to the board, so the screen
-  shows a code for the board's own page, on its web server
-  (``http://<board>/setup/spotify/``).
-  Open it on a phone: it links to Spotify's login, and after logging in
-  the phone's address bar holds the address Spotify sent it to. Paste that
-  address into the page and the board finishes the sign-in.
-
-Either way ``sayso.local.json`` and ``tokens.json`` end up in the folder,
-the same files say-so's own login writes.
+The ``sayso.local.json`` and ``tokens.json`` files are also used by say-so's
+own login.
 """
-
-import lvgl as lv
-from applibs.app import data as appdata
-from applibs.app import keys
-from applibs.ui import look as ui
-from applibs.ui.textfield import TextField
 
 REDIRECT = "http://127.0.0.1:8080"
 #: The port a computer catches Spotify's redirect on: the Redirect URI's.
 PORT = 8080
-#: The sign-in page's path on a board's web server (`boardweb`).
-PATH = "/setup/spotify"
 DIRECTIONS = "https://developer.spotify.com/dashboard"
 CONFIG = "sayso.local.json"
 TOKENS = "tokens.json"
@@ -114,7 +97,7 @@ def finish(auth, text):
     return auth.exchange_code(text)
 
 
-# -- the page the board serves ------------------------------------------------
+# -- the desktop loopback page ------------------------------------------------
 
 _PAGE = (
     "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -126,7 +109,7 @@ def _escape(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
 
 
-def start_page(url):
+def _start_page(url):
     """The page a phone opens: the login link, then where to paste what it lands on."""
     return (
         _PAGE + "<h2>Sign in to Spotify</h2><p><b>1.</b> <a href=\"" + _escape(url) + "\">Log in to Spotify</a>"
@@ -137,7 +120,7 @@ def start_page(url):
     )
 
 
-def done_page(ok, text=""):
+def _done_page(ok, text=""):
     return _PAGE + ("<h2>Signed in</h2><p>You can close this page." if ok else "<h2>Not signed in</h2><p>" + _escape(text))
 
 
@@ -149,36 +132,13 @@ def answer_page(method, path, body, login_url, on_answer):
         from sayso import auth as sa
 
         on_answer(sa.parse_callback_url(body.decode()).get("url", ""))
-        return 200, done_page(True)
+        return 200, _done_page(True)
     if "code=" in path or "error=" in path:
         on_answer(path)
-        return 200, done_page(True)
+        return 200, _done_page(True)
     if path == "/" or path.startswith("/start"):
-        return 200, start_page(login_url)
+        return 200, _start_page(login_url)
     return 404, "Nothing here"
-
-
-class Board:
-    """The sign-in page on a board, under `PATH` on its web server."""
-
-    def __init__(self, login_url, on_answer):
-        import boardweb
-
-        def serve(req):
-            target = req.subpath + ("?" + req.query if req.query else "")
-            status, page = answer_page(req.method, target, req.body, login_url, on_answer)
-            req.reply(page, status)
-
-        self.route = boardweb.route(PATH, serve, title="Spotify sign-in")
-        self.url = self.route.url
-
-    def poll(self):
-        pass  # the web server answers on its own timer
-
-    def close(self):
-        r, self.route = self.route, None
-        if r is not None:
-            r.remove()
 
 
 class Catcher:
@@ -194,8 +154,7 @@ class Catcher:
         self.on_answer = on_answer
         s = self.sock = socket.socket()
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        # A computer's redirect comes from its own browser; a board's page is for a phone.
-        where = (host or ("127.0.0.1" if appdata.desktop() else "0.0.0.0"), port)
+        where = (host or "127.0.0.1", port)
         for tries in range(3):
             try:
                 s.bind(where)
@@ -258,28 +217,18 @@ class Catcher:
 # -- the screen ---------------------------------------------------------------
 
 
-def _qr(parent, text, side):
-    """A code for *text* in *parent*, or None where LVGL has none."""
-    if getattr(lv, "qrcode", None) is None:
-        return None
-    border = max(2, side // 16)
-    qr = lv.qrcode(parent)
-    qr.set_size(side - 2 * border)
-    qr.set_dark_color(lv.color_hex(0x000000))
-    qr.set_light_color(lv.color_hex(0xFFFFFF))
-    qr.set_style_border_color(lv.color_hex(0xFFFFFF), 0)
-    qr.set_style_border_width(border, 0)
-    data = text.encode()
-    qr.update(data, len(data))
-    return qr
-
-
 class Setup:
     """The setup screen over the app. *run(work, done)* runs *work* off the
     screen's thread and calls ``done(value, error)``; *on_done()* is called
     once the account is signed in."""
 
     def __init__(self, scope, folder, run, on_done):
+        global lv, keys, ui, TextField
+        import lvgl as lv
+        from applibs.app import keys
+        from applibs.ui import look as ui
+        from applibs.ui.textfield import TextField
+
         self.scope = scope
         self.folder = folder
         self.run = run
@@ -321,8 +270,6 @@ class Setup:
         ui.line(col, "Set up Spotify", ui.font if small else ui.big, ui.WHITE)
         for step in STEPS:
             self._text(col, step, ui.MUTED)
-        if not appdata.desktop():
-            _qr(col, DIRECTIONS, 120 if small else 150)
         fields = []
         for name in ("Client ID", "Client secret"):
             ui.line(col, name, ui.small, ui.MUTED)
@@ -374,27 +321,18 @@ class Setup:
             from sayso import auth as sa
 
             self.port = sa.redirect_uri_host_port(self.auth.redirect_uri)[1]
-            if appdata.desktop():
-                self.catcher = Catcher(url, self.answer, self.port)
-            else:
-                self.catcher = Board(url, self.answer)
+            self.catcher = Catcher(url, self.answer, self.port)
         except Exception as e:
             self.creds("Can't start the sign-in: %s" % (e,))
             return
-        if appdata.desktop():
-            self._text(col, "Your browser opened on Spotify's login. Allow access there, and this screen carries on.", ui.MUTED)
-            self._text(col, "If it didn't, open http://127.0.0.1:%d/start" % self.port, ui.MUTED)
-            try:
-                import webbrowser
+        self._text(col, "Your browser opened on Spotify's login. Allow access there, and this screen carries on.", ui.MUTED)
+        self._text(col, "If it didn't, open http://127.0.0.1:%d/start" % self.port, ui.MUTED)
+        try:
+            import webbrowser
 
-                webbrowser.open(url)
-            except Exception as e:
-                print("spotify: browser:", e)
-        else:
-            page = self.catcher.url
-            self._text(col, "On your phone, scan this, log in to Spotify, then paste the address it ends on into the page.", ui.MUTED)
-            _qr(col, page, 150 if small else 190)
-            self._text(col, page, ui.MUTED)
+            webbrowser.open(url)
+        except Exception as e:
+            print("spotify: browser:", e)
         self.said = self._text(col, note, ui.BAD)
         ui.button(col, "Change the app's ID", self.creds, color=ui.KEY)
         self.timer = self.scope.every(200, lambda t: self.catcher.poll() if self.catcher else None)

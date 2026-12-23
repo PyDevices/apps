@@ -17,6 +17,10 @@
     [
       "setup.py",
       "setup.py"
+    ],
+    [
+      "setupstep.py",
+      "setupstep.py"
     ]
   ],
   "deps": [
@@ -81,6 +85,7 @@
     "applibs.app",
     "applibs.bt",
     "applibs.media",
+    "applibs.setup",
     "applibs.time",
     "applibs.ui",
     "sayso",

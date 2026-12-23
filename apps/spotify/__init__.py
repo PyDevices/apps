@@ -24,8 +24,7 @@ Its data folder (``/data/spotify`` on the board) holds:
 
 ``sayso.local.json`` and ``tokens.json``
     say-so's Spotify app credentials and the account's tokens. With neither,
-    the app's own setup screen takes you through making a Spotify app,
-    typing its client ID and secret and signing in (see ``setup.py``); files
+    open Setup on a board or follow this app's sign-in on a computer. Files
     made with say-so's own login on a computer work too. The tokens are read
     and refreshed here, whatever path ``sayso.local.json`` names.
 ``earful.credentials`` and ``config.json``
@@ -39,19 +38,12 @@ shared, like the display.
 
 import sys
 
-from applibs.app import net as appnet
-from applibs.app import services
-from applibs.app.shell import is_round
+from applibs.app import host, services
 from multimer import ticks_diff, ticks_ms
 
-import spectrum
-from applibs.ui.controls import glyphs
-from applibs.app import wifi as net
-from applibs.ui import look as ui
 from applibs.app.clock import sleep_ms
 
 from . import setup as signin
-from .screen import BANDS, Screen
 
 CONFIG = "sayso.local.json"
 TOKENS = "tokens.json"
@@ -107,6 +99,14 @@ def _service_available():
 
 def main(scope):
     global state
+    import spectrum
+    from applibs.app import net as appnet
+    from applibs.app import wifi as net
+    from applibs.app.shell import is_round
+    from applibs.ui.controls import glyphs
+    from applibs.ui import look as ui
+    from .screen import BANDS, Screen
+
     try:
         if not appnet.BROWSER:
             appnet.sockets()
@@ -499,10 +499,26 @@ def main(scope):
         st["phase"] = "client"
         dev = st["dev"]
         if not (signin.has_config(folder) and signin.has_tokens(folder)):
-            # No Spotify app of the user's yet, or no login to it: the screen walks through both.
-            st["phase"] = "ready"
-            status.set_text("set up Spotify")
-            st["setup"] = signin.Setup(scope, folder, lambda work, done: api(work, done, key="setup"), connect_client)
+            if host() in ("cpython", "desktop") and sys.platform != "android":
+                st["phase"] = "ready"
+                status.set_text("Set up Spotify")
+                st["setup"] = signin.Setup(scope, folder, lambda work, done: api(work, done, key="setup"), connect_client)
+            elif host() in ("board", "circuitpython"):
+                st["phase"] = "signin"
+                try:
+                    from applibs import setup as model
+                    from applibs.setup import web
+
+                    from .setupstep import step
+
+                    model.register(step())
+                    web.serve()
+                    status.set_text("Set up Spotify at " + web.url() + "spotify/")
+                except (ImportError, OSError, RuntimeError, ValueError) as e:
+                    status.set_text("Open Setup to sign in. %s" % e)
+            else:
+                st["phase"] = "ready"
+                status.set_text("Sign in to Spotify on a computer")
             return
 
         def done(value, error):
@@ -532,6 +548,8 @@ def main(scope):
             else:
                 status.set_text("joining Wi-Fi...")
             return
+        if phase == "signin" and signin.has_config(folder) and signin.has_tokens(folder):
+            connect_client()
         if phase == "ready":
             t.deinit()
         # "client" waits for the worker
