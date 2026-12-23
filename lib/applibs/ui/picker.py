@@ -169,19 +169,23 @@ def rows(registry, kind, only=None, enabled_only=False):
         # Local endpoints and browser grants have no device page.
         if enabled is not None and ep.device and ep.provider.transport and ep.id not in enabled:
             continue
-        detail = _STATES.get(ep.state, ep.state)
-        why = ep.caps.get("why")
-        url = ep.caps.get("url")
-        if why and (ep.state == endpointkit.UNAVAILABLE or ep.caps.get("grant")):
-            detail = why
-        elif ep.state == endpointkit.CONNECTED and url:
-            detail = "Open %s%s" % (url, ", someone is viewing" if ep.caps.get("viewing") else "")
-        elif ep.state == endpointkit.CONNECTED and ep.caps.get("detail"):
-            detail = ep.caps["detail"]
-        if ep.error:
-            detail = ("%s: %s" % (detail, ep.error)) if detail else ep.error
-        out.append((ep, ep.id in chosen, detail))
+        out.append((ep, ep.id in chosen, _endpoint_detail(ep)))
     return out
+
+
+def _endpoint_detail(ep):
+    detail = _STATES.get(ep.state, ep.state)
+    why = ep.caps.get("why")
+    url = ep.caps.get("url")
+    if why and (ep.state == endpointkit.UNAVAILABLE or ep.caps.get("grant")):
+        detail = why
+    elif ep.state == endpointkit.CONNECTED and url:
+        detail = "Open %s%s" % (url, ", someone is viewing" if ep.caps.get("viewing") else "")
+    elif ep.state == endpointkit.CONNECTED and ep.caps.get("detail"):
+        detail = ep.caps["detail"]
+    if ep.error:
+        detail = ("%s: %s" % (detail, ep.error)) if detail else ep.error
+    return detail
 
 
 def toggle(registry, kind, endpoint_id, confirm=False):
@@ -235,6 +239,7 @@ class Picker:
         self.typing = None   # the pairing question's password or PIN field
         self.said = None   # what an empty list says, while it's on show
         self._device = None
+        self._direct_device = False
         self._batch = None
         self._dirty = False
         self._timer = None
@@ -316,6 +321,7 @@ class Picker:
         self.only = only if kind is not None else None
         if device is not None:
             self.show_device(device)
+            self._direct_device = True
         else:
             self.show(kind)
 
@@ -366,8 +372,11 @@ class Picker:
     def go_back(self):
         """What the back button does: from a kind to its group's list (or the
         groups, when the group has only that kind), and from a group to the
-        groups. Back from a kind in Settings closes the picker, since a
-        Settings page opened it."""
+        groups. Back closes the picker from a Settings kind or a device
+        opened directly."""
+        if self._direct_device:
+            self.close()
+            return
         if self.kind is None:
             self.show_group(None)
             return
@@ -395,6 +404,7 @@ class Picker:
         if self._device is not None:
             self._dismiss()
         self._device = None
+        self._direct_device = False
         if self._batch is not None:
             batch = self._batch
             self._batch = None
@@ -430,7 +440,7 @@ class Picker:
         self.list.clean()
         self.group.remove_all_objs()
         if self._device is not None:
-            _devices._page(self, self._device)
+            _devices._page(self, self._device, _endpoint_detail)
         elif kind is None:
             self.scan.add_flag(lv.obj.FLAG.HIDDEN)
             if self.section is None:
@@ -483,7 +493,7 @@ class Picker:
         self.group.add_obj(self.close_button)
         if kind is not None or self.section is not None or self._device is not None:
             self.group.add_obj(self.back)
-        if kind is not None:
+        if kind is not None or self._device is not None:
             self.group.add_obj(self.scan)
 
     def _connection_note(self):
@@ -670,6 +680,10 @@ class Picker:
             self.asking = None
 
     def _rescan(self):
+        if self._device is not None:
+            _devices._refresh(self.registry, self._device)
+            self._draw()
+            return
         if self.kind is not None:
             self.registry.refresh(self.kind)
         self.show(self.kind)
