@@ -101,11 +101,36 @@ def start():
         _failed = True
         print("applibs: improv: Bluetooth didn't start, so no Wi-Fi setup over it:", e)
         return False
-    _server = bledev.improv.Server(bledev.auto.adapter(), on_join=_remember)
+    _server = bledev.improv.Server(bledev.auto.adapter(), on_join=_remember, redirect=_redirect())
     _task = asyncio.create_task(_serve(_server))
     _timer = lv.timer_create(_step, STEP_MS, None)
     print("applibs: Wi-Fi setup over Bluetooth (Improv) as", _server.name)
     return True
+
+
+def _redirect():
+    shell = sys.modules.get("applibs.app.boardshell")
+    launcher = shell.launcher if shell is not None else None
+    if launcher is None:
+        from os import stat
+
+        try:
+            stat("/apps/setup/app.json")
+        except OSError:
+            return "http://{ip}/"
+    elif "setup" not in launcher.names:
+        return "http://{ip}/"
+    try:
+        from applibs import setup
+        from applibs.setup import web
+
+        if launcher is not None:
+            setup.discover(launcher)
+        web.serve()
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        print("applibs: could not start Setup for Improv:", exc)
+        return "http://{ip}/"
+    return "http://{ip}/setup/"
 
 
 def _load_bonds():
