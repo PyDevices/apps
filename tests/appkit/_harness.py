@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Shared by test_scope.py and test_launcher.py: where unix
-MicroPython is, the two heap sizes, and running a contract script."""
+"""Find the checkout and interpreters, and run contracts in a private state directory."""
 
 from pathlib import Path
 import os
@@ -13,7 +12,8 @@ import tempfile
 import unittest
 
 TESTS = Path(__file__).resolve().parent
-LIB = TESTS.parents[1] / "lib"  # the apps repo's lib/, where applibs.app is
+ROOT = TESTS.parents[1]
+LIB = ROOT / "lib"
 
 
 def _omnipython_lib():
@@ -48,6 +48,11 @@ def _icons_lib():
 
 
 ICONS_LIB = _icons_lib()
+
+# Import apps and applibs from this checkout even when their wheels are installed.
+# The root is the parent of the apps package. Keep lib ahead of the test fixtures.
+SOURCE_PATHS = [str(p) for p in (LIB, ROOT, TESTS, OMNIPYTHON_LIB, ICONS_LIB) if p]
+sys.path[:0] = SOURCE_PATHS
 
 #: About the T-Watch S3's MicroPython heap (its PSRAM).
 WATCH_HEAP = "8M"
@@ -93,8 +98,8 @@ def run(cmd, *, state_dir=None, timeout=300, extra_env=None, cwd=None):
     env.setdefault("SDL_VIDEODRIVER", "dummy")
     env.setdefault("SDL_AUDIODRIVER", "dummy")
     paths = [str(LIB)] + [str(p) for p in (OMNIPYTHON_LIB,) if p]
-    icons = [str(ICONS_LIB)] if ICONS_LIB else []
-    env["PYTHONPATH"] = os.pathsep.join(paths + icons + [env.get("PYTHONPATH", "")])
+    pythonpath = [env["PYTHONPATH"]] if env.get("PYTHONPATH") else []
+    env["PYTHONPATH"] = os.pathsep.join(SOURCE_PATHS + pythonpath)
     # MicroPython: this repository's lib and omnipython's source ahead of
     # anything frozen into the build, except icons, whose font stays in flash
     # only when it's frozen.

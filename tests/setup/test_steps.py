@@ -6,7 +6,7 @@
 from pathlib import Path
 import sys
 
-from _harness import ContractCase, need_micropython, run
+from _appkit import ContractCase, need_micropython, run
 
 CONTRACT = Path(__file__).with_name("steps_contract.py")
 

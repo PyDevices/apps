@@ -28,11 +28,6 @@ import unittest
 
 from _harness import ICONS_LIB, LIB, OMNIPYTHON_LIB, TESTS, ContractCase, need_micropython, run
 
-sys.path.insert(0, str(LIB))
-if OMNIPYTHON_LIB is not None:
-    sys.path.insert(1, str(OMNIPYTHON_LIB))
-if ICONS_LIB is not None:
-    sys.path.insert(1, str(ICONS_LIB))
 from applibs.app import index  # noqa: E402  (runs without the rest of applibs.app)
 
 CONTRACT = "scripts_contract.py"
@@ -223,7 +218,8 @@ class RoundTrip(ContractCase):
 
     def test_cpython_frozen(self):
         work, frozen = self._frozen(None)
-        self.assertRoundTrip(*self._run([sys.executable, "main.py"], cwd=work, extra={"FROZEN_PY": frozen}))
+        cmd = [sys.executable, "main.py", "sample_frozen_catalog"]
+        self.assertRoundTrip(*self._run(cmd, cwd=work, extra={"FROZEN_PY": frozen}))
 
 
 class Index(unittest.TestCase):

@@ -185,17 +185,23 @@ def scan_reads_the_folder_and_the_index():
 NAMED_FOLDER = "sample_named/apps"
 NAMED_PARENT = "sample_named"
 NAMED_LIB = "sample_named/lib"
+TEMP_PACKAGE = "appkit_temp_apps"
 
 
-def _forget_apps(*paths):
-    """Drop the package ``apps`` and its apps from ``sys.modules``, and
+def _forget_apps(*paths, package="apps"):
+    """Drop the package and its apps from ``sys.modules``, and
     *paths* from ``sys.path``: each check sees a fresh one."""
     for key in list(sys.modules):
-        if key == "apps" or key.startswith("apps."):
+        if key == package or key.startswith(package + "."):
             del sys.modules[key]
     for p in paths:
         while p in sys.path:
             sys.path.remove(p)
+
+
+def _use_fixture_apps(parent):
+    # Give the fixture's apps precedence over the checkout and installed apps.
+    sys.path.insert(0, parent)
 
 
 def _write(path, text):
@@ -217,7 +223,8 @@ def _tmp_apps(name):
     if not base:
         raise RuntimeError("set APPKIT_TEST_DIR to a folder the checks may write in")
     parent = base + "/" + name
-    folder = parent + "/apps"
+    # A regular apps package elsewhere would hide the read-only namespace.
+    folder = parent + "/" + TEMP_PACKAGE
     for d in (parent, folder, folder + "/tiny"):
         try:
             os.mkdir(d)
@@ -230,12 +237,13 @@ def _tmp_apps(name):
 
 @check
 def an_app_named_like_a_library_runs():
-    # A library ahead of everything on the path, as /lib is on a board.
-    sys.path.insert(0, NAMED_LIB)
     sys.modules.pop("shadow", None)
     try:
         la = L.Launcher(_app())
         la.scan(NAMED_FOLDER)
+        _use_fixture_apps(NAMED_PARENT)
+        # A library ahead of everything on the path, as /lib is on a board.
+        sys.path.insert(0, NAMED_LIB)
         try:
             la.boot("shadow")
         except AttributeError as exc:
@@ -266,6 +274,7 @@ def close_purges_the_app_from_its_package():
     try:
         la = L.Launcher(_app())
         la.scan(NAMED_FOLDER)
+        _use_fixture_apps(NAMED_PARENT)
         la.boot("json")
         pkg = sys.modules.get("apps")
         expect(pkg is not None and "apps.json" in sys.modules, "the app wasn't imported as apps.json")
@@ -292,7 +301,7 @@ def scan_makes_a_missing_init():
         expect(la.current == "tiny" and la.scope.store().get("ran"), "the app didn't run from the new package")
         la.stop()
     finally:
-        _forget_apps(parent)
+        _forget_apps(parent, package=TEMP_PACKAGE)
 
 
 @check
@@ -306,7 +315,7 @@ def scan_takes_a_compiled_init():
         la.scan(folder)
         expect(not _exists(folder + "/__init__.py"), "scan() made an __init__.py beside the folder's __init__.mpy")
     finally:
-        _forget_apps(parent)
+        _forget_apps(parent, package=TEMP_PACKAGE)
 
 
 @check
@@ -338,7 +347,7 @@ def scan_carries_on_without_init_when_it_cant_make_one():
         la.stop()
     finally:
         L.open = real
-        _forget_apps(parent)
+        _forget_apps(parent, package=TEMP_PACKAGE)
 
 
 @check

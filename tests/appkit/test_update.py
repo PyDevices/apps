@@ -9,7 +9,6 @@ and no window, at a round 240-pixel watch, a small panel and a 1024 x 600
 panel, and skips where LVGL isn't there.
 """
 
-from pathlib import Path
 import importlib
 import shutil
 import subprocess
@@ -17,13 +16,7 @@ import sys
 import tempfile
 import unittest
 
-from _harness import ICONS_LIB, OMNIPYTHON_LIB
-
-ROOT = Path(__file__).resolve().parents[2]
-# lib/ ahead of tests/, whose applibs.app folder would hide the real one, then
-# omnipython's multimer, omip and icons.
-PATHS = [str(ROOT / "lib"), str(ROOT)] + [str(p) for p in (OMNIPYTHON_LIB, ICONS_LIB) if p]
-sys.path[:0] = PATHS
+from _harness import ROOT, SOURCE_PATHS
 
 ROWS = [
     ("bledev", "0.1.0", "0.1.1", False),
@@ -215,7 +208,7 @@ class Layout(unittest.TestCase):
     def test_everything_fits_from_a_watch_to_a_panel(self):
         for w, h, round_ in ((240, 240, True), (240, 240, False), (320, 188, False), (480, 272, False), (1024, 560, False)):
             with self.subTest(size="%dx%d%s" % (w, h, " round" if round_ else "")):
-                code = CHILD % {"root": str(ROOT), "paths": PATHS, "w": w, "h": h, "round": round_}
+                code = CHILD % {"root": str(ROOT), "paths": SOURCE_PATHS, "w": w, "h": h, "round": round_}
                 r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
                 if "No module named 'lvgl'" in r.stderr:
                     self.skipTest("no LVGL in this Python")
