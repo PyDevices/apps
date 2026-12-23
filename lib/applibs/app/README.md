@@ -419,7 +419,11 @@ keeps it too.
 list shows paired and plugged-in devices. Saved devices appear dimmed while
 unavailable. Open a device and tick **Use** to use one of its services, or
 **Be** to offer one of your own services to it. A dash means that role is
-unavailable. USB changes take effect together when you leave the device page.
+unavailable. Open **This board** for the Bluetooth keyboard, mouse or gamepad
+your board can offer. On **USB port**, choose Speaker, Microphone or Headset
+where your board supports them. USB changes take effect together when you
+leave the page. Turn on **Keep on at start** to restore your USB choices when
+the board starts again.
 
 Below Devices, open Sound, MIDI or Screens to choose where a connection goes.
 These kind pages list devices with the matching service ticked, along with any
@@ -430,7 +434,7 @@ directly. Pass a kind such as `"audio.out"` to open its list, and use `only`
 to limit that list to providers you name.
 
 ```python
-shell.open_picker(device="usb:0")
+shell.open_picker(device="usb:local")
 ```
 
 The choices are endpointkit's, for the whole device, so every app and script

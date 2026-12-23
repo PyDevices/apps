@@ -59,7 +59,7 @@ except ImportError as e:
     sys.exit(2)
 
 import _headless
-from applibs.ui import picker as P
+from applibs.ui import devices as D, picker as P
 from applibs.app import connections
 
 # The fakes are this device: the Shell registers no real provider beside them.
@@ -232,7 +232,31 @@ def _plant_only_ignored():
     P.rows = lambda registry, kind, only=None, enabled_only=False: real(registry, kind, enabled_only=enabled_only)
 
 
+def _plant_fold_usb_audio():
+    real = D._service_rows
+
+    def service_rows(registry, device_id):
+        rows = real(registry, device_id)
+        if device_id == "usb:local":
+            rows = [row for row in rows if row[0] not in ("Speaker", "Microphone", "Headset")]
+            rows.append(("Audio", None, False))
+        return rows
+
+    D._service_rows = service_rows
+
+
+def _plant_forget_startup():
+    endpointkit.Registry.set_device_setting = lambda self, device_id, key, value: None
+
+
+def _plant_hide_bt_hid():
+    D._hid_choices = lambda registry: ()
+
+
 PLANTS = {
+    "fold_usb_audio": _plant_fold_usb_audio,
+    "forget_startup": _plant_forget_startup,
+    "hide_bt_hid": _plant_hide_bt_hid,
     "only_ignored": _plant_only_ignored,
     "heading_under_buttons": _plant_heading_under_buttons,
     "rows_clip": _plant_rows_clip,
@@ -945,6 +969,114 @@ for kind, label in (("camera", "Camera"), ("serial", "Serial")):
         check(device_picker.list.get_child(2).get_child(1).has_state(lv.STATE.CHECKED),
               "the %s tick stays checked after redraw" % label)
     device_picker.close()
+
+def _offer_box(picker, name):
+    for i in range(picker.list.get_child_count()):
+        line = picker.list.get_child(i)
+        if line.get_child_count() == 3 and line.get_child(0).get_text() == name:
+            return line.get_child(2)
+
+
+def _startup_box(picker):
+    for i in range(picker.list.get_child_count()):
+        item = picker.list.get_child(i)
+        if isinstance(item, lv.checkbox) and item.get_text() == "Keep on at start":
+            return item
+
+
+class _SoundCard(_Usb):
+    role = endpointkit.OFFER
+
+    def scan(self):
+        return [self.endpoint(local_id, label, device="usb:local", caps={"device_name": "USB port"})
+                for local_id, label in (("speaker", "Speaker"), ("mic", "Microphone"), ("headset", "Headset"))]
+
+
+endpointkit.device.add("soundcard.out")
+links = endpointkit.Registry()
+snapshots = []
+links.set_store({}, on_save=snapshots.append)
+sound = links.register(_SoundCard("soundcard.out", "usb-device-soundcard-out"))
+device_picker = P.Picker(links, poll_ms=0)
+device_picker.open(device="usb:local")
+for mode, name in (("mic", "Microphone"), ("headset", "Headset"), ("speaker", "Speaker")):
+    box = _offer_box(device_picker, name)
+    check(box is not None, "USB %s has its own Be tick" % name)
+    if box is not None:
+        tap(box)
+        check(links.chosen(sound.kind) == [sound.name + ":" + mode], "the USB %s tick selects its own mode" % name)
+        check(_offer_box(device_picker, name).has_state(lv.STATE.CHECKED), "USB %s stays checked" % name)
+        tap(_offer_box(device_picker, name))
+        check(links.chosen(sound.kind) == [], "the USB %s tick turns its mode off" % name)
+speaker = _offer_box(device_picker, "Speaker")
+headset = _offer_box(device_picker, "Headset")
+if speaker is not None and headset is not None:
+    tap(speaker)
+    tap(_offer_box(device_picker, "Headset"))
+    check(links.chosen(sound.kind) == [sound.name + ":headset"] and
+          not _offer_box(device_picker, "Speaker").has_state(lv.STATE.CHECKED),
+          "switching USB audio modes leaves only the new mode checked")
+box = _startup_box(device_picker)
+check(box is not None and not box.has_state(lv.STATE.CHECKED), "USB startup is off by default")
+if box is not None:
+    tap(box)
+device_picker.close()
+restored = endpointkit.Registry()
+if snapshots:
+    restored.set_store(snapshots[-1])
+check(restored.device_setting("usb:local", "keep_on_start") is True, "the USB startup switch survives in device settings")
+restored.register(_SoundCard(sound.kind, sound.name))
+device_picker = P.Picker(restored, poll_ms=0)
+device_picker.open(device="usb:local")
+box = _startup_box(device_picker)
+check(box is not None and box.has_state(lv.STATE.CHECKED), "the USB page shows the saved startup switch")
+if box is not None:
+    tap(box)
+check(restored.device_setting("usb:local", "keep_on_start") is False, "USB startup can be turned off again")
+device_picker.close()
+
+
+class _BluetoothHid(endpointkit.Provider):
+    def scan(self):
+        device = "ble-hid" if self.name.startswith("ble-") else None
+        return [self.endpoint("0", "Paired device over Bluetooth", device=device)]
+
+
+for transport in ("bt", "ble"):
+    links = endpointkit.Registry()
+    for kind in ("keys.out", "pointer.out", "gamepad.out"):
+        endpointkit.device.add(kind)
+        resource = "bt.hid" if transport == "bt" else "ble.server"
+        links.register(_BluetoothHid(kind, endpointkit.device.provider_name(transport, kind), (resource,)))
+    device_picker = P.Picker(links, poll_ms=0)
+    device_picker.open()
+    board = row(device_picker, "This board")
+    check(board is not None, "%s HID-only board appears in Devices" % transport)
+    if board is not None:
+        tap(board[0])
+        check(device_picker.heading.get_text() == "This board", "the board row opens the HID controls")
+    else:
+        device_picker.open(device="bt:local")
+    for kind, name in (("keys.out", "Keyboard"), ("pointer.out", "Mouse"), ("gamepad.out", "Gamepad")):
+        box = _offer_box(device_picker, name)
+        check(box is not None, "%s %s is reachable from This board" % (transport, name))
+        if box is not None:
+            tap(box)
+            check(links.chosen(kind) == [endpointkit.device.provider_name(transport, kind) + ":0"],
+                  "%s %s starts from its Be tick" % (transport, name))
+            tap(_offer_box(device_picker, name))
+            check(links.chosen(kind) == [], "%s %s stops from its Be tick" % (transport, name))
+    if transport == "bt" and board is not None:
+        tap(_offer_box(device_picker, "Keyboard"))
+        tap(_offer_box(device_picker, "Mouse"))
+        check(device_picker.asking is not None and links.chosen("keys.out") and not links.chosen("pointer.out"),
+              "Classic HID asks before switching from keyboard to mouse")
+        if device_picker.asking is not None:
+            tap(device_picker.asking.get_footer().get_child(0))
+        check(not links.chosen("keys.out") and links.chosen("pointer.out") == ["bt-device-pointer-out:0"],
+              "accepting the Classic HID conflict starts the mouse")
+    device_picker.close()
+
 
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)

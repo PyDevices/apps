@@ -19,7 +19,13 @@ from _harness import TESTS, need_micropython, run
 CONTRACT = TESTS / "picker_contract.py"
 PLANTS = ("many_moves", "never_asks", "deaf", "keeps_listening", "no_pin_note", "no_address", "grant_asks_first",
           "settings_listed", "back_to_groups", "midi_in_first", "empty_says_nothing", "opens_nothing",
-          "opens_twice", "heading_under_buttons", "rows_clip", "only_ignored")
+          "opens_twice", "heading_under_buttons", "rows_clip", "only_ignored",
+          "fold_usb_audio", "forget_startup", "hide_bt_hid")
+DEVICE_FAILURES = {
+    "fold_usb_audio": "FAILED: USB Microphone has its own Be tick",
+    "forget_startup": "FAILED: the USB startup switch survives in device settings",
+    "hide_bt_hid": "FAILED: bt Keyboard is reachable from This board",
+}
 
 
 def _run(case, interpreter, plant=None):
@@ -40,6 +46,8 @@ class PickerCPython(unittest.TestCase):
             with self.subTest(plant=plant):
                 r = _run(self, [sys.executable], plant)
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                if plant in DEVICE_FAILURES:
+                    self.assertIn(DEVICE_FAILURES[plant], r.stdout)
 
 
 class PickerMicroPython(unittest.TestCase):
