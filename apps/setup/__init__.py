@@ -233,6 +233,9 @@ class _Wizard:
         ui.line(self._col, "Password: %s" % info["password"], ui.small, ui.TEXT)
         _qr(self._col, "WIFI:T:WPA;S:%s;P:%s;;" % (_wifi_escape(info["name"]), _wifi_escape(info["password"])))
         ui.line(self._col, "Then open %s" % url, ui.small, ui.TEXT)
+        advice = portal.hint(url)
+        if advice:
+            ui.line(self._col, advice, ui.small, ui.MUTED)
         _qr(self._col, url)
 
     def _stop_phone(self):

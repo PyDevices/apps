@@ -157,6 +157,18 @@ try:
     assert portal.start() == url and radio.password == password, "restart keeps the saved password"
     portal.stop()
 
+    # CircuitPython's web workflow keeps port 80, so Setup is on another port.
+    real_host = portal._host
+    assert portal.hint(url) is None, "a board that isn't running CircuitPython needs no hint"
+    portal._host = lambda: "circuitpython"
+    assert portal.hint(url) and "no internet" in portal.hint(url), "CircuitPython off port 80 gets the hint"
+    assert portal.hint("http://192.0.2.1/setup/") is None, "Setup on port 80 needs no hint"
+    del printed[:]
+    assert portal.start() == url
+    assert printed[1:] == [portal.hint(url)], "REPL prints the hint after the join details"
+    portal.stop()
+    portal._host = real_host
+
     wifi.host = web._host = lambda: "board"
     wifi._station_state = lambda: None
     wifi_manager.connect = lambda **kwargs: None

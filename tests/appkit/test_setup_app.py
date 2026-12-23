@@ -108,8 +108,19 @@ def _screen(phone):
             assert stop.call_count == 2, "closing Setup leaves the already closed hotspot alone"
             return
 
+        assert not label(portal._HINT), "Setup on port 80 shows no hint"
         click("Back to Setup")
         stop.assert_called_once_with()
+
+        # CircuitPython keeps port 80 for its web workflow, so Setup is on another port.
+        with patch.object(portal, "_host", return_value="circuitpython"):
+            start.return_value = "http://192.0.2.1:8080/setup/"
+            click("Use my phone instead")
+            assert label("Then open http://192.0.2.1:8080/setup/")
+            assert label(portal._HINT), "the screen tells the phone's owner to keep the network"
+            click("Back to Setup")
+        start.return_value = "http://192.168.4.1/setup/"
+        stop.reset_mock()
 
         click("Test Wi-Fi  -48 dBm")
         assert keys.is_shown()
