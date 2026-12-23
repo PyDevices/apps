@@ -86,6 +86,9 @@ class _Wizard:
         self._clear()
         if self._index >= len(self._states):
             ui.line(self._col, "Setup finished", ui.font, ui.TEXT)
+            home = getattr(self._scope.launcher, "home", None)
+            if home is not None:
+                ui.button(self._col, "Done", lambda: self._scope.switch(home), font=ui.small)
             return
         step = self._states[self._index]
         ui.line(self._col, "Step %d of %d" % (self._index + 1, len(self._states)), ui.small, ui.MUTED)
