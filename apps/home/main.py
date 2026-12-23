@@ -38,38 +38,14 @@ import applibs.app
 
 HOME = None  # None: Clock on a round screen or one under 320 by 240, else Home
 
-
-def _screenless():
-    if applibs.app.host() not in ("board", "circuitpython"):
-        return False
-    try:
-        import board_config
-    except ImportError as exc:
-        if getattr(exc, "name", None) != "board_config" and str(exc) != "no module named 'board_config'":
-            raise
-        return True
-    return getattr(board_config, "display_drv", None) is None
-
-
-def _start():
-    from applibs.app import wifi as net
-
-    app = None
-    headless = _screenless()
-    if headless:
-        net.boot()
-        if not net.ip():
-            # An offline board has no browser display to start yet.
-            return applibs.app.serve()
-        from appdev import App, load_board_config
-
-        app = App(load_board_config())
-
+# A script app Home started runs here, before the display opens. Where timers
+# run it in the background, this returns True and Home comes back when it quits.
+if not applibs.app.run_pending_script():
     from appdev import lvgl
-    from applibs.app import boardshell as shell
+    app = lvgl.start()
+    from applibs.app import wifi as net, boardshell as shell
     from applibs.app.shell import fits_home
 
-    app = lvgl.start(app)
     shell.quiet_app_timers(app)
     launcher = shell.TouchLauncher(app, home="home")
     launcher.scan("apps")
@@ -81,13 +57,6 @@ def _start():
         launcher.add("home", "applibs.app.home")
     launcher.shell = shell.TouchShell(launcher)
     launcher.boot(launcher.home)
-    if not headless:
-        # Join a known network and start WebREPL, now the display is up.
-        net.boot()
+    # Join a known network and start WebREPL, now the display is up.
+    net.boot()
     applibs.app.serve()
-
-
-# A script app Home started runs here, before the display opens. Where timers
-# run it in the background, this returns True and Home comes back when it quits.
-if not applibs.app.run_pending_script():
-    _start()

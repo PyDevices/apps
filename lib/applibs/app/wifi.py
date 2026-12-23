@@ -32,11 +32,8 @@ import struct
 import sys
 import time
 
-import multimer
-
 from applibs.bt import improv
 from . import settings
-from .launcher import Launcher, host
 
 _CP = sys.implementation.name == "circuitpython"
 _started = False
@@ -69,7 +66,7 @@ _modules = {}
 def _module(name):
     if name not in _modules:
         try:
-            _modules[name] = __import__(name, None, None, ("__name__",))
+            _modules[name] = __import__(name)
         except ImportError:
             _modules[name] = None
     return _modules[name]
@@ -307,50 +304,17 @@ def network_folder(on=None):
     return True
 
 
-def _start_setup_portal():
-    if host() not in ("board", "circuitpython"):
-        return
-    from appdev import App
-
-    app = App.current()
-    if app is not None and app.primary is not None:
-        return
-    catalog = Launcher(app)
-    try:
-        catalog.scan()
-    except OSError:
-        return  # no app catalog to offer Setup from
-    if "setup" in catalog.names:
-        try:
-            setup = __import__("applibs.setup", None, None, ("discover",))
-            portal = __import__("applibs.setup.portal", None, None, ("start",))
-            setup.discover(catalog)
-            portal.start()
-            return portal
-        except (ImportError, OSError, RuntimeError, TypeError, ValueError) as e:
-            print("applibs: setup portal:", e)
-
-
 def boot():
     """Join a known network quietly (``settings.toml``'s or one wifi_manager
     remembered), then start WebREPL. With none in range, carry on offline
     and keep trying in the background; System's Wi-Fi button joins one
     from the picker.
-    Call it on the main thread. A headless board with Setup installed
-    starts its own password-protected network while offline.
+    Call it on the main thread once the launcher has booted.
 
     A station that ``boot.py`` already joined is left alone: no rejoin, no
     second WebREPL, so a board set up with
     ``mcuctl wifi enable`` keeps its connection."""
-    # Setup is optional for app sets that do not install Home or Setup.
-    web = _module("applibs.setup.web") if host() in ("board", "circuitpython") else None
-    if web is not None:
-        try:
-            web.arm_open_window()
-        except (OSError, RuntimeError) as e:
-            print("applibs: setup window:", e)
     settings.move_hostname()
-    portal = None
     if _station_state() == "connected":
         joined = True
     else:
@@ -374,27 +338,23 @@ def boot():
         if _CP:
             _join_failed()  # where a join blocks, the next waits a while
         keep_time()
-        if not up() and not ip():
-            portal = _start_setup_portal()
-            improv.start()
+        up()
+        improv.start()
+    import lvgl as lv
 
     def poll(t):
-        nonlocal portal
         # On CircuitPython the timer outlives the first join: it is what
         # notices a dropped access point and tries again.
         if up():
             improv.stop()
-            if portal is not None:
-                portal.stop()
-                portal = None
             if not _needs_polling():
-                t.deinit()
+                t.delete()
         else:
             # Offered again once whatever held Bluetooth LE lets it go,
             # from the loop: this is a timer's callback.
             improv.start_soon()
 
-    multimer.every(5000, poll, name="applibs.app.wifi.poll")
+    lv.timer_create(poll, 5000, None)
 
 
 def _set_clock_if_due(_timer=None):
@@ -424,7 +384,12 @@ def keep_time():
     once it has asked, calling it again leaves the rest to the timer."""
     global _clock_timer
     if _clock_timer is None:
-        _clock_timer = multimer.every(_CLOCK_CHECK_MS, _set_clock_if_due, name=_CLOCK_JOB)
+        import lvgl as lv
+
+        if not lv.is_initialized():
+            # An LVGL timer made before lv.init() crashes the interpreter.
+            raise RuntimeError("applibs.app.wifi keeps the clock with an LVGL timer: start the display first")
+        _clock_timer = lv.timer_create(_set_clock_if_due, _CLOCK_CHECK_MS, None)
     if not _clock_asked:
         _set_clock_if_due()
 

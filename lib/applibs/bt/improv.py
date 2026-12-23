@@ -30,8 +30,6 @@ MicroPython only.
 import asyncio
 import sys
 
-from multimer import every
-
 #: How often the setup's tasks run while it waits for a phone, in milliseconds.
 STEP_MS = 50
 
@@ -89,6 +87,7 @@ def start():
     import bledev.auto
     import bledev.improv
     import bluetooth
+    import lvgl as lv
 
     try:
         radio = bluetooth.BLE()
@@ -104,7 +103,7 @@ def start():
         return False
     _server = bledev.improv.Server(bledev.auto.adapter(), on_join=_remember)
     _task = asyncio.create_task(_serve(_server))
-    _timer = every(STEP_MS, _step, name="applibs.bt.improv")
+    _timer = lv.timer_create(_step, STEP_MS, None)
     print("applibs: Wi-Fi setup over Bluetooth (Improv) as", _server.name)
     return True
 
@@ -187,7 +186,7 @@ def stop():
     timer, _timer = _timer, None
     _server = None
     if timer is not None:
-        timer.deinit()
+        timer.delete()
     if task is not None and not task.done():
         task.cancel()  # stops advertising
         if not _stepping:
