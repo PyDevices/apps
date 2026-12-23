@@ -130,7 +130,7 @@ class ImprovTest(unittest.TestCase):
         bledev.auto = types.SimpleNamespace(adapter=lambda: object())
         self.server = mock.Mock(side_effect=lambda ble, **options: _Server(board, ble, options.get("on_join")))
         bledev.improv = types.SimpleNamespace(Server=self.server)
-        self.catalog = types.SimpleNamespace(names=[])
+        self.catalog = types.SimpleNamespace(names=[], is_script=lambda name: True)
         self.web = mock.Mock()
         fakes = {
             "bluetooth": types.SimpleNamespace(BLE=lambda: _Radio(board)),
