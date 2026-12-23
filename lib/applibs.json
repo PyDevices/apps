@@ -92,12 +92,16 @@
       "deps": [
         "applibs.app",
         "boarddev",
+        "multimer",
+        "omnipython",
         "wifi_manager"
       ],
       "upstream": [],
       "circuitpython": [],
       "minimums": {
         "boarddev": "0.10.0rc33",
+        "multimer": "0.10.0rc33",
+        "omnipython": "0.10.0rc33",
         "wifi_manager": "0.10.0rc33"
       }
     },
