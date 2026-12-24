@@ -249,6 +249,14 @@ def _plant_forget_startup():
     endpointkit.Registry.set_device_setting = lambda self, device_id, key, value: None
 
 
+def _plant_no_reset_note():
+    D._reset_note = lambda ep, on: None
+
+
+def _plant_no_port_notes():
+    D._port_notes = lambda registry, device_id: ([], False, False)
+
+
 def _plant_hide_bt_hid():
     D._hid_choices = lambda registry: ()
 
@@ -290,6 +298,8 @@ PLANTS = {
     "fold_usb_audio": _plant_fold_usb_audio,
     "forget_startup": _plant_forget_startup,
     "hide_bt_hid": _plant_hide_bt_hid,
+    "no_reset_note": _plant_no_reset_note,
+    "no_port_notes": _plant_no_port_notes,
     "only_ignored": _plant_only_ignored,
     "heading_under_buttons": _plant_heading_under_buttons,
     "rows_clip": _plant_rows_clip,
@@ -1163,6 +1173,76 @@ tap(_offer_box(device_picker, "Storage"))
 check(links.chosen(storage.kind) == [storage.name + ":off"],
       "unticking Storage restores Off from its second mode too")
 device_picker.close()
+
+
+class _CpUsb(_Usb):
+    """A USB role CircuitPython applies at the next reset, like cpusb's."""
+    role = endpointkit.OFFER
+    running = False
+    on = False
+    why = None
+    state = endpointkit.AVAILABLE
+
+    def scan(self):
+        caps = {"device_name": "USB port", "reset": self.running != self.on}
+        if self.why:
+            caps["why"] = self.why
+        return [self.endpoint("0", "Keyboard", device="usb:local", caps=caps, state=self.state)]
+
+    def apply(self, endpoint, chosen):
+        self.on = chosen
+        endpoint.caps["reset"] = self.running != chosen
+
+
+def _text_lines(picker):
+    """The one-label note lines of the list."""
+    out = []
+    for i in range(picker.list.get_child_count()):
+        item = picker.list.get_child(i)
+        if item.get_child_count() == 1 and isinstance(item.get_child(0), lv.label):
+            out.append(item.get_child(0).get_text())
+    return out
+
+
+def _button(picker, text):
+    for i in range(picker.list.get_child_count()):
+        item = picker.list.get_child(i)
+        if isinstance(item, lv.button) and item.get_child(0).get_text() == text:
+            return item
+
+
+resets = []
+before = D._CIRCUITPYTHON, D._reset_now
+D._CIRCUITPYTHON, D._reset_now = True, lambda: resets.append(True)
+try:
+    links = endpointkit.Registry()
+    cp = links.register(_CpUsb("keys.out", "usb-device-keys-out"))
+    device_picker = P.Picker(links, poll_ms=0)
+    device_picker.open(device="usb:local")
+    check(_button(device_picker, "Reset now") is None and _startup_box(device_picker) is None,
+          "CircuitPython USB offers no Keep switch and no Reset now before a change")
+    check("Applies at each start" in _text_lines(device_picker), "CircuitPython USB says it applies at each start")
+    tap(_offer_box(device_picker, "Keyboard"))
+    check(links.chosen("keys.out") == ["usb-device-keys-out:0"] and cp.on,
+          "a CircuitPython USB tick applies at once, not on leaving the page")
+    reset_button = _button(device_picker, "Reset now")
+    check(reset_button is not None, "a changed role offers Reset now")
+    check("USB changes after a reset." in _text_lines(device_picker), "a changed role says it needs a reset")
+    check("On after reset" in device_picker.list.get_child(2).get_child(0).get_text(),
+          "the changed row says it is on after the reset")
+    if reset_button is not None:
+        tap(reset_button)
+    check(resets == [True], "Reset now resets the board")
+    tap(_offer_box(device_picker, "Keyboard"))
+    check(_button(device_picker, "Reset now") is None, "putting a role back removes Reset now")
+    cp.why, cp.state = "The CIRCUITPY drive is writable from the computer. Eject it, then reset.", endpointkit.UNAVAILABLE
+    links.refresh("keys.out")
+    device_picker.open(device="usb:local")
+    check(cp.why in _text_lines(device_picker) and _offer_box(device_picker, "Keyboard") is None,
+          "a read-only drive shows its reason in place of the ticks")
+    device_picker.close()
+finally:
+    D._CIRCUITPYTHON, D._reset_now = before
 
 
 class _BluetoothHid(endpointkit.Provider):

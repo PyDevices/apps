@@ -115,6 +115,33 @@ def _detail(device):
     return ", ".join(word for word in (_TRANSPORTS.get(device.transport, device.transport), state) if word)
 
 
+def _reset_note(ep, on):
+    """Say what a row becomes at the next reset, for a service CircuitPython applies at boot."""
+    if ep.caps.get("reset"):
+        return "On after reset" if on else "Off after reset"
+
+
+def _reset_now():
+    import microcontroller  # type: ignore[import-not-found]
+
+    microcontroller.reset()
+
+
+def _port_notes(registry, device_id):
+    """Return the port's reasons it can't change, and whether a reset would apply its choices."""
+    whys = []
+    needs_reset = False
+    every = True
+    for item in registry.services(device_id):
+        why = item.endpoint.caps.get("why")
+        if why and why not in whys:
+            whys.append(why)
+        if not why or item.endpoint.state != _endpointkit.UNAVAILABLE:
+            every = False
+        needs_reset = needs_reset or bool(item.endpoint.caps.get("reset"))
+    return whys, needs_reset, every and bool(whys)
+
+
 def _service_rows(registry, device_id, endpoint_detail):
     """Return each service name, its Use and Be ticks, and its endpoint details.
 
@@ -132,6 +159,9 @@ def _service_rows(registry, device_id, endpoint_detail):
             enabled = False
         ticks[key] = ticks.get(key, True) and enabled
         detail = endpoint_detail(item.endpoint)
+        note = _reset_note(item.endpoint, enabled)
+        if note:
+            detail = "%s, %s" % (detail, note) if detail else note
         if detail:
             parts = details.setdefault(key, [])
             if detail not in parts:
@@ -278,6 +308,11 @@ def _page(picker, device_id, endpoint_detail):
         picker._say("Unavailable")
         return
     picker.list.add_text(_detail(device))
+    whys, needs_reset, blocked = _port_notes(registry, device_id) if device_id == _USB_PORT else ([], False, False)
+    for why in whys:
+        _line(picker.list, why)
+    if blocked:
+        return
     services = _service_rows(registry, device_id, endpoint_detail)
     if not services:
         return
@@ -305,6 +340,17 @@ def _page(picker, device_id, endpoint_detail):
     if board is not None and not _CIRCUITPYTHON:
         _startup_switch(picker, device_id)
     if device.transport == "usb" and any(offer is not None for _, _, offer, _ in services):
+        if device_id == _USB_PORT and _CIRCUITPYTHON:
+            # boot.py applies the ticks at each start, so there is nothing to keep.
+            _line(picker.list, "Applies at each start")
+            if needs_reset:
+                _line(picker.list, "USB changes after a reset.")
+                button = _lv.button(picker.list)
+                label = _lv.label(button)
+                label.set_text("Reset now")
+                button.add_event_cb(lambda e: _reset_now(), _lv.EVENT.CLICKED, None)
+                picker.group.add_obj(button)
+            return
         if device_id == _USB_PORT:
             _startup_switch(picker, device_id)
         picker.list.add_text("USB reconnects when you leave this page")

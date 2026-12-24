@@ -433,6 +433,14 @@ Microphone or Headset where your board supports them. USB changes take effect
 together when you leave the page. Turn on **Keep on at start** to restore your
 USB choices when the board starts again.
 
+On CircuitPython the USB port page works differently. CircuitPython fixes the
+board's USB roles in `boot.py` when it starts, so ticking Keyboard, Mouse,
+Gamepad or the CIRCUITPY drive writes your choice into `boot.py` and each row
+says **On after reset** or **Off after reset**. Tap **Reset now** to apply them;
+there is no **Keep on at start** switch, because the choices apply at each
+start. If your computer has the CIRCUITPY drive open for writing, the page says
+so and offers no ticks until you eject it and reset.
+
 Settings opens **This board** from Bluetooth and **USB port** from USB.
 Each card shows the current choices for its transport.
 

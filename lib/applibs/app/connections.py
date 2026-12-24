@@ -360,7 +360,10 @@ def _storage(registry):
 
 
 def _usb_device(registry):
-    from usbdev.device import endpoints
+    if sys.implementation.name == "circuitpython":
+        from usbdev.device import cpusb as endpoints
+    else:
+        from usbdev.device import endpoints
 
     try:
         return bool(endpoints.register(registry))
