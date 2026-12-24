@@ -67,6 +67,12 @@ A browser offers MIDI only once the person allows
 it, so until then each MIDI kind lists one "Allow MIDI" entry, and tapping it
 in the picker has the browser ask.
 
+On an Android phone (the Runner) it's what the phone lists itself: its
+speaker, microphones, headsets and USB or Bluetooth sound, through audiodev,
+USB, Bluetooth LE and virtual MIDI ports, through midiports, and its
+keyboards and gamepads, through displaydev, with the assistants. Android asks
+for nothing here, and a library the Runner lacks is left out without a word.
+
 A board with Wi-Fi and a computer list "OSC on port 8000" under ``osc``
 (`hmilink.endpoints`): choosing it listens for an OSC app such as TouchOSC,
 and the app that's open drives from it when it hands its hmilink device to
@@ -466,6 +472,15 @@ WEB_PROVIDERS = (
     ("assistants", _assistants),
 )
 
+#: A phone's providers: the name `register` reports, and what registers it.
+#: The Android Runner's sound routes and MIDI ports come from the phone itself.
+ANDROID_PROVIDERS = (
+    ("audiodev", _audiodev),
+    ("midiports", _midiports),
+    ("displaydev", _displaydev),
+    ("assistants", _assistants),
+)
+
 #: A computer's providers: the name `register` reports, and what registers it.
 HOST_PROVIDERS = (
     ("hostnet", _hostnet),
@@ -498,11 +513,13 @@ def register(registry=None):
     """Register the device's providers in *registry* (endpointkit's own when
     None), once; later calls do nothing. Returns the names registered.
 
-    A computer's library that isn't installed is left out without a word.
+    A computer's or a phone's library that isn't installed is left out without a word.
     One that's installed but can't start here (no sound backend, no MIDI on
     this system) is left out with a line saying why. On a board, a
     library the firmware has but can't use (no USB host, no Bluetooth
-    audio, no serial port) is left out without a word.
+    audio, no serial port) is left out without a word. On an Android phone
+    it's the sound routes, MIDI ports, keyboards and gamepads the phone lists
+    (`ANDROID_PROVIDERS`).
     """
     if _done:
         return _done[0]
@@ -575,6 +592,8 @@ def _begin(registry):
         providers = HOST_PROVIDERS
     elif sys.platform in BROWSERS:
         providers = WEB_PROVIDERS
+    elif sys.platform == "android":
+        providers = ANDROID_PROVIDERS
     _todo[:] = [registry, own, names, list(providers)]
 
 
