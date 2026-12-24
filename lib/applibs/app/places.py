@@ -50,6 +50,7 @@ Example:
         print("Put songs in", places.where_text("music"))
 """
 
+import errno
 import os
 import sys
 
@@ -272,6 +273,17 @@ def _card_failure(e):
     return "SD card didn't mount: %s" % e
 
 
+def _card_unavailable(e):
+    """The message for a board whose ``sdcard()`` raised.
+
+    A P4 board's slot takes one card object at a time and says EBUSY while an
+    earlier one holds it; that's a card in use, not a missing one.
+    """
+    if isinstance(e, OSError) and e.args and e.args[0] == errno.EBUSY:
+        return "the SD card is in use by another program: %s" % (e.args[1] if len(e.args) > 1 else e)
+    return "no SD card: %s" % (e,)
+
+
 def mount_card(write=False):
     """Mount the SD card at `SD`.
 
@@ -293,7 +305,7 @@ def mount_card(write=False):
 
         card = bp.sdcard()
     except Exception as e:  # noqa: BLE001 - no card role or no card: flash and data still work
-        print("no SD card:", e)
+        print(_card_unavailable(e))
         return False
     try:
         os.mount(card, SD, readonly=not write)
