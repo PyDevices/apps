@@ -25,3 +25,4 @@ from .press import Press
 from .rows import Rows
 
 __all__ = ["Board", "Press", "Rows"]
+# CI scope demo
