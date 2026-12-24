@@ -35,7 +35,7 @@ The libraries the apps share, every folder in [`lib/`](lib), also install as
 one package. Each is imported by its own name, as in `from applibs.ui import controls`:
 
 ```bash
-pip install "omnipython-applibs[apps]"
+pip install --pre "omnipython-applibs[apps]"
 ```
 
 The `apps` extra brings LVGL and omnipython-desktop, which applibs and the
