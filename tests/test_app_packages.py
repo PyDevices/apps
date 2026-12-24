@@ -125,7 +125,7 @@ class Namespace(unittest.TestCase):
         deps, _, _, libraries = app_packages.needs_and_libraries(os.path.join(self.folder, "demo"))
         # applibs.program imports none of the others, so it comes alone.
         self.assertEqual(libraries, ["applibs.program"])
-        self.assertIn([app_packages.APPLIBS, app_packages.VERSION], deps)
+        self.assertIn([app_packages.APPLIBS, ">=" + app_packages.APPLIBS_FLOOR], deps)
 
     def test_the_index_is_told_what_each_subpackage_needs(self):
         with open(os.path.join(ROOT, "lib", "applibs.json"), encoding="utf-8") as f:
@@ -162,19 +162,44 @@ class ReleasePackages(unittest.TestCase):
         for package in ("audiodev", "medialink", "multimer", "omnipython"):
             self.assertEqual(deps[package], ">=" + app_packages.MINIMUMS[package])
 
-    def test_apps_pin_the_bundle_and_give_outside_deps_floors(self):
+    def test_apps_ask_for_the_bundle_and_outside_deps_as_floors(self):
         for name in app_packages.apps():
             path = os.path.join(ROOT, "apps", name, "package.json")
             with open(path, encoding="utf-8") as f:
                 body = json.load(f)
             bundle = dict(body["deps"]).get("applibs")
-            self.assertEqual(bundle, app_packages.VERSION if body.get("applibs") else None, name)
+            self.assertEqual(bundle, ">=" + app_packages.APPLIBS_FLOOR if body.get("applibs") else None, name)
             for dep, ref in body["deps"]:
                 if dep.startswith(OWN):
                     self.assertEqual(ref, "main", dep)
                     self.assertTrue(_installed(dep), dep)
                 elif dep != "applibs":
                     self.assertEqual(ref, ">=" + app_packages.MINIMUMS[dep], dep)
+
+    def test_a_release_leaves_the_applibs_floor_alone(self):
+        # VERSION moves on every release; the floor doesn't unless told to.
+        self.assertNotEqual(app_packages.APPLIBS_FLOOR, "")
+        with open(os.path.join(ROOT, "apps", "pyproject.toml"), encoding="utf-8") as f:
+            self.assertIn('"omnipython-applibs>=%s"' % app_packages.APPLIBS_FLOOR, f.read())
+        with mock.patch.object(app_packages, "VERSION", "9.9.9"):
+            text = app_packages.render_pyproject()
+        self.assertIn('version = "9.9.9"', text)
+        self.assertIn('"omnipython-applibs>=%s"' % app_packages.APPLIBS_FLOOR, text)
+        self.assertNotIn("omnipython-applibs==", text)
+
+    def test_applibs_floor_flag_raises_the_floor_and_what_names_it(self):
+        saved = (app_packages.APPLIBS_FLOOR, app_packages.APPLIBS_PIP, app_packages.PIP[app_packages.APPLIBS])
+        self.addCleanup(lambda: (setattr(app_packages, "APPLIBS_FLOOR", saved[0]),
+                                 setattr(app_packages, "APPLIBS_PIP", saved[1]),
+                                 app_packages.PIP.__setitem__(app_packages.APPLIBS, saved[2])))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(app_packages, "ROOT", folder):
+            app_packages.set_applibs_floor("0.3.0rc2")
+            with open(os.path.join(folder, "APPLIBS_FLOOR"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "0.3.0rc2\n")
+        self.assertIn('"omnipython-applibs>=0.3.0rc2"', app_packages.render_pyproject())
+        self.assertIn(">=0.3.0rc2", app_packages.render(os.path.join(ROOT, "apps", "clock")))
+        with self.assertRaises(SystemExit):
+            app_packages.set_applibs_floor("latest")
 
     def test_check_rejects_an_app_planted_with_a_latest_applibs_dependency(self):
         with tempfile.TemporaryDirectory() as folder:

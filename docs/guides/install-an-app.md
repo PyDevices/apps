@@ -236,18 +236,16 @@ from that release while the index still carries it. The index keeps
 the newest final, pre-release and development release of each app, and
 every release of the shared libraries from 0.2.1rc10 on. For an older app,
 install its tag from GitHub, as below. Older index entries, published
-before release pins, select the latest shared libraries.
+before release minimums, select the latest shared libraries.
 
 With a `github:` address, pass the tag including its `v` prefix. The app and
 apps folder's `__init__.py` come from that tag. The compiled `applibs` bundle
-comes from the index at the version the tag requires. The index keeps the
-bundle of every release from 0.2.1rc10 on. Tags before v0.2.1rc10 have no
-pin and take the latest bundle. If a pinned bundle has left the index, omip
-reports `Package not found: applibs` with the requested version before
+comes from the index: the newest one, provided it is at least the version the
+tag names as its oldest. Tags before v0.2.1rc10 name none and take the latest
+bundle. If the index's newest bundle is older than that, omip says so before
 changing any files. Leave out `version=` to
-follow the default branch, which uses the last release's bundle between
-releases. When the next release changes `VERSION`, its bundle must reach the
-index before you can install it from GitHub.
+follow the default branch, which takes the newest bundle in the index. A
+release changes that minimum only when the apps need a newer bundle.
 
 Plain `mip` can install an old release too, but only when you name the
 OmniPython index, because its default index has no `applibs`:
@@ -267,7 +265,7 @@ omip.install("github:PyDevices/apps/apps/home", version="v0.2.1rc11")
 
 Use `omip.update("app-clock")` for an app installed from the index. Its
 shared libraries update with it, along with installed apps whose new
-releases pin those same library versions. Installing a newer app directly
+releases need those same library versions or newer. Installing a newer app directly
 leaves older apps running with the shared libraries it installs. Use
 `omip.update` to bring those apps up to the same release. If the firmware has
 a different version of a required library frozen in, a current omip reports

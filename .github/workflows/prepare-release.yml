@@ -1,6 +1,8 @@
 # Open a release PR: VERSION, CHANGELOG, apps/pyproject.toml, and every app's
 # package.json. The version in the PR is the human's to edit before merging;
-# merging tags and publishes.
+# merging tags and publishes. The apps ask for omnipython-applibs at the
+# floor in APPLIBS_FLOOR or newer, and a release leaves that floor alone unless
+# applibs-floor names a new one.
 name: Prepare release
 
 on:
@@ -8,6 +10,10 @@ on:
     inputs:
       version:
         description: Release version X.Y.Z[{a|b|rc}N|.devN]; empty suggests highest tag + 1 patch
+        default: ""
+        type: string
+      applibs-floor:
+        description: Raise the oldest omnipython-applibs the apps ask for to this version; empty leaves it as it is
         default: ""
         type: string
 
@@ -19,5 +25,5 @@ jobs:
     uses: PyDevices/.github/.github/workflows/reusable-prepare-release-pr.yml@publishing-v35
     with:
       version: ${{ inputs.version }}
-      prepare-command: python3 tools/app_packages.py && python3 tools/app_packages.py --check
+      prepare-command: python3 tools/app_packages.py ${{ inputs.applibs-floor && format('--applibs-floor ''{0}''', inputs.applibs-floor) || '' }} && python3 tools/app_packages.py --check
     secrets: inherit

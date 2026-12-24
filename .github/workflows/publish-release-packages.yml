@@ -73,8 +73,8 @@ jobs:
 
   build-apps:
     # omnipython-apps is apps/pyproject.toml, which tools/app_packages.py
-    # writes with the repository's VERSION and pins omnipython-applibs to it.
-    # The tag's copy has to name the tag's version.
+    # writes with the repository's VERSION and asks for omnipython-applibs at
+    # APPLIBS_FLOOR or newer. The tag's copy has to name the tag's version.
     needs: publish
     if: >-
       !cancelled() && needs.publish.outputs.pypi-publish == 'true'
@@ -96,7 +96,7 @@ jobs:
         run: |
           python tools/app_packages.py --check
           grep -qx "version = \"$VERSION\"" apps/pyproject.toml
-          grep -q "\"omnipython-applibs==$VERSION\"" apps/pyproject.toml
+          grep -q "\"omnipython-applibs>=$(cat APPLIBS_FLOOR)\"" apps/pyproject.toml
 
       - name: Build and check the distributions
         run: |
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
 
   pypi-apps:
-    # After omnipython-applibs, which it pins. Like the pypi job, the upload
+    # After omnipython-applibs, which it needs. Like the pypi job, the upload
     # runs in this file for PyPI's Trusted Publisher.
     needs:
       - publish
