@@ -757,6 +757,12 @@ def render_pyproject():
             if module in EXTRAS:
                 extras.setdefault(EXTRAS[module][0], set()).add(EXTRAS[module][1])
     lines += ["%s = [%s]" % (extra, ", ".join(json.dumps(r) for r in sorted(reqs))) for extra, reqs in sorted(extras.items())]
+    lines += [
+        "",
+        "[project.urls]",
+        'Repository = "https://github.com/PyDevices/apps"',
+        'Issues = "https://github.com/PyDevices/apps/issues"',
+    ]
     lines += ["", "[project.gui-scripts]"]
     lines += ["%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(GUI_SCRIPTS.items())]
     lines += ["", "[project.scripts]"]

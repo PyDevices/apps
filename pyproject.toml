@@ -25,6 +25,10 @@ dependencies = []
 [project.optional-dependencies]
 apps = ["omnipython-desktop>=0.10.0rc41", "omnipython-lvgl"]
 
+[project.urls]
+Repository = "https://github.com/PyDevices/apps"
+Issues = "https://github.com/PyDevices/apps/issues"
+
 [tool.setuptools.dynamic]
 version = { file = "VERSION" }
 

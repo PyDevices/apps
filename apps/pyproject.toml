@@ -35,6 +35,10 @@ dependencies = [
 detect = ["onnxruntime"]
 wake = ["ai-edge-litert"]
 
+[project.urls]
+Repository = "https://github.com/PyDevices/apps"
+Issues = "https://github.com/PyDevices/apps/issues"
+
 [project.gui-scripts]
 "omnipython-apps" = "apps.desktop:main"
 
