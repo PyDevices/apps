@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1rc38 (2026-12-24)
+
+- Camera: a card held by another program isn't reported as missing (#872)
+- install docs: pip needs --pre for release candidates (#869)
+- About: Packages lists installed distributions on Android (#871)
+- Roadmap: a USB port button that hands USB back to CircuitPython (#867)
+
 ## v0.2.1rc37 (2026-12-24)
 
 - apps: omnipython-applibs is a floor, raised only on request (#865)
