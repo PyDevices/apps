@@ -831,6 +831,40 @@ del connections._done[:]
 del connections._usb[:]
 names = connections.register(endpointkit.Registry())
 check("usb.device" not in names and not heard, "firmware that can't be a USB device: left out without a word")
+
+# CircuitPython sets its USB up in boot.py, so it registers usbdev.device.cpusb
+# in place of the roles that start a USB device while running.
+class _UsbCpusb:
+    registered = []
+
+    @staticmethod
+    def register(registry=None):
+        _UsbCpusb.registered.append(registry)
+        return ["a provider"]
+
+
+class _CircuitPythonSys:
+    platform = "esp32"
+    modules = sys.modules
+
+    class implementation:
+        name = "circuitpython"
+
+
+UsbDeviceEndpoints.refuse = False
+UsbDeviceEndpoints.registered.clear()
+UsbDevice.cpusb = _UsbCpusb
+sys.modules["usbdev.device.cpusb"] = _UsbCpusb
+connections_sys = connections.sys
+connections.sys = _CircuitPythonSys
+del connections._done[:]
+del connections._usb[:]
+reg = endpointkit.Registry()
+names = connections.register(reg)
+connections.sys = connections_sys
+check("usb.device" in names and _UsbCpusb.registered == [reg] and not UsbDeviceEndpoints.registered,
+      "CircuitPython registers cpusb, not the running USB device roles: %r" % (names,))
+del UsbDevice.cpusb, sys.modules["usbdev.device.cpusb"]
 _places.host = _host
 del Usb.device, Usbdev.device, Btclassic.HIDDevice
 del sys.modules["usb.device"], sys.modules["usbdev.device"], sys.modules["usbdev.device.endpoints"]

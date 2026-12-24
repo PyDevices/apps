@@ -399,7 +399,9 @@ class Picker:
             self._leave_device()
             self._device = id
             device = self.registry.find_device(id)
-            if device is not None and device.transport == "usb":
+            # CircuitPython applies USB at a reset, so ticks take effect as they are made.
+            if (device is not None and device.transport == "usb"
+                    and not (_devices._CIRCUITPYTHON and id == _devices._USB_PORT)):
                 self._batch = self.registry.batch()
                 self._batch.__enter__()
         self.kind = self.section = self.only = None

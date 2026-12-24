@@ -20,12 +20,14 @@ CONTRACT = TESTS / "picker_contract.py"
 PLANTS = ("many_moves", "never_asks", "deaf", "keeps_listening", "no_pin_note", "no_address", "grant_asks_first",
           "settings_listed", "back_to_groups", "midi_in_first", "empty_says_nothing", "opens_nothing",
           "opens_twice", "heading_under_buttons", "rows_clip", "only_ignored",
-          "fold_usb_audio", "forget_startup", "hide_bt_hid",
+          "fold_usb_audio", "forget_startup", "hide_bt_hid", "no_reset_note", "no_port_notes",
           "grant_leaves_kind", "grant_unexplained", "pairs_into_nothing")
 DEVICE_FAILURES = {
     "fold_usb_audio": "FAILED: USB Microphone has its own Be tick",
     "forget_startup": "FAILED: the USB startup switch survives in device settings",
     "hide_bt_hid": "FAILED: bt Keyboard is reachable from This board",
+    "no_reset_note": "FAILED: the changed row says it is on after the reset",
+    "no_port_notes": "FAILED: a changed role offers Reset now",
     "grant_leaves_kind": "FAILED: the kind page lists a grant that has a device",
     "grant_unexplained": "FAILED: the Pair list offers each grant with what a tap does",
     "pairs_into_nothing": "FAILED: after a grant the Devices list shows the new device",
