@@ -12,6 +12,10 @@ They run on CPython, MicroPython and CircuitPython, so this uses no
    ``site-packages``, where ``pip install omnipython`` puts omnipython's
    packages).
 
+MicroPython has no third step. ``test_picker.py`` runs its contract under
+CPython and under Unix MicroPython, so to run both against an installed wheel,
+set ``OMNIPYTHON_LIB`` to that venv's ``site-packages``.
+
 With none of them it stops and says what to set, since a worktree under
 ``~/gh/builds`` has no checkout beside it.
 """
