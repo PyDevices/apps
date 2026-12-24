@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1rc36 (2026-12-24)
+
+- connections: the Android Runner lists the phone's sound routes and MIDI ports (#857)
+- Connections: USB port page for CircuitPython, applied at a reset (#859)
+- Tests: how to run the picker checks against an installed wheel (#860)
+- Now Playing: follows the device ticked under Use in Connections (#858)
+- Setup: no phone hotspot on CircuitPython (#856)
+
 ## v0.2.1rc35 (2026-12-23)
 
 - Setup: tell a phone to keep the network when the page isn't on port 80 (#853)
