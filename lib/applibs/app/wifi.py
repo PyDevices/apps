@@ -312,7 +312,8 @@ def network_folder(on=None):
 
 
 def _start_setup_portal():
-    if host() not in ("board", "circuitpython"):
+    # The hotspot isn't offered on CircuitPython: its phone never gets an address.
+    if host() != "board":
         return
     from appdev import App
 
@@ -345,8 +346,8 @@ def boot():
     remembered), then start WebREPL. With none in range, carry on offline
     and keep trying in the background; System's Wi-Fi button joins one
     from the picker.
-    Call it on the main thread. A headless board with Setup installed
-    starts its own password-protected network while offline.
+    Call it on the main thread. A headless MicroPython board with Setup
+    installed starts its own password-protected network while offline.
 
     A station that ``boot.py`` already joined is left alone: no rejoin, no
     second WebREPL, so a board set up with

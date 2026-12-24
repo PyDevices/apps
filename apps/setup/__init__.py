@@ -109,7 +109,8 @@ class _Wizard:
         actions.set_style_pad_gap(8, 0)
         ui.button(actions, "Skip", self._skip, font=ui.small, color=ui.KEY)
         if step["id"] == "wifi":
-            ui.button(actions, "Use my phone instead", self._phone, font=ui.small)
+            if host() != "circuitpython":
+                ui.button(actions, "Use my phone instead", self._phone, font=ui.small)
             self._wifi(step)
         else:
             self._fields(step)
@@ -233,9 +234,6 @@ class _Wizard:
         ui.line(self._col, "Password: %s" % info["password"], ui.small, ui.TEXT)
         _qr(self._col, "WIFI:T:WPA;S:%s;P:%s;;" % (_wifi_escape(info["name"]), _wifi_escape(info["password"])))
         ui.line(self._col, "Then open %s" % url, ui.small, ui.TEXT)
-        advice = portal.hint(url)
-        if advice:
-            ui.line(self._col, advice, ui.small, ui.MUTED)
         _qr(self._col, url)
 
     def _stop_phone(self):
