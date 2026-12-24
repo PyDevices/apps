@@ -333,13 +333,13 @@ class Screen(nowplaying.NowPlaying):
         self.show_source("", None)
         self._playback(False)
 
-    def show_idle(self, peer):
-        """Connected, nothing playing yet."""
+    def show_idle(self, peer, hint="Play something on your phone, or tap play."):
+        """Connected, nothing playing yet; *hint* says what to do."""
         self._pairing(False)
         self._set_title(peer or "Connected")
         self.eyebrow.set_text("CONNECTED")
         _show(self.eyebrow, True)
-        self._lines("", "", "", "Play something on your phone, or tap play.")
+        self._lines("", "", "", hint)
         self._playback(False, transport=True)
 
     def show_track(self, title, artist, album, number, count, genre):

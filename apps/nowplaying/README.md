@@ -18,6 +18,12 @@ from your phone's Bluetooth settings. Keep the board connected for media,
 then select the phone's speaker or another output in the phone's media
 output picker. Tested with Android 14.
 
+Now Playing follows a device once you turn it on. Open the device's page in
+Connections and tick **Now Playing** under Use. Until then the screen shows
+the device's name and a hint, and the buttons send nothing. Untick it and
+the app stops following. The tick belongs to the Bluetooth media link, so
+it applies to whichever phone or computer is connected to the board.
+
 Tap the center button to play or pause. The outer buttons skip tracks, and
 the volume buttons step the volume of the active output up or down. The
 board needs firmware with Bluetooth Classic audio and HID.

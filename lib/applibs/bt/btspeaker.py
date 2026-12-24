@@ -97,6 +97,15 @@ OLD_CONFIG = ("btreceiver", "config.json")
 RADIO = "bluetooth"
 
 
+def _following():
+    """Whether Now Playing is ticked in Connections, so the app follows the
+    device playing to the board. Where there's no Connections it always does."""
+    reg = _registry()
+    if reg is None or _provider(MEDIA, "bt-remote") is None:
+        return True
+    return MEDIA_ID in reg.chosen(MEDIA)
+
+
 def _streaming(sink):
     """Whether audio flows from the sender, whatever its player reports."""
     return sink.connected and bool(getattr(sink, "streaming", False))
@@ -1010,7 +1019,8 @@ _MEDIA_KEYS = {"play": 0xCD, "next": 0xB5, "previous": 0xB6, "louder": 0xE9, "qu
 
 
 class MediaRemote:
-    """Follow an A2DP peer's track metadata and send it HID media keys.
+    """Follow an A2DP peer's track metadata and send it HID media keys, while
+    Now Playing is ticked for it in Connections.
 
     A speaker already turned on in Settings keeps its own audio output.
     Otherwise the link is used only for metadata and closes with the remote.
@@ -1057,8 +1067,8 @@ class MediaRemote:
         code = _MEDIA_KEYS[action]
         sink = self.speaker.sink
         hid = self.hid
-        return bool(sink is not None and sink.connected and hid is not None and hid.connected
-                    and hid.peer == sink.peer and hid.consumer(code))
+        return bool(_following() and sink is not None and sink.connected and hid is not None
+                    and hid.connected and hid.peer == sink.peer and hid.consumer(code))
 
     def close(self):
         """Give back HID and any speaker link opened for this remote."""
