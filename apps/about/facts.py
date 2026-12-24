@@ -18,8 +18,8 @@ try:
 except ImportError:  # MicroPython and CircuitPython have no package metadata
     metadata = None
 
-#: ``sys.platform`` of a computer: there the library folders are the computer's own, not a board's.
-DESKTOP = ("linux", "darwin", "win32", "cygwin", "emscripten")
+#: ``sys.platform`` of a computer or an Android phone: there the library folders are the computer's own, not a board's.
+DESKTOP = ("linux", "darwin", "win32", "cygwin", "emscripten", "android")
 #: Files a package may carry its licence or credits in.
 NOTICE_FILES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "NOTICE", "NOTICE.txt", "COPYING")
 #: Longest a licence file's text is shown, in characters: a full licence is pages.

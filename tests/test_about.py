@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -55,6 +56,11 @@ class FactsTest(unittest.TestCase):
     def test_a_computer_is_not_a_board(self):
         self.assertFalse(facts.on_board())
         self.assertEqual(facts.notices(), [])
+
+    def test_an_android_phone_is_not_a_board(self):
+        with mock.patch.object(sys, "platform", "android"):
+            self.assertEqual(facts.folders(), [])  # no standard-library folder stands in for a package
+            self.assertFalse(facts.on_board())  # so Packages lists the installed distributions
 
 
 class _Module:
