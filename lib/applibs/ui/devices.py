@@ -122,7 +122,7 @@ def _reset_note(ep, on):
 
 
 def _reset_now():
-    import microcontroller
+    import microcontroller  # type: ignore[import-not-found]
 
     microcontroller.reset()
 
