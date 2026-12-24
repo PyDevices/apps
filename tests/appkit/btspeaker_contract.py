@@ -177,6 +177,8 @@ class App:
 class BluetoothIn(endpointkit.Provider):
     """Shaped like audiodev's: one sink, counted users, the radio on when it starts."""
 
+    resource_group = "bt-sink"
+
     def __init__(self, bc):
         endpointkit.Provider.__init__(self, "audio.in", "bt-in", ("bt.a2dp",))
         self.bc = bc
@@ -212,12 +214,16 @@ class BluetoothIn(endpointkit.Provider):
 
 
 class BluetoothRemote(endpointkit.Provider):
+    transport = "bt"
+    role = endpointkit.USE
+    resource_group = "bt-sink"
+
     def __init__(self, sink):
         endpointkit.Provider.__init__(self, "media", "bt-remote", ("bt.a2dp",))
         self.sink = sink
 
     def scan(self):
-        return [self.endpoint("sink", "Bluetooth", device="sink")]
+        return [self.endpoint("sink", "Bluetooth", device=PHONE)]
 
     def apply(self, endpoint, chosen):
         if chosen:
@@ -263,6 +269,7 @@ class Out:
 
 OUTS = []
 BOARD = {}
+PHONE = "bt:" + b"phone!".hex()  # the device Now Playing's endpoint belongs to
 
 
 def board(registered=True):
@@ -642,6 +649,7 @@ def a_media_remote_keeps_the_link_silent_and_targets_the_same_peer():
     from applibs.bt import btspeaker
 
     btspeaker._speaker = Out
+    reg.select("media", "bt-remote:sink")
     remote = btspeaker.MediaRemote(app)
     svc = remote.speaker
     sink = svc.sink
@@ -663,7 +671,37 @@ def a_media_remote_keeps_the_link_silent_and_targets_the_same_peer():
     hid.peer = b"others"
     expect(not remote.key("play"))
     remote.close()
-    expect(not hid.connected and not svc.running and provider.sink is None)
+    expect(not hid.connected and not svc.running and provider.users == ["media"], "the tick lost the sink")
+    reg.select("media", None)
+    expect(provider.sink is None, "unticking left the sink running")
+
+
+@check
+def now_playing_follows_the_tick_in_connections():
+    from applibs.bt import btspeaker
+
+    bc, reg, provider, app = board()
+    btspeaker._speaker = Out
+    expect(not btspeaker._following(), "an unticked Now Playing followed the phone")
+    remote = btspeaker.MediaRemote(app)
+    expect(reg.pinned("media") == ("nowplaying", ["bt-remote:sink"]), "the app's own link isn't open")
+    sink = remote.speaker.sink
+    sink.connected = True
+    sink.peer = b"phone!"
+    remote.follow()
+    remote.hid.connected = True
+    expect(not remote.key("play") and remote.hid.keys == [], "a media key went to a device that isn't ticked")
+    reg.enable(PHONE, "Now Playing", endpointkit.USE)
+    expect(btspeaker._following() and remote.key("play") and remote.hid.keys == [0xCD], "the tick didn't turn it on")
+    reg.enable(PHONE, "Now Playing", endpointkit.USE, on=False)
+    expect(not btspeaker._following() and not remote.key("next") and remote.hid.keys == [0xCD], "unticking left it on")
+    remote.close()
+    real = btspeaker._registry
+    btspeaker._registry = lambda: None
+    try:
+        expect(btspeaker._following(), "without Connections it must always follow")
+    finally:
+        btspeaker._registry = real
 
 
 @check
@@ -745,6 +783,10 @@ def _plant_eager_boot():
     import applibs.bt.btspeaker  # noqa: F401
 
 
+def _plant_always_follows():
+    svc_module()._following = lambda: True
+
+
 def _plant_remote_output():
     original = svc_module().Speaker.route
 
@@ -767,6 +809,7 @@ def _plant_shared_remote_owner():
 
 
 PLANTS = {
+    "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
     "own-sink": (_plant_own_sink, "it_takes_the_sink_connections_runs"),

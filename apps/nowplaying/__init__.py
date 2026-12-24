@@ -17,7 +17,7 @@ from multimer import ticks_diff, ticks_ms
 from applibs.app import data as appdata
 from applibs.bt import btspeaker
 from applibs.app import keys
-from applibs.bt.btspeaker import MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, MediaRemote, Speaker, _microphone, _speaker
+from applibs.bt.btspeaker import _following, MAP_BYTES, MAP_PENDING_MS, MAP_TRIES, MAP_WAIT_MS, RING_MS, UI_MS, MediaRemote, Speaker, _microphone, _speaker
 from applibs.app.boardshell import CAP_ROW
 from applibs.app.shell import is_round
 from applibs.ui.controls import glyphs
@@ -37,6 +37,9 @@ state = None  # the speaker's state while the app is open, for the console
 # What Android sends for a field it doesn't know, the title included when
 # nothing is playing.
 UNSAID = "Not Provided"
+# What the screen says while Connections has Now Playing off for the device.
+OFF_HINT = "Turn on Now Playing for this device in Connections."
+OFF_STATUS = "Now Playing is off"
 # A tap moves repeat on the way a phone's player does, and turns shuffle on
 # or off. "group" (a sender's own mode) goes back to off.
 NEXT_REPEAT = {"off": "all", "all": "single"}
@@ -246,7 +249,9 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
           "route": route_audio, "phone": open_phone}
     if remote is not None:
         def key(action):
-            if remote.key(action):
+            if not _following():
+                status.set_text(OFF_STATUS)
+            elif remote.key(action):
                 status.set_text("")
             else:
                 status.set_text("Media buttons connecting")
@@ -308,9 +313,13 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
         if st["answered"] is not None:
             scr.show_call_time(ticks_diff(ticks_ms(), st["answered"]))
 
+    def follows():
+        # A board's Now Playing shows what Connections has ticked; the demo's phone always.
+        return remote is None or _following()
+
     def show_cover():
         try:
-            n = sink.cover_into(jpeg)
+            n = sink.cover_into(jpeg) if follows() else 0
         except ValueError as e:  # larger than COVER_JPEG
             print("nowplaying: cover:", e)
             n = 0
@@ -340,7 +349,7 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
     def show_link():
         # The sender's name heads the idle screen already. Its battery shows
         # whenever it's connected; the stream's details once the rate is known.
-        playing = sink.connected and _said(sink.title)
+        playing = follows() and sink.connected and _said(sink.title)
         link = sink.link() if sink.connected else None
         if link is not None and not sink.sample_rate:
             link["sample_rate"] = 0
@@ -356,7 +365,10 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
             scr.show_pairing(name, pin)
             return
         title = _said(sink.title)
-        if title:
+        if not follows():
+            scr.show_status(None)
+            scr.show_idle(sink.peer_name, OFF_HINT)
+        elif title:
             scr.show_track(title, _said(sink.artist), _said(sink.album), sink.track_number, sink.track_count,
                            _said(sink.genre))
             scr.show_status(sink.status)
@@ -425,7 +437,12 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
             if st["hf"].call not in ("active", "held"):
                 st["muted"] = False
             show_time()
-        if sink.connected and _said(sink.title):
+        if followed[0] != follows():
+            followed[0] = follows()
+            status.set_text("" if followed[0] else OFF_STATUS)
+            show_all()
+            show_cover()
+        if followed[0] and sink.connected and _said(sink.title):
             scr.show_position(sink.position, sink.duration)
 
     def open_settings():
@@ -433,6 +450,7 @@ def _view(scope, sp, config, set_calls, stopped, remote=None):
         if getattr(scope, "launcher", None) is not None:
             scope.switch("settings", at="Bluetooth")
 
+    followed = [follows()]
     sp.use(USER)
     sp.listen(USER, heard)
     show_all()
