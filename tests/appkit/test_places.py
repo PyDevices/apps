@@ -308,6 +308,36 @@ class WhereTest(unittest.TestCase):
             self.assertIs(places.mount_card(), False)
 
 
+class CardUnavailableTest(unittest.TestCase):
+    """What mount_card says when the board's sdcard() raises."""
+
+    def _say(self, error):
+        places = _places()
+
+        def sdcard():
+            raise error
+
+        os_ = types.SimpleNamespace(stat=mock.Mock(side_effect=OSError(2)))
+        said = []
+        with mock.patch.dict(sys.modules, {"board_peripherals": types.SimpleNamespace(sdcard=sdcard)}), \
+                mock.patch.object(places, "os", os_), mock.patch("builtins.print", lambda *a: said.append(" ".join(map(str, a)))):
+            got = places.mount_card()
+        return got, said
+
+    def test_a_slot_held_by_another_card_says_in_use(self):
+        got, said = self._say(OSError(16, "the SD slot is held by a card from an earlier sdcard(): call deinit() on that one first"))
+        self.assertIs(got, False)
+        self.assertEqual(len(said), 1)
+        self.assertTrue(said[0].startswith("the SD card is in use by another program"))
+        self.assertIn("deinit()", said[0])
+        self.assertNotIn("no SD card", said[0])
+
+    def test_a_missing_card_still_says_no_card(self):
+        got, said = self._say(OSError(263, "ESP_ERR_TIMEOUT"))
+        self.assertIs(got, False)
+        self.assertTrue(said[0].startswith("no SD card:"))
+
+
 class CardMessageTest(unittest.TestCase):
     def test_a_card_that_never_answers_says_no_card(self):
         places = _places()
