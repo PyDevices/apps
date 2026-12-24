@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1rc37 (2026-12-24)
+
+- apps: omnipython-applibs is a floor, raised only on request (#865)
+- Tests: a pull request skips app jobs whose applibs subfolders it didn't change (#862)
+
 ## v0.2.1rc36 (2026-12-24)
 
 - connections: the Android Runner lists the phone's sound routes and MIDI ports (#857)
