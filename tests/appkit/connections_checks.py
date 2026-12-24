@@ -103,6 +103,8 @@ elif PLANT == "sink_needs_source":
         return _bt(registry)
     connections.BOARD_PROVIDERS = tuple((n, _source_only if n == "btclassic" else add)
                                         for n, add in connections.BOARD_PROVIDERS)
+elif PLANT == "phone_gets_nothing":
+    connections.ANDROID_PROVIDERS = ()
 elif PLANT == "browser_gets_nothing":
     connections.WEB_PROVIDERS = ()
 elif PLANT == "browser_without_audio":
@@ -914,6 +916,24 @@ check("audiodev" in names and _PageAudio.registered == [reg], "and the page's sp
 check("displaydev" in names and _PageInput.registered == [reg], "and the gamepads the browser shows it: %r" % (names,))
 check("webserial" in names and _PageSerial.registered == [reg], "and the serial ports the person lets it use: %r" % (names,))
 check("usb.host" not in names and "btclassic" not in names, "and none of a board's: %r" % (names,))
+
+
+# A phone: no Wi-Fi station either, but its own list, not a board's.
+class _Android(_Browser):
+    platform = "android"
+
+
+for fake in (_WebMidi, _PageAudio, _PageInput, _PageSerial):
+    del fake.registered[:]
+connections.sys = _Android
+del connections._done[:]
+reg = endpointkit.Registry()
+names = connections.register(reg)
+check("audiodev" in names and _PageAudio.registered == [reg], "a phone registers its sound routes: %r" % (names,))
+check("midiports" in names and _WebMidi.registered == [reg], "and its MIDI ports: %r" % (names,))
+check("displaydev" in names and _PageInput.registered == [reg], "and its keyboards and gamepads: %r" % (names,))
+check(not {"usb.host", "btclassic", "hostnet", "webserial"} & set(names), "and none of a board's, computer's or page's: %r" % (names,))
+connections.sys = _Browser
 _title = lambda: "Synth Station"  # noqa: E731
 connections.name_page(_title)
 check(_Tabs.name_of is _title, "the other tabs hear this one's name")

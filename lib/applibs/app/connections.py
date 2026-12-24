@@ -463,6 +463,15 @@ WEB_PROVIDERS = (
     ("assistants", _assistants),
 )
 
+#: A phone's providers: the name `register` reports, and what registers it.
+#: The Android Runner's sound routes and MIDI ports come from the phone itself.
+ANDROID_PROVIDERS = (
+    ("audiodev", _audiodev),
+    ("midiports", _midiports),
+    ("displaydev", _displaydev),
+    ("assistants", _assistants),
+)
+
 #: A computer's providers: the name `register` reports, and what registers it.
 HOST_PROVIDERS = (
     ("hostnet", _hostnet),
@@ -572,6 +581,8 @@ def _begin(registry):
         providers = HOST_PROVIDERS
     elif sys.platform in BROWSERS:
         providers = WEB_PROVIDERS
+    elif sys.platform == "android":
+        providers = ANDROID_PROVIDERS
     _todo[:] = [registry, own, names, list(providers)]
 
 
