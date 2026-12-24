@@ -9,7 +9,7 @@ screen for screen, written as a PyDevices app so that other boards run it too.
 
 Runs on: the ESP32-P4X-EYE, where it starts with the board, any other ESP32-P4
 board as an app in Home, desktop MicroPython and CPython at 240x240 or larger
-(`pip install omnipython-apps`, then `omnipython-apps eyecam`), and the
+(`pip install --pre omnipython-apps`, then `omnipython-apps eyecam`), and the
 all-apps browser page, where the picture is your browser's camera. A board
 without one of the Eye's parts steps down to what it has; the USB camera source
 is written and not yet run on a camera.

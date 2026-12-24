@@ -24,8 +24,10 @@ sayso is pure Python and imports as `sayso`. It lives in this repository's
 `lib/` and comes with the other shared libraries:
 
 ```bash
-pip install omnipython-applibs
+pip install --pre omnipython-applibs
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 On a board, use `mip.install("applibs", index="https://lib.omnipython.org")`.
 From a checkout, run the commands on this page from the repository's root, with

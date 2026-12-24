@@ -2,7 +2,7 @@
 
 A program is something you copy from this repository and start yourself. The
 apps in [`apps/`](../apps) install by name, from the OmniPython index or with
-`pip install omnipython-apps`, and Home lists them; a program installs neither
+`pip install --pre omnipython-apps`, and Home lists them; a program installs neither
 way. Most programs run on their own, without Home. Backline is a Home app you
 copy into `/apps` yourself.
 

@@ -16,8 +16,10 @@ mip.install("castdisplay")
 On a computer it comes with the other libraries the apps share:
 
 ```bash
-pip install omnipython-applibs
+pip install --pre omnipython-applibs
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 This serves a picture as live video and prints the address to open in VLC:
 

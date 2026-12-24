@@ -21,9 +21,11 @@ libraries they share and everything else they need, and `omnipython-apps`
 starts Home:
 
 ```bash
-pip install omnipython-apps
+pip install --pre omnipython-apps
 omnipython-apps
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 Every app installs, whether or not it can run there; one that can't says why
 when you start it. To build the apps into a firmware instead, see
@@ -33,7 +35,7 @@ The libraries the apps share, every folder in [`lib/`](lib), also install as
 one package. Each is imported by its own name, as in `from applibs.ui import controls`:
 
 ```bash
-pip install "omnipython-applibs[apps]"
+pip install --pre "omnipython-applibs[apps]"
 ```
 
 The `apps` extra brings LVGL and omnipython-desktop, which applibs and the

@@ -6,10 +6,12 @@ version) and everything else they need. Then `omnipython-apps` starts Home,
 which finds the installed apps, or one app on its own:
 
 ```bash
-pip install omnipython-apps
+pip install --pre omnipython-apps
 omnipython-apps
 omnipython-apps chess
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 On Windows, `omnipython-apps` opens no terminal window. To read what the apps
 print, start `omnipython-apps-terminal` instead, which takes the same

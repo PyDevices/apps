@@ -101,7 +101,7 @@ source, name the folder on GitHub instead:
 omip.install("github:PyDevices/apps/apps")
 ```
 
-On a computer, `pip install omnipython-apps` installs the same apps:
+On a computer, `pip install --pre omnipython-apps` installs the same apps:
 [install](../get-started/install.md) has the lines.
 
 Every app installs, whether or not the board can run it. One that can't says
@@ -162,7 +162,7 @@ in mcuctl's docs has the rest.
 
 Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
 pictures, so the line that installs every app leaves it out, on desktop MicroPython as
-on a board (`pip install omnipython-apps` has it on CPython). Install it by
+on a board (`pip install --pre omnipython-apps` has it on CPython). Install it by
 name, and it lands in `/apps/eyecam`, where Home lists it:
 
 ```python

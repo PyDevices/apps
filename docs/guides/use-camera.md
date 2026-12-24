@@ -29,7 +29,7 @@ when one is available.
 Detect draws boxes around the objects it recognises and lists their names
 and confidence. It looks for a [model file](../reference/models.md) in the
 existing model folders and downloads a copy if it needs one and has a network.
-On a computer, install the runtime with `pip install "omnipython-apps[detect]"`.
+On a computer, install the runtime with `pip install --pre "omnipython-apps[detect]"`.
 
 ## Web addresses
 

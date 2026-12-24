@@ -53,7 +53,7 @@ a single-stage detector, so those two files do nothing there. They belong to
 uses.
 
 On a computer, Detect runs YOLOX-nano through onnxruntime when the
-`espdl` module isn't there: `pip install "omnipython-apps[detect]"` brings
+`espdl` module isn't there: `pip install --pre "omnipython-apps[detect]"` brings
 onnxruntime, and the app fetches the model into the same `models` folders. It
 is the model the browser page runs, so the two show the same boxes.
 

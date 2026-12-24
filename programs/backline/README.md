@@ -45,8 +45,10 @@ its drum kit.
 Install OmniPython for the desktop, LVGL and the audio modules:
 
 ```bash
-pip install omnipython omnipython-desktop omnipython-lvgl omnipython-audiodsp omnipython-audioinstruments
+pip install --pre omnipython omnipython-desktop omnipython-lvgl omnipython-audiodsp omnipython-audioinstruments
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 Then, from the apps repo's root:
 
