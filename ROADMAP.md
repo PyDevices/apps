@@ -79,6 +79,9 @@ keyboard sends it over MIDI, the way a hardware tone module does.
   from the screen, without copying a file to the board.
 - An app lists its settings in `app.json` (name, kind, default) and Settings
   draws the page for it, so an app needs no settings code.
+- On a CircuitPython board, a button on the USB port page that hands USB back
+  to CircuitPython's defaults, taking the roles' lines out of `boot.py` and
+  `safemode.py`. Today that takes `usbdev.device.cpboot.remove()` at the REPL.
 
 ## Programs
 
