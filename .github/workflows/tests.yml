@@ -168,7 +168,7 @@ jobs:
           echo "bitworld=$(has bitworld '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has camera '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has camera_apps '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "app_packages=$(has app_packages '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app|check_ci_scope)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "app_packages=$(has app_packages '^(VERSION$|APPLIBS_FLOOR$|apps/|lib/|programs/|tools/(app_packages|import_every_app|check_ci_scope)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has gamepad '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has touchcal '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "perch=$(has perch '^(apps/perch/|lib/applibs/ui/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"

@@ -31,8 +31,10 @@ so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
 branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
 PyPI as ``omnipython-apps`` at the repository's VERSION, so
 ``pip install omnipython-apps`` installs every app as the package ``apps``,
-with ``omnipython-applibs`` of the same version. VERSION changes, so run this
-script again after changing it. An app too big for most boards, such as Eye Camera,
+with ``omnipython-applibs`` at the floor in ``APPLIBS_FLOOR`` or newer. VERSION
+changes, so run this script again after changing it. The floor stays where it
+is until you raise it: ``python tools/app_packages.py --applibs-floor 0.2.2``
+writes ``APPLIBS_FLOOR`` and every file that names it. An app too big for most boards, such as Eye Camera,
 says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
 installs it by name. omnipython-apps carries every app, since a computer has
 the room.
@@ -45,7 +47,8 @@ so, and ``SMALL`` is edited to follow.
 
 The OmniPython index publishes each release's apps as ``app-<name>`` and
 ``apps``, with the libraries they use at that release's version. A GitHub
-install takes the compiled ``applibs`` bundle at the version in ``VERSION``.
+install takes the compiled ``applibs`` bundle at the floor in ``APPLIBS_FLOOR``
+or a newer one.
 
 What an app needs is read from its imports, and from the imports of this
 repository's libraries it uses. Every name an app imports has to be known
@@ -410,7 +413,7 @@ def needs_and_libraries(folder):
     libraries = sorted(package for package in closure if package in LIBS)
     deps = [[package, ">=" + MINIMUMS[package]] for package in sorted(closure - set(libraries))]
     if libraries:
-        deps.insert(0, [APPLIBS, VERSION])
+        deps.insert(0, [APPLIBS, ">=" + APPLIBS_FLOOR])
     # The apps folder's own __init__.py comes with every app, so nothing has
     # to write it on the board: CircuitPython can't while its drive is mounted.
     deps.append([APPS_INIT_URL, "main"])
@@ -488,10 +491,16 @@ def render(folder):
 with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as _f:
     VERSION = _f.read().strip()
 
-#: The libraries pip installs with the apps: the release of the same version.
+#: The oldest omnipython-applibs the apps work with, kept in APPLIBS_FLOOR. Every
+#: package.json and omnipython-apps ask for it or newer; it moves only when
+#: ``--applibs-floor`` says so.
+with open(os.path.join(ROOT, "APPLIBS_FLOOR"), encoding="utf-8") as _f:
+    APPLIBS_FLOOR = _f.read().strip()
+
+#: The libraries pip installs with the apps: that release or a newer one.
 #: Its ``apps`` extra is LVGL and omnipython-desktop, which pip_requirements
 #: names one by one.
-APPLIBS_PIP = "omnipython-applibs==" + VERSION
+APPLIBS_PIP = "omnipython-applibs>=" + APPLIBS_FLOOR
 LVGL = "omnipython-lvgl"
 
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
@@ -696,7 +705,7 @@ README = """# omnipython-apps
 
 Every app for Home from [PyDevices/apps](https://github.com/PyDevices/apps),
 installed as the package `apps`, with the libraries they share
-(`omnipython-applibs` of the same version) and everything else they need on a
+(`omnipython-applibs`) and everything else they need on a
 computer:
 
 ```bash
@@ -729,7 +738,7 @@ def render_pyproject():
         "",
         "[project]",
         'name = "omnipython-apps"',
-        "# The repository's VERSION: a release publishes it with omnipython-applibs.",
+        "# The repository's VERSION: a release publishes it.",
         'version = "%s"' % VERSION,
         'description = "Every app for Home, with everything the apps need"',
         "readme = { text = %s, content-type = \"text/markdown\" }" % json.dumps(README),
@@ -1006,8 +1015,24 @@ def packages():
     return out
 
 
+def set_applibs_floor(version):
+    """Make *version* the oldest omnipython-applibs the apps ask for."""
+    global APPLIBS_FLOOR, APPLIBS_PIP
+    if not re.fullmatch(r"\d+(\.\d+)*((a|b|rc)\d+)?(\.dev\d+)?", version):
+        sys.exit("--applibs-floor needs a version such as 0.2.2 or 0.2.2rc1, not %r" % version)
+    with open(os.path.join(ROOT, "APPLIBS_FLOOR"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(version + "\n")
+    APPLIBS_FLOOR = version
+    APPLIBS_PIP = PIP[APPLIBS] = "omnipython-applibs>=" + version
+
+
 def main(argv):
     check = "--check" in argv
+    if "--applibs-floor" in argv:
+        i = argv.index("--applibs-floor")
+        if check or i + 1 >= len(argv):
+            sys.exit("--applibs-floor takes a version and can't be combined with --check")
+        set_applibs_floor(argv[i + 1])
     stale = []
     omnipython = None
     if "--omnipython" in argv:
