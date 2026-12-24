@@ -709,9 +709,11 @@ installed as the package `apps`, with the libraries they share
 computer:
 
 ```bash
-pip install omnipython-apps
+pip install --pre omnipython-apps
 omnipython-apps
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 `omnipython-apps` opens Home, and `omnipython-apps chess` one app on its own.
 On Windows it opens no terminal window; `omnipython-apps-terminal` keeps one,

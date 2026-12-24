@@ -21,9 +21,11 @@ libraries they share and everything else they need, and `omnipython-apps`
 starts Home:
 
 ```bash
-pip install omnipython-apps
+pip install --pre omnipython-apps
 omnipython-apps
 ```
+
+`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 Every app installs, whether or not it can run there; one that can't says why
 when you start it. To build the apps into a firmware instead, see

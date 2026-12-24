@@ -19,7 +19,7 @@ files of [`lib/applibs/app`](.) to `/lib/applibs/app` on a board, with
 [mcuctl](https://github.com/PyDevices/mcuctl), `mpremote` or any file tool. On a
 CPython or CircuitPython desktop, put this repository's `lib` on `PYTHONPATH`.
 
-Home and the app shell draw Material Symbols with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons) when it is installed. On a computer, `pip install omnipython-desktop` supplies it. On a board, a build with `--modules ttfio,icons` supplies it. With neither module, `applibs.ui.symbols` draws LVGL's built-in symbols or small bitmaps.
+Home and the app shell draw Material Symbols with [icons](https://github.com/PyDevices/omnipython/tree/main/packages/icons) when it is installed. On a computer, `pip install --pre omnipython-desktop` supplies it. On a board, a build with `--modules ttfio,icons` supplies it. With neither module, `applibs.ui.symbols` draws LVGL's built-in symbols or small bitmaps.
 
 Use `symbols.image(parent, name, size, color)` to draw a named icon. `symbols.dsc(name, size)` gives you an image source you can pass to `lv.image.set_src`, and `symbols.tint(img, color)` changes the colour of an existing image. `symbols.has(name)` checks Material Symbol names when the package is installed. On firmware without it, any nonempty name can draw, with a neutral symbol for names that have no matching LVGL symbol.
 
