@@ -6,8 +6,11 @@ name: Tests
 # engines for lib/, tests/, apps/synthstation/ and this workflow (which holds its pins). A push to
 # main is scoped to what that push changed. A manual run, or a push with no
 # earlier commit to compare with, runs both. A pull request that touches only
-# lib/applibs/ui or lib/applibs/setup runs just the appkit job; if its changed files
-# can't be listed, every job runs.
+# lib/applibs/ui or lib/applibs/setup runs just the appkit job. A release pull
+# request (branch release/...) runs every job. If a pull request's changed files can't
+# be listed, every job runs. Past that, a job that lists the lib/applibs subfolders its
+# files import (uses_<job> in the scope job) skips a pull request that changes none of
+# them, nor any that lib/applibs.json says they need.
 on:
   push:
     branches: [main]
@@ -92,6 +95,7 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           jobs="ostinato engines synthstation fmsynth appkit bitworld camera camera_apps app_packages gamepad touchcal perch btreceiver huey midicontroller backline chess photos card castdisplay"
@@ -101,6 +105,7 @@ jobs:
             cat "$GITHUB_OUTPUT"
             exit 0
           }
+          case "$HEAD_REF" in release/*) run_all "a release pull request";; esac
           if [ "$EVENT" = workflow_dispatch ] || [ -z "${BASE//0/}" ] \
               || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             run_all "a manual run, or no earlier commit to compare with"
@@ -119,27 +124,62 @@ jobs:
             cat "$GITHUB_OUTPUT"
             exit 0
           fi
-          has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
-          echo "ostinato=$(has '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "engines=$(has '^(lib/|tests/|apps/multifx/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "synthstation=$(has '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "fmsynth=$(has '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "appkit=$(has '^(lib/applibs/|lib/spectrum/|apps/(camera|eyecam|home|clock|info|link|settings|update|steps|battery|lora|weather|files|snake|gamepad|mediaplayer|midicontroller|synthstation|texteditor)/|tests/(appkit/|(desk_contract|test_deskkit|test_baby_monitor|test_mediaplayer|test_texteditor)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "bitworld=$(has '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera=$(has '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "camera_apps=$(has '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "app_packages=$(has '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "gamepad=$(has '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "touchcal=$(has '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "perch=$(has '^(apps/perch/|lib/applibs/ui/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "btreceiver=$(has '^(apps/nowplaying/|lib/(applibs|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|btreceiver_symbols|_headless|_small_lvgl)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "huey=$(has '^(apps/(huey|perch)/|lib/chatclient/|lib/applibs/app/(assistants|connections)\.py$|tests/(test_huey|huey_contract|huey_fakes|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "midicontroller=$(has '^(apps/midicontroller/|lib/applibs/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "backline=$(has '^(programs/backline/|lib/(songmodel|chatclient)/|lib/applibs/app/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "chess=$(has '^(apps/chess/|lib/applibs/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "photos=$(has '^(apps/photos/|lib/applibs/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
-          echo "card=$(has '^(apps/card/|lib/applibs/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "castdisplay=$(has '^(lib/castdisplay/|tests/castdisplay/|tools/castdisplay/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          # On a pull request, a job that lists the lib/applibs subfolders its files
+          # import (uses_<job>) runs only when one of those, or one that
+          # lib/applibs.json says they need, changed. A job with no list watches them
+          # all, and so does a file at the top of lib/applibs/. tools/check_ci_scope.py
+          # fails when a list misses an import or a subfolder is new.
+          unwatched() {
+            python3 - "$@" <<'PY'
+          import json, sys
+          libs = json.load(open("lib/applibs.json"))["libraries"]
+          seen, todo = set(), ["applibs." + n for n in sys.argv[1:]]
+          while todo:
+              n = todo.pop()
+              if n not in seen:
+                  seen.add(n)
+                  todo += [d for d in libs[n]["deps"] if d.startswith("applibs.")]
+          print("|".join(sorted(n[8:] for n in libs if n.startswith("applibs.") and n not in seen)))
+          PY
+          }
+          # shellcheck disable=SC2034  # read through ${!u} in has
+          uses_camera_apps="app media ui"
+          uses_gamepad="app ui"
+          uses_touchcal="app ui"
+          uses_btreceiver="app bt media time ui"
+          uses_midicontroller="app media ui"
+          uses_chess="app ui"
+          uses_photos="app media ui"
+          uses_card="app ui"
+          has() {
+            local f="$files" u="uses_$1" drop
+            if [ "$EVENT" = pull_request ] && [ -n "${!u:-}" ]; then
+              # shellcheck disable=SC2086  # a list of names, split on purpose
+              drop=$(unwatched ${!u}) || drop=
+              [ -z "$drop" ] || f=$(grep -vE "^lib/applibs/($drop)/" <<< "$files" || true)
+            fi
+            grep -qE "$2" <<< "$f" && echo true || echo false
+          }
+          echo "ostinato=$(has ostinato '^(programs/ostinato/|lib/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "engines=$(has engines '^(lib/|tests/|apps/multifx/|apps/stompbox/|programs/backline/|apps/synthstation/|apps/snake/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "synthstation=$(has synthstation '^(apps/synthstation/|lib/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "fmsynth=$(has fmsynth '^(apps/fmsynth/|lib/applibs/ui/controls/|lib/applibs/ui/level\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "appkit=$(has appkit '^(lib/applibs/|lib/spectrum/|apps/(camera|eyecam|home|clock|info|link|settings|update|steps|battery|lora|weather|files|snake|gamepad|mediaplayer|midicontroller|synthstation|texteditor)/|tests/(appkit/|(desk_contract|test_deskkit|test_baby_monitor|test_mediaplayer|test_texteditor)\.py$)|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "bitworld=$(has bitworld '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera=$(has camera '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "camera_apps=$(has camera_apps '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "app_packages=$(has app_packages '^(VERSION$|apps/|lib/|programs/|tools/(app_packages|import_every_app|check_ci_scope)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "gamepad=$(has gamepad '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "touchcal=$(has touchcal '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "perch=$(has perch '^(apps/perch/|lib/applibs/ui/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "btreceiver=$(has btreceiver '^(apps/nowplaying/|lib/(applibs|spectrum)/|tests/(test_btreceiver|btreceiver_contract|btreceiver_layout|btreceiver_symbols|_headless|_small_lvgl)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "huey=$(has huey '^(apps/(huey|perch)/|lib/chatclient/|lib/applibs/app/(assistants|connections)\.py$|tests/(test_huey|huey_contract|huey_fakes|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "midicontroller=$(has midicontroller '^(apps/midicontroller/|lib/applibs/|tests/(test_midicontroller|midicontroller_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "backline=$(has backline '^(programs/backline/|lib/(songmodel|chatclient)/|lib/applibs/app/assistants\.py$|tools/backline/|tests/(test_backline|backline_contract|backline_bank|backline_ask_contract|backline_floor_contract|backline_desk_contract|backline_cast_contract|backline_memory_contract|backline_text_contract|backline_switch_contract|backline_output_contract|_headless|test_engine|test_backline_web)\.py$|tests/backline_web/|programs/backline-web/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "chess=$(has chess '^(apps/chess/|lib/applibs/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "photos=$(has photos '^(apps/photos/|lib/applibs/|tests/(test_photos|photos_contract|_headless)\.py$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
+          echo "card=$(has card '^(apps/card/|lib/applibs/|tests/(test_card|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "castdisplay=$(has castdisplay '^(lib/castdisplay/|tests/castdisplay/|tools/castdisplay/|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # Ostinato's own checks: the page, the service worker and what each
@@ -474,6 +514,9 @@ jobs:
 
       - name: The apps' package.json files are up to date
         run: python tools/app_packages.py --check --omnipython omnipython
+
+      - name: The scope job lists every applibs subfolder its jobs import
+        run: python tools/check_ci_scope.py
 
       - *ubuntu-sources
 
