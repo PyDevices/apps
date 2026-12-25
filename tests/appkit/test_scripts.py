@@ -112,6 +112,7 @@ class RoundTrip(ContractCase):
         if _board_configs() is None:
             self.skipTest("no omnipython board_configs/desktop: the round trip needs a display")
         self.tmp = tempfile.TemporaryDirectory()
+        self.hung = ""
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -135,7 +136,7 @@ class RoundTrip(ContractCase):
             result = run(cmd, state_dir=self.tmp.name, extra_env=env, cwd=cwd, timeout=90)
         except subprocess.TimeoutExpired as exc:
             result = None
-            self.timed_out = exc
+            self.hung = "\n--- stdout ---\n%s\n--- stderr ---\n%s" % (exc.output or "", exc.stderr or "")
         log = os.path.join(self.tmp.name, "log.txt")
         lines = []
         if os.path.exists(log):
@@ -145,7 +146,7 @@ class RoundTrip(ContractCase):
         return result, lines
 
     def assertRoundTrip(self, result, lines):
-        self.assertIsNotNone(result, "timed out; the log: %r" % (lines,))
+        self.assertIsNotNone(result, "timed out; the log: %r%s" % (lines, self.hung))
         out = result.stdout + result.stderr
         self.assertEqual(lines, ROUND_TRIP, out)
         self.assertEqual(result.returncode, 0, out)
@@ -212,7 +213,7 @@ class RoundTrip(ContractCase):
         result, lines = self._run(
             SUPERVISE + [mp, "main.py"], cwd=work, extra={"FROZEN": frozen}, plant="index-ignored"
         )
-        self.assertIsNotNone(result, "the planted run hung; the log: %r" % (lines,))
+        self.assertIsNotNone(result, "the planted run hung; the log: %r%s" % (lines, self.hung))
         self.assertIn("CRASH OSError: no apps: there is no folder 'apps' and no _appkit_apps module", lines, lines)
         self.assertNotIn("HOME 1 current=home names=blocks,hello,home", lines, "a planted fault went unnoticed")
 
