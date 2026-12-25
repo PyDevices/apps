@@ -15,6 +15,10 @@ class Press:
     Call it as often as the program loops. It reads every source each time,
     so a board with none of them simply never reports a press.
 
+    A press is a source going from up to down. A source that is already down
+    on the first read, a stuck button or a finger left on the glass, isn't
+    one: nothing is heard until every source has been seen up once.
+
     Args:
         board: a `Board`.
 
@@ -38,6 +42,7 @@ class Press:
             self._reads.append(lambda: button.value() == 0)
             self.sources.append("Boot button")
         self._down_at = None
+        self._armed = False
 
     def down(self):
         """True while anything is pressed."""
@@ -52,10 +57,11 @@ class Press:
     def __call__(self):
         """True once for each new press."""
         if self.down():
-            if self._down_at is None:
+            if self._armed and self._down_at is None:
                 self._down_at = ticks_ms()
                 return True
             return False
+        self._armed = True
         self._down_at = None
         return False
 

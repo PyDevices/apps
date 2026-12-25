@@ -78,6 +78,32 @@ class PressOnCPython(unittest.TestCase):
         touched[0] = True
         self.assertTrue(press(), "a second touch is a new press")
 
+    def test_a_source_down_on_the_first_read_is_not_a_press(self):
+        from applibs.program import Press
+
+        touched = [True]
+        press = Press(_board_with_touch(touched))
+        self.assertFalse(press(), "a touch already down when the program starts isn't new")
+        self.assertFalse(press())
+        self.assertIsNone(press.held_ms())
+
+        touched[0] = False
+        self.assertFalse(press())
+        touched[0] = True
+        self.assertTrue(press(), "once it has been up, the next touch is a press")
+
+    def test_a_boot_button_that_never_reads_up_is_never_a_press(self):
+        from applibs.program import Press
+
+        class Stuck:
+            def value(self):
+                return 0
+
+        board = types.SimpleNamespace(eager=lambda name: None, get=lambda role: Stuck())
+        press = Press(board)
+        self.assertEqual(press.sources, ["Boot button"])
+        self.assertEqual([press() for _ in range(5)], [False] * 5)
+
 
 if __name__ == "__main__":
     unittest.main()
