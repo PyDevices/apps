@@ -214,10 +214,11 @@ if __name__ == "__main__":
 class StartWebreplTest(unittest.TestCase):
     """WebREPL is started once, never over one that is listening, never on CircuitPython."""
 
-    def _start(self, webrepl, implementation="micropython"):
+    def _start(self, webrepl, implementation="micropython", configured=True):
         fakes = {
             "lvgl": mock.MagicMock(),
             "webrepl": webrepl,
+            "webrepl_cfg": types.SimpleNamespace(PASS="secret") if configured else None,
             "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),
@@ -238,6 +239,18 @@ class StartWebreplTest(unittest.TestCase):
         web = types.SimpleNamespace(listen_s=None, start=mock.MagicMock())
         self._start(web)
         web.start.assert_called_once_with()
+
+    def test_without_a_password_it_says_so_in_one_line_and_starts_nothing(self):
+        web = types.SimpleNamespace(listen_s=None, start=mock.MagicMock())
+        out = self._start(web, configured=False)
+        web.start.assert_not_called()
+        self.assertEqual(out.count("\n"), 1)
+        self.assertIn("webrepl_setup", out)
+        self.assertNotIn("NoneType", out)
+
+    def test_a_real_failure_is_still_printed(self):
+        web = types.SimpleNamespace(listen_s=None, start=mock.MagicMock(side_effect=OSError("port in use")))
+        self.assertEqual(self._start(web), "applibs: webrepl: port in use\n")
 
     def test_it_leaves_a_listener_boot_py_started_alone(self):
         web = types.SimpleNamespace(listen_s=object(), start=mock.MagicMock())
@@ -521,6 +534,7 @@ class BootPyJoinedTest(unittest.TestCase):
             "wifi": types.SimpleNamespace(radio=types.SimpleNamespace(connected=station._connected)),
             "wifi_manager": self.manager,
             "webrepl": self.webrepl,
+            "webrepl_cfg": types.SimpleNamespace(PASS="secret"),
             "applibs.app.settings": types.SimpleNamespace(
                 get=lambda key, default=None: default, move_hostname=lambda: None
             ),

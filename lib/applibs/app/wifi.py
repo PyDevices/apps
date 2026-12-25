@@ -252,7 +252,9 @@ def start_webrepl():
     Does nothing without a webrepl module (a desktop), when something already
     started it (``boot.py`` may have: starting it again would drop the listener
     it opened), and on CircuitPython, which has no WebREPL: its remote access is
-    the web workflow that ``settings.toml`` turns on."""
+    the web workflow that ``settings.toml`` turns on. A board without
+    ``webrepl_cfg.py`` has no WebREPL password: it says so in one line and
+    leaves WebREPL off, where ``webrepl.start`` would fail on the missing one."""
     global _webrepl_on
     if _webrepl_on or not settings.get("webrepl", True):
         return
@@ -261,6 +263,11 @@ def start_webrepl():
     try:
         import webrepl
 
+        try:
+            import webrepl_cfg  # holds PASS, which ``webrepl_setup`` writes
+        except ImportError:
+            print("applibs: webrepl: off until a password is set; run 'import webrepl_setup'")
+            return
         webrepl.start()
         _webrepl_on = True
     except ImportError:
