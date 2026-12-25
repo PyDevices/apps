@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc40 (2026-12-25)
+
+- applibs.program: a source already down at the first read is not a press (#881)
+
 ## v0.2.1rc39 (2026-12-25)
 
 - packaging: omnipython-apps and omnipython-applibs name their repository, so About lists them (#877)
