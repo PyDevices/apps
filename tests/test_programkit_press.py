@@ -99,7 +99,7 @@ class PressOnCPython(unittest.TestCase):
             def value(self):
                 return 0
 
-        board = types.SimpleNamespace(eager=lambda name: None, get=lambda role: Stuck())
+        board = types.SimpleNamespace(eager=lambda name: None, get=lambda role: Stuck(), has=lambda role: True)
         press = Press(board)
         self.assertEqual(press.sources, ["Boot button"])
         self.assertEqual([press() for _ in range(5)], [False] * 5)
@@ -117,6 +117,24 @@ class PressOnCPython(unittest.TestCase):
             self.assertFalse(board.has("boot_button"))
             self.assertIsNone(board.get("boot_button"))
             self.assertEqual(Press(board).sources, [])
+
+    def test_a_press_made_before_the_role_is_withdrawn_stops_hearing_it(self):
+        from applibs.program import Press
+
+        pin = types.SimpleNamespace(value=lambda: 1)
+        roles = {"boot_button"}
+        board = types.SimpleNamespace(
+            eager=lambda name: None, get=lambda role: pin, has=lambda role: role in roles
+        )
+        press = Press(board)
+        self.assertFalse(press())  # up: armed
+        pin.value = lambda: 0
+        self.assertTrue(press(), "a real press while the role is there")
+        pin.value = lambda: 1
+        press()
+        roles.clear()  # the board's ethernet() withdrew it
+        pin.value = lambda: 0
+        self.assertFalse(press(), "the pin isn't a button any more")
 
 
 if __name__ == "__main__":

@@ -39,7 +39,8 @@ class Press:
             self.sources.append("keys")
         button = board.get("boot_button")
         if button is not None:
-            self._reads.append(lambda: button.value() == 0)
+            # A board can withdraw the button after this Press was made.
+            self._reads.append(lambda: board.has("boot_button") and button.value() == 0)
             self.sources.append("Boot button")
         self._down_at = None
         self._armed = False
