@@ -271,11 +271,16 @@ class Out:
 OUTS = []
 BOARD = {}
 PHONE = "bt:" + b"phone!".hex()  # the device Now Playing's endpoint belongs to
+_ORIG_SPEAKER = None
 
 
 def board(registered=True):
     """A fresh pretend board: btclassic, the providers and the services' state."""
+    global _ORIG_SPEAKER
     services._reset()
+    mod = sys.modules.get("applibs.bt.btspeaker")
+    if mod is not None and _ORIG_SPEAKER is not None:
+        mod._speaker = _ORIG_SPEAKER
     for f in (services.FILE, "btreceiver/config.json"):
         try:
             os.remove(ROOT + "/" + f)
@@ -557,12 +562,13 @@ def the_output_opens_for_a_stream_and_follows_its_rate():
     bc, reg, provider, app = board()
     svc = playing_speaker()
     sink = svc.sink
-    expect(OUTS == [], "an output opened before any stream")
+    expect(len(OUTS) == 1 and OUTS[0].rate == 44100, "start didn't reserve 44.1 kHz output: %r" % [o.rate for o in OUTS])
+    expect(svc.st["out"] is None and not hasattr(OUTS[0], "sample"), "the reserved output started playing before any stream")
     sink.connected = sink.streaming = True
     sink.sample_rate = 44100
     sink.bits = CONNECTION | STREAM | FORMAT
     svc._tick()
-    expect(len(OUTS) == 1 and OUTS[0].rate == 44100, "outputs %r" % [o.rate for o in OUTS])
+    expect(len(OUTS) == 1 and svc.st["out"] is OUTS[0], "44.1 kHz stream didn't reuse reserved output: %r" % [o.rate for o in OUTS])
     ahead = OUTS[0].transport.c_sink_ahead_ms
     want = svc_module().AHEAD_MS
     expect(ahead == want, "the output keeps %d ms ahead, not %d" % (ahead, want))
@@ -595,23 +601,53 @@ def a_quiet_output_closes_and_opens_again():
     sink.streaming = True
     sink.bits = STREAM
     svc._tick()
-    expect(len(OUTS) == 2 and not OUTS[1].closed, "the stream didn't open it again")
+    expect(len(OUTS) == 1 and svc.st["out"] is OUTS[0], "reopening 44.1 kHz didn't reuse the reserved output: %r" % OUTS)
     sink.streaming = False
-    expect(services.shed() and OUTS[1].closed, "shed didn't close a quiet output")
+    expect(services.shed() and OUTS[0].closed, "shed didn't close a quiet output")
+
+
+@check
+def idle_sink_change_does_not_open_an_output():
+    bc, reg, provider, app = board()
+    svc = playing_speaker()
+    sink = svc.sink
+    sink.connected = True
+    sink.streaming = False
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | FORMAT
+    svc._tick()
+    expect(svc.st["out"] is None and len(OUTS) == 1, "route() opened an output while nothing streams: %r %r" % (svc.st["out"], OUTS))
+    sink.bits = FORMAT
+    svc._tick()
+    expect(svc.st["out"] is None and len(OUTS) == 1, "sink change opened an output while nothing streams: %r %r" % (svc.st["out"], OUTS))
+
+
+@check
+def chime_opens_and_plays_without_a_stream():
+    bc, reg, provider, app = board()
+    svc = playing_speaker()
+    seen = []
+    svc.st["chimes"].mix = lambda rate, music=None: (seen.append((rate, music)), music)[1]
+    svc.chime("text")
+    expect(len(OUTS) == 1 and svc.st["out"] is OUTS[0], "chime didn't reuse the reserved output: %r" % OUTS)
+    expect(svc.st["chimes"].played[-1:] == ["text"], "chime didn't play: %r" % (svc.st["chimes"].played,))
+    seen.clear()
+    svc.close_out()
+    expect(svc.open_out(44100, music=False), "open_out(music=False) failed")
+    expect(seen == [(44100, None)], "chimes-alone open_out passed music: %r" % (seen,))
 
 
 @check
 def a_refused_output_is_tried_again_while_the_phone_plays():
     bc, reg, provider, app = board()
-    svc = playing_speaker()
-    refusals = [OSError(16)]
+    refusals = [OSError(16), OSError(16)]
 
     def speaker(rate):
         if refusals:
             raise refusals.pop()
         return Out(rate)
 
-    svc_module()._speaker = speaker
+    svc = playing_speaker(speaker)
     sink = svc.sink
     sink.connected = sink.streaming = True
     sink.sample_rate = 44100
@@ -833,10 +869,14 @@ def svc_module():
     return sys.modules["applibs.bt.btspeaker"]
 
 
-def playing_speaker():
+def playing_speaker(speaker=Out):
     """The speaker on, its output a stand-in that keeps what it opened."""
+    global _ORIG_SPEAKER
+    mod = svc_module()
+    if _ORIG_SPEAKER is None:
+        _ORIG_SPEAKER = mod._speaker
+    mod._speaker = speaker
     svc = services.enable("btspeaker", True)
-    svc_module()._speaker = Out
     svc.st["chimes"].mix = lambda rate, music=None: music
     return svc
 
@@ -918,10 +958,65 @@ def _plant_shared_remote_owner():
     module.Speaker.__init__ = init
 
 
+def _plant_no_reserve():
+    module = svc_module()
+    original = module.Speaker.start
+
+    def start(self):
+        original(self)
+        self._kept = None
+        self._kept_rate = 0
+
+    module.Speaker.start = start
+
+
+def _plant_no_reuse():
+    module = svc_module()
+    original = module.Speaker._close_idle
+
+    def _close_idle(self):
+        original(self)
+        self._kept = None
+        self._kept_rate = 0
+
+    module.Speaker._close_idle = _close_idle
+
+
+def _plant_route_when_idle():
+    module = svc_module()
+
+    def route(self):
+        st = self.st
+        if self.metadata_only or st["talking"]:
+            return
+        rate = self.sink.sample_rate
+        if not rate or rate == st["rate"]:
+            return
+        self.close_out()
+        st["rate"] = rate
+        self.open_out(rate)
+
+    module.Speaker.route = route
+
+
+def _plant_chime_drops_music_flag():
+    module = svc_module()
+    original = module.Speaker.open_out
+
+    def open_out(self, rate, music=True):
+        return original(self, rate, music=True)
+
+    module.Speaker.open_out = open_out
+
+
 PLANTS = {
     "asks-while-playing": (_plant_asks_while_playing, "a_new_phone_is_not_asked_for_texts_while_it_plays"),
     "forgets-phone": (_plant_forgets_phone, "a_phone_is_remembered_once_its_texts_connect"),
     "waits-for-all": (_plant_waits_for_all, "a_phone_that_has_connected_texts_before_is_asked_while_it_plays"),
+    "no-reserve": (_plant_no_reserve, "the_output_opens_for_a_stream_and_follows_its_rate"),
+    "no-reuse": (_plant_no_reuse, "a_quiet_output_closes_and_opens_again"),
+    "route-when-idle": (_plant_route_when_idle, "idle_sink_change_does_not_open_an_output"),
+    "chime-drops-music-flag": (_plant_chime_drops_music_flag, "chime_opens_and_plays_without_a_stream"),
     "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
