@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc39 (2026-12-25)
+
+- packaging: omnipython-apps and omnipython-applibs name their repository, so About lists them (#877)
+
 ## v0.2.1rc38 (2026-12-24)
 
 - Camera: a card held by another program isn't reported as missing (#872)
