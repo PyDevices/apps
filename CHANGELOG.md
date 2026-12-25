@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1rc41 (2026-12-25)
+
+- Bluetooth speaker: reserve the 44.1 kHz audio output when the service starts (#892)
+- Bluetooth speaker: the music no longer stops when the phone asks about texts (#884)
+- CI: a Release pull request runs the release check, not the full suite (#890)
+- Home: no NoneType line at boot when WebREPL has no password (#888)
+- appkit tests: a timed-out round trip prints the child's output (#885)
+
 ## v0.2.1rc40 (2026-12-25)
 
 - applibs.program: a source already down at the first read is not a press (#881)
