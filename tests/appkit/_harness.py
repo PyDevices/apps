@@ -138,15 +138,32 @@ def _run_group(cmd, cwd, env, timeout):
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        # What was still running, and in what state, says where it stuck.
+        procs = _processes(proc.pid) if posix else ""
         if posix:
             import signal
 
             os.killpg(proc.pid, signal.SIGKILL)
         else:
             proc.kill()
-        proc.communicate()
-        raise
+        out, err = proc.communicate()
+        # Keep what it printed before it stuck: the timeout's own copy may be empty.
+        raise subprocess.TimeoutExpired(cmd, timeout, output=out, stderr=err + procs) from None
     return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def _processes(group):
+    """The processes still in *group*, as ``ps`` lists them, or why not."""
+    try:
+        listing = subprocess.run(
+            ["ps", "-o", "pid,ppid,stat,wchan:20,etime,args", "-g", str(group)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        listing = "ps failed: %s\n" % exc
+    return "\n--- processes at the timeout ---\n" + listing
 
 
 class ContractCase(unittest.TestCase):
