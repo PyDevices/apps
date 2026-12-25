@@ -118,10 +118,13 @@ A new text plays a rising two-note chime once, whatever app is open and
 whether Phone calls is on or off. Whatever is playing dips under the chime and comes
 back after it. During a call whose
 audio is on the board, a text doesn't chime. The board reads the
-phone's message service for this, so the first time it connects the phone
-asks to allow access to its messages: allow it, or turn Message access on
-for the board in the phone's Bluetooth settings. The board only hears that a
-text arrived; it doesn't read or show the text.
+phone's message service for this. A phone the board hasn't used for texts
+before is asked only once its music pauses or stops, since the phone's
+"Allow access to messages?" question would otherwise interrupt the music:
+allow it, or turn Message access on for the board in the phone's Bluetooth
+settings. Until then that phone's texts don't chime. After that the board asks
+a few seconds after the phone connects. The board only hears that a text
+arrived; it doesn't read or show the text.
 
 To leave the phone's messages alone, turn **Texts** off under Bluetooth
 speaker in Settings.

@@ -643,21 +643,32 @@ class Msgs:
         pass
 
 
-@check
-def the_phone_is_not_asked_for_texts_while_it_plays():
-    """The phone's first-time permission dialog halts the stream it's playing."""
+PHONE = b"\x5c\xcb\x99\x1a\x2e\x07"
+
+
+def _asking(known):
+    """A speaker on a phone's link, its texts stand-in ready to count asks."""
     import multimer
 
     board()
     svc = playing_speaker()
     B = svc_module()
-    msgs = svc.st["msgs"] = Msgs()
-    sink = svc.sink
-    sink.connected = True
+    svc.st["msgs"] = Msgs()
+    svc.sink.connected = True
+    svc.sink.peer = PHONE
+    svc.settings["allowed"] = ["5ccb991a2e07"] if known else []
 
     def waited(back=B.MAP_WAIT_MS + 1000):
         svc.st["map_asked"] = multimer.ticks_add(multimer.ticks_ms(), -back)
 
+    return svc, svc.st["msgs"], waited
+
+
+@check
+def a_new_phone_is_not_asked_for_texts_while_it_plays():
+    """The phone's first-time permission dialog halts the stream it's playing."""
+    svc, msgs, waited = _asking(False)
+    sink = svc.sink
     waited()
     svc.call_messages()
     expect(msgs.asked == 0, "asked before the music had played")
@@ -672,6 +683,33 @@ def the_phone_is_not_asked_for_texts_while_it_plays():
     waited()
     svc.call_messages()
     expect(msgs.asked == 1, "not asked once the music stopped: %d" % msgs.asked)
+
+
+@check
+def a_phone_that_has_connected_texts_before_is_asked_while_it_plays():
+    svc, msgs, waited = _asking(True)
+    svc.sink.streaming = svc.sink.playing = True
+    svc.call_messages()
+    expect(msgs.asked == 0, "asked before the wait was over")
+    waited()
+    svc.call_messages()
+    expect(msgs.asked == 1, "a known phone wasn't asked on schedule: %d" % msgs.asked)
+
+
+@check
+def a_phone_is_remembered_once_its_texts_connect():
+    svc, msgs, waited = _asking(False)
+    expect(not svc._phone_known(), "a new phone was known")
+    msgs.connected = True
+    svc.call_messages()
+    expect(svc.settings["allowed"] == ["5ccb991a2e07"], "not kept: %r" % (svc.settings["allowed"],))
+    # a restart builds the service from the kept settings
+    again = svc_module().Speaker(svc.app, dict(svc.settings))
+    again.sink = Sink()
+    again.sink.peer = PHONE
+    expect(again._phone_known(), "forgotten by a restart")
+    svc.sink.peer = b"\x01\x02\x03\x04\x05\x06"
+    expect(not svc._phone_known(), "another phone was known")
 
 
 @check
@@ -843,6 +881,14 @@ def _plant_asks_while_playing():
     B.Speaker.call_messages = call_messages
 
 
+def _plant_forgets_phone():
+    svc_module().Speaker._remember_phone = lambda self: None
+
+
+def _plant_waits_for_all():
+    svc_module().Speaker._phone_known = lambda self: False
+
+
 def _plant_eager_boot():
     import applibs.bt.btspeaker  # noqa: F401
 
@@ -873,7 +919,9 @@ def _plant_shared_remote_owner():
 
 
 PLANTS = {
-    "asks-while-playing": (_plant_asks_while_playing, "the_phone_is_not_asked_for_texts_while_it_plays"),
+    "asks-while-playing": (_plant_asks_while_playing, "a_new_phone_is_not_asked_for_texts_while_it_plays"),
+    "forgets-phone": (_plant_forgets_phone, "a_phone_is_remembered_once_its_texts_connect"),
+    "waits-for-all": (_plant_waits_for_all, "a_phone_that_has_connected_texts_before_is_asked_while_it_plays"),
     "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
