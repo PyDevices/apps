@@ -56,6 +56,7 @@ RING_MS = 4000  # how often a ringing call chimes
 MAP_WAIT_MS = 4000
 MAP_TRIES = 3
 MAP_PENDING_MS = 40000
+_KNOWN_PHONES = 8  # how many phones whose messages connected it keeps
 #: The replies kept: the phone's answer to notify(), a short listing of the
 #: inbox, and one text. They're in PSRAM where the board has it.
 MAP_BYTES = 16384
@@ -342,7 +343,7 @@ class Speaker(services.Service):
         #: The speaker's state, by the names Bluetooth Receiver used.
         self.st = {"sink": None, "hf": None, "out": None, "rate": 0, "call_out": None, "mic": None,
                    "muted": False, "talking": False, "takes_audio": True, "chimes": Chimes(), "rang": None,
-                   "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "hf_tries": 0,
+                   "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "map_heard": False, "hf_tries": 0,
                    "hf_asked": ticks_ms(), "idle": None, "out_tried": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
         #: The texts that came while it ran, newest first: see the class.
         self.texts = []
@@ -902,18 +903,32 @@ class Speaker(services.Service):
 
     def call_messages(self):
         """The message service follows the music's phone: asked for a few
-        seconds after it connects, and again, a few times, if that fails. A
-        computer has none, and is let be after MAP_TRIES."""
+        seconds after it connects. A phone this speaker has never connected
+        it to is asked only after its music first stops, never while it plays,
+        since the first-time permission dialog halts a stream; one that has
+        connected it before won't see the dialog, and is asked at once. Asked
+        again, a few times, if that fails. A computer has none, and is let be
+        after MAP_TRIES."""
         st = self.st
         msgs = st["msgs"]
         now = ticks_ms()
         if msgs.connected or not self.sink.connected:
+            if msgs.connected:
+                self._remember_phone()
             st["map_tries"] = 0
             st["map_asked"] = now
             st["map_pending"] = False
+            st["map_heard"] = False
             return
         if st["map_pending"] and ticks_diff(now, st["map_asked"]) < MAP_PENDING_MS:
             return
+        if not self._phone_known():
+            if _streaming(self.sink) or self.sink.playing:
+                st["map_heard"] = True
+                st["map_asked"] = now  # the wait starts over once the music stops
+                return
+            if not st["map_heard"]:
+                return  # the phone's permission dialog stops music that has yet to start
         if st["map_tries"] >= MAP_TRIES or ticks_diff(now, st["map_asked"]) < MAP_WAIT_MS:
             return
         st["map_tries"] += 1
@@ -924,6 +939,31 @@ class Speaker(services.Service):
         except OSError as e:
             st["map_pending"] = False
             print("btspeaker: the phone's messages:", e)
+
+    def _phone_key(self):
+        """The music's phone as text, or None."""
+        peer = getattr(self.sink, "peer", None)
+        return None if peer is None else "".join("%02x" % b for b in peer)
+
+    def _phone_known(self):
+        """Whether this phone has connected the message service before. The
+        demo's pretend phone has."""
+        return self.demo or self._phone_key() in (self.settings.get("allowed") or ())
+
+    def _remember_phone(self):
+        """Keep the phone's address once its message service has connected,
+        among the last _KNOWN_PHONES, in the service's saved settings."""
+        key = self._phone_key()
+        known = list(self.settings.get("allowed") or ())
+        if key is None or key in known:
+            return
+        known = ([key] + known)[:_KNOWN_PHONES]
+        self.settings["allowed"] = known
+        if self.parts is sys.modules[__name__]:
+            try:
+                services.set_setting(self.name, "allowed", known)
+            except OSError as e:
+                print("btspeaker: couldn't keep the phone's address:", e)
 
     def follow_texts(self):
         """Chime once for any new texts the phone reported."""
