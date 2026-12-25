@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc41 (2026-12-25)
+
+- proof of the release check
+
 ## v0.2.1rc40 (2026-12-25)
 
 - applibs.program: a source already down at the first read is not a press (#881)
