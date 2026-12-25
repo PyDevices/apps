@@ -78,6 +78,64 @@ class PressOnCPython(unittest.TestCase):
         touched[0] = True
         self.assertTrue(press(), "a second touch is a new press")
 
+    def test_a_source_down_on_the_first_read_is_not_a_press(self):
+        from applibs.program import Press
+
+        touched = [True]
+        press = Press(_board_with_touch(touched))
+        self.assertFalse(press(), "a touch already down when the program starts isn't new")
+        self.assertFalse(press())
+        self.assertIsNone(press.held_ms())
+
+        touched[0] = False
+        self.assertFalse(press())
+        touched[0] = True
+        self.assertTrue(press(), "once it has been up, the next touch is a press")
+
+    def test_a_boot_button_that_never_reads_up_is_never_a_press(self):
+        from applibs.program import Press
+
+        class Stuck:
+            def value(self):
+                return 0
+
+        board = types.SimpleNamespace(eager=lambda name: None, get=lambda role: Stuck(), has=lambda role: True)
+        press = Press(board)
+        self.assertEqual(press.sources, ["Boot button"])
+        self.assertEqual([press() for _ in range(5)], [False] * 5)
+
+    def test_a_role_the_board_withdraws_stops_being_a_source(self):
+        peripherals = types.ModuleType("board_peripherals")
+        peripherals.PERIPHERALS = frozenset({"boot_button"})
+        peripherals.boot_button = lambda: object()
+        with mock.patch.dict(sys.modules, {"board_config": None, "board_peripherals": peripherals}):
+            from applibs.program import Board, Press
+
+            board = Board()
+            self.assertTrue(board.has("boot_button"))
+            peripherals.PERIPHERALS = frozenset()  # what the dev kit's ethernet() does
+            self.assertFalse(board.has("boot_button"))
+            self.assertIsNone(board.get("boot_button"))
+            self.assertEqual(Press(board).sources, [])
+
+    def test_a_press_made_before_the_role_is_withdrawn_stops_hearing_it(self):
+        from applibs.program import Press
+
+        pin = types.SimpleNamespace(value=lambda: 1)
+        roles = {"boot_button"}
+        board = types.SimpleNamespace(
+            eager=lambda name: None, get=lambda role: pin, has=lambda role: role in roles
+        )
+        press = Press(board)
+        self.assertFalse(press())  # up: armed
+        pin.value = lambda: 0
+        self.assertTrue(press(), "a real press while the role is there")
+        pin.value = lambda: 1
+        press()
+        roles.clear()  # the board's ethernet() withdrew it
+        pin.value = lambda: 0
+        self.assertFalse(press(), "the pin isn't a button any more")
+
 
 if __name__ == "__main__":
     unittest.main()
