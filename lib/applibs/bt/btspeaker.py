@@ -342,7 +342,7 @@ class Speaker(services.Service):
         #: The speaker's state, by the names Bluetooth Receiver used.
         self.st = {"sink": None, "hf": None, "out": None, "rate": 0, "call_out": None, "mic": None,
                    "muted": False, "talking": False, "takes_audio": True, "chimes": Chimes(), "rang": None,
-                   "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "hf_tries": 0,
+                   "msgs": None, "map_tries": 0, "map_asked": ticks_ms(), "map_pending": False, "map_heard": False, "hf_tries": 0,
                    "hf_asked": ticks_ms(), "idle": None, "out_tried": None, "book": None, "book_asked": None, "book_tries": 0, "names": {}}
         #: The texts that came while it ran, newest first: see the class.
         self.texts = []
@@ -902,8 +902,10 @@ class Speaker(services.Service):
 
     def call_messages(self):
         """The message service follows the music's phone: asked for a few
-        seconds after it connects, and again, a few times, if that fails. A
-        computer has none, and is let be after MAP_TRIES."""
+        seconds after the music first stops, never while it plays, since the
+        phone's first-time permission dialog halts a stream. Asked again, a few
+        times, if that fails. A computer has none, and is let be after
+        MAP_TRIES."""
         st = self.st
         msgs = st["msgs"]
         now = ticks_ms()
@@ -911,9 +913,16 @@ class Speaker(services.Service):
             st["map_tries"] = 0
             st["map_asked"] = now
             st["map_pending"] = False
+            st["map_heard"] = False
             return
         if st["map_pending"] and ticks_diff(now, st["map_asked"]) < MAP_PENDING_MS:
             return
+        if _streaming(self.sink) or self.sink.playing:
+            st["map_heard"] = True
+            st["map_asked"] = now  # the wait starts over once the music stops
+            return
+        if not st["map_heard"]:
+            return  # the phone's permission dialog stops music that has yet to start
         if st["map_tries"] >= MAP_TRIES or ticks_diff(now, st["map_asked"]) < MAP_WAIT_MS:
             return
         st["map_tries"] += 1

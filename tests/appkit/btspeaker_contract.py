@@ -80,6 +80,7 @@ class Sink:
         self.connected = False
         self.peer = None
         self.streaming = False
+        self.playing = False
         self.sample_rate = 0
         self.bits = 0
 
@@ -627,6 +628,52 @@ def a_refused_output_is_tried_again_while_the_phone_plays():
     expect(svc.status == "", "status still %r" % svc.status)
 
 
+class Msgs:
+    """Stands in for ``btclassic.Messages``: counts the asks."""
+
+    connected = False
+
+    def __init__(self):
+        self.asked = 0
+
+    def connect(self, timeout=0):
+        self.asked += 1
+
+    def deinit(self):
+        pass
+
+
+@check
+def the_phone_is_not_asked_for_texts_while_it_plays():
+    """The phone's first-time permission dialog halts the stream it's playing."""
+    import multimer
+
+    board()
+    svc = playing_speaker()
+    B = svc_module()
+    msgs = svc.st["msgs"] = Msgs()
+    sink = svc.sink
+    sink.connected = True
+
+    def waited(back=B.MAP_WAIT_MS + 1000):
+        svc.st["map_asked"] = multimer.ticks_add(multimer.ticks_ms(), -back)
+
+    waited()
+    svc.call_messages()
+    expect(msgs.asked == 0, "asked before the music had played")
+    for mode in ("streaming", "playing"):
+        setattr(sink, mode, True)
+        waited()
+        svc.call_messages()
+        setattr(sink, mode, False)
+        waited(0)
+        svc.call_messages()
+        expect(msgs.asked == 0, "asked while it was %s" % mode)
+    waited()
+    svc.call_messages()
+    expect(msgs.asked == 1, "not asked once the music stopped: %d" % msgs.asked)
+
+
 @check
 def users_are_counted_and_take_their_listeners():
     bc, reg, provider, app = board()
@@ -779,6 +826,23 @@ def _plant_no_retry():
     B.Speaker._retry_out = lambda self: None
 
 
+def _plant_asks_while_playing():
+    B = svc_module()
+    real = B.Speaker.call_messages
+
+    def call_messages(self):
+        sink = self.sink
+        was = sink.streaming, sink.playing
+        sink.streaming = sink.playing = False
+        self.st["map_heard"] = True
+        try:
+            real(self)
+        finally:
+            sink.streaming, sink.playing = was
+
+    B.Speaker.call_messages = call_messages
+
+
 def _plant_eager_boot():
     import applibs.bt.btspeaker  # noqa: F401
 
@@ -809,6 +873,7 @@ def _plant_shared_remote_owner():
 
 
 PLANTS = {
+    "asks-while-playing": (_plant_asks_while_playing, "the_phone_is_not_asked_for_texts_while_it_plays"),
     "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
