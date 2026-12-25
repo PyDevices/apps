@@ -6,10 +6,11 @@ name: Tests
 # engines for lib/, tests/, apps/synthstation/ and this workflow (which holds its pins). A push to
 # main is scoped to what that push changed. A manual run, or a push with no
 # earlier commit to compare with, runs both. A pull request that touches only
-# lib/applibs/ui or lib/applibs/setup runs just the appkit job. A release pull
-# request (branch release/...) runs every job. If a pull request's changed files can't
-# be listed, every job runs. Past that, a job that lists the lib/applibs subfolders its
-# files import (uses_<job> in the scope job) skips a pull request that changes none of
+# lib/applibs/ui or lib/applibs/setup runs just the appkit job. A Release pull
+# request, which changes only the version and the changelog, runs the release
+# check and none of these jobs. If a pull request's changed files can't be listed,
+# every job runs. Past that, a job that lists the lib/applibs subfolders its files
+# import (uses_<job> in the scope job) skips a pull request that changes none of
 # them, nor any that lib/applibs.json says they need.
 on:
   push:
@@ -63,7 +64,16 @@ env:
   OMNIPYTHON_INTERPRETERS: v0.10.0rc42
 
 jobs:
+  # A Release pull request gets this check in place of the tests below.
+  release:
+    uses: PyDevices/.github/.github/workflows/reusable-release-pr-check.yml@publishing-v37
+    with:
+      release-files: |
+        apps/pyproject.toml
+
   scope:
+    needs: release
+    if: needs.release.outputs.release-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -95,7 +105,6 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           jobs="ostinato engines synthstation fmsynth appkit bitworld camera camera_apps app_packages gamepad touchcal perch btreceiver huey midicontroller backline chess photos card castdisplay"
@@ -105,7 +114,6 @@ jobs:
             cat "$GITHUB_OUTPUT"
             exit 0
           }
-          case "$HEAD_REF" in release/*) run_all "a release pull request";; esac
           if [ "$EVENT" = workflow_dispatch ] || [ -z "${BASE//0/}" ] \
               || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             run_all "a manual run, or no earlier commit to compare with"
