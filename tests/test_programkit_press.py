@@ -104,6 +104,20 @@ class PressOnCPython(unittest.TestCase):
         self.assertEqual(press.sources, ["Boot button"])
         self.assertEqual([press() for _ in range(5)], [False] * 5)
 
+    def test_a_role_the_board_withdraws_stops_being_a_source(self):
+        peripherals = types.ModuleType("board_peripherals")
+        peripherals.PERIPHERALS = frozenset({"boot_button"})
+        peripherals.boot_button = lambda: object()
+        with mock.patch.dict(sys.modules, {"board_config": None, "board_peripherals": peripherals}):
+            from applibs.program import Board, Press
+
+            board = Board()
+            self.assertTrue(board.has("boot_button"))
+            peripherals.PERIPHERALS = frozenset()  # what the dev kit's ethernet() does
+            self.assertFalse(board.has("boot_button"))
+            self.assertIsNone(board.get("boot_button"))
+            self.assertEqual(Press(board).sources, [])
+
 
 if __name__ == "__main__":
     unittest.main()

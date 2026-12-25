@@ -31,12 +31,15 @@ class Board:
         self.config = _optional("board_config")
         self.peripherals = _optional("board_peripherals")
         self.display = getattr(self.config, "display_drv", None)
-        self._roles = getattr(self.peripherals, "PERIPHERALS", frozenset())
         self._factories = getattr(self.peripherals, "FACTORY_ROLES", frozenset())
+
+    def _roles(self):
+        """The roles now: a board can withdraw one, such as ``boot_button`` once Ethernet takes its pin."""
+        return getattr(self.peripherals, "PERIPHERALS", frozenset())
 
     def has(self, role):
         """True when the board lists ``role`` (``"audio_out"``, ``"sdcard"``, ...)."""
-        return role in self._roles
+        return role in self._roles()
 
     def get(self, role):
         """The role's object, or its factory for the audio roles; None if absent.
@@ -44,7 +47,7 @@ class Board:
         Each call through ``board_peripherals`` alone makes a new object, so
         keep what this returns.
         """
-        if role not in self._roles:
+        if role not in self._roles():
             return None
         if self.config is not None:
             return getattr(self.config, role)

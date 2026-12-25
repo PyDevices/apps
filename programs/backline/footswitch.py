@@ -87,6 +87,7 @@ def open_pin(spec):
         ValueError: The spec isn't one of the forms.
         ImportError: There's no ``machine`` or ``board_peripherals``.
         AttributeError: The board's peripherals have no ``boot_button``.
+        RuntimeError: The board withdrew it (the dev kit's Ethernet owns the pin).
     """
     if spec == "boot_button":
         import board_peripherals as bp
