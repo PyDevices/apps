@@ -349,6 +349,8 @@ class Speaker(services.Service):
         self.texts = []
         self._pinned = False
         self._watch = None
+        self._kept = None
+        self._kept_rate = 0
 
     # -- on and off ----------------------------------------------------------
 
@@ -377,6 +379,14 @@ class Speaker(services.Service):
         services.take_radio(RADIO, self.user, self.was_on)
         self.st["sink"] = self.sink
         self.demo = not hasattr(self.sink, "readinto")
+        if not self.metadata_only and not self.demo:
+            try:
+                out = self.parts._speaker(44100)
+                if out is not None:
+                    self._kept = out
+                    self._kept_rate = 44100
+            except Exception as e:  # noqa: BLE001
+                print("btspeaker: couldn't reserve audio out:", e)
         self.route()
         if not self.metadata_only:
             if self.settings.get("calls"):
@@ -392,6 +402,8 @@ class Speaker(services.Service):
         if st["hf"] is not None:
             self.drop_call()
         self.close_out()
+        self._kept = None
+        self._kept_rate = 0
         msgs = st["msgs"]
         st["msgs"] = None
         if msgs is not None:
@@ -570,6 +582,8 @@ class Speaker(services.Service):
             st["rate"] = rate
             self.tell("out", st["out"])
             return
+        if st["out"] is None and not _streaming(self.sink):
+            return
         self.close_out()
         st["rate"] = rate
         self.open_out(rate)
@@ -580,7 +594,10 @@ class Speaker(services.Service):
         there it plays the chimes alone."""
         st = self.st
         try:
-            out = self.parts._speaker(rate)
+            if self._kept is not None and self._kept_rate == rate:
+                out = self._kept
+            else:
+                out = self.parts._speaker(rate)
             if out is None:
                 if not self.demo:
                     self.say("no audio out")
