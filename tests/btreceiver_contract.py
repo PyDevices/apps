@@ -600,8 +600,13 @@ def played():
 
 
 def later(key, ms):
-    """Move the app's *key* time back *ms*, as if that long had passed."""
+    """Move the app's *key* time back *ms*, as if that long had passed. For the
+    message wait, the phone's music has played and stopped by then, since the
+    app doesn't ask a phone for its messages while it plays."""
     app.state[key] = ticks_add(ticks_ms(), -ms)
+    if key == "map_asked":
+        app.state["map_heard"] = True
+        sink.playing = sink.streaming = False
 
 
 # ---- The phone's keypad and texts --------------------------------------------
