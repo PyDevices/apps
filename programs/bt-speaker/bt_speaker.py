@@ -30,6 +30,7 @@ from applibs.program import Board, Press, Rows
 NAME = None  # the name senders see, or None for the board's name
 PHONE = False  # follow a phone's battery and calls (a computer may then treat the speaker as a headset)
 AHEAD_MS = 60  # audio kept queued ahead of the speaker
+FILL_MAX = 4  # buffers written per pass before checking buttons and Bluetooth
 BUFFER_MS = 1000  # audio the Bluetooth sink holds; half of it is the delay to the speaker
 HOLD_MS = 1000  # holding a key this long drops the sender
 METER_MS = 50  # meter refresh
@@ -174,6 +175,7 @@ buf = bytearray(512 * 4)
 speaker = None
 rate = 0
 ahead = 0
+battery_dirty = False
 last_meter = last_tick = time.ticks_ms()
 
 while True:
@@ -185,11 +187,14 @@ while True:
         ahead = rate * 4 * AHEAD_MS // 1000
 
     # The speaker's clock sets the pace: keep AHEAD_MS queued, and draw
-    # while it plays.
-    if speaker and speaker.queued_size() < ahead:
+    # while it plays. Cap the refill per pass so a slow or busy board still
+    # checks the button and Bluetooth events instead of looping here forever.
+    filled = 0
+    while speaker and speaker.queued_size() < ahead and filled < FILL_MAX:
         receiver.readinto(buf)
         speaker.write(buf)
-        continue
+        filled += 1
+    behind = filled == FILL_MAX and speaker is not None and speaker.queued_size() < ahead
 
     press()
     held = press.held_ms()
@@ -219,13 +224,23 @@ while True:
             print("Call:", phone.call, phone.caller)
         if rows is not None:
             if changed & (btclassic.CONNECTION | btclassic.PHONE):
-                show_battery()
+                battery_dirty = True
             if changed & btclassic.CALL:
                 show_middle()
+
+    # If the refill hit its cap and the queue is still short, skip drawing
+    # and sleeping so the display doesn't push audio further behind. Row
+    # updates from show_status() and show_middle() stay pending in rows.
+    if behind:
+        continue
 
     if rows is None:
         time.sleep_ms(5)
         continue
+
+    if battery_dirty:
+        battery_dirty = False
+        show_battery()
 
     now = time.ticks_ms()
     if call_started is not None and time.ticks_diff(now, last_tick) >= 1000:
