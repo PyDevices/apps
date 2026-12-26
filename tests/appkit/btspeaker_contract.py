@@ -702,6 +702,24 @@ def an_unpumped_output_is_attached_serviced_and_detached():
 
 
 @check
+def only_a_pulled_output_gets_the_bigger_mixer():
+    from applibs.bt import btspeaker
+
+    for kind, want in ((PumpedOut, [None]), (UnpumpedOut, [None, btspeaker.PULLED_MIX_BYTES])):
+        board()
+        svc = playing_speaker(kind)
+        sizes = []
+        svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: (sizes.append(buffer_size), music)[1]
+        sink = svc.sink
+        sink.connected = sink.streaming = True
+        sink.sample_rate = 44100
+        sink.bits = CONNECTION | STREAM | FORMAT
+        svc._tick()
+        expect(sizes == want, "%s mixer buffer sizes %r, wanted %r" % (kind.__name__, sizes, want))
+        services.enable("btspeaker", False)
+
+
+@check
 def speaker_asks_for_buffered_latency():
     board()
     from applibs.bt import btspeaker
@@ -774,7 +792,7 @@ def chime_opens_and_plays_without_a_stream():
     bc, reg, provider, app = board()
     svc = playing_speaker()
     seen = []
-    svc.st["chimes"].mix = lambda rate, music=None: (seen.append((rate, music)), music)[1]
+    svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: (seen.append((rate, music)), music)[1]
     svc.chime("text")
     expect(len(OUTS) == 1 and svc.st["out"] is OUTS[0], "chime didn't reuse the reserved output: %r" % OUTS)
     expect(svc.st["chimes"].played[-1:] == ["text"], "chime didn't play: %r" % (svc.st["chimes"].played,))
@@ -995,7 +1013,7 @@ def enabling_the_speaker_during_a_remote_keeps_it_playing():
         expect(svc.sink is sink, "enabling the speaker replaced the active sink")
         app.fire()
         expect(remote.speaker.running, "the speaker pin stopped the remote")
-        svc.st["chimes"].mix = lambda rate, music=None: music
+        svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: music
         sink.connected = sink.streaming = True
         sink.sample_rate = 44100
         sink.bits = CONNECTION | STREAM | FORMAT
@@ -1025,7 +1043,7 @@ def playing_speaker(speaker=Out):
         _ORIG_SPEAKER = mod._speaker
     mod._speaker = speaker
     svc = services.enable("btspeaker", True)
-    svc.st["chimes"].mix = lambda rate, music=None: music
+    svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: music
     return svc
 
 
@@ -1161,6 +1179,16 @@ def _plant_no_attach():
     svc_module().Speaker._attach_out = lambda self, out: None
 
 
+def _plant_big_mix_everywhere():
+    module = svc_module()
+
+    def _play(self, out, rate, source):
+        out.play(self.st["chimes"].mix(rate, source, buffer_size=module.PULLED_MIX_BYTES))
+        self._attach_out(out)
+
+    module.Speaker._play = _play
+
+
 def _plant_no_detach():
     svc_module().Speaker._detach_out = lambda self, out: None
 
@@ -1188,6 +1216,7 @@ PLANTS = {
     "no-attach": (_plant_no_attach, "an_unpumped_output_is_attached_serviced_and_detached"),
     "no-detach": (_plant_no_detach, "an_unpumped_output_is_attached_serviced_and_detached"),
     "no-buffered-latency": (_plant_no_buffered_latency, "speaker_asks_for_buffered_latency"),
+    "big-mix-everywhere": (_plant_big_mix_everywhere, "only_a_pulled_output_gets_the_bigger_mixer"),
     "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),

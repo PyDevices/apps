@@ -85,6 +85,10 @@ OUT_RETRY_MS = 2000
 #: isn't live, so a little more costs nothing, and while the chip decodes
 #: Bluetooth audio a USB speaker kept 10 ms ahead ran dry once a second.
 AHEAD_MS = 30
+#: The mixer's piece size for an output the interpreter pulls itself (a USB
+#: speaker converting the rate): with the 1 KB default each pull cost more
+#: than the audio it made. About 46 ms at 44.1 kHz.
+PULLED_MIX_BYTES = 8192
 #: What the speaker counts as among the sink's users, and what its pin on
 #: the Now playing choice is called.
 USER = "btspeaker"
@@ -612,8 +616,7 @@ class Speaker(services.Service):
             transport = getattr(out, "transport", None)
             if getattr(transport, "c_sink_ahead_ms", AHEAD_MS) < AHEAD_MS:
                 transport.c_sink_ahead_ms = AHEAD_MS  # this output's own; the class keeps its own
-            out.play(st["chimes"].mix(rate, self.sink if music else None))
-            self._attach_out(out)
+            self._play(out, rate, self.sink if music else None)
             st["out"] = out
         except Exception as e:  # noqa: BLE001 - the screen still follows the sender
             print("btspeaker: no audio out:", e)
@@ -650,6 +653,16 @@ class Speaker(services.Service):
             self.open_out(rate, music=not self.demo)
         print("btspeaker: chime for a %s" % kind)
         st["chimes"].play(kind)
+
+    def _play(self, out, rate, source):
+        """Play *source* with the chimes on *out*. An output the pump can't
+        take is played again from a mixer with bigger pieces, and attached
+        to the app tick."""
+        chimes = self.st["chimes"]
+        out.play(chimes.mix(rate, source))
+        if not getattr(out, "pumped", True):
+            out.play(chimes.mix(rate, source, buffer_size=PULLED_MIX_BYTES))
+        self._attach_out(out)
 
     def _attach_out(self, out):
         """Service an output that isn't on the audio pump from the app tick."""
@@ -755,8 +768,7 @@ class Speaker(services.Service):
                     return
                 # A phone may bring the call's audio up while it still rings,
                 # and send nothing until it's answered: the chime goes over it.
-                out.play(st["chimes"].mix(rate, st["hf"]))
-                self._attach_out(out)
+                self._play(out, rate, st["hf"])
                 st["call_out"] = out
             except Exception as e:  # noqa: BLE001
                 print("btspeaker: no call audio out:", e)

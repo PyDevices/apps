@@ -34,10 +34,6 @@ RISE_MS = 300  # the music comes back over this long
 ATTACK_S = 0.006  # long enough not to click
 FADE_S = 0.8  # each note fades from its peak to nothing over this long
 WAVE_POINTS = 256
-# The mixer hands out this many bytes at a time. Its 1 KB default costs more
-# per call than the audio lasts where the interpreter pulls the music itself
-# (a USB speaker converting the rate); 8 KB is about 46 ms at 44.1 kHz.
-MIX_BYTES = 8192
 
 
 class Chimes:
@@ -58,11 +54,12 @@ class Chimes:
         self._ramps = False
         self._sounding = False
 
-    def mix(self, rate, music=None):
+    def mix(self, rate, music=None, buffer_size=None):
         """An audiosample for the speaker at *rate*: *music* (an audiosample,
         or None for the chimes alone) with the chimes mixed in. On a firmware
         without audiomixer or synthio it's *music* itself, and the chimes are
-        silent."""
+        silent. *buffer_size* is the bytes the mixer hands out at a time,
+        or None for its default."""
         self.close()
         try:
             import audiocore
@@ -83,7 +80,7 @@ class Chimes:
                                sustain_level=0.0)
         synth = synthio.Synthesizer(sample_rate=rate, channel_count=2, waveform=self._wave, envelope=env)
         mixer = Mixer(voice_count=2, sample_rate=rate, channel_count=2, bits_per_sample=16,
-                      samples_signed=True, buffer_size=MIX_BYTES)
+                      samples_signed=True, **({} if buffer_size is None else {"buffer_size": buffer_size}))
         if music is not None:
             mixer.voice[0].play(music, loop=True)
         # A level move walks over level_ramp frames; a mixer without it holds
