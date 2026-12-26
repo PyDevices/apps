@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc42 (2026-12-26)
+
+- Bluetooth speaker: play smoothly through USB speakers that convert the rate (#895)
+
 ## v0.2.1rc41 (2026-12-25)
 
 - Bluetooth speaker: reserve the 44.1 kHz audio output when the service starts (#892)
