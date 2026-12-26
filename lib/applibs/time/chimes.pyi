@@ -15,6 +15,7 @@ RISE_MS: int
 ATTACK_S: float
 FADE_S: float
 WAVE_POINTS: int
+MIX_BYTES: int
 
 class Chimes:
     """The chimes, and the mixer that carries them beside the music."""
