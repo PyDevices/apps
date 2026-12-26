@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc43 (2026-12-26)
+
+- Bluetooth speaker: buttons and connections still answer when audio runs behind (#897)
+
 ## v0.2.1rc42 (2026-12-26)
 
 - Bluetooth speaker: play smoothly through USB speakers that convert the rate (#895)
