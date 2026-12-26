@@ -260,7 +260,10 @@ def _speaker(rate):
     make = getattr(bp, "audio_out", None)
     if make is None:
         return None
-    return make(AudioFormat(rate, 2, 16))
+    # "buffered" keeps 300 ms queued when an output pulls on the interpreter
+    # thread (a USB speaker converting the rate), so a collection doesn't
+    # run it dry.
+    return make(AudioFormat(rate, 2, 16), latency="buffered")
 
 
 def _microphone(rate):
@@ -351,6 +354,7 @@ class Speaker(services.Service):
         self._watch = None
         self._kept = None
         self._kept_rate = 0
+        self._attached = []
 
     # -- on and off ----------------------------------------------------------
 
@@ -402,8 +406,11 @@ class Speaker(services.Service):
         if st["hf"] is not None:
             self.drop_call()
         self.close_out()
+        kept = self._kept
         self._kept = None
         self._kept_rate = 0
+        if kept is not None:
+            self._detach_out(kept)
         msgs = st["msgs"]
         st["msgs"] = None
         if msgs is not None:
@@ -606,6 +613,7 @@ class Speaker(services.Service):
             if getattr(transport, "c_sink_ahead_ms", AHEAD_MS) < AHEAD_MS:
                 transport.c_sink_ahead_ms = AHEAD_MS  # this output's own; the class keeps its own
             out.play(st["chimes"].mix(rate, self.sink if music else None))
+            self._attach_out(out)
             st["out"] = out
         except Exception as e:  # noqa: BLE001 - the screen still follows the sender
             print("btspeaker: no audio out:", e)
@@ -643,12 +651,30 @@ class Speaker(services.Service):
         print("btspeaker: chime for a %s" % kind)
         st["chimes"].play(kind)
 
+    def _attach_out(self, out):
+        """Service an output that isn't on the audio pump from the app tick."""
+        if getattr(out, "pumped", True):
+            self._detach_out(out)
+            return
+        if hasattr(out, "attach") and out not in self._attached:
+            out.attach(self.app)
+            self._attached.append(out)
+
+    def _detach_out(self, out):
+        """Stop servicing *out* if this speaker attached it."""
+        if out in self._attached:
+            self._attached.remove(out)
+            detach = getattr(out, "detach", None)
+            if detach is not None:
+                detach()
+
     def close_out(self):
         """Close the output and the chimes' mixer."""
         st = self.st
         out = st["out"]
         st["out"] = None
         if out is not None:
+            self._detach_out(out)
             out.stop()
             out.close()
             self.tell("out", None)
@@ -730,6 +756,7 @@ class Speaker(services.Service):
                 # A phone may bring the call's audio up while it still rings,
                 # and send nothing until it's answered: the chime goes over it.
                 out.play(st["chimes"].mix(rate, st["hf"]))
+                self._attach_out(out)
                 st["call_out"] = out
             except Exception as e:  # noqa: BLE001
                 print("btspeaker: no call audio out:", e)
@@ -762,6 +789,7 @@ class Speaker(services.Service):
         out = st["call_out"]
         st["call_out"] = None
         if out is not None:
+            self._detach_out(out)
             out.stop()
             out.close()
             st["chimes"].close()
