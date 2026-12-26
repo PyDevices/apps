@@ -23,7 +23,7 @@ class Chimes:
     mixer: Any
     played: list[str]
     def __init__(self) -> None: ...
-    def mix(self, rate: int, music: Any = None) -> Any:
+    def mix(self, rate: int, music: Any = None, buffer_size: int | None = None) -> Any:
         """An audiosample for the speaker at *rate*: *music* with the chimes mixed in."""
     def play(self, kind: str, level: float = ...) -> bool:
         """Chime *kind*, "text", "call" or "alarm", each note peaking at *level*."""

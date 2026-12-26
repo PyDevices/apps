@@ -26,6 +26,7 @@ BOOK_PAGE: int
 IDLE_MS: int
 OUT_RETRY_MS: int
 AHEAD_MS: int
+PULLED_MIX_BYTES: int
 USER: str
 MEDIA: str
 MEDIA_ID: str

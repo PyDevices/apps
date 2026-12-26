@@ -54,11 +54,12 @@ class Chimes:
         self._ramps = False
         self._sounding = False
 
-    def mix(self, rate, music=None):
+    def mix(self, rate, music=None, buffer_size=None):
         """An audiosample for the speaker at *rate*: *music* (an audiosample,
         or None for the chimes alone) with the chimes mixed in. On a firmware
         without audiomixer or synthio it's *music* itself, and the chimes are
-        silent."""
+        silent. *buffer_size* is the bytes the mixer hands out at a time,
+        or None for its default."""
         self.close()
         try:
             import audiocore
@@ -79,7 +80,7 @@ class Chimes:
                                sustain_level=0.0)
         synth = synthio.Synthesizer(sample_rate=rate, channel_count=2, waveform=self._wave, envelope=env)
         mixer = Mixer(voice_count=2, sample_rate=rate, channel_count=2, bits_per_sample=16,
-                      samples_signed=True)
+                      samples_signed=True, **({} if buffer_size is None else {"buffer_size": buffer_size}))
         if music is not None:
             mixer.voice[0].play(music, loop=True)
         # A level move walks over level_ramp frames; a mixer without it holds

@@ -268,6 +268,40 @@ class Out:
         self.closed = True
 
 
+class UnpumpedOut(Out):
+    """An output the audio pump doesn't pull, such as a rate-converting USB speaker."""
+
+    pumped = False
+
+    def __init__(self, rate):
+        Out.__init__(self, rate)
+        self.attached = 0
+        self.detached = 0
+        self.serviced = 0
+        self._sub = None
+
+    def attach(self, app):
+        expect(self._sub is None, "output attached twice without detaching")
+        self.attached += 1
+        self._sub = app.every(40, lambda _t=None: self.service())
+        return self
+
+    def detach(self):
+        self.detached += 1
+        sub, self._sub = self._sub, None
+        if sub is not None:
+            sub.deinit()
+
+    def service(self):
+        self.serviced += 1
+
+
+class PumpedOut(UnpumpedOut):
+    """An output on the audio pump: must not be attached to the app tick."""
+
+    pumped = True
+
+
 OUTS = []
 BOARD = {}
 PHONE = "bt:" + b"phone!".hex()  # the device Now Playing's endpoint belongs to
@@ -580,6 +614,137 @@ def the_output_opens_for_a_stream_and_follows_its_rate():
 
 
 @check
+def an_unpumped_output_is_attached_serviced_and_detached():
+    bc, reg, provider, app = board()
+    svc = playing_speaker(UnpumpedOut)
+    sink = svc.sink
+    expect(len(OUTS) == 1 and OUTS[0].attached == 0, "reserved output attached before playing: %d" % OUTS[0].attached)
+
+    # First open reuses the reserved 44.1 kHz output and attaches it once.
+    sink.connected = sink.streaming = True
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | STREAM | FORMAT
+    svc._tick()
+    kept = OUTS[0]
+    expect(svc.st["out"] is kept and kept.attached == 1 and kept._sub is not None and kept._sub.running,
+           "unpumped output wasn't attached: attached=%d sub=%r" % (kept.attached, kept._sub))
+    kept._sub.cb(None)
+    expect(kept.serviced == 1, "attached timer didn't service the output: %d" % kept.serviced)
+
+    # A second open while still attached must not attach a second timer.
+    expect(svc.open_out(44100), "re-opening an active output failed")
+    expect(kept.attached == 1, "output attached twice: %d" % kept.attached)
+
+    # Closing detaches the timer; reopening reuses the kept output and attaches again.
+    sub = kept._sub
+    svc.close_out()
+    expect(kept.detached == 1 and kept._sub is None and not sub.running,
+           "close_out didn't detach: detached=%d running=%r" % (kept.detached, sub.running))
+    expect(svc.open_out(44100), "reopening kept output failed")
+    expect(len(OUTS) == 1 and kept.attached == 2 and kept._sub is not None and kept._sub.running,
+           "reopened kept output wasn't attached once: attached=%d" % kept.attached)
+    kept._sub.cb(None)
+    expect(kept.serviced == 2, "reattached timer didn't service the output: %d" % kept.serviced)
+
+    # Switching rates detaches the kept output and attaches the new one.
+    sink.sample_rate = 48000
+    sink.bits = FORMAT
+    svc._tick()
+    expect(len(OUTS) == 2 and kept.detached == 2 and kept._sub is None,
+           "rate switch didn't detach old output: detached=%d" % kept.detached)
+    second = OUTS[1]
+    expect(svc.st["out"] is second and second.attached == 1 and second._sub is not None,
+           "new 48 kHz output wasn't attached: attached=%d" % second.attached)
+
+    # Call audio on an unpumped output is attached and detached too.
+    class CallHF:
+        audio = True
+        sample_rate = 16000
+
+        def stats(self):
+            return {"sent": 0}
+
+        def uplink(self, mic):
+            pass
+
+    svc.st["hf"] = CallHF()
+    real_mic = svc.parts._microphone
+    svc.parts._microphone = lambda rate: None
+    try:
+        svc.route_call()
+    finally:
+        svc.parts._microphone = real_mic
+    expect(second.detached == 1 and second._sub is None, "route_call didn't detach music output")
+    call_out = svc.st["call_out"]
+    expect(call_out is OUTS[2] and call_out.attached == 1 and call_out._sub is not None,
+           "call output wasn't attached: attached=%d" % call_out.attached)
+    svc.drop_call()
+    expect(call_out.detached == 1 and call_out._sub is None, "drop_call didn't detach call output")
+    svc.st["hf"] = None
+
+    # Stopping detaches any live output and never double-detaches the kept one.
+    svc.open_out(44100)
+    expect(kept.attached == 3 and kept._sub is not None, "kept output didn't reattach before stop")
+    services.enable("btspeaker", False)
+    expect(kept.detached == 3 and kept._sub is None, "stop didn't detach kept output: detached=%d" % kept.detached)
+
+    # A pumped output needs no app tick.
+    board()
+    svc = playing_speaker(PumpedOut)
+    sink = svc.sink
+    sink.connected = sink.streaming = True
+    sink.sample_rate = 44100
+    sink.bits = CONNECTION | STREAM | FORMAT
+    svc._tick()
+    expect(OUTS[0].attached == 0, "pumped output was attached: %d" % OUTS[0].attached)
+    services.enable("btspeaker", False)
+    expect(OUTS[0].detached == 0, "pumped output was detached: %d" % OUTS[0].detached)
+
+
+@check
+def only_a_pulled_output_gets_the_bigger_mixer():
+    from applibs.bt import btspeaker
+
+    for kind, want in ((PumpedOut, [None]), (UnpumpedOut, [None, btspeaker.PULLED_MIX_BYTES])):
+        board()
+        svc = playing_speaker(kind)
+        sizes = []
+        svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: (sizes.append(buffer_size), music)[1]
+        sink = svc.sink
+        sink.connected = sink.streaming = True
+        sink.sample_rate = 44100
+        sink.bits = CONNECTION | STREAM | FORMAT
+        svc._tick()
+        expect(sizes == want, "%s mixer buffer sizes %r, wanted %r" % (kind.__name__, sizes, want))
+        services.enable("btspeaker", False)
+
+
+@check
+def speaker_asks_for_buffered_latency():
+    board()
+    from applibs.bt import btspeaker
+
+    seen = []
+
+    class FakeBP:
+        def audio_out(self, fmt, **kwargs):
+            seen.append((fmt.rate, fmt.channels, fmt.bits, kwargs))
+            return "out"
+
+    old = sys.modules.get("board_peripherals")
+    sys.modules["board_peripherals"] = FakeBP()
+    try:
+        got = btspeaker._speaker(44100)
+    finally:
+        if old is None:
+            sys.modules.pop("board_peripherals", None)
+        else:
+            sys.modules["board_peripherals"] = old
+    expect(got == "out", "speaker returned %r" % (got,))
+    expect(seen == [(44100, 2, 16, {"latency": "buffered"})], "audio_out got %r" % (seen,))
+
+
+@check
 def a_quiet_output_closes_and_opens_again():
     bc, reg, provider, app = board()
     svc = playing_speaker()
@@ -627,7 +792,7 @@ def chime_opens_and_plays_without_a_stream():
     bc, reg, provider, app = board()
     svc = playing_speaker()
     seen = []
-    svc.st["chimes"].mix = lambda rate, music=None: (seen.append((rate, music)), music)[1]
+    svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: (seen.append((rate, music)), music)[1]
     svc.chime("text")
     expect(len(OUTS) == 1 and svc.st["out"] is OUTS[0], "chime didn't reuse the reserved output: %r" % OUTS)
     expect(svc.st["chimes"].played[-1:] == ["text"], "chime didn't play: %r" % (svc.st["chimes"].played,))
@@ -848,7 +1013,7 @@ def enabling_the_speaker_during_a_remote_keeps_it_playing():
         expect(svc.sink is sink, "enabling the speaker replaced the active sink")
         app.fire()
         expect(remote.speaker.running, "the speaker pin stopped the remote")
-        svc.st["chimes"].mix = lambda rate, music=None: music
+        svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: music
         sink.connected = sink.streaming = True
         sink.sample_rate = 44100
         sink.bits = CONNECTION | STREAM | FORMAT
@@ -872,12 +1037,13 @@ def svc_module():
 def playing_speaker(speaker=Out):
     """The speaker on, its output a stand-in that keeps what it opened."""
     global _ORIG_SPEAKER
-    mod = svc_module()
+    import applibs.bt.btspeaker as mod
+
     if _ORIG_SPEAKER is None:
         _ORIG_SPEAKER = mod._speaker
     mod._speaker = speaker
     svc = services.enable("btspeaker", True)
-    svc.st["chimes"].mix = lambda rate, music=None: music
+    svc.st["chimes"].mix = lambda rate, music=None, buffer_size=None: music
     return svc
 
 
@@ -1009,6 +1175,36 @@ def _plant_chime_drops_music_flag():
     module.Speaker.open_out = open_out
 
 
+def _plant_no_attach():
+    svc_module().Speaker._attach_out = lambda self, out: None
+
+
+def _plant_big_mix_everywhere():
+    module = svc_module()
+
+    def _play(self, out, rate, source):
+        out.play(self.st["chimes"].mix(rate, source, buffer_size=module.PULLED_MIX_BYTES))
+        self._attach_out(out)
+
+    module.Speaker._play = _play
+
+
+def _plant_no_detach():
+    svc_module().Speaker._detach_out = lambda self, out: None
+
+
+def _plant_no_buffered_latency():
+    module = svc_module()
+
+    def _speaker(rate):
+        import board_peripherals as bp
+        from audiodev import AudioFormat
+
+        return bp.audio_out(AudioFormat(rate, 2, 16))
+
+    module._speaker = _speaker
+
+
 PLANTS = {
     "asks-while-playing": (_plant_asks_while_playing, "a_new_phone_is_not_asked_for_texts_while_it_plays"),
     "forgets-phone": (_plant_forgets_phone, "a_phone_is_remembered_once_its_texts_connect"),
@@ -1017,6 +1213,10 @@ PLANTS = {
     "no-reuse": (_plant_no_reuse, "a_quiet_output_closes_and_opens_again"),
     "route-when-idle": (_plant_route_when_idle, "idle_sink_change_does_not_open_an_output"),
     "chime-drops-music-flag": (_plant_chime_drops_music_flag, "chime_opens_and_plays_without_a_stream"),
+    "no-attach": (_plant_no_attach, "an_unpumped_output_is_attached_serviced_and_detached"),
+    "no-detach": (_plant_no_detach, "an_unpumped_output_is_attached_serviced_and_detached"),
+    "no-buffered-latency": (_plant_no_buffered_latency, "speaker_asks_for_buffered_latency"),
+    "big-mix-everywhere": (_plant_big_mix_everywhere, "only_a_pulled_output_gets_the_bigger_mixer"),
     "always-follows": (_plant_always_follows, "now_playing_follows_the_tick_in_connections"),
     "shared-remote-owner": (_plant_shared_remote_owner, "enabling_the_speaker_during_a_remote_keeps_it_playing"),
     "remote-output": (_plant_remote_output, "a_media_remote_keeps_the_link_silent_and_targets_the_same_peer"),
