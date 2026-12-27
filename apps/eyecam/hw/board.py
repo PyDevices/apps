@@ -335,8 +335,7 @@ class Recorder:
             self._scaled = memoryview(self._work)[: w * h * 2]
 
     def start(self, magnify, resolution="1080P"):
-        """Begin a recording. False when this board can't make one (no encoder,
-        no ``avmp4mux`` module), so the page doesn't claim it is recording."""
+        """Begin a recording. Return False with a reason if it can't start."""
         try:
             import avmp4mux
         except ImportError:
@@ -370,8 +369,6 @@ class Recorder:
         # Frames are taken and encoded on their own thread: the encoder and
         # the PPA let go of the interpreter while the hardware works, so the
         # preview and the UI carry on in the gaps. The sound is read there too.
-        import _thread
-
         self._thread_done = False
         self.preview.external = True
         self._sound_done = True
@@ -382,10 +379,31 @@ class Recorder:
             # takes 40 to 90 ms under load on a P4): on their own thread they
             # overlap the encoder's wait instead of adding to every frame.
             self._sound_done = False
-        _thread.stack_size(16 * 1024)
-        _thread.start_new_thread(self._loop, ())
-        if not self._sound_done:
-            _thread.start_new_thread(self._sound_loop, ())
+        previous_stack = _thread.stack_size(16 * 1024)
+        try:
+            try:
+                _thread.start_new_thread(self._loop, ())
+            except (OSError, MemoryError) as e:
+                print("eyecam: can't start the video thread:", e)
+                self.recording = False
+                self._thread_done = self._sound_done = True
+                self.preview.external = False
+                self.why = "Video could not start. Try a smaller video size or restart the camera."
+                try:
+                    self._close_recording()
+                except Exception as close_error:
+                    print("eyecam: can't close the recording:", close_error)
+                return False
+            if not self._sound_done:
+                # The microphone reader only captures and queues audio. Its
+                # smaller stack fits beside the video thread after a size switch.
+                _thread.stack_size(8 * 1024)
+                try:
+                    _thread.start_new_thread(self._sound_loop, ())
+                except (OSError, MemoryError):
+                    self._sound_done = True  # the video thread reads the microphone
+        finally:
+            _thread.stack_size(previous_stack)
         return True
 
     def _loop(self):
@@ -546,21 +564,25 @@ class Recorder:
             last = self._enc.flush()
             if last:
                 self._mp4.add_video(last, self._pts, self._enc.keyframe)
-        if self._mp4 is not None:
-            if self._mic is not None:
-                self._sound(time.ticks_diff(time.ticks_ms(), self._t0))
-            self._mp4.close()
-            self._mp4 = None
+        if self._mp4 is not None and self._mic is not None:
+            self._sound(time.ticks_diff(time.ticks_ms(), self._t0))
+        self._close_recording()
         n = max(1, self.frames)
         st = self.stats
         print("eyecam: %d frames, %.1f fps; per frame wait %d ms, scale %d ms, encode %d ms, file %d ms, sound %d ms (%d bytes), between ticks %d ms"
               % (self.frames, n * 1000 / max(1, self._pts), st["wait_us"] // n // 1000, st["ppa_us"] // n // 1000,
                  st["encode_us"] // n // 1000, st["mux_us"] // n // 1000, st["sound_us"] // n // 1000, self.audio_bytes, st["gap_ms"] // n))
-        if self._mic is not None:
-            close = getattr(self._mic, "close", None)
+
+    def _close_recording(self):
+        mp4, mic = self._mp4, self._mic
+        self._mp4 = self._mic = None
+        try:
+            if mp4 is not None:
+                mp4.close()
+        finally:
+            close = getattr(mic, "close", None)
             if close:
                 close()
-            self._mic = None
 
 
 class IntervalSleep:
