@@ -572,6 +572,7 @@ class Recorder:
         print("eyecam: %d frames, %.1f fps; per frame wait %d ms, scale %d ms, encode %d ms, file %d ms, sound %d ms (%d bytes), between ticks %d ms"
               % (self.frames, n * 1000 / max(1, self._pts), st["wait_us"] // n // 1000, st["ppa_us"] // n // 1000,
                  st["encode_us"] // n // 1000, st["mux_us"] // n // 1000, st["sound_us"] // n // 1000, self.audio_bytes, st["gap_ms"] // n))
+
     def _close_recording(self):
         mp4, mic = self._mp4, self._mic
         self._mp4 = self._mic = None
