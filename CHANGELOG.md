@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1rc44 (2026-12-27)
+
+- Eye Camera: keep recording after switching to 1080P (#900)
+
 ## v0.2.1rc43 (2026-12-26)
 
 - Bluetooth speaker: buttons and connections still answer when audio runs behind (#897)
