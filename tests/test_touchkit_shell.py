@@ -641,16 +641,23 @@ class BoardRadioTest(unittest.TestCase):
         self.ble = mock.Mock(side_effect=OSError(110))
         self.join = mock.Mock(return_value=None)
         self.wifinet = mock.Mock()
+        self.eth_settings = {}
+        self.env_get = mock.Mock(side_effect=self.eth_settings.get)
+        self.lan = mock.Mock()
+        self.lan.ifconfig.return_value = ("0.0.0.0",) * 4
+        self.ethernet = mock.Mock(return_value=self.lan)
         fakes = {
             "applibs.app": _bare.package("applibs.app"),
             "applibs.app.settings": mock.Mock(),
-            "network": types.SimpleNamespace(STA_IF=0, WLAN=self.wlan),
+            "applibs.setup.web": mock.Mock(),
+            "network": types.SimpleNamespace(STA_IF=0, WLAN=self.wlan, LAN=lambda: self.lan),
             "bluetooth": types.SimpleNamespace(BLE=self.ble),
             "bledev": types.SimpleNamespace(),
             "bledev.auto": mock.Mock(),
             "bledev.improv": mock.Mock(),
-            "boarddev": types.SimpleNamespace(name=lambda: "Ethernet board"),
-            "board_peripherals": types.SimpleNamespace(PERIPHERALS={"ethernet": object()}),
+            "boarddev": types.SimpleNamespace(name=lambda: "Ethernet board", env_get=self.env_get),
+            "board_peripherals": types.SimpleNamespace(
+                PERIPHERALS={"ethernet": object()}, ethernet=self.ethernet),
             "endpointkit.providers": types.SimpleNamespace(wifi=self.wifinet),
             "mdns": mock.Mock(),
             "wifi": None,
@@ -668,6 +675,108 @@ class BoardRadioTest(unittest.TestCase):
         firmware = types.SimpleNamespace(**{**vars(sys.implementation), "name": "micropython"})
         self.enterContext(mock.patch.object(sys, "implementation", firmware))
 
+    def _boot_board(self):
+        with mock.patch.multiple(self.net, host=lambda: "board",
+                                 start_webrepl=mock.Mock(), network_folder=mock.Mock()), \
+                mock.patch.object(self.net.multimer, "every") as every:
+            self.net.boot()
+            return every
+
+    def test_home_configures_static_ethernet_before_polling(self):
+        self.eth_settings.update(OMNIPYTHON_ETH_IP="192.168.137.50",
+                                 OMNIPYTHON_ETH_NETMASK="255.255.0.0",
+                                 OMNIPYTHON_ETH_GATEWAY="192.168.137.1",
+                                 OMNIPYTHON_ETH_DNS="192.168.137.53")
+
+        def ifconfig(*args):
+            if args:
+                self.lan.ifconfig.return_value = args[0]
+            return self.lan.ifconfig.return_value
+
+        self.lan.ifconfig.side_effect = ifconfig
+        every = self._boot_board()
+        self.ethernet.assert_called_once_with()
+        self.assertEqual(self.lan.method_calls, [
+            mock.call.ifconfig(),
+            mock.call.active(True),
+            mock.call.ifconfig(("192.168.137.50", "255.255.0.0", "192.168.137.1", "192.168.137.53")),
+            mock.call.ifconfig(),
+        ])
+        every.assert_not_called()
+
+    def test_home_defaults_the_netmask_and_dns(self):
+        self.eth_settings.update(OMNIPYTHON_ETH_IP="192.168.137.50",
+                                 OMNIPYTHON_ETH_GATEWAY="192.168.137.1")
+        self._boot_board()
+        self.lan.ifconfig.assert_any_call(
+            ("192.168.137.50", "255.255.255.0", "192.168.137.1", "192.168.137.1"))
+
+    def test_home_uses_dhcp_without_a_static_ip(self):
+        for ip in (None, "", "dhcp"):
+            with self.subTest(ip=ip):
+                self.eth_settings.clear()
+                if ip is not None:
+                    self.eth_settings["OMNIPYTHON_ETH_IP"] = ip
+                self.lan.reset_mock()
+                self._boot_board().assert_called_once()
+                self.lan.active.assert_called_once_with(True)
+                self.assertTrue(all(call == mock.call() for call in self.lan.ifconfig.call_args_list))
+
+    def test_home_logs_the_invalid_static_key_and_keeps_dhcp(self):
+        for key, value in (("IP", "192.168.137.999"), ("NETMASK", "255.0.255.0"),
+                           ("GATEWAY", ""), ("GATEWAY", "bad"), ("DNS", "1.1.1")):
+            with self.subTest(key=key, value=value):
+                self.eth_settings.clear()
+                self.eth_settings.update(OMNIPYTHON_ETH_IP="192.168.137.50",
+                                         OMNIPYTHON_ETH_GATEWAY="192.168.137.1")
+                self.eth_settings["OMNIPYTHON_ETH_" + key] = value
+                self.lan.reset_mock()
+                with mock.patch("builtins.print") as log:
+                    self._boot_board().assert_called_once()
+                log.assert_called_once()
+                self.assertIn("OMNIPYTHON_ETH_" + key, str(log.call_args))
+                self.lan.active.assert_called_once_with(True)
+                self.assertTrue(all(call == mock.call() for call in self.lan.ifconfig.call_args_list))
+
+    def test_home_restarts_dhcp_if_the_driver_rejects_the_static_tuple(self):
+        self.eth_settings.update(OMNIPYTHON_ETH_IP="192.168.137.50",
+                                 OMNIPYTHON_ETH_GATEWAY="192.168.137.1")
+
+        def ifconfig(config=None):
+            if isinstance(config, tuple):
+                raise OSError("driver refused address")
+            return self.lan.ifconfig.return_value
+
+        self.lan.ifconfig.side_effect = ifconfig
+        with mock.patch("builtins.print") as log:
+            self._boot_board().assert_called_once()
+        log.assert_called_once()
+        self.lan.ifconfig.assert_any_call("dhcp")
+
+    def test_home_keeps_running_if_ethernet_cannot_start(self):
+        self.lan.active.side_effect = OSError("PHY unavailable")
+        with mock.patch("builtins.print") as log:
+            self._boot_board().assert_called_once()
+        log.assert_called_once()
+        self.env_get.assert_not_called()
+
+    def test_home_preserves_an_ethernet_address_already_set_at_boot(self):
+        self.lan.ifconfig.return_value = ("192.168.137.50",) * 4
+        self.eth_settings.update(OMNIPYTHON_ETH_IP="192.168.137.51",
+                                 OMNIPYTHON_ETH_GATEWAY="192.168.137.1")
+        self._boot_board().assert_not_called()
+        self.ethernet.assert_not_called()
+        self.env_get.assert_not_called()
+        self.lan.active.assert_not_called()
+        self.assertTrue(all(call == mock.call() for call in self.lan.ifconfig.call_args_list))
+
+    def test_home_does_not_start_ethernet_on_a_wifi_board(self):
+        sys.modules["board_peripherals"].PERIPHERALS["wlan"] = object()
+        # A failed station constructor still reaches wired address polling.
+        self._boot_board().assert_called_once()
+        self.ethernet.assert_not_called()
+        self.env_get.assert_not_called()
+
     def test_home_skips_wifi_on_a_board_with_only_ethernet(self):
         self.assertNotIn("wifinet", self.connections.start(object()))
         with mock.patch.multiple(self.net, host=lambda: "desktop", keep_time=mock.Mock(),
@@ -678,6 +787,7 @@ class BoardRadioTest(unittest.TestCase):
         self.wifinet.register.assert_not_called()
         self.wlan.assert_not_called()
         self.join.assert_not_called()
+        self.ethernet.assert_not_called()
 
     def test_board_reads_its_ethernet_address_from_network_lan(self):
         lan = mock.Mock()
@@ -728,13 +838,10 @@ class BoardRadioTest(unittest.TestCase):
         self.wlan.assert_not_called()
 
     def test_a_board_without_ethernet_starts_no_address_poll(self):
-        sys.modules["board_peripherals"] = types.SimpleNamespace(PERIPHERALS={"i2c": object()})
-        every = mock.Mock()
-        with mock.patch.multiple(self.net, host=lambda: "desktop", _wired_ip=lambda: None,
-                                 start_webrepl=mock.Mock()), \
-                mock.patch.object(self.net.multimer, "every", every):
-            self.net.boot()
-        every.assert_not_called()
+        sys.modules["board_peripherals"].PERIPHERALS = {"i2c": object()}
+        self._boot_board().assert_not_called()
+        self.ethernet.assert_not_called()
+        self.env_get.assert_not_called()
 
     def test_improv_skips_ble_when_the_board_has_no_radio(self):
         with mock.patch("builtins.print"):

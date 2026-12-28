@@ -48,6 +48,10 @@ _clock_asked = False
 _CLOCK_CHECK_MS = 60_000
 _CLOCK_JOB = "applibs.app.clock"
 _CP_JOIN_S = 5
+_ETH_IP = "OMNIPYTHON_ETH_IP"
+_ETH_NETMASK = "OMNIPYTHON_ETH_NETMASK"
+_ETH_GATEWAY = "OMNIPYTHON_ETH_GATEWAY"
+_ETH_DNS = "OMNIPYTHON_ETH_DNS"
 # How long boot() may hold the launcher joining a known network.  A network
 # that keeps refusing the board would otherwise hold it for minutes with
 # nothing on screen; past this the join carries on in the background.
@@ -380,6 +384,63 @@ def _wired_ip():
     return None if host() == "board" else _host_ip()
 
 
+def _eth_ipv4(key, value):
+    parts = value.split(".")
+    try:
+        if len(parts) == 4 and all(0 < len(part) <= 3 for part in parts):
+            octets = [int(part) for part in parts]
+            if all(0 <= n <= 255 and str(n) == part for n, part in zip(octets, parts)):
+                return octets
+    except ValueError:
+        pass
+    raise ValueError(key + " must be a dotted IPv4 address")
+
+
+def _eth_static_config():
+    from boarddev import env_get
+
+    ip = str(env_get(_ETH_IP, "")).strip()
+    if not ip or ip.lower() == "dhcp":
+        return None
+    if _eth_ipv4(_ETH_IP, ip)[0] == 0:
+        raise ValueError(_ETH_IP + " must name a usable IPv4 address")
+    mask = str(env_get(_ETH_NETMASK, "255.255.255.0")).strip()
+    host_bits = 0
+    for octet in _eth_ipv4(_ETH_NETMASK, mask):
+        host_bits = (host_bits << 8) | (255 - octet)
+    if host_bits & (host_bits + 1):
+        raise ValueError(_ETH_NETMASK + " must be a contiguous IPv4 netmask")
+    gateway = str(env_get(_ETH_GATEWAY, "")).strip()
+    if not gateway:
+        raise ValueError(_ETH_GATEWAY + " is required for a static address")
+    _eth_ipv4(_ETH_GATEWAY, gateway)
+    dns = str(env_get(_ETH_DNS, gateway)).strip()
+    _eth_ipv4(_ETH_DNS, dns)
+    return ip, mask, gateway, dns
+
+
+def _start_ethernet():
+    try:
+        from board_peripherals import ethernet
+
+        lan = ethernet()
+        lan.active(True)
+        try:
+            config = _eth_static_config()
+        except ValueError as e:
+            print("applibs: ethernet: using DHCP:", e)
+            return
+        if config is not None:
+            try:
+                lan.ifconfig(config)
+            except Exception as e:
+                print("applibs: ethernet: static address failed:", e)
+                # The driver can stop DHCP before rejecting the static tuple.
+                lan.ifconfig("dhcp")
+    except Exception as e:
+        print("applibs: ethernet:", e)
+
+
 def _wired_boot():
     """`boot` on a board without Wi-Fi: WebREPL and the network folder once
     Ethernet has an address, which DHCP may give only after Home starts."""
@@ -391,6 +452,10 @@ def _wired_boot():
         start_webrepl()
         network_folder()
         return True
+
+    if host() == "board" and not _has_role("wlan") and _has_role("ethernet"):
+        if _wired_ip() is None:
+            _start_ethernet()
 
     # Without Ethernet in the board config no address can come, so no timer.
     if not poll() and _has_role("ethernet"):

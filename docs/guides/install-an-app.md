@@ -158,6 +158,26 @@ and stops at any other `code.py` rather than remove it.
 [Install packages](https://github.com/PyDevices/mcuctl/blob/main/docs/guides/install-packages.md)
 in mcuctl's docs has the rest.
 
+## Use Ethernet with Home
+
+On a MicroPython board whose config declares Ethernet and has no Wi-Fi,
+Home turns the wired port on at startup and uses DHCP. For a static IPv4
+address, add these lines to `/settings.toml` and restart the board. Use
+addresses that match your network.
+
+```toml
+OMNIPYTHON_ETH_IP = "192.168.137.50"
+OMNIPYTHON_ETH_GATEWAY = "192.168.137.1"
+OMNIPYTHON_ETH_NETMASK = "255.255.255.0"
+OMNIPYTHON_ETH_DNS = "192.168.137.1"
+```
+
+Set the IP and gateway for a static address. The netmask defaults to
+`255.255.255.0` and DNS defaults to the gateway. Leave the IP out, set it to
+an empty string, or use `"dhcp"` to get an address from your network. If a
+static setting is invalid, Home prints the key and uses DHCP. If
+`boot.py` already gave the port an address, Home keeps it.
+
 ## Install an app the bundle leaves out
 
 Eye Camera, the ESP32-P4X-EYE's camera app, is about 1.4 MB with its
