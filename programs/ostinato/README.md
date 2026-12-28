@@ -42,13 +42,11 @@ released OmniPython stack:
 
 ```bat
 py -3.14 -m venv %USERPROFILE%\ostinato-venv
-%USERPROFILE%\ostinato-venv\Scripts\python -m pip install --pre --no-cache-dir ^
+%USERPROFILE%\ostinato-venv\Scripts\python -m pip install --no-cache-dir ^
   omnipython omnipython-desktop omnipython-lvgl numpy ^
-  "omnipython-audiodsp>=0.6.21rc3" "omnipython-audioinstruments>=0.5.6rc5" ^
-  "omnipython-audioeffects>=0.5.4rc4"
+  "omnipython-audiodsp>=0.7.0" "omnipython-audioinstruments>=0.6.0" ^
+  "omnipython-audioeffects>=0.6.0"
 ```
-
-`--pre` lets pip take release candidates, and can be left off once the current ones have a final release.
 
 Then, from a checkout (after `scripts/fetch_midi.py`, which brings midiports):
 
@@ -60,7 +58,7 @@ From WSL, `tools/win_run.sh` does the same: it copies the checkout to
 `C:\temp\ostinato-desktop` and starts `python.exe -m ostinato` there. It uses
 the venv above if present, otherwise `python.exe` on PATH. Set `PY315` to a
 Windows interpreter path to override both. For threaded engines, make sure
-that interpreter has `omnipython-audioinstruments>=0.5.6rc5`. Older versions
+that interpreter has `omnipython-audioinstruments>=0.6.0`. Older versions
 can deadlock while loading instruments and leave tracks silent.
 
 - `--engines processes` (the default) runs each track's engine in a process

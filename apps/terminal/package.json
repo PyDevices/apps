@@ -18,15 +18,15 @@
   "deps": [
     [
       "endpointkit",
-      ">=0.9.1rc4"
+      ">=0.10.0"
     ],
     [
       "palettes",
-      ">=0.0.16.dev0"
+      ">=0.1.0"
     ],
     [
       "vtterm",
-      ">=0.9.1rc4"
+      ">=0.10.0"
     ],
     [
       "github:PyDevices/apps/apps/apps-init.json",
