@@ -8,6 +8,7 @@ from binascii import hexlify as _hexlify
 from errno import ENOENT as _ENOENT
 
 from applibs.app import host as _host
+from applibs.app._board import _has_role
 
 from . import Field as _Field, Result as _Result, Step as _Step
 
@@ -24,6 +25,8 @@ except ImportError:
 def _has_wifi():
     host = _host()
     if host not in ("board", "circuitpython") or not hasattr(_wifi, "join"):
+        return False
+    if not _has_role("wlan"):  # a board config without Wi-Fi, such as Ethernet only
         return False
     try:
         module, radio = ("wifi", "radio") if host == "circuitpython" else ("network", "WLAN")

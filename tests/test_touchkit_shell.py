@@ -612,6 +612,149 @@ class BootPyJoinedTest(unittest.TestCase):
             sys.modules.pop("applibs.app.wifi", None)
 
 
+class SetupWifiStepTest(unittest.TestCase):
+    def setUp(self):
+        self.steps = importlib.import_module("applibs.setup.steps")
+        self.enterContext(mock.patch.multiple(self.steps, _host=lambda: "board",
+                                              _wifi=types.SimpleNamespace(join=mock.Mock())))
+        firmware = types.SimpleNamespace(**{**vars(sys.implementation), "name": "micropython"})
+        self.enterContext(mock.patch.object(sys, "implementation", firmware))
+
+    def _board(self, *roles):
+        return mock.patch.dict(sys.modules, {
+            "network": types.SimpleNamespace(WLAN=mock.Mock()),
+            "boarddev": types.SimpleNamespace(has_role=lambda name: name in roles),
+        })
+
+    def test_setup_offers_no_wifi_step_on_a_board_without_the_role(self):
+        with self._board("ethernet"):
+            self.assertFalse(self.steps._has_wifi())
+
+    def test_setup_offers_the_wifi_step_on_a_board_with_the_role(self):
+        with self._board("ethernet", "wlan"):
+            self.assertTrue(self.steps._has_wifi())
+
+
+class BoardRadioTest(unittest.TestCase):
+    def setUp(self):
+        self.wlan = mock.Mock(side_effect=RuntimeError("Wifi Unknown Error 0xffffffff"))
+        self.ble = mock.Mock(side_effect=OSError(110))
+        self.join = mock.Mock(return_value=None)
+        self.wifinet = mock.Mock()
+        fakes = {
+            "applibs.app": _bare.package("applibs.app"),
+            "applibs.app.settings": mock.Mock(),
+            "network": types.SimpleNamespace(STA_IF=0, WLAN=self.wlan),
+            "bluetooth": types.SimpleNamespace(BLE=self.ble),
+            "bledev": types.SimpleNamespace(),
+            "bledev.auto": mock.Mock(),
+            "bledev.improv": mock.Mock(),
+            "boarddev": types.SimpleNamespace(name=lambda: "Ethernet board"),
+            "board_peripherals": types.SimpleNamespace(PERIPHERALS={"ethernet": object()}),
+            "endpointkit.providers": types.SimpleNamespace(wifi=self.wifinet),
+            "mdns": mock.Mock(),
+            "wifi": None,
+            "wifi_manager": types.SimpleNamespace(connect=self.join),
+        }
+        self.enterContext(mock.patch.dict(sys.modules, fakes))
+        sys.modules.pop("applibs.bt.improv", None)
+        sys.modules.pop("applibs.app.wifi", None)  # a fresh module cache per test
+        self.improv = importlib.import_module("applibs.bt.improv")
+        self.net = importlib.import_module("applibs.app.wifi")
+        self.connections = importlib.import_module("applibs.app.connections")
+        self.receivers = importlib.import_module("applibs.app.receivers")
+        self.assertEqual(self.net.__file__, os.path.join(ROOT, "lib/applibs/app/wifi.py"))
+        # Patch the firmware name after CPython has loaded the source modules.
+        firmware = types.SimpleNamespace(**{**vars(sys.implementation), "name": "micropython"})
+        self.enterContext(mock.patch.object(sys, "implementation", firmware))
+
+    def test_home_skips_wifi_on_a_board_with_only_ethernet(self):
+        self.assertNotIn("wifinet", self.connections.start(object()))
+        with mock.patch.multiple(self.net, host=lambda: "desktop", keep_time=mock.Mock(),
+                                 _host_ip=lambda: "192.0.2.8"):
+            self.net.boot()
+            self.assertEqual(self.net.ip(), "192.0.2.8")
+            self.assertIsNone(self.net.rssi())
+        self.wifinet.register.assert_not_called()
+        self.wlan.assert_not_called()
+        self.join.assert_not_called()
+
+    def test_board_reads_its_ethernet_address_from_network_lan(self):
+        lan = mock.Mock()
+        lan.ifconfig.return_value = ("192.168.137.50", "255.255.255.0", "192.168.137.1", "1.1.1.1")
+        sys.modules["network"].LAN = lambda: lan
+        host_ip = mock.Mock(side_effect=NotImplementedError("no getsockname"))
+        webrepl = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _host_ip=host_ip,
+                                 start_webrepl=webrepl, network_folder=mock.Mock()):
+            self.net.boot()
+        with mock.patch.multiple(self.net, host=lambda: "board", _host_ip=host_ip):
+            self.assertEqual(self.net.ip(), "192.168.137.50")
+            lan.ifconfig.return_value = ("0.0.0.0",) * 4
+            self.assertIsNone(self.net.ip())  # a board doesn't fall back to the route
+        webrepl.assert_called_once_with()
+        host_ip.assert_not_called()
+        self.wlan.assert_not_called()
+
+    def test_webrepl_waits_for_an_ethernet_address_that_comes_after_boot(self):
+        address = [None]
+        every = mock.Mock()
+        webrepl = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _host_ip=mock.Mock(),
+                                 start_webrepl=webrepl, network_folder=mock.Mock()), \
+                mock.patch.object(self.net, "_wired_ip", lambda: address[0]), \
+                mock.patch.object(self.net.multimer, "every", every):
+            self.net.boot()
+            webrepl.assert_not_called()
+            poll = every.call_args[0][1]
+            timer = mock.Mock()
+            poll(timer)
+            webrepl.assert_not_called()
+            address[0] = "192.168.137.50"
+            poll(timer)
+        webrepl.assert_called_once_with()
+        timer.deinit.assert_called_once_with()
+
+    def test_a_wired_board_is_up_through_its_ethernet_address(self):
+        lan = mock.Mock()
+        lan.ifconfig.return_value = ("192.168.137.50",) * 4
+        sys.modules["network"].LAN = mock.Mock(return_value=lan)
+        no_getsockname = mock.Mock(side_effect=NotImplementedError)
+        with mock.patch.multiple(self.net, host=lambda: "board", _host_ip=no_getsockname):
+            self.assertTrue(self.net.up())
+            lan.ifconfig.return_value = ("0.0.0.0",) * 4
+            self.assertFalse(self.net.up())
+        no_getsockname.assert_not_called()
+        self.wlan.assert_not_called()
+
+    def test_a_board_without_ethernet_starts_no_address_poll(self):
+        sys.modules["board_peripherals"] = types.SimpleNamespace(PERIPHERALS={"i2c": object()})
+        every = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _wired_ip=lambda: None,
+                                 start_webrepl=mock.Mock()), \
+                mock.patch.object(self.net.multimer, "every", every):
+            self.net.boot()
+        every.assert_not_called()
+
+    def test_improv_skips_ble_when_the_board_has_no_radio(self):
+        with mock.patch("builtins.print"):
+            self.assertFalse(self.improv.start())
+        self.ble.assert_not_called()
+
+    def test_wlan_constructor_failure_is_not_retried_during_home_boot(self):
+        sys.modules["board_peripherals"] = None  # a board without a role list
+        with mock.patch.multiple(self.net, host=lambda: "desktop", keep_time=mock.Mock(),
+                                 _host_ip=lambda: None, improv=mock.Mock()):
+            self.net.boot()
+            self.assertIsNone(self.net.ip())
+        self.wlan.assert_called_once_with(0)
+        self.join.assert_not_called()
+
+    def test_startup_receiver_browse_skips_the_missing_station(self):
+        self.assertEqual(self.receivers.announced(), [])
+        self.wlan.assert_not_called()
+
+
 class WebreplOnTest(unittest.TestCase):
     def _on(self, listen_s):
         fakes = {

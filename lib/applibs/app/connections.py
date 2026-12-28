@@ -99,6 +99,8 @@ opens ``audio_out`` again, which plays on the new choice.
 import errno
 import sys
 
+from ._board import _has_role
+
 try:
     import endpointkit
 except ImportError:
@@ -132,14 +134,16 @@ _usb_busy = False
 _EBUSY = getattr(errno, "EBUSY", 16)
 
 
-def _wifi():
-    """True when this firmware has a Wi-Fi station: MicroPython's ``network.WLAN`` or CircuitPython's ``wifi``."""
+def _wifi(require_role=True):
+    """True when the board and firmware support a Wi-Fi station."""
     if sys.implementation.name == "circuitpython":
         try:
             import wifi  # noqa: F401
         except ImportError:
             return False
         return True
+    if require_role and not _has_role("wlan"):
+        return False
     try:
         import network
     except ImportError:
@@ -295,7 +299,7 @@ def _thread(registry):
 def _medialink(registry):
     from medialink import endpoints
 
-    if sys.platform not in HOSTS and not _wifi():
+    if sys.platform not in HOSTS and not _wifi(require_role=False):
         return False  # a board with no Wi-Fi has no network to find peers on
     endpoints.register(registry)
     return True
@@ -402,7 +406,7 @@ def _assistants(registry):
 def _osc(registry):
     from hmilink import endpoints
 
-    if sys.platform not in HOSTS and not _wifi():
+    if sys.platform not in HOSTS and not _wifi(require_role=False):
         return False  # a board with no Wi-Fi has no network for OSC
     endpoints.register(registry)
     return True

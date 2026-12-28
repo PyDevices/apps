@@ -39,6 +39,8 @@ import struct
 
 from multimer import ticks_diff, ticks_ms
 
+from ._board import _has_role
+
 MICE = 7250
 BATCH = 8  # sockets at once: ten in the firmware, one or two held by WebREPL and the rest
 WAIT_MS = 800  # an absent address costs this; a PC on Wi-Fi answers in 20 to 300 ms
@@ -72,6 +74,8 @@ def roku_name(host):
 def announced():
     """The receivers that answer an mDNS browse for ``_display._tcp``, named.
     It waits on the network for a few seconds: call it from a worker."""
+    if not _has_role("wlan"):
+        return []
     import mdns
     import network
 
@@ -214,6 +218,8 @@ class Knock:
 
 def subnet_hosts(skip=()):
     """Every other address on this board's /24, in order."""
+    if not _has_role("wlan"):
+        return []
     import network
 
     me = network.WLAN(network.STA_IF).ifconfig()[0]

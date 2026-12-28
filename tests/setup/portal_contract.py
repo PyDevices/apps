@@ -159,6 +159,7 @@ try:
 
     wifi.host = web._host = lambda: "board"
     wifi._station_state = lambda: None
+    sys.modules["board_peripherals"] = type("BoardPeripherals", (), {"PERIPHERALS": {"wlan"}})
     wifi_manager.connect = lambda **kwargs: None
     wifi.up = lambda: False
     wifi.ip = lambda: None

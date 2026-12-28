@@ -409,7 +409,7 @@ class Factory:
 
 
 class BoardPeripherals:
-    PERIPHERALS = frozenset({"audio_out"})
+    PERIPHERALS = frozenset({"audio_out", "wlan"})
     FACTORY_ROLES = frozenset({"audio_out"})
     audio_out = Factory()
 
@@ -642,7 +642,7 @@ check(not heard, "and nothing is printed: %r" % heard)
 if hasattr(_audio_endpoints, "NOWHERE"):  # an audiodev that routes such a board
 
     class _Headless:
-        PERIPHERALS = frozenset()
+        PERIPHERALS = frozenset({"wlan"})
         FACTORY_ROLES = frozenset()
 
     def _headless_register():

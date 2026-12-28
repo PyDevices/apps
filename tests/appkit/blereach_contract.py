@@ -212,6 +212,7 @@ def board():
     bluetooth = Module()
     bluetooth.BLE = lambda: radio
     sys.modules["bluetooth"] = bluetooth
+    sys.modules["board_peripherals"] = type("BoardPeripherals", (), {"PERIPHERALS": {"wlan", "ble"}})
     wm = WifiManager()
     sys.modules["wifi_manager"] = wm
     hid = BtDevice()

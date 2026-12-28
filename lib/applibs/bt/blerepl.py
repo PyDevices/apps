@@ -24,6 +24,7 @@ says so and stays off. Like WebREPL, the link isn't encrypted.
 import sys
 
 from applibs.app import services
+from applibs.app._board import _has_role
 
 
 def _hid_in_use():
@@ -48,7 +49,7 @@ class BleRepl(services.Service):
 
     @classmethod
     def available(cls):
-        if sys.implementation.name != "micropython":
+        if sys.implementation.name != "micropython" or not _has_role("ble"):
             return False
         try:
             import bluetooth  # noqa: F401
@@ -62,6 +63,8 @@ class BleRepl(services.Service):
         self.server = None
 
     def start(self):
+        if not _has_role("ble"):
+            raise OSError("This board has no Bluetooth LE radio")
         if _hid_in_use():
             raise OSError("The board is a Bluetooth keyboard, mouse or gamepad now: let that go first")
         improv = sys.modules.get("applibs.bt.improv")

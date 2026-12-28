@@ -130,6 +130,7 @@ def board():
     WM = WifiManager()
     sys.modules["wifi_manager"] = WM
     sys.modules["network"] = Network
+    sys.modules["board_peripherals"] = type("BoardPeripherals", (), {"PERIPHERALS": {"wlan"}})
     app = App()
     services.boot(app)
     return app
