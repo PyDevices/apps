@@ -50,6 +50,10 @@ def possible():
     """True where the board can offer Improv: MicroPython, Bluetooth LE and ``bledev.improv``."""
     if sys.implementation.name != "micropython":
         return False
+    from applibs.app._board import _has_role
+
+    if not _has_role("ble"):
+        return False
     try:
         import bluetooth  # noqa: F401
         import bledev.improv  # noqa: F401

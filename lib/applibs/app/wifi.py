@@ -36,6 +36,7 @@ import multimer
 
 from applibs.bt import improv
 from . import settings
+from ._board import _has_role
 from .launcher import Launcher, host
 
 _CP = sys.implementation.name == "circuitpython"
@@ -64,10 +65,15 @@ _retry_at = None  # the `_now_ms` before which `up` doesn't try to join again
 # MicroPython and CircuitPython a failed import is tried afresh each time,
 # searching the filesystem again.
 _modules = {}
+_wlan_failed = False
 
 
 def _module(name):
+    if _wlan_failed:
+        return None
     if name not in _modules:
+        if not _has_role("wlan"):
+            return None
         try:
             _modules[name] = __import__(name)
         except ImportError:
@@ -146,6 +152,16 @@ def hostname():
     return boarddev.name()
 
 
+def _station(network):
+    global _wlan_failed
+    try:
+        return network.WLAN(network.STA_IF)
+    except RuntimeError:
+        # Some firmware waits for a missing radio before raising.
+        _wlan_failed = True
+        raise
+
+
 def _station_state():
     """``"connected"`` when ``boot.py`` already joined the station, else None.
     A board set up with ``mcuctl wifi enable`` joins in ``boot.py``, before
@@ -155,9 +171,8 @@ def _station_state():
     if _CP:
         return None
     try:
-        import network
-
-        if network.WLAN(network.STA_IF).isconnected():
+        network = _module("network")
+        if network is not None and _station(network).isconnected():
             return "connected"
     except Exception:
         pass  # no network module (a desktop), or a port that can't say
@@ -373,7 +388,13 @@ def boot():
             web.arm_open_window()
     settings.move_hostname()
     portal = None
-    if _station_state() == "connected":
+    state = _station_state()
+    if _wlan_failed or not _has_role("wlan"):
+        if _host_ip() is not None:
+            start_webrepl()
+            network_folder()
+        return
+    if state == "connected":
         joined = True
     else:
         try:
@@ -475,7 +496,7 @@ def rssi():
             r = _radio()
             info = r.ap_info if r is not None else None
             return info.rssi if info is not None else None
-        return network.WLAN(network.STA_IF).status("rssi")
+        return _station(network).status("rssi")
     except Exception:
         return None
 
@@ -490,7 +511,7 @@ def ip():
         addr = r.ipv4_address
         return str(addr) if addr else None
     try:
-        wl = network.WLAN(network.STA_IF)
+        wl = _station(network)
         if wl.isconnected():
             return wl.ifconfig()[0]
     except Exception:

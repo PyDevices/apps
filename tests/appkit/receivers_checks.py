@@ -132,6 +132,7 @@ class Network:
 Network.WLAN = WLAN
 sys.modules["mdns"] = Mdns
 sys.modules["network"] = Network
+sys.modules["board_peripherals"] = type("BoardPeripherals", (), {"PERIPHERALS": {"wlan"}})
 
 
 class Worker:

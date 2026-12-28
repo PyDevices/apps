@@ -36,6 +36,7 @@ from applibs.app import data as appdata
 from applibs.app import clock as appclock
 from applibs.app import net as appnet
 from applibs.app import services
+from applibs.app._board import _has_role
 
 #: Spotify's data folder, under the data root: the Spotify app's own.
 FOLDER = "spotify"
@@ -108,6 +109,10 @@ def _online():
     """True once the board is on its network: always on a desktop."""
     if appdata.desktop():
         return True
+    if not _has_role("wlan"):
+        from applibs.app import wifi
+
+        return wifi.ip() is not None
     try:
         import network
     except ImportError:

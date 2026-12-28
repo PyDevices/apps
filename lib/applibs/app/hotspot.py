@@ -23,6 +23,7 @@ setting is kept by `applibs.app.services`.
 import sys
 
 from . import services
+from ._board import _has_role
 
 
 def _wifi_manager():
@@ -34,7 +35,9 @@ def _wifi_manager():
 
 
 def _has_access_point():
-    """Whether the firmware can run an access point."""
+    """Whether the board can run an access point."""
+    if not _has_role("wlan"):
+        return False
     try:
         if sys.implementation.name == "circuitpython":
             import wifi
@@ -62,6 +65,8 @@ class Hotspot(services.Service):
         return _wifi_manager() is not None and _has_access_point()
 
     def start(self):
+        if not _has_role("wlan"):
+            raise OSError("This board has no Wi-Fi radio")
         services.Service.start(self)
         try:
             self.address = _wifi_manager().start_hotspot()
