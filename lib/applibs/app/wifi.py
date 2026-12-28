@@ -188,8 +188,9 @@ def up():
     wifi = _module("wifi")
     if wifi is None:
         # No wifi module: a desktop, which has joined its network already
-        # (wifi.py is MicroPython's, and CPython can't import it).
-        return _host_ip() is not None
+        # (wifi.py is MicroPython's, and CPython can't import it), or a
+        # board without Wi-Fi, which answers through Ethernet.
+        return _wired_ip() is not None
 
     try:
         joined = wifi.radio.connected
@@ -391,7 +392,8 @@ def _wired_boot():
         network_folder()
         return True
 
-    if not poll():
+    # Without Ethernet in the board config no address can come, so no timer.
+    if not poll() and _has_role("ethernet"):
         multimer.every(5000, poll, name="applibs.app.wifi.poll")
 
 

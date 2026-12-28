@@ -715,6 +715,27 @@ class BoardRadioTest(unittest.TestCase):
         webrepl.assert_called_once_with()
         timer.deinit.assert_called_once_with()
 
+    def test_a_wired_board_is_up_through_its_ethernet_address(self):
+        lan = mock.Mock()
+        lan.ifconfig.return_value = ("192.168.137.50",) * 4
+        sys.modules["network"].LAN = mock.Mock(return_value=lan)
+        no_getsockname = mock.Mock(side_effect=NotImplementedError)
+        with mock.patch.multiple(self.net, host=lambda: "board", _host_ip=no_getsockname):
+            self.assertTrue(self.net.up())
+            lan.ifconfig.return_value = ("0.0.0.0",) * 4
+            self.assertFalse(self.net.up())
+        no_getsockname.assert_not_called()
+        self.wlan.assert_not_called()
+
+    def test_a_board_without_ethernet_starts_no_address_poll(self):
+        sys.modules["board_peripherals"] = types.SimpleNamespace(PERIPHERALS={"i2c": object()})
+        every = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _wired_ip=lambda: None,
+                                 start_webrepl=mock.Mock()), \
+                mock.patch.object(self.net.multimer, "every", every):
+            self.net.boot()
+        every.assert_not_called()
+
     def test_improv_skips_ble_when_the_board_has_no_radio(self):
         with mock.patch("builtins.print"):
             self.assertFalse(self.improv.start())
