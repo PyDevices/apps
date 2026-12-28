@@ -612,6 +612,29 @@ class BootPyJoinedTest(unittest.TestCase):
             sys.modules.pop("applibs.app.wifi", None)
 
 
+class SetupWifiStepTest(unittest.TestCase):
+    def setUp(self):
+        self.steps = importlib.import_module("applibs.setup.steps")
+        self.enterContext(mock.patch.multiple(self.steps, _host=lambda: "board",
+                                              _wifi=types.SimpleNamespace(join=mock.Mock())))
+        firmware = types.SimpleNamespace(**{**vars(sys.implementation), "name": "micropython"})
+        self.enterContext(mock.patch.object(sys, "implementation", firmware))
+
+    def _board(self, *roles):
+        return mock.patch.dict(sys.modules, {
+            "network": types.SimpleNamespace(WLAN=mock.Mock()),
+            "boarddev": types.SimpleNamespace(has_role=lambda name: name in roles),
+        })
+
+    def test_setup_offers_no_wifi_step_on_a_board_without_the_role(self):
+        with self._board("ethernet"):
+            self.assertFalse(self.steps._has_wifi())
+
+    def test_setup_offers_the_wifi_step_on_a_board_with_the_role(self):
+        with self._board("ethernet", "wlan"):
+            self.assertTrue(self.steps._has_wifi())
+
+
 class BoardRadioTest(unittest.TestCase):
     def setUp(self):
         self.wlan = mock.Mock(side_effect=RuntimeError("Wifi Unknown Error 0xffffffff"))
