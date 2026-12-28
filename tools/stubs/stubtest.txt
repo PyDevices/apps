@@ -1,5 +1,6 @@
 # Modules stubtest imports under CPython and checks. One a line.
 applibs.app
+applibs.app._board
 applibs.app.assets
 applibs.app.assistants
 applibs.app.backlight
