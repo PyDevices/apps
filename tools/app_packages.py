@@ -321,17 +321,16 @@ def lib_needs(name, seen):
 
 
 #: The source pins and pip minimums used in tests.yml.
-DESKTOP_MINIMUM = "0.9.1rc4"
+DESKTOP_MINIMUM = "0.10.0"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 #: The minimum version of the core and its indexed families for the apps.
-OMNIPYTHON_MINIMUM = "0.10.0rc41"
+OMNIPYTHON_MINIMUM = "0.10.0"
 MINIMUMS = {
-    "audioeffects": "0.5.4rc4",
-    "audioinstruments": "0.5.6rc5",
-    "bledev": "0.9.1rc6",
-    **dict.fromkeys(("omnipython", *CORE_FAMILIES), OMNIPYTHON_MINIMUM),
-    "palettes": "0.0.16.dev0",
-    "pygraphics": "0.1.7.dev0",
+    "audioeffects": "0.6.0",
+    "audioinstruments": "0.6.0",
+    **dict.fromkeys(("bledev", "omnipython", *CORE_FAMILIES), OMNIPYTHON_MINIMUM),
+    "palettes": "0.1.0",
+    "pygraphics": "0.4.0",
     **dict.fromkeys(IN_DESKTOP, DESKTOP_MINIMUM),
 }
 
@@ -506,17 +505,12 @@ LVGL = "omnipython-lvgl"
 #: The omnipython packages pip users get inside omnipython-desktop. ``--check
 #: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
 #: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: Its floor is higher than `DESKTOP_MINIMUM`: 0.9.1rc11 was the first whose
-#: MicroPython has audiodsp's audiotone, audiospace, audiovoices, audioutility
-#: and audioanalysis, which the apps' MicroPython halves import. 0.10.0rc24 is
-#: the first whose Windows and SDL capture inputs report queued audio before a
-#: read, which Stompbox's and MultiFX's live input on desktop Python needs.
 #: The desktop wheel uses the same minimum as the core wheel.
 DESKTOP = "omnipython-desktop>=" + OMNIPYTHON_MINIMUM
 
 #: The audiodsp release with the five modules the apps import, which pip
 #: installs with every app.
-AUDIODSP_MINIMUM = "0.6.21rc3"
+AUDIODSP_MINIMUM = "0.7.0"
 AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
 
 OMNIPYTHON = "omnipython>=" + OMNIPYTHON_MINIMUM

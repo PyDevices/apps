@@ -10,6 +10,7 @@ fetches it once.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -19,6 +20,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("app_packages", os.path.join(ROOT, "tools", "app_packages.py"))
 app_packages = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(app_packages)
+
+
+def version_key(version):
+    """A release such as 0.10.0rc35 or 0.10.0 as a tuple that sorts in release order."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?", version)
+    if not match:
+        raise ValueError("not a release or release candidate: %r" % version)
+    major, minor, patch, rc = match.groups()
+    return (int(major), int(minor), int(patch), (0, int(rc)) if rc else (1, 0))
+
 
 KIT = "https://example.com/kit.sf2"
 
@@ -87,7 +98,7 @@ class Minimums(unittest.TestCase):
         # endpointkit.providers came in endpointkit 0.9.1rc4.
         with open(os.path.join(ROOT, "lib", "applibs", "ui", "bar.py"), encoding="utf-8") as f:
             self.assertIn("spread=", f.read())
-        self.assertEqual(app_packages.MINIMUMS["endpointkit"], "0.9.1rc4")
+        self.assertGreaterEqual(version_key(app_packages.MINIMUMS["endpointkit"]), version_key("0.9.1rc4"))
 
 
 class Namespace(unittest.TestCase):
@@ -148,13 +159,14 @@ class ReleasePackages(unittest.TestCase):
                     [["omnipython", ">=" + app_packages.MINIMUMS["omnipython"]]],
                 )
                 # boardweb shipped in 0.10.0rc33; the floor never drops below it.
-                self.assertGreaterEqual(int(app_packages.MINIMUMS["omnipython"].split("rc")[1]), 33)
+                self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.10.0rc33"))
 
     def test_setup_requires_the_wifi_manager_that_serves_a_captive_hotspot(self):
         # start_hotspot(captive=True) came in 0.10.0rc35.
         with open(os.path.join(ROOT, "apps", "setup", "package.json"), encoding="utf-8") as f:
             floor = dict(json.load(f)["deps"])["wifi_manager"]
-        self.assertGreaterEqual(int(floor.split("rc")[1]), 35)
+        self.assertTrue(floor.startswith(">="), floor)
+        self.assertGreaterEqual(version_key(floor[2:]), version_key("0.10.0rc35"))
 
     def test_an_app_declares_its_input_audio_and_link_families(self):
         folder = os.path.join(ROOT, "apps", "link")
