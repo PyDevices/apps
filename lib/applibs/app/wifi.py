@@ -68,12 +68,12 @@ _modules = {}
 _wlan_failed = False
 
 
-def _module(name):
-    if _wlan_failed:
+def _module(name, radio=True):
+    # radio=False: the module for something other than Wi-Fi (Ethernet's
+    # network.LAN), wanted on a board without a radio too.
+    if radio and (_wlan_failed or not _has_role("wlan")):
         return None
     if name not in _modules:
-        if not _has_role("wlan"):
-            return None
         try:
             _modules[name] = __import__(name)
         except ImportError:
@@ -363,6 +363,38 @@ def _start_setup_portal():
             return portal
 
 
+def _wired_ip():
+    """Ethernet's address on a board, or the route's address on a computer;
+    None without one. A board's sockets can't name their own address, so
+    there `network.LAN` answers."""
+    try:
+        ip = _module("network", radio=False).LAN().ifconfig()[0]
+    except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+        # AttributeError: no network module, or one without LAN.
+        # TypeError: an ESP32's network.LAN() needs its PHY settings when
+        # the board hasn't made one.
+        ip = None
+    if ip is not None and not ip.startswith("0."):
+        return ip
+    return None if host() == "board" else _host_ip()
+
+
+def _wired_boot():
+    """`boot` on a board without Wi-Fi: WebREPL and the network folder once
+    Ethernet has an address, which DHCP may give only after Home starts."""
+    def poll(t=None):
+        if _wired_ip() is None:
+            return False
+        if t is not None:
+            t.deinit()
+        start_webrepl()
+        network_folder()
+        return True
+
+    if not poll():
+        multimer.every(5000, poll, name="applibs.app.wifi.poll")
+
+
 def boot():
     """Join a known network quietly (``settings.toml``'s or one wifi_manager
     remembered), then start WebREPL. With none in range, carry on offline
@@ -390,9 +422,7 @@ def boot():
     portal = None
     state = _station_state()
     if _wlan_failed or not _has_role("wlan"):
-        if _host_ip() is not None:
-            start_webrepl()
-            network_folder()
+        _wired_boot()
         return
     if state == "connected":
         joined = True
@@ -507,7 +537,7 @@ def ip():
     if network is None:
         r = _radio()
         if r is None:
-            return _host_ip()
+            return _wired_ip()
         addr = r.ipv4_address
         return str(addr) if addr else None
     try:

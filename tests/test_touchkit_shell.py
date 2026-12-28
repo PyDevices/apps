@@ -655,6 +655,42 @@ class BoardRadioTest(unittest.TestCase):
         self.wlan.assert_not_called()
         self.join.assert_not_called()
 
+    def test_board_reads_its_ethernet_address_from_network_lan(self):
+        lan = mock.Mock()
+        lan.ifconfig.return_value = ("192.168.137.50", "255.255.255.0", "192.168.137.1", "1.1.1.1")
+        sys.modules["network"].LAN = lambda: lan
+        host_ip = mock.Mock(side_effect=NotImplementedError("no getsockname"))
+        webrepl = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _host_ip=host_ip,
+                                 start_webrepl=webrepl, network_folder=mock.Mock()):
+            self.net.boot()
+        with mock.patch.multiple(self.net, host=lambda: "board", _host_ip=host_ip):
+            self.assertEqual(self.net.ip(), "192.168.137.50")
+            lan.ifconfig.return_value = ("0.0.0.0",) * 4
+            self.assertIsNone(self.net.ip())  # a board doesn't fall back to the route
+        webrepl.assert_called_once_with()
+        host_ip.assert_not_called()
+        self.wlan.assert_not_called()
+
+    def test_webrepl_waits_for_an_ethernet_address_that_comes_after_boot(self):
+        address = [None]
+        every = mock.Mock()
+        webrepl = mock.Mock()
+        with mock.patch.multiple(self.net, host=lambda: "desktop", _host_ip=mock.Mock(),
+                                 start_webrepl=webrepl, network_folder=mock.Mock()), \
+                mock.patch.object(self.net, "_wired_ip", lambda: address[0]), \
+                mock.patch.object(self.net.multimer, "every", every):
+            self.net.boot()
+            webrepl.assert_not_called()
+            poll = every.call_args[0][1]
+            timer = mock.Mock()
+            poll(timer)
+            webrepl.assert_not_called()
+            address[0] = "192.168.137.50"
+            poll(timer)
+        webrepl.assert_called_once_with()
+        timer.deinit.assert_called_once_with()
+
     def test_improv_skips_ble_when_the_board_has_no_radio(self):
         with mock.patch("builtins.print"):
             self.assertFalse(self.improv.start())
