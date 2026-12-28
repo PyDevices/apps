@@ -792,6 +792,8 @@ apps/
 A script needs a fresh program, so choosing it restarts into it. The script
 has the board until its `App` quits, even if it keeps running on timers
 after its last line. Then the program restarts to the home screen.
+On a board, the script can call `applibs.app.launcher.restart_into()` to
+restart into another app or script.
 
 While a script runs, the board has no WebREPL unless `boot.py` started it:
 the script starts before the program joins Wi-Fi and starts WebREPL. A board

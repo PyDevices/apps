@@ -14,11 +14,66 @@ import os
 import re
 import sys
 import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from _harness import TESTS, TIGHT_HEAP, WATCH_HEAP, ContractCase, need_micropython, run
 
 CONTRACT = "launcher_contract.py"
 SUPERVISE = [sys.executable, "-m", "applibs.app.launcher", "--"]
+
+
+class ReloadException(BaseException):
+    """Stand in for the exception CircuitPython schedules on reload."""
+
+
+class PendingScript(ContractCase):
+    def _run_on_board(self, host, reset_exception, source, expected_record):
+        from applibs.app import launcher
+
+        reset_exit = reset_exception("soft reset")
+        reset = mock.Mock(side_effect=[reset_exit, reset_exception("second reset")])
+        modules = {
+            "machine": SimpleNamespace(soft_reset=reset),
+            "microcontroller": SimpleNamespace(),
+            "supervisor": SimpleNamespace(reload=reset),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "launcher_test_script.py").write_text(source, encoding="utf-8")
+            with (
+                mock.patch.dict(sys.modules, modules),
+                mock.patch.dict(os.environ, {"OMNIPYTHON_NEXT_APP": os.path.join(tmp, "next_app")}),
+                mock.patch.object(sys, "path", sys.path.copy()),
+                mock.patch.object(launcher, "host", return_value=host),
+                mock.patch.object(launcher, "_bring_inputs"),
+                mock.patch.object(launcher.multimer, "after"),
+            ):
+                launcher.save_next("script:launcher_test_script", path=tmp)
+                with self.assertRaises(reset_exception) as caught:
+                    launcher.run_pending_script()
+                self.assertEqual(launcher.read_next(), expected_record)
+                self.assertIs(caught.exception, reset_exit)
+                reset.assert_called_once_with()
+
+    def test_script_handoff_survives_soft_reset(self):
+        for host, reset_exception in (
+            ("board", SystemExit),
+            ("circuitpython", SystemExit),
+            ("circuitpython", ReloadException),
+        ):
+            with self.subTest(host=host, reset_exception=reset_exception.__name__):
+                self._run_on_board(
+                    host,
+                    reset_exception,
+                    'from applibs.app.launcher import restart_into\nrestart_into("script:b")\n',
+                    ("script:b", 1, None),
+                )
+
+    def test_script_exit_restarts_to_home(self):
+        for host, reset_exception in (("board", SystemExit), ("circuitpython", ReloadException)):
+            with self.subTest(host=host):
+                self._run_on_board(host, reset_exception, "import sys\nsys.exit(17)\n", None)
 
 
 class LauncherChecks(ContractCase):
