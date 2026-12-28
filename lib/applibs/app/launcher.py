@@ -942,7 +942,7 @@ class Launcher:
         its own ``App`` when imported, so it runs in a fresh process.
 
         Switching to it restarts the program into the script. When its
-        ``App`` quits, the program restarts to the home screen by default.
+        ``App`` quits, the program restarts to the home screen.
         *path* is a folder to put first on ``sys.path`` before the import.
         """
         self._register(name, module or name)
