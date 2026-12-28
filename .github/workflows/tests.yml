@@ -475,7 +475,7 @@ jobs:
       - name: Install SDL runtime and pygraphics
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-pygraphics>=0.3.0,<0.4"
+          python -m pip install "omnipython-pygraphics>=0.4.0,<0.5"
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -537,8 +537,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install . ./apps \
             "omnipython>=0.10.0,<0.11" "omnipython-desktop>=0.10.0,<0.11" \
-            "omnipython-audiodsp<0.7" "omnipython-audioeffects<0.6" "omnipython-audioinstruments<0.6" \
-            "omnipython-lvgl<9.7" "omnipython-pygraphics<0.4" "omnipython-palettes<0.2"
+            "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-audioeffects>=0.6.0,<0.7" "omnipython-audioinstruments>=0.6.0,<0.7" \
+            "omnipython-lvgl<9.7" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes<0.2"
 
       - name: Every module of every app imports
         working-directory: ${{ runner.temp }}
