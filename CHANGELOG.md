@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0 (2026-12-28)
+
+- Floors: the omnipython 0.10.0, audiodsp 0.7.0 and library finals (#903)
+
 ## v0.2.1rc44 (2026-12-27)
 
 - Eye Camera: keep recording after switching to 1080P (#900)
