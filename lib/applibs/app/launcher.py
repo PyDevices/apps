@@ -56,7 +56,8 @@ A plain script (`Launcher.add_script`, or ``"script"`` in an
 ``app.json``) builds its own ``App`` when imported, so it never runs in the
 launcher's process: the launcher restarts the program into it, and
 `run_pending_script`, first thing in ``main.py``, runs it and restarts
-back to the home screen when it quits.
+back to the home screen when it quits. On a board it can ask to restart
+into another app or script instead.
 
 See applibs.app's README.md.
 """
@@ -598,11 +599,25 @@ def _browser_take(clear=True):
 #: True while a launcher's scheduled start (`Launcher._resume`) runs.
 _resuming = False
 
+# None outside a pending script, False while it has no handoff exit to match.
+_script_handoff_exit = None
+
 
 def _in_callback():
     """True while multimer is delivering timer callbacks, or a launcher's
     scheduled start runs."""
     return _resuming or bool(getattr(multimer._dispatch, "_in_deliver", False))
+
+
+def _soft_restart(reset, name):
+    global _script_handoff_exit
+    try:
+        reset()
+    except SystemExit as exc:
+        if name is not None and _script_handoff_exit is not None:
+            # Match the reset itself, even if the script catches it and later calls sys.exit().
+            _script_handoff_exit = exc
+        raise
 
 
 def restart_into(name, count=1, path=None, *, at=None):
@@ -648,7 +663,7 @@ def restart_into(name, count=1, path=None, *, at=None):
         # apart: if the soft reset is swallowed, this timer resets the chip.
         # A real soft reset stops it with every other timer.
         multimer.after(500, lambda t: machine.reset(), name="launcher.reset")
-        machine.soft_reset()
+        _soft_restart(machine.soft_reset, name)
     elif h == "circuitpython":
         import microcontroller
         import supervisor
@@ -659,7 +674,7 @@ def restart_into(name, count=1, path=None, *, at=None):
         if _in_callback():
             microcontroller.reset()
         multimer.after(500, lambda t: microcontroller.reset(), name="launcher.reset")
-        supervisor.reload()
+        _soft_restart(supervisor.reload, name)
     elif h == "desktop":
         import os
 
@@ -731,13 +746,15 @@ def run_pending_script(data_root=None):
     returns False at once. With a script pending it imports the script,
     waits until the ``App`` the script built has quit (a script may keep
     running on its timers after its body ends), then restarts the program,
-    which comes back up on its home screen: it doesn't return. In a browser
-    it returns True once the restart is arranged; the caller should then do
-    nothing more.
+    which comes back up on its home screen: it doesn't return. On a board,
+    a script can request another destination with `restart_into`. In a
+    browser it returns True once the restart is arranged; the caller should
+    then do nothing more.
 
     *data_root* is the program's data root, where a desktop's restart file
     is (see ``applibs.app.data``).
     """
+    global _script_handoff_exit
     if data_root is not None:
         data.set_root(data_root)
     try:
@@ -755,6 +772,8 @@ def run_pending_script(data_root=None):
     _say("running the script %r" % (module,))
     _bring_inputs()
     app = None
+    previous_exit = _script_handoff_exit
+    _script_handoff_exit = False
     try:
         _import(module)
         from appdev import App
@@ -763,11 +782,14 @@ def run_pending_script(data_root=None):
         if not _app_done(app):
             # What the script would have done itself had it called run().
             app.run()
-    except SystemExit:
-        pass  # the script's own way out
+    except SystemExit as exc:
+        if exc is _script_handoff_exit:
+            raise
     except Exception as exc:
         _say("the script %r failed" % (module,))
         _print_exc(exc)
+    finally:
+        _script_handoff_exit = previous_exit
     if not _app_done(app):
         # The host runs the loop (a browser page): restart when the script quits.
         app.on_quit(lambda: restart_into(None))
@@ -919,8 +941,8 @@ class Launcher:
         """Register *name* as a plain script: *module* (default *name*) builds
         its own ``App`` when imported, so it runs in a fresh process.
 
-        Switching to it restarts the program into the script; when the
-        script's ``App`` quits, the program restarts to the home screen.
+        Switching to it restarts the program into the script. When its
+        ``App`` quits, the program restarts to the home screen.
         *path* is a folder to put first on ``sys.path`` before the import.
         """
         self._register(name, module or name)
