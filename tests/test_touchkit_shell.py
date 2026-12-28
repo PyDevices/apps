@@ -635,6 +635,7 @@ class BoardRadioTest(unittest.TestCase):
         }
         self.enterContext(mock.patch.dict(sys.modules, fakes))
         sys.modules.pop("applibs.bt.improv", None)
+        sys.modules.pop("applibs.app.wifi", None)  # a fresh module cache per test
         self.improv = importlib.import_module("applibs.bt.improv")
         self.net = importlib.import_module("applibs.app.wifi")
         self.connections = importlib.import_module("applibs.app.connections")
