@@ -22,6 +22,15 @@ on:
 permissions:
   contents: read
 
+env:
+  # BEGIN generated dependency requirements
+  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.0,<0.12"
+  AUDIODSP_REQUIREMENT: "omnipython-audiodsp>=0.7.0,<0.8"
+  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.0,<0.12"
+  LVGL_REQUIREMENT: "omnipython-lvgl>=9.6.1,<9.7"
+  PYGRAPHICS_REQUIREMENT: "omnipython-pygraphics>=0.4.0,<0.5"
+  # END generated dependency requirements
+
 jobs:
   omnipython-candidate:
     uses: ./.github/workflows/omnipython-candidate.yml
@@ -63,6 +72,6 @@ jobs:
       - name: Install mypy and what the libraries import
         run: >
           python -m pip install mypy numpy pillow requests freetype-py
-          "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-lvgl>=9.6.1,<9.7" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-audiodsp>=0.7.0,<0.8"
+          "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" "$LVGL_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" "$AUDIODSP_REQUIREMENT"
       - name: mypy over every stub, then stubtest over each module that imports under CPython
         run: python tools/check_stubs.py

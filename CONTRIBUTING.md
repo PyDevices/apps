@@ -48,6 +48,23 @@ pip install ./apps
 python tools/import_every_app.py
 ```
 
+## Update dependency floors
+
+Edit [dependency-floors.json](dependency-floors.json) and run
+`python tools/app_packages.py`, or pass `--floor PACKAGE=VERSION` once per
+change. The generator updates the wheel metadata, index requirements, CI
+install arguments and Ostinato's desktop requirements. Run
+`python tools/app_packages.py --check` to find stale copies.
+
+In Prepare release, enter space-separated `PACKAGE=VERSION` pairs in
+`dependency-floors`. The `applibs-floor` input and `--applibs-floor VERSION`
+still set the `omnipython-applibs` floor. `APPLIBS_FLOOR` is a generated copy.
+
+The ceilings apply to the CI installs that use them. LVGL's floor applies to
+the CI tests that specify it. The wheel metadata and Ostinato's desktop
+requirements allow any LVGL version. Source and interpreter pins select
+exact builds, and board firmware requirements are specific to each runtime.
+
 ## The gates
 
 `tools/gate.py` drives Windows from WSL: REAPER, a loopback MIDI port and a
