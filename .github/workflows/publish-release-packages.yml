@@ -100,7 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: v${{ needs.publish.outputs.version }}
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v7
         with:
