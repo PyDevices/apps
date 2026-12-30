@@ -321,10 +321,10 @@ def lib_needs(name, seen):
 
 
 #: The source pins and pip minimums used in tests.yml.
-DESKTOP_MINIMUM = "0.10.0"
+DESKTOP_MINIMUM = "0.11.0"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
 #: The minimum version of the core and its indexed families for the apps.
-OMNIPYTHON_MINIMUM = "0.10.0"
+OMNIPYTHON_MINIMUM = "0.11.0"
 MINIMUMS = {
     "audioeffects": "0.6.0",
     "audioinstruments": "0.6.0",

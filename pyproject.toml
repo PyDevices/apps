@@ -23,7 +23,7 @@ keywords = ["lvgl", "controls", "apps", "micropython"]
 dependencies = []
 
 [project.optional-dependencies]
-apps = ["omnipython-desktop>=0.10.0", "omnipython-lvgl"]
+apps = ["omnipython-desktop>=0.11.0", "omnipython-lvgl"]
 
 [project.urls]
 Repository = "https://github.com/PyDevices/apps"

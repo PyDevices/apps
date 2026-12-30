@@ -18,7 +18,7 @@
   "deps": [
     [
       "endpointkit",
-      ">=0.10.0"
+      ">=0.11.0"
     ],
     [
       "palettes",
@@ -26,7 +26,7 @@
     ],
     [
       "vtterm",
-      ">=0.10.0"
+      ">=0.11.0"
     ],
     [
       "github:PyDevices/apps/apps/apps-init.json",
