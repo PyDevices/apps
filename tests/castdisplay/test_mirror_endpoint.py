@@ -90,7 +90,7 @@ class MirrorTest(unittest.TestCase):
         p = self.provider(password="x")
         (e,) = p.scan()
         with (
-            patch("displaydev.remotedisplay.mirror", return_value=server),
+            patch("displaydev.httpdisplay.mirror", return_value=server),
             patch.dict(sys.modules, {"lvgl": _Lv}),
             patch.object(_Lv, "is_initialized", return_value=False),
             patch.object(_Lv, "indev_create", wraps=_Lv.indev_create) as create_input,
@@ -123,7 +123,7 @@ class MirrorTest(unittest.TestCase):
     def test_not_remembered(self):
         self.assertFalse(Mirror.remember)
 
-    def test_remote_display_no_endpoint(self):
+    def test_http_display_no_endpoint(self):
         panel = Panel()
         panel.server = types.SimpleNamespace(note=lambda *a: None)
         self.assertEqual(self.provider(panel, password="x").scan(), [])
@@ -182,7 +182,7 @@ class PointerTest(unittest.TestCase):
         pushed = []
         p = Mirror(display=Panel(), push_key=pushed.append, password="x")
         self.addCleanup(p.stop)
-        with patch("displaydev.remotedisplay.mirror", return_value=server), patch.dict(sys.modules, {"lvgl": _Lv}):
+        with patch("displaydev.httpdisplay.mirror", return_value=server), patch.dict(sys.modules, {"lvgl": _Lv}):
             p.apply(None, True)
         indev = p._input.indev
         self.assertEqual(indev.type, _Lv.INDEV_TYPE.POINTER)
