@@ -76,9 +76,9 @@ class Photo:
         url = ""
         if net.ip():
             try:
-                import boardweb
+                import httpserver
 
-                self.route = boardweb.route("/camera", self.reply, title="Camera")
+                self.route = httpserver.route("/camera", self.reply, title="Camera")
                 url = self.route.url
             except Exception as e:
                 url = "No web page: %s" % e

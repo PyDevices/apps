@@ -117,7 +117,7 @@ INDEX = {
     **{name: name for name in CORE_FAMILIES},
     **dict.fromkeys(
         (
-            "avmp4mux", "backends", "boardssdp", "boardweb", "inputevents",
+            "avmp4mux", "backends", "boardssdp", "httpserver", "inputevents",
             "keycodes", "netsockets", "omnipython", "orientation",
         ),
         "omnipython",

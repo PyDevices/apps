@@ -7,7 +7,7 @@ import socket
 import sys
 from errno import EAGAIN
 
-import boardweb
+import httpserver
 import netsockets
 import wifi_manager
 from appdev import App
@@ -29,7 +29,7 @@ class Radio:
         return self.on
 
     def start_ap(self, name, password):
-        server = boardweb.server()
+        server = httpserver.server()
         assert server and any(route.path == "/setup" for route in server.routes), "register Setup before the AP opens"
         assert not self.on, "do not start over an active AP"
         self.on = True
@@ -79,7 +79,7 @@ def probe():
         client.settimeout(2)
         client.connect(socket.getaddrinfo("127.0.0.1", PORT)[0][-1])
         client.sendall(b"GET /generate_204 HTTP/1.1\r\nHost: localhost\r\n\r\n")
-        boardweb.server().poll()
+        httpserver.server().poll()
         reply = b""
         while b"\r\n\r\n" not in reply:
             chunk = client.recv(1024)
@@ -117,10 +117,10 @@ wifi_manager.AP_NAME = "Setup test"
 portal.print = printed.append
 pool = Pool()
 netsockets.pool = lambda: pool
-start_server = boardweb.start
-boardweb.start = lambda port=None: start_server(PORT, "127.0.0.1")
+start_server = httpserver.start
+httpserver.start = lambda port=None: start_server(PORT, "127.0.0.1")
 
-assert not radio.ap_on() and boardweb.server() is None, "import leaves Setup off"
+assert not radio.ap_on() and httpserver.server() is None, "import leaves Setup off"
 try:
     url = portal.start()
     assert radio.on and dns.bound and not dns.closed, "start opens the captive AP and DNS"
@@ -132,12 +132,12 @@ try:
     assert printed == ["Join Wi-Fi Setup test with password %s, then open %s" % (password, url)], "REPL prints the join details"
     expect_start_error(RuntimeError, "access point is already active")
 
-    server = boardweb.server()
+    server = httpserver.server()
     display = server.add("/display", lambda req: req.reply("Display"))
     portal.stop()
     assert not radio.on and dns.closed and radio.stops == 1, "stop closes the AP and DNS it opened"
     assert probe().startswith(b"HTTP/1.1 404"), "stop removes the captive redirect"
-    assert boardweb.server() is server and display in server.routes, "stop leaves the shared server running"
+    assert httpserver.server() is server and display in server.routes, "stop leaves the shared server running"
     assert any(route.path == "/setup" for route in server.routes), "stop leaves the Setup route for web.stop"
     portal.stop()
     assert radio.stops == 1, "repeated stop leaves the radio alone"
@@ -188,7 +188,7 @@ try:
 finally:
     portal.stop()
     web.stop()
-    if boardweb.server() is not None:
-        boardweb.server().close()
+    if httpserver.server() is not None:
+        httpserver.server().close()
     stop_all()
 print("Setup portal: 0 failed")

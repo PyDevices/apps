@@ -129,7 +129,7 @@ def run(app, folder):
         "socket": None,
         "castio": None,
         "image": Stub(RGB565=1, Image=lambda w, h, fmt, buffer=None: buffer),
-        "boardweb": Stub(route=Route),
+        "httpserver": Stub(route=Route),
     }
     absent = object()
     saved = [(k, sys.modules.get(k, absent)) for k in injected]

@@ -1,0 +1,48 @@
+name: Build OmniPython candidate wheels
+
+on:
+  workflow_call:
+    inputs:
+      source-ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/omnipython
+          ref: ${{ inputs.source-ref }}
+          path: omnipython
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: PyDevices/.github
+          ref: publishing-v37
+          path: publishing-tools
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Build the candidate with the release packaging tools
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$(tr -d '[:space:]' < omnipython/VERSION)" = "$VERSION"
+          python -m pip install build twine
+          python publishing-tools/scripts/build_omnipython_python_distributions.py \
+            --source-repository omnipython --output candidate --version "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: omnipython-candidate-wheels
+          path: candidate/dist/*.whl
+          if-no-files-found: error

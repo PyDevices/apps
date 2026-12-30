@@ -23,12 +23,12 @@ def start():
     Raises:
         RuntimeError: An access point is already active.
     """
-    import boardweb
+    import httpserver
     import wifi_manager
 
     global _started
     _web.serve()
-    port = boardweb.server().port
+    port = httpserver.server().port
     address = wifi_manager.start_hotspot(captive=True)
     _started = True
     try:
