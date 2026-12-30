@@ -57,7 +57,7 @@ env:
   # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
   # The audio apps use the public pump features in audiodev.
   # Source for the 0.11.0 cutover and the candidate wheels below.
-  OMNIPYTHON_REF: 4e9d99f27aa1bf6920fd3552ab5ea2a23b91ee42
+  OMNIPYTHON_REF: cae30859f9b3a550259f17a86b808fe1dd5cdb8a
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on. Advance this to v0.11.0 once its interpreter is published.
@@ -68,7 +68,7 @@ jobs:
     needs: scope
     uses: ./.github/workflows/omnipython-candidate.yml
     with:
-      source-ref: 4e9d99f27aa1bf6920fd3552ab5ea2a23b91ee42
+      source-ref: cae30859f9b3a550259f17a86b808fe1dd5cdb8a
       version: '0.11.0'
 
   # A Release pull request gets this check in place of the tests below.

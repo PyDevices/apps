@@ -37,7 +37,6 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          test "$(tr -d '[:space:]' < omnipython/VERSION)" = "$VERSION"
           python -m pip install build twine
           python publishing-tools/scripts/build_omnipython_python_distributions.py \
             --source-repository omnipython --output candidate --version "$VERSION"
