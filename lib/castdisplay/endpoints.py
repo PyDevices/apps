@@ -603,7 +603,7 @@ class _Input:
 class Mirror(endpointkit.Provider):
     """This board's screen in a browser, as a ``cast.target`` endpoint.
 
-    Choosing it starts the mirror (`displaydev.remotedisplay.mirror`): the
+    Choosing it starts the mirror (`displaydev.httpdisplay.mirror`): the
     browser at the endpoint's ``caps["url"]`` shows the screen and drives
     the app, once it gives the board's WebREPL password (``PASS`` in
     ``webrepl_cfg.py``). Letting it go stops the mirror. A board with no
@@ -613,7 +613,7 @@ class Mirror(endpointkit.Provider):
     Args:
         display: The display to mirror; ``board_config.display_drv`` by
             default. One without ``framebuffers()`` lists no endpoint, and
-            nor does a `RemoteDisplay`, which is in the browser already.
+            nor does an `HttpDisplay`, which is in the browser already.
         push_key (callable): Types a key the browser sends: a character, or
             an LVGL key code. ``applibs.app.keys.push`` in the Shell. Keys are
             dropped without one.
@@ -621,7 +621,7 @@ class Mirror(endpointkit.Provider):
         password (str): The password to ask for, in place of WebREPL's.
 
     Attributes:
-        server: The running `RemoteServer`, or None.
+        server: The running `DisplayServer`, or None.
     """
 
     kind = "cast.target"
@@ -666,7 +666,7 @@ class Mirror(endpointkit.Provider):
         if d is None or not hasattr(d, "framebuffers") or d.framebuffers() is None:
             return []
         if hasattr(getattr(d, "server", None), "note"):
-            return []  # a RemoteDisplay: already in the browser
+            return []  # an HttpDisplay: already in the browser
         if not self._password():
             return [self.endpoint("browser", "Mirror to a browser", endpointkit.UNAVAILABLE,
                                   caps={"why": "Set a WebREPL password to mirror this screen"})]
@@ -697,7 +697,7 @@ class Mirror(endpointkit.Provider):
         password = self._password()
         if not password:
             raise ValueError("Set a WebREPL password first: the mirror asks for it")
-        from displaydev.remotedisplay import mirror
+        from displaydev.httpdisplay import mirror
 
         try:
             self.server = mirror(self._display(), port=self.port, password=password)
