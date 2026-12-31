@@ -56,14 +56,21 @@ env:
   # which the status bar polls a share of the providers with, and appdev's
   # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
   # The audio apps use the public pump features in audiodev.
-  # Use the same OmniPython release for CI source and interpreter checks.
-  OMNIPYTHON_REF: 4c8c5619eee280acd7dbc671266789c5b81d69cf  # v0.10.0rc42
+  # Source for the 0.11.0 cutover and the candidate wheels below.
+  OMNIPYTHON_REF: 24acdb7ec3c44e5e1036533e73f542b49ebfa352
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
-  # run on. Keep the source and interpreter pins on the same released version.
+  # run on. Advance this to v0.11.0 once its interpreter is published.
   OMNIPYTHON_INTERPRETERS: v0.10.0rc42
 
 jobs:
+  omnipython-candidate:
+    needs: scope
+    uses: ./.github/workflows/omnipython-candidate.yml
+    with:
+      source-ref: 24acdb7ec3c44e5e1036533e73f542b49ebfa352
+      version: '0.11.0'
+
   # A Release pull request gets this check in place of the tests below.
   release:
     uses: PyDevices/.github/.github/workflows/reusable-release-pr-check.yml@publishing-v37
@@ -193,7 +200,9 @@ jobs:
   # Ostinato's own checks: the page, the service worker and what each
   # worker loads. A few seconds once PyScript is vendored.
   ostinato:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.ostinato == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -204,9 +213,15 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       # icons, which draws Ostinato's icons, and ttfio over freetype-py.
       - name: Install omnipython-desktop
-        run: pip install "omnipython-desktop>=0.10.0,<0.11"
+        run: pip install "omnipython-desktop>=0.11.0,<0.12"
 
       - name: Vendor PyScript
         working-directory: programs/ostinato
@@ -286,7 +301,9 @@ jobs:
   # volume and meters, Bluetooth MIDI through a stand-in radio, and the whole
   # panel driven on a display with no window, against applibs.ui.controls from lib/.
   fmsynth:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.fmsynth == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -297,13 +314,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       # omnipython for applibs.app, which reads the app's bank where it's frozen.
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-desktop>=0.10.0,<0.11"
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-desktop>=0.11.0,<0.12"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth
@@ -316,7 +339,9 @@ jobs:
   # Chess: perft counts, the rules and levels, the screen headless, and two
   # apps playing over UDP with medialink from omnipython's main branch.
   chess:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.chess == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -333,12 +358,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL and svgio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" resvg_py
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" resvg_py
 
       - name: Chess's tests
         working-directory: apps/chess
@@ -352,7 +383,9 @@ jobs:
   # card: its buttons make the device's soundcard.out choice, a choice made
   # in Settings lights its button, and closing the app keeps the choice.
   card:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.card == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -363,12 +396,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" "omnipython-pygraphics>=0.4.0,<0.5" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" numpy
 
       - name: Sound card's tests
         env:
@@ -381,7 +420,9 @@ jobs:
   # a built-in lvgl out of sys.modules and has a heap that fragments, so a check
   # can pass on CPython alone and still be wrong on a board: both halves run.
   appkit:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.appkit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -400,6 +441,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       # icons draws with ttfio: on CPython, omnipython's utils/ttfio.py over
@@ -409,7 +456,7 @@ jobs:
       - name: Install LVGL, FreeType, svgio's renderer and endpointkit for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" freetype-py resvg_py pillow "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-desktop>=0.10.0,<0.11"
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" freetype-py resvg_py pillow "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-desktop>=0.11.0,<0.12"
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/{ttfio,jpegio}.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
@@ -496,7 +543,9 @@ jobs:
   # Each app's package.json matches its folder and its imports, so
   # omip.install("github:PyDevices/apps/apps/<name>") installs what it needs.
   app_packages:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.app_packages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -506,6 +555,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
 
       # pip users get the omnipython packages the apps need inside
       # omnipython-desktop; its mip-split.toml says which. An app.json's icon
@@ -536,7 +591,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install . ./apps \
-            "omnipython>=0.10.0,<0.11" "omnipython-desktop>=0.10.0,<0.11" \
+            "omnipython>=0.11.0,<0.12" "omnipython-desktop>=0.11.0,<0.12" \
             "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-audioeffects>=0.6.0,<0.7" "omnipython-audioinstruments>=0.6.0,<0.7" \
             "omnipython-lvgl<9.7" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes<0.2"
 
@@ -550,7 +605,9 @@ jobs:
   # Huey's Perch on a display with no window: on CPython with svgio's desktop
   # stand-in, and on omnipython's released unix MicroPython.
   perch:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.perch == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -561,12 +618,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL, svgio and icons for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -587,7 +650,9 @@ jobs:
   # planted fault, and the floor view on a display with no window. Its
   # MicroPython half runs in the engines job, which builds the interpreter.
   backline:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.backline == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -621,12 +686,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" "omnipython-audiodsp>=0.7.0,<0.8" numpy resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-audiodsp>=0.7.0,<0.8" numpy resvg_py pillow
 
       - name: Backline's tests
         env:
@@ -642,7 +713,9 @@ jobs:
   # Now Playing on a display with no window, against its demo phone:
   # on CPython, and on omnipython's released unix MicroPython.
   btreceiver:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.btreceiver == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -653,12 +726,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL, svgio, jpegio and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" "omnipython-pygraphics>=0.4.0,<0.5" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -679,7 +758,9 @@ jobs:
   # its pictures newest first, one taken on its side, a HEIF photo, a locked
   # phone, and one pulled out. On CPython and omnipython's unix MicroPython.
   photos:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.photos == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -690,12 +771,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL and jpegio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" pillow
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -717,7 +804,9 @@ jobs:
   # app's client against an HTTP server on the runner. The conversation runs
   # on omnipython's released unix MicroPython too.
   huey:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.huey == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -728,12 +817,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL, svgio and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" resvg_py pillow
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -877,7 +972,9 @@ jobs:
   # and audiodsp, on a display with no window: the partial repaint matches a
   # full redraw, and the exit button quits and closes the audio.
   bitworld:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.bitworld == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -888,12 +985,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-desktop>=0.10.0,<0.11" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes>=0.1.0,<0.2" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython>=0.10.0,<0.11"
+          python -m pip install "omnipython-desktop>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes>=0.1.0,<0.2" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython>=0.11.0,<0.12"
 
       - name: Bit World's tests
         working-directory: apps/bitworld
@@ -925,7 +1028,9 @@ jobs:
   # RTSP switch against a stand-in encoder and microphone. Then a
   # medialink camera chosen in Connections, on CPython and unix MicroPython.
   camera_apps:
-    needs: scope
+    needs: [scope, omnipython-candidate]
+    env:
+      PIP_FIND_LINKS: ${{ github.workspace }}/.omnipython-wheels
     if: needs.scope.outputs.camera_apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -936,12 +1041,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download the 0.11.0 candidate wheels
+        uses: actions/download-artifact@v8
+        with:
+          name: omnipython-candidate-wheels
+          path: ${{ github.workspace }}/.omnipython-wheels
+
       - *ubuntu-sources
 
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.10.0,<0.11" "omnipython>=0.10.0,<0.11" "omnipython-pygraphics>=0.4.0,<0.5" numpy
+          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" numpy
 
       - name: Camera mode layouts, previews, model downloads and RTSP
         env:

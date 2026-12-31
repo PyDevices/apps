@@ -149,17 +149,17 @@ OWN = "github:PyDevices/apps/"
 
 
 class ReleasePackages(unittest.TestCase):
-    def test_boardweb_apps_require_the_omnipython_release_that_ships_it(self):
+    def test_httpserver_apps_require_the_omnipython_release_that_ships_it(self):
         for name in ("camera", "spotify"):
             with self.subTest(app=name):
                 folder = os.path.join(ROOT, "apps", name)
                 deps = json.loads(app_packages.render(folder))["deps"]
                 self.assertEqual(
-                    [dep for dep in deps if dep[0] in ("boardweb", "omnipython")],
+                    [dep for dep in deps if dep[0] in ("httpserver", "omnipython")],
                     [["omnipython", ">=" + app_packages.MINIMUMS["omnipython"]]],
                 )
-                # boardweb shipped in 0.10.0rc33; the floor never drops below it.
-                self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.10.0rc33"))
+                # httpserver first ships in 0.11.0.
+                self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.0"))
 
     def test_setup_requires_the_wifi_manager_that_serves_a_captive_hotspot(self):
         # start_hotspot(captive=True) came in 0.10.0rc35.

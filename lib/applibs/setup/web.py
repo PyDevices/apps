@@ -51,7 +51,7 @@ def _owned(server):
 
 def serve(port=None):
     """Start serving setup on the shared server, optionally on a given port."""
-    import boardweb
+    import httpserver
 
     global _route, _token
     # Load the assistant store before any request can arrive. A MicroPython
@@ -61,7 +61,7 @@ def serve(port=None):
     from applibs.app import assistants  # noqa: F401
     if _host() not in ("board", "circuitpython"):
         arm_open_window()  # An explicitly started desktop server has its own window.
-    server = boardweb.start(port)
+    server = httpserver.start(port)
     if not _owned(server):
         if _token is None:
             _token = _hexlify(_os.urandom(16)).decode()
@@ -78,9 +78,9 @@ def stop():
 
 def url():
     """Return the setup page's URL, or None while it is stopped."""
-    import boardweb
+    import httpserver
 
-    if _owned(boardweb.server()):
+    if _owned(httpserver.server()):
         return _route.url
     return None
 
@@ -181,7 +181,7 @@ def _save_result(step, result):
 
 
 def _reply_then(req, step, finish):
-    from boardweb import response, TIMEOUT_MS
+    from httpserver import response, TIMEOUT_MS
 
     conn = req.take()
     conn.send(response(303, type=None, headers={"Location": "/setup/", "Cache-Control": "no-store"}))

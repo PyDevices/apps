@@ -11,13 +11,13 @@ so there is nothing left to import mid-request.
 
 import sys
 
-import boardweb
+import httpserver
 from applibs.setup import web
 
 STORE = "applibs.app.assistants"
 assert STORE not in sys.modules, "the test starts with the store not imported"
 
-server = boardweb.start(8081, "127.0.0.1")
+server = httpserver.start(8081, "127.0.0.1")
 web._host = lambda: "board"
 web.serve()
 store = sys.modules.get(STORE)

@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Brad Barnett
 #
 # SPDX-License-Identifier: MIT
-"""Exercise Setup on a shared loopback server with real boardweb requests."""
+"""Exercise Setup on a shared loopback server with real httpserver requests."""
 
 import socket
 import sys
 
 import boarddev
-import boardweb
+import httpserver
 from multimer import sleep_ms
 from applibs import setup
 from applibs.app import settings, wifi
@@ -44,7 +44,7 @@ auth = "Authorization: Basic dTp0ZXN0LXBhc3M=\r\n"
 fallback = "Authorization: Basic dTpmYWxsYmFjaw==\r\n"
 
 port = 8080
-server = boardweb.start(port, "127.0.0.1")
+server = httpserver.start(port, "127.0.0.1")
 other = server.add("/display", lambda req: req.reply("Display"))
 server.captive(lambda req: req.redirect("/setup/"))
 
@@ -100,7 +100,7 @@ try:
     boarddev.env_set("OMNIPYTHON_REMOTE_PASSWORD", "test-pass")
     sys.modules["webrepl_cfg"] = type("Config", (), {"PASS": "fallback"})()
     web.serve(port)
-    assert boardweb.server() is server and request("/display/").endswith(b"Display"), "shared server"
+    assert httpserver.server() is server and request("/display/").endswith(b"Display"), "shared server"
     assert request("/generate_204").startswith(b"HTTP/1.1 303")
     assert request("/setup").startswith(b"HTTP/1.1 301")
     page = request("/setup/name/", auth)
