@@ -1,8 +1,6 @@
 # Open a release PR: VERSION, CHANGELOG, apps/pyproject.toml, and every app's
 # package.json. The version in the PR is the human's to edit before merging;
-# merging tags and publishes. The apps ask for omnipython-applibs at the
-# floor in APPLIBS_FLOOR or newer, and a release leaves that floor alone unless
-# applibs-floor names a new one.
+# merging tags and publishes. Dependency floors change only on request.
 name: Prepare release
 
 on:
@@ -13,7 +11,11 @@ on:
         default: ""
         type: string
       applibs-floor:
-        description: Raise the oldest omnipython-applibs the apps ask for to this version; empty leaves it as it is
+        description: Set the omnipython-applibs floor (alias for a dependency-floors entry)
+        default: ""
+        type: string
+      dependency-floors:
+        description: Space-separated PACKAGE=VERSION floor overrides; empty keeps all floors
         default: ""
         type: string
 
@@ -25,5 +27,11 @@ jobs:
     uses: PyDevices/.github/.github/workflows/reusable-prepare-release-pr.yml@publishing-v35
     with:
       version: ${{ inputs.version }}
-      prepare-command: python3 tools/app_packages.py ${{ inputs.applibs-floor && format('--applibs-floor ''{0}''', inputs.applibs-floor) || '' }} && python3 tools/app_packages.py --check
+      # Each JSON string occupies one line and can't terminate the quoted heredoc.
+      prepare-command: |
+        python3 tools/app_packages.py --release-floor-inputs <<'APPS_FLOORS'
+        ${{ toJSON(inputs.dependency-floors) }}
+        ${{ toJSON(inputs.applibs-floor) }}
+        APPS_FLOORS
+        python3 tools/app_packages.py --check
     secrets: inherit

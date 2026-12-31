@@ -8,7 +8,7 @@ name: Tests
 # earlier commit to compare with, runs both. A pull request that touches only
 # lib/applibs/ui or lib/applibs/setup runs just the appkit job. A Release pull
 # request, which changes only the version and the changelog, runs the release
-# check and none of these jobs. If a pull request's changed files can't be listed,
+# and generated package checks. If a pull request's changed files can't be listed,
 # every job runs. Past that, a job that lists the lib/applibs subfolders its files
 # import (uses_<job> in the scope job) skips a pull request that changes none of
 # them, nor any that lib/applibs.json says they need.
@@ -36,6 +36,18 @@ permissions:
   contents: read
 
 env:
+  # BEGIN generated dependency requirements
+  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.0,<0.12"
+  AUDIODSP_REQUIREMENT: "omnipython-audiodsp>=0.7.0,<0.8"
+  AUDIOEFFECTS_REQUIREMENT: "omnipython-audioeffects>=0.6.0,<0.7"
+  AUDIOINSTRUMENTS_REQUIREMENT: "omnipython-audioinstruments>=0.6.0,<0.7"
+  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.0,<0.12"
+  LVGL_REQUIREMENT: "omnipython-lvgl>=9.6.1,<9.7"
+  PALETTES_REQUIREMENT: "omnipython-palettes>=0.1.0,<0.2"
+  PYGRAPHICS_REQUIREMENT: "omnipython-pygraphics>=0.4.0,<0.5"
+  LVGL_CEILING: "omnipython-lvgl<9.7"
+  PALETTES_CEILING: "omnipython-palettes<0.2"
+  # END generated dependency requirements
   # What the sound module and the apps are checked against, each a commit so a
   # change upstream can't redden this repository with nothing here moved.
   # audioinstruments v0.5.6rc5 and audioeffects v0.5.4rc4 use audiodsp's
@@ -77,6 +89,17 @@ jobs:
     with:
       release-files: |
         apps/pyproject.toml
+
+  package-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check generated package and dependency files
+        run: python tools/app_packages.py --check
 
   scope:
     needs: release
@@ -183,7 +206,7 @@ jobs:
           echo "bitworld=$(has bitworld '^(apps/bitworld/|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera=$(has camera '^(apps/eyecam/|tests/test_camera\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "camera_apps=$(has camera_apps '^(apps/camera/|lib/applibs/|tests/(test_camera_preview|test_detect_layout|test_detect_model|test_security_rtsp|test_chosen_camera|chosen_camera_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "app_packages=$(has app_packages '^(VERSION$|APPLIBS_FLOOR$|apps/|lib/|programs/|tools/(app_packages|import_every_app|check_ci_scope)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "app_packages=$(has app_packages '^(VERSION$|APPLIBS_FLOOR$|dependency-floors\.json$|pyproject\.toml$|apps/|lib/|programs/|tools/(app_packages|import_every_app|check_ci_scope)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "gamepad=$(has gamepad '^(apps/gamepad/|lib/applibs/|tests/(test_gamepad|gamepad_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "touchcal=$(has touchcal '^(apps/touchcal/|lib/applibs/|tests/(test_touchcal|touchcal_contract|_headless)\.py$|\.github/workflows/tests\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "perch=$(has perch '^(apps/perch/|lib/applibs/ui/glass\.py$|tests/(test_perch|perch_contract|perch_drawings|_headless)\.py$|tests/perch_drawings\.golden$|\.github/(workflows/tests\.yml$|actions/omnipython-micropython/))')" >> "$GITHUB_OUTPUT"
@@ -221,7 +244,7 @@ jobs:
 
       # icons, which draws Ostinato's icons, and ttfio over freetype-py.
       - name: Install omnipython-desktop
-        run: pip install "omnipython-desktop>=0.11.0,<0.12"
+        run: pip install "$DESKTOP_REQUIREMENT"
 
       - name: Vendor PyScript
         working-directory: programs/ostinato
@@ -276,7 +299,7 @@ jobs:
       - name: Install LVGL and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.7.0,<0.8" numpy
+          python -m pip install "$LVGL_REQUIREMENT" "$AUDIODSP_REQUIREMENT" numpy
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -326,7 +349,7 @@ jobs:
       - name: Install LVGL, audiodsp and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-desktop>=0.11.0,<0.12"
+          python -m pip install "$LVGL_REQUIREMENT" "$AUDIODSP_REQUIREMENT" "$DESKTOP_REQUIREMENT"
 
       - name: FM Synth's tests
         working-directory: apps/fmsynth
@@ -369,7 +392,7 @@ jobs:
       - name: Install LVGL and svgio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" resvg_py
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" resvg_py
 
       - name: Chess's tests
         working-directory: apps/chess
@@ -407,7 +430,7 @@ jobs:
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" numpy
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" numpy
 
       - name: Sound card's tests
         env:
@@ -456,7 +479,7 @@ jobs:
       - name: Install LVGL, FreeType, svgio's renderer and endpointkit for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" freetype-py resvg_py pillow "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-desktop>=0.11.0,<0.12"
+          python -m pip install "$LVGL_REQUIREMENT" freetype-py resvg_py pillow "$PYGRAPHICS_REQUIREMENT" "$DESKTOP_REQUIREMENT"
           mkdir -p "$RUNNER_TEMP/ttfio" && cp omnipython/utils/{ttfio,jpegio}.py "$RUNNER_TEMP/ttfio/"
 
       # The MicroPython half needs a unix build with lvgl, and with ttfio and
@@ -489,7 +512,7 @@ jobs:
       - name: Media Player's tests
         working-directory: studio
         run: |
-          python -m pip install "omnipython-audiodsp>=0.7.0,<0.8"
+          python -m pip install "$AUDIODSP_REQUIREMENT"
           python -c "import audioanalysis, lvgl, pygraphics"
           python -m unittest discover -s tests -p test_mediaplayer.py -v
 
@@ -522,7 +545,7 @@ jobs:
       - name: Install SDL runtime and pygraphics
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-pygraphics>=0.4.0,<0.5"
+          python -m pip install "$PYGRAPHICS_REQUIREMENT"
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -575,7 +598,7 @@ jobs:
             packages/icons/icons/_material.py
           sparse-checkout-cone-mode: false
 
-      - name: The apps' package.json files are up to date
+      - name: Check package files, app icons and desktop package coverage
         run: python tools/app_packages.py --check --omnipython omnipython
 
       - name: The scope job lists every applibs subfolder its jobs import
@@ -591,9 +614,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
           python -m pip install . ./apps \
-            "omnipython>=0.11.0,<0.12" "omnipython-desktop>=0.11.0,<0.12" \
-            "omnipython-audiodsp>=0.7.0,<0.8" "omnipython-audioeffects>=0.6.0,<0.7" "omnipython-audioinstruments>=0.6.0,<0.7" \
-            "omnipython-lvgl<9.7" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes<0.2"
+            "$OMNIPYTHON_REQUIREMENT" "$DESKTOP_REQUIREMENT" \
+            "$AUDIODSP_REQUIREMENT" "$AUDIOEFFECTS_REQUIREMENT" "$AUDIOINSTRUMENTS_REQUIREMENT" \
+            "$LVGL_CEILING" "$PYGRAPHICS_REQUIREMENT" "$PALETTES_CEILING"
 
       - name: Every module of every app imports
         working-directory: ${{ runner.temp }}
@@ -629,7 +652,7 @@ jobs:
       - name: Install LVGL, svgio and icons for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" resvg_py pillow
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -697,7 +720,7 @@ jobs:
       - name: Install LVGL, svgio, icons and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-audiodsp>=0.7.0,<0.8" numpy resvg_py pillow
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" "$AUDIODSP_REQUIREMENT" numpy resvg_py pillow
 
       - name: Backline's tests
         env:
@@ -737,7 +760,7 @@ jobs:
       - name: Install LVGL, svgio, jpegio and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" resvg_py pillow
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -782,7 +805,7 @@ jobs:
       - name: Install LVGL and jpegio for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" pillow
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -828,7 +851,7 @@ jobs:
       - name: Install LVGL, svgio and omnipython for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" resvg_py pillow
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" resvg_py pillow
 
       - name: Unix MicroPython from omnipython ${{ env.OMNIPYTHON_INTERPRETERS }}
         id: mp
@@ -881,7 +904,7 @@ jobs:
       - name: Install LVGL and FreeType for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" freetype-py
+          python -m pip install "$LVGL_REQUIREMENT" freetype-py
 
       - name: The Gamepad app's tests
         working-directory: studio
@@ -912,7 +935,7 @@ jobs:
       - name: Install LVGL for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7"
+          python -m pip install "$LVGL_REQUIREMENT"
 
       - name: The Touch app's tests
         env:
@@ -957,7 +980,7 @@ jobs:
       - name: Install LVGL and FreeType for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" freetype-py
+          python -m pip install "$LVGL_REQUIREMENT" freetype-py
 
       - name: The MIDI Controller app's tests
         working-directory: studio
@@ -996,7 +1019,7 @@ jobs:
       - name: Install omnipython, pygraphics and audiodsp for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-desktop>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" "omnipython-palettes>=0.1.0,<0.2" "omnipython-audiodsp>=0.7.0,<0.8" "omnipython>=0.11.0,<0.12"
+          python -m pip install "$DESKTOP_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" "$PALETTES_REQUIREMENT" "$AUDIODSP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT"
 
       - name: Bit World's tests
         working-directory: apps/bitworld
@@ -1052,7 +1075,7 @@ jobs:
       - name: Install LVGL and pygraphics for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-desktop>=0.11.0,<0.12" "omnipython>=0.11.0,<0.12" "omnipython-pygraphics>=0.4.0,<0.5" numpy
+          python -m pip install "$LVGL_REQUIREMENT" "$DESKTOP_REQUIREMENT" "$OMNIPYTHON_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" numpy
 
       - name: Camera mode layouts, previews, model downloads and RTSP
         env:
@@ -1149,7 +1172,7 @@ jobs:
       - name: Install LVGL for CPython
         run: |
           sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
-          python -m pip install "omnipython-lvgl>=9.6.1,<9.7" "omnipython-pygraphics>=0.4.0,<0.5" freetype-py
+          python -m pip install "$LVGL_REQUIREMENT" "$PYGRAPHICS_REQUIREMENT" freetype-py
 
       - name: Resolve audioeffects' audiodsp pin
         id: pin

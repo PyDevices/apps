@@ -89,8 +89,7 @@ jobs:
 
   build-apps:
     # omnipython-apps is apps/pyproject.toml, which tools/app_packages.py
-    # writes with the repository's VERSION and asks for omnipython-applibs at
-    # APPLIBS_FLOOR or newer. The tag's copy has to name the tag's version.
+    # writes from the repository's VERSION and dependency floors.
     needs: publish
     if: >-
       !cancelled() && needs.publish.outputs.pypi-publish == 'true'
@@ -111,8 +110,7 @@ jobs:
           VERSION: ${{ needs.publish.outputs.version }}
         run: |
           python tools/app_packages.py --check
-          grep -qx "version = \"$VERSION\"" apps/pyproject.toml
-          grep -q "\"omnipython-applibs>=$(cat APPLIBS_FLOOR)\"" apps/pyproject.toml
+          grep -Fqx "version = \"$VERSION\"" apps/pyproject.toml
 
       - name: Build and check the distributions
         run: |

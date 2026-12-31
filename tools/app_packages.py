@@ -31,10 +31,9 @@ so ``omip.install("github:PyDevices/apps/apps")`` puts every app from the main
 branch in ``/apps``, and ``apps/pyproject.toml``, which a release publishes to
 PyPI as ``omnipython-apps`` at the repository's VERSION, so
 ``pip install omnipython-apps`` installs every app as the package ``apps``,
-with ``omnipython-applibs`` at the floor in ``APPLIBS_FLOOR`` or newer. VERSION
-changes, so run this script again after changing it. The floor stays where it
-is until you raise it: ``python tools/app_packages.py --applibs-floor 0.2.2``
-writes ``APPLIBS_FLOOR`` and every file that names it. An app too big for most boards, such as Eye Camera,
+with ``omnipython-applibs`` at the floor in ``dependency-floors.json`` or newer.
+Run this script again after changing VERSION or a floor. An app too big for
+most boards, such as Eye Camera,
 says ``"bundle": false`` in its app.json: the bundle leaves it out, so a board
 installs it by name. omnipython-apps carries every app, since a computer has
 the room.
@@ -47,7 +46,7 @@ so, and ``SMALL`` is edited to follow.
 
 The OmniPython index publishes each release's apps as ``app-<name>`` and
 ``apps``, with the libraries they use at that release's version. A GitHub
-install takes the compiled ``applibs`` bundle at the floor in ``APPLIBS_FLOOR``
+install takes the compiled ``applibs`` bundle at the configured floor
 or a newer one.
 
 What an app needs is read from its imports, and from the imports of this
@@ -56,6 +55,7 @@ below: from an index, from the firmware or the board config, or one of the
 app's own modules. A new name stops the script until it's added to a table.
 """
 
+import argparse
 import ast
 import hashlib
 import importlib.util
@@ -70,6 +70,34 @@ APPS = os.path.join(ROOT, "apps")
 PROGRAMS = os.path.join(ROOT, "programs")
 LIB = os.path.join(ROOT, "lib")
 APP_SCHEMA_PATH = os.path.join(APPS, "app.schema.json")
+FLOOR_SOURCE = "dependency-floors.json"
+APPLIBS_DIST = "omnipython-applibs"
+FLOOR_VERSION = re.compile(r"([0-9]+(?:\.[0-9]+)*)(?:(?:a|b|rc)[0-9]+)?(?:\.dev[0-9]+)?")
+
+with open(os.path.join(ROOT, FLOOR_SOURCE), encoding="utf-8") as _f:
+    _floor_config = json.load(_f)
+FLOORS = _floor_config["floors"]
+CI_CEILINGS = _floor_config["ci-ceilings"]
+
+
+def release_parts(version):
+    """Compare the release portion of a floor to an exclusive CI ceiling."""
+    match = FLOOR_VERSION.fullmatch(version) if isinstance(version, str) else None
+    if match is None:
+        raise SystemExit("expected a version such as 0.3.0 or 0.3.0rc1, got %r" % version)
+    parts = [int(part) for part in match[1].split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def validate_floors(floors):
+    for version in floors.values():
+        release_parts(version)
+    for name, ceiling in CI_CEILINGS.items():
+        # pip's exclusive upper bound also excludes prereleases of the ceiling.
+        if release_parts(floors[name]) >= release_parts(ceiling):
+            raise SystemExit("%s floor %s must be below its CI ceiling %s" % (name, floors[name], ceiling))
 
 #: Folders in lib/ that hold libraries instead of being one: a namespace
 #: package with no __init__.py, whose subpackages each install on their own,
@@ -320,19 +348,20 @@ def lib_needs(name, seen):
             seen.add(INDEX[other])
 
 
-#: The source pins and pip minimums used in tests.yml.
-DESKTOP_MINIMUM = "0.11.0"
 IN_DESKTOP = ("endpointkit", "icons", "midiports", "vtterm")
-#: The minimum version of the core and its indexed families for the apps.
-OMNIPYTHON_MINIMUM = "0.11.0"
-MINIMUMS = {
-    "audioeffects": "0.6.0",
-    "audioinstruments": "0.6.0",
-    **dict.fromkeys(("bledev", "omnipython", *CORE_FAMILIES), OMNIPYTHON_MINIMUM),
-    "palettes": "0.1.0",
-    "pygraphics": "0.4.0",
-    **dict.fromkeys(IN_DESKTOP, DESKTOP_MINIMUM),
-}
+
+
+def use_floors(floors):
+    """Apply a set of floors while rendering wheel and index requirements."""
+    global FLOORS, MINIMUMS, APPLIBS_FLOOR
+    validate_floors(floors)
+    FLOORS = floors
+    APPLIBS_FLOOR = floors[APPLIBS_DIST]
+    MINIMUMS = {package: floors[dist] for package, dist in PIP.items() if dist in floors}
+
+
+def pip_floor(dist):
+    return dist + ">=" + FLOORS[dist] if dist in FLOORS else dist
 
 
 def library_package(name):
@@ -490,42 +519,23 @@ def render(folder):
 with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as _f:
     VERSION = _f.read().strip()
 
-#: The oldest omnipython-applibs the apps work with, kept in APPLIBS_FLOOR. Every
-#: package.json and omnipython-apps ask for it or newer; it moves only when
-#: ``--applibs-floor`` says so.
-with open(os.path.join(ROOT, "APPLIBS_FLOOR"), encoding="utf-8") as _f:
-    APPLIBS_FLOOR = _f.read().strip()
-
-#: The libraries pip installs with the apps: that release or a newer one.
-#: Its ``apps`` extra is LVGL and omnipython-desktop, which pip_requirements
-#: names one by one.
-APPLIBS_PIP = "omnipython-applibs>=" + APPLIBS_FLOOR
 LVGL = "omnipython-lvgl"
-
-#: The omnipython packages pip users get inside omnipython-desktop. ``--check
-#: --omnipython <checkout>`` fails when that checkout's mip-split.toml doesn't
-#: mark one of them ``pypi-desktop``, so an app can't need one the wheel leaves out.
-#: The desktop wheel uses the same minimum as the core wheel.
-DESKTOP = "omnipython-desktop>=" + OMNIPYTHON_MINIMUM
-
-#: The audiodsp release with the five modules the apps import, which pip
-#: installs with every app.
-AUDIODSP_MINIMUM = "0.7.0"
-AUDIODSP = "omnipython-audiodsp>=" + AUDIODSP_MINIMUM
-
-OMNIPYTHON = "omnipython>=" + OMNIPYTHON_MINIMUM
+DESKTOP = "omnipython-desktop"
+AUDIODSP = "omnipython-audiodsp"
+OMNIPYTHON = "omnipython"
 
 #: What pip installs for each package an app needs on a board (its package.json
 #: deps and upstream), so ``pip install omnipython-apps`` brings everything the
 #: board install does.
 PIP = {
-    APPLIBS: APPLIBS_PIP,
-    **{name: "omnipython-" + name + ">=" + MINIMUMS[name]
+    APPLIBS: APPLIBS_DIST,
+    **{name: "omnipython-" + name
        for name in ("audioeffects", "audioinstruments", "palettes", "pygraphics")},
     **dict.fromkeys(("bledev", "omnipython", *CORE_FAMILIES), OMNIPYTHON),
     "requests": "requests",
     **dict.fromkeys(IN_DESKTOP, DESKTOP),
 }
+use_floors(FLOORS)
 
 #: A module a board's firmware has built in that pip installs on a computer:
 #: ulab's numpy and scipy are the real ones there.
@@ -660,16 +670,16 @@ def pip_requirements():
     any app needs on a board (see `PIP`), sorted, each once."""
     # Audio processing comes from a separate wheel. The apps import its five
     # modules directly, so they name its floor.
-    wanted, unknown = {OMNIPYTHON, AUDIODSP}, set()
+    wanted, unknown = {pip_floor(OMNIPYTHON), pip_floor(AUDIODSP)}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
             if package.startswith("github:PyDevices/apps/") or package in NOT_FOR_PIP:
                 continue
             if package in PIP:
-                wanted.add(PIP[package])
+                wanted.add(pip_floor(PIP[package]))
                 if package == APPLIBS:
-                    wanted.update((LVGL, DESKTOP))
+                    wanted.update((LVGL, pip_floor(DESKTOP)))
             else:
                 unknown.add(package)
         for module in imported(python_files(os.path.join(APPS, name))):
@@ -1004,8 +1014,54 @@ def in_bundle(name):
         return json.load(f).get("bundle", True)
 
 
+def generated_block(path, lines):
+    """Replace a marked section and keep the surrounding file editable."""
+    path = os.path.join(ROOT, path)
+    with open(path, encoding="utf-8") as f:
+        current = f.read()
+    block = re.compile(
+        r"^( *# BEGIN generated dependency requirements\n).*?"
+        r"(^ *# END generated dependency requirements$)", re.MULTILINE | re.DOTALL
+    )
+    result, count = block.subn(lambda m: m[1] + "\n".join(lines) + "\n" + m[2], current)
+    if count != 1:
+        raise SystemExit("%s needs one generated dependency requirements block" % path)
+    return path, result
+
+
+def ci_requirements(names, ceiling_only=()):
+    for dist in names:
+        name = dist.removeprefix("omnipython-").replace("-", "_").upper()
+        yield '  %s_REQUIREMENT: "%s,<%s"' % (name, pip_floor(dist), CI_CEILINGS[dist])
+    for dist in ceiling_only:
+        name = dist.removeprefix("omnipython-").upper()
+        yield '  %s_CEILING: "%s<%s"' % (name, dist, CI_CEILINGS[dist])
+
+
+def dependency_copies():
+    """Render the floor used by older scripts and the requirements for CI and docs."""
+    yield os.path.join(ROOT, "APPLIBS_FLOOR"), APPLIBS_FLOOR + "\n"
+    yield generated_block("pyproject.toml", [
+        "apps = " + json.dumps([pip_floor(DESKTOP), LVGL]),
+    ])
+    yield generated_block(".github/workflows/tests.yml", ci_requirements(
+        CI_CEILINGS, (LVGL, "omnipython-palettes"),
+    ))
+    yield generated_block(".github/workflows/stubs.yml", ci_requirements(
+        (OMNIPYTHON, AUDIODSP, DESKTOP, LVGL, "omnipython-pygraphics"),
+    ))
+    ostinato = [
+        OMNIPYTHON, DESKTOP, LVGL, "numpy", pip_floor(AUDIODSP),
+        pip_floor("omnipython-audioinstruments"), pip_floor("omnipython-audioeffects"),
+    ]
+    yield os.path.join(PROGRAMS, "ostinato", "requirements-desktop.txt"), (
+        "# Generated by tools/app_packages.py from dependency-floors.json.\n"
+        + "\n".join(ostinato) + "\n"
+    )
+
+
 def packages():
-    """``(path, text)`` for each app's package.json, the bundles and the pyproject."""
+    """``(path, text)`` for each generated package and dependency file."""
     out = []
     for name in apps():
         out.append((os.path.join(APPS, name, "package.json"), render(os.path.join(APPS, name))))
@@ -1014,34 +1070,45 @@ def packages():
     out.append((os.path.join(APPS, APPS_INIT + ".json"), render_apps_init()))
     out.append((os.path.join(LIB, "applibs.json"), render_libraries()))
     out.append((os.path.join(APPS, "pyproject.toml"), render_pyproject()))
+    out.extend(dependency_copies())
     return out
 
 
-def set_applibs_floor(version):
-    """Make *version* the oldest omnipython-applibs the apps ask for."""
-    global APPLIBS_FLOOR, APPLIBS_PIP
-    if not re.fullmatch(r"\d+(\.\d+)*((a|b|rc)\d+)?(\.dev\d+)?", version):
-        sys.exit("--applibs-floor needs a version such as 0.2.2 or 0.2.2rc1, not %r" % version)
-    with open(os.path.join(ROOT, "APPLIBS_FLOOR"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(version + "\n")
-    APPLIBS_FLOOR = version
-    APPLIBS_PIP = PIP[APPLIBS] = "omnipython-applibs>=" + version
+def floor_overrides(values, applibs=None):
+    updates = {}
+    if applibs is not None:
+        values = [*values, APPLIBS_DIST + "=" + applibs]
+    for item in values:
+        name, sep, version = item.partition("=")
+        if not sep or name not in FLOORS:
+            raise SystemExit("--floor needs a known distribution and version (PACKAGE=VERSION), got %r" % item)
+        if name in updates:
+            raise SystemExit("floor specified twice for %s" % name)
+        updates[name] = version
+    return updates
 
 
 def main(argv):
-    check = "--check" in argv
-    if "--applibs-floor" in argv:
-        i = argv.index("--applibs-floor")
-        if check or i + 1 >= len(argv):
-            sys.exit("--applibs-floor takes a version and can't be combined with --check")
-        set_applibs_floor(argv[i + 1])
+    parser = argparse.ArgumentParser(description="Regenerate Apps package and dependency files.", allow_abbrev=False)
+    parser.add_argument("--check", action="store_true", help="report stale generated files")
+    parser.add_argument("--omnipython", help="check desktop package coverage against this checkout")
+    parser.add_argument("--floor", action="append", default=[], metavar="PACKAGE=VERSION",
+                        help="change a distribution floor (repeatable)")
+    parser.add_argument("--applibs-floor", help="alias for --floor omnipython-applibs=VERSION")
+    parser.add_argument("--release-floor-inputs", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.check and (args.floor or args.applibs_floor is not None or args.release_floor_inputs):
+        parser.error("--check can't be combined with floor overrides")
+    if args.release_floor_inputs:
+        # Prepare release passes each input as one JSON string on stdin.
+        args.floor.extend(json.loads(sys.stdin.readline()).split())
+        legacy = json.loads(sys.stdin.readline())
+        if legacy:
+            args.floor.append(APPLIBS_DIST + "=" + legacy)
+    updates = floor_overrides(args.floor, args.applibs_floor)
     stale = []
-    omnipython = None
-    if "--omnipython" in argv:
-        i = argv.index("--omnipython")
-        if i + 1 >= len(argv):
-            sys.exit("--omnipython needs the path of an omnipython checkout")
-        omnipython = argv[i + 1]
+    omnipython = args.omnipython
+    if omnipython:
         left_out = check_desktop_split(omnipython)
         if left_out:
             sys.exit(
@@ -1051,7 +1118,23 @@ def main(argv):
     bad_manifests = validate_all_app_jsons(ROOT, omnipython)
     if bad_manifests:
         sys.exit("\n".join(bad_manifests))
-    wanted = packages()
+    if updates:
+        original = FLOORS
+        use_floors(FLOORS | updates)
+        try:
+            wanted = packages()
+            wanted.append((os.path.join(ROOT, FLOOR_SOURCE),
+                           json.dumps({"floors": FLOORS, "ci-ceilings": CI_CEILINGS}, indent=2) + "\n"))
+        finally:
+            use_floors(original)
+    else:
+        wanted = packages()
+    paths = {path for path, _ in wanted}
+    for top in (APPS, PROGRAMS):
+        for entry in os.listdir(top):
+            orphan = os.path.join(top, entry, "package.json")
+            if orphan not in paths and os.path.isfile(orphan):
+                stale.append(orphan + " (no app for it)")
     for path, text in wanted:
         try:
             with open(path, encoding="utf-8") as f:
@@ -1060,18 +1143,12 @@ def main(argv):
             current = None
         if current == text:
             continue
-        if check:
+        if args.check:
             stale.append(path)
-        else:
+        elif not stale:
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             print("wrote", os.path.relpath(path, ROOT))
-    paths = [path for path, _ in wanted]
-    for top in (APPS, PROGRAMS):
-        for entry in os.listdir(top):
-            orphan = os.path.join(top, entry, "package.json")
-            if orphan not in paths and os.path.isfile(orphan):
-                stale.append(orphan + " (no app for it)")
     if stale:
         sys.exit(
             "out of date: %s\nRun python tools/app_packages.py and commit the result."

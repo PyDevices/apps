@@ -200,18 +200,32 @@ class ReleasePackages(unittest.TestCase):
         self.assertNotIn("omnipython-applibs==", text)
 
     def test_applibs_floor_flag_raises_the_floor_and_what_names_it(self):
-        saved = (app_packages.APPLIBS_FLOOR, app_packages.APPLIBS_PIP, app_packages.PIP[app_packages.APPLIBS])
-        self.addCleanup(lambda: (setattr(app_packages, "APPLIBS_FLOOR", saved[0]),
-                                 setattr(app_packages, "APPLIBS_PIP", saved[1]),
-                                 app_packages.PIP.__setitem__(app_packages.APPLIBS, saved[2])))
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(app_packages, "ROOT", folder):
-            app_packages.set_applibs_floor("0.3.0rc2")
-            with open(os.path.join(folder, "APPLIBS_FLOOR"), encoding="utf-8") as f:
-                self.assertEqual(f.read(), "0.3.0rc2\n")
-        self.assertIn('"omnipython-applibs>=0.3.0rc2"', app_packages.render_pyproject())
-        self.assertIn(">=0.3.0rc2", app_packages.render(os.path.join(ROOT, "apps", "clock")))
-        with self.assertRaises(SystemExit):
-            app_packages.set_applibs_floor("latest")
+        original = app_packages.FLOORS
+        self.addCleanup(app_packages.use_floors, original)
+        updates = app_packages.floor_overrides([], "0.3.1rc2")
+        self.assertEqual(updates, {"omnipython-applibs": "0.3.1rc2"})
+        app_packages.use_floors(original | updates)
+        self.assertIn('"omnipython-applibs>=0.3.1rc2"', app_packages.render_pyproject())
+        clock = json.loads(app_packages.render(os.path.join(ROOT, "apps", "clock")))
+        self.assertIn(["applibs", ">=0.3.1rc2"], clock["deps"])
+        legacy = dict(app_packages.dependency_copies())[os.path.join(ROOT, "APPLIBS_FLOOR")]
+        self.assertEqual(legacy, "0.3.1rc2\n")
+
+    def test_floor_at_capped_release_is_rejected_even_for_a_candidate(self):
+        with mock.patch.object(app_packages, "packages") as render:
+            with self.assertRaisesRegex(SystemExit, "must be below its CI ceiling"):
+                app_packages.main(["--floor", "omnipython-desktop=0.12.0rc1"])
+            render.assert_not_called()
+
+    def test_check_rejects_stale_ci_floor(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "stubs.yml")
+            expected = dict(app_packages.dependency_copies())[os.path.join(ROOT, ".github/workflows/stubs.yml")]
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(expected.replace("omnipython-desktop>=", "omnipython-desktop=="))
+            with mock.patch.object(app_packages, "packages", return_value=[(path, expected)]):
+                with self.assertRaisesRegex(SystemExit, "out of date: .*stubs.yml"):
+                    app_packages.main(["--check"])
 
     def test_check_rejects_an_app_planted_with_a_latest_applibs_dependency(self):
         with tempfile.TemporaryDirectory() as folder:

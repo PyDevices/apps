@@ -17,13 +17,15 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
 ]
 keywords = ["lvgl", "controls", "apps", "micropython"]
-# Most of the libraries draw with LVGL, and applibs.app also needs omnipython-desktop
-# (multimer, appdev, and icons from 0.8.1.dev4). Both are large and a board has
-# them in its firmware, so they come with the `apps` extra, not by default.
+# Most of the libraries draw with LVGL, and applibs.app also needs omnipython-desktop.
+# Both are large and a board has them in its firmware, so they come with the
+# `apps` extra, not by default.
 dependencies = []
 
 [project.optional-dependencies]
+# BEGIN generated dependency requirements
 apps = ["omnipython-desktop>=0.11.0", "omnipython-lvgl"]
+# END generated dependency requirements
 
 [project.urls]
 Repository = "https://github.com/PyDevices/apps"
