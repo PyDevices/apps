@@ -30,7 +30,7 @@ W, H = %(w)d, %(h)d
 sys.modules["board_config"] = types.SimpleNamespace(display_drv=type("D", (), {"round": False})())
 for name in ("audioanalysis", "tflite"):
     sys.modules[name] = types.ModuleType(name)
-sys.modules["boarddev"] = types.SimpleNamespace(pcm_in=None)
+sys.modules["boarddev"] = types.SimpleNamespace(pcm_in=None, env_int=lambda name, default: default)
 _headless.display(W, H)
 _headless.pointer()
 import endpointkit
