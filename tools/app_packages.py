@@ -1088,6 +1088,17 @@ def floor_overrides(values, applibs=None):
     return updates
 
 
+def release_floor_inputs(stream):
+    """The floors Prepare release asks for: each input is one JSON line on
+    stream, the space-separated floors and then the applibs floor. An input
+    GitHub leaves unset arrives as null and asks for nothing."""
+    floors = (json.loads(stream.readline()) or "").split()
+    legacy = json.loads(stream.readline())
+    if legacy:
+        floors.append(APPLIBS_DIST + "=" + legacy)
+    return floors
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="Regenerate Apps package and dependency files.", allow_abbrev=False)
     parser.add_argument("--check", action="store_true", help="report stale generated files")
@@ -1100,11 +1111,7 @@ def main(argv):
     if args.check and (args.floor or args.applibs_floor is not None or args.release_floor_inputs):
         parser.error("--check can't be combined with floor overrides")
     if args.release_floor_inputs:
-        # Prepare release passes each input as one JSON string on stdin.
-        args.floor.extend(json.loads(sys.stdin.readline()).split())
-        legacy = json.loads(sys.stdin.readline())
-        if legacy:
-            args.floor.append(APPLIBS_DIST + "=" + legacy)
+        args.floor.extend(release_floor_inputs(sys.stdin))
     updates = floor_overrides(args.floor, args.applibs_floor)
     stale = []
     omnipython = args.omnipython
