@@ -953,6 +953,9 @@ class _Usb(endpointkit.Provider):
 
 applied = []
 links = endpointkit.Registry()
+# Start with both roles unticked so only the picker changes them.
+links.set_auto("audio.out", False)
+links.set_auto("audio.in", False)
 use = _Usb("audio.out", "usb-audio")
 use.role = endpointkit.USE
 offer = _Usb("audio.in", "usb-soundcard")
