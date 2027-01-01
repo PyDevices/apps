@@ -746,7 +746,7 @@ def render_pyproject():
         "# pip install omnipython-apps",
         "",
         "[build-system]",
-        'requires = ["setuptools>=69.0"]',
+        'requires = ["setuptools>=77.0.3"]',
         'build-backend = "setuptools.build_meta"',
         "",
         "[project]",
@@ -756,7 +756,7 @@ def render_pyproject():
         'description = "Every app for Home, with everything the apps need"',
         "readme = { text = %s, content-type = \"text/markdown\" }" % json.dumps(README),
         'authors = [{ name = "Brad Barnett" }]',
-        'license = { text = "MIT" }',
+        'license = "MIT"',
         "# Everything the apps need, as on a board: tools/app_packages.py's PIP table.",
         "dependencies = [",
     ]
@@ -781,6 +781,8 @@ def render_pyproject():
     lines += [
         "",
         "[tool.setuptools]",
+        # The explicit package-data list owns which app assets ship.
+        'include-package-data = false',
         'package-dir = { "apps" = "." }',
         "packages = [",
     ]
