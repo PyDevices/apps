@@ -328,7 +328,7 @@ _hand_over_snake()
 L.restart_into = _no_restart
 reg = endpointkit.registry
 reg.set_store(ROOT + "/endpoints.json")
-if PLANT == "midi_not_chosen" and hasattr(reg, "set_auto"):
+if PLANT == "midi_not_chosen":
     reg.set_auto("midi.in", False)
 reg.register(TVs())
 reg.refresh("cast.target")
