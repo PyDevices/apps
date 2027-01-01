@@ -327,6 +327,21 @@ def a_device_paired_elsewhere_shows_while_you_look():
 
 
 @check
+def a_radio_read_error_while_looking_keeps_the_last_list():
+    radio, _ = board(classic=[S21])
+    scope = Scope()
+    card = shown(scope)
+    radio.fails = OSError()
+    scope.tick()
+    expect("Can't read Bluetooth pairings: OSError" in texts(card), "it shows %r" % (texts(card),))
+    expect(rows(card) == ["9C:5F:B0:56:67:1B"], "it lost the last known pairing")
+    radio.fails = None
+    scope.tick()
+    expect("Can't read Bluetooth pairings: OSError" not in texts(card), "the error stayed after recovery")
+    scope.root.delete()
+
+
+@check
 def nothing_paired_says_how_to_pair():
     board(classic=[])
     scope = Scope()
@@ -451,6 +466,38 @@ def offers(*transports):
     return reg
 
 
+@check
+def bluetooth_le_input_without_a_bond_is_listed_and_can_be_forgotten():
+    from endpointkit.providers import bthid
+
+    class Remembered(bthid.Link):
+        prefix = "ble"
+
+    radio, sec = board(classic=[], le=[])
+    reg = offers()
+    link = Remembered()
+    key = "e08f4cacf9fd"
+    link.learn(key, "Desk keyboard", ["keys"], paired=True)
+    link.learn("9c5fb056671b", "Nearby keyboard", ["keys"])
+    bthid.register(reg, classic=False, ble=link)
+    scope = Scope()
+    try:
+        card = shown(scope)
+        expect(rows(card) == ["Desk keyboard (Bluetooth LE)"], "rows: %r" % (rows(card),))
+        sec.peers.append(PC)
+        scope.tick()
+        expect(rows(card) == ["E0:8F:4C:AC:F9:FD (Bluetooth LE)"], "the bonded HID peer is listed twice")
+        sec.peers.clear()
+        scope.tick()
+        click(button(card, "Forget"))
+        click(button(question(scope), "Forget"))
+        expect(key not in link.devices and rows(card) == [], "the remembered keyboard stayed after Forget")
+        expect(not radio.unpaired and not sec.forgot, "Forget tried removing a bond that didn't exist")
+    finally:
+        scope.root.delete()
+        bthid.unregister(reg)
+
+
 def role_card(reg, page_title, card_title):
     """Build the role card and record where its button opens Connections."""
     scope = Scope()
@@ -528,8 +575,11 @@ def settings_opens_bluetooth_pairing_directly():
 
         def discover(self, on):
             looking.append(on)
+            if on and fail:
+                raise OSError()
 
     looking = []
+    fail = False
     reg = offers()
     reg.register(Keyboard("keys", "ble-keys"))
     panel = picker.Picker(reg, poll_ms=0)
@@ -551,6 +601,10 @@ def settings_opens_bluetooth_pairing_directly():
     expect(panel.said.startswith("Searching...") and looking == [True], "the tap starts discovery")
     click(panel.back)
     expect(not panel.is_open() and looking == [True, False], "Back stops discovery and returns to Settings")
+    fail = True
+    click(pair)
+    expect(panel._pair_error == "Can't start searching: OSError", "pairing stored %r" % (panel._pair_error,))
+    panel.close()
     col.delete()
 
 

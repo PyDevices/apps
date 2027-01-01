@@ -514,7 +514,9 @@ class Picker:
             try:
                 provider.discover(on)
             except (OSError, ValueError) as error:
-                self._pair_error = str(error)
+                action = "start" if on else "stop"
+                detail = str(error) or type(error).__name__
+                self._pair_error = "Can't %s searching: %s" % (action, detail)
 
     def _advance_search(self):
         now = ticks_ms()
