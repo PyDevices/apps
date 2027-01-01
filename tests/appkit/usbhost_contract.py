@@ -268,6 +268,15 @@ _BoardConfig.usb_host_port = "full_speed"
 check(usb_host_on("ESP32S3") == (True, [True]), "usb_host_port full_speed: started at full speed")
 _BoardConfig.usb_host_port = False
 check(usb_host_on("ESP32P4") == (False, []), "a P4 whose board config keeps its host port: left alone")
+for invalid, running in (("fullspeed", False), (1, False), (0, False), (None, False), ("fullspeed", True)):
+    _BoardConfig.usb_host_port = invalid
+    try:
+        usb_host_on("ESP32P4", running=running)
+    except ValueError as exc:
+        check("usb_host_port" in str(exc) and not fake.starts,
+              "invalid usb_host_port %r is explained with running=%r" % (invalid, running))
+    else:
+        check(False, "invalid usb_host_port %r raises ValueError with running=%r" % (invalid, running))
 del sys.modules["board_config"]
 fake.no_host = True
 check(usb_host_on("ESP32P4") == (False, []), "firmware without a USB host: nothing")
