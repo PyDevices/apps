@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.1 (2027-01-01)
+
+- Prepare release: an unset floors input asks for no floor (#913)
+- CI: a gate job that waits for every other check (#912)
+- Dependency floors: generate Apps package and test requirements (#910)
+- Cast display: use HttpDisplay for browser mirroring (#909)
+- Publishing: require the selected Apps release tag before building (#911)
+- 0.11.0: Migrate Apps to httpserver (#908)
+- launcher: a script tile's restart_into() hands off, not back to Home (#907)
+- Home: bring up Ethernet from settings.toml (#905)
+- Home: skip Wi-Fi and Bluetooth LE on a board without a radio (#902)
+
 ## v0.3.0 (2026-12-28)
 
 - Floors: the omnipython 0.10.0, audiodsp 0.7.0 and library finals (#903)
