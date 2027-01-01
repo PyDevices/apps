@@ -1,7 +1,7 @@
 {
   "floors": {
     "omnipython": "0.11.0",
-    "omnipython-applibs": "0.3.0",
+    "omnipython-applibs": "0.3.1",
     "omnipython-audiodsp": "0.7.0",
     "omnipython-audioeffects": "0.6.0",
     "omnipython-audioinstruments": "0.6.0",
