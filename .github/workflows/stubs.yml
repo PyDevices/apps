@@ -24,9 +24,9 @@ permissions:
 
 env:
   # BEGIN generated dependency requirements
-  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.0,<0.12"
+  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.1.dev2,<0.12"
   AUDIODSP_REQUIREMENT: "omnipython-audiodsp>=0.7.0,<0.8"
-  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.0,<0.12"
+  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.1.dev2,<0.12"
   LVGL_REQUIREMENT: "omnipython-lvgl>=9.6.1,<9.7"
   PYGRAPHICS_REQUIREMENT: "omnipython-pygraphics>=0.4.0,<0.5"
   # END generated dependency requirements
@@ -36,7 +36,7 @@ jobs:
     uses: ./.github/workflows/omnipython-candidate.yml
     with:
       source-ref: 07afd24fa555e6375f1295726b7aaaebe0b2b25b
-      version: '0.11.0'
+      version: '0.11.1.dev2'
 
   stubs:
     needs: omnipython-candidate

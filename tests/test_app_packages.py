@@ -25,12 +25,18 @@ _spec.loader.exec_module(app_packages)
 
 
 def version_key(version):
-    """A release such as 0.10.0rc35 or 0.10.0 as a tuple that sorts in release order."""
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?", version)
+    """Sort development releases, release candidates, and finals."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:\.dev(\d+)|rc(\d+))?", version)
     if not match:
-        raise ValueError("not a release or release candidate: %r" % version)
-    major, minor, patch, rc = match.groups()
-    return (int(major), int(minor), int(patch), (0, int(rc)) if rc else (1, 0))
+        raise ValueError("not a supported release version: %r" % version)
+    major, minor, patch, dev, rc = match.groups()
+    if dev is not None:
+        stage = (0, int(dev))
+    elif rc is not None:
+        stage = (1, int(rc))
+    else:
+        stage = (2, 0)
+    return (int(major), int(minor), int(patch), stage)
 
 
 KIT = "https://example.com/kit.sf2"
@@ -164,11 +170,12 @@ class ReleasePackages(unittest.TestCase):
                 self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.0"))
 
     def test_applibs_requires_the_omnipython_core_it_imports_from(self):
-        # applibs.setup.web imports httpserver, which omnipython ships from 0.11.0.
+        # The Bluetooth Forget action needs the HID provider hook from 0.11.1.dev2.
         with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
             project = tomllib.load(f)["project"]
         self.assertEqual(project["dependencies"], ["omnipython>=" + app_packages.MINIMUMS["omnipython"]])
-        self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.0"))
+        self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.1.dev2"))
+        self.assertGreaterEqual(version_key(app_packages.FLOORS[app_packages.DESKTOP]), version_key("0.11.1.dev2"))
         # The large packages stay optional.
         self.assertEqual(
             project["optional-dependencies"]["apps"],
