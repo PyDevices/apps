@@ -173,14 +173,20 @@ class ReleasePackages(unittest.TestCase):
         # The Bluetooth Forget action needs the HID provider hook from 0.11.1.dev2.
         with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
             project = tomllib.load(f)["project"]
-        self.assertEqual(project["dependencies"], ["omnipython>=" + app_packages.MINIMUMS["omnipython"]])
+        self.assertEqual(project["dependencies"], ["omnipython>=" + app_packages.MINIMUMS["omnipython"] + ",<0.12"])
         self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.1.dev2"))
         self.assertGreaterEqual(version_key(app_packages.FLOORS[app_packages.DESKTOP]), version_key("0.11.1.dev2"))
         # The large packages stay optional.
         self.assertEqual(
             project["optional-dependencies"]["apps"],
-            [app_packages.pip_floor(app_packages.DESKTOP), app_packages.LVGL],
+            ["omnipython-desktop>=" + app_packages.FLOORS[app_packages.DESKTOP] + ",<0.12", app_packages.LVGL],
         )
+
+    def test_apps_wheel_requires_the_supported_omnipython_series(self):
+        requirements = tomllib.loads(app_packages.render_pyproject())["project"]["dependencies"]
+        for dist in (app_packages.OMNIPYTHON, app_packages.DESKTOP):
+            with self.subTest(dist=dist):
+                self.assertIn(dist + ">=" + app_packages.FLOORS[dist] + ",<0.12", requirements)
 
     def test_setup_requires_the_wifi_manager_that_serves_a_captive_hotspot(self):
         # start_hotspot(captive=True) came in 0.10.0rc35.

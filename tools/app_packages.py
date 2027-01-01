@@ -364,6 +364,13 @@ def pip_floor(dist):
     return dist + ">=" + FLOORS[dist] if dist in FLOORS else dist
 
 
+def wheel_requirement(dist):
+    requirement = pip_floor(dist)
+    if dist in (OMNIPYTHON, DESKTOP):
+        requirement += ",<" + CI_CEILINGS[dist]
+    return requirement
+
+
 def library_package(name):
     """What the index's package for this repository's library *name* needs:
     ``{"deps": [...], "upstream": [...], "circuitpython": [...]}``, each a
@@ -670,16 +677,16 @@ def pip_requirements():
     any app needs on a board (see `PIP`), sorted, each once."""
     # Audio processing comes from a separate wheel. The apps import its five
     # modules directly, so they name its floor.
-    wanted, unknown = {pip_floor(OMNIPYTHON), pip_floor(AUDIODSP)}, set()
+    wanted, unknown = {wheel_requirement(OMNIPYTHON), pip_floor(AUDIODSP)}, set()
     for name in apps():
         deps, upstream, _ = needs(os.path.join(APPS, name))
         for package, _ in deps + upstream:
             if package.startswith("github:PyDevices/apps/") or package in NOT_FOR_PIP:
                 continue
             if package in PIP:
-                wanted.add(pip_floor(PIP[package]))
+                wanted.add(wheel_requirement(PIP[package]))
                 if package == APPLIBS:
-                    wanted.update((LVGL, pip_floor(DESKTOP)))
+                    wanted.update((LVGL, wheel_requirement(DESKTOP)))
             else:
                 unknown.add(package)
         for module in imported(python_files(os.path.join(APPS, name))):
@@ -1042,10 +1049,10 @@ def dependency_copies():
     """Render the floor used by older scripts and the requirements for CI and docs."""
     yield os.path.join(ROOT, "APPLIBS_FLOOR"), APPLIBS_FLOOR + "\n"
     yield generated_block("pyproject.toml", [
-        "dependencies = " + json.dumps([pip_floor(OMNIPYTHON)]),
+        "dependencies = " + json.dumps([wheel_requirement(OMNIPYTHON)]),
         "",
         "[project.optional-dependencies]",
-        "apps = " + json.dumps([pip_floor(DESKTOP), LVGL]),
+        "apps = " + json.dumps([wheel_requirement(DESKTOP), LVGL]),
     ])
     yield generated_block(".github/workflows/tests.yml", ci_requirements(
         CI_CEILINGS, (LVGL, "omnipython-palettes"),
