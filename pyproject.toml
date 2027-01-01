@@ -22,10 +22,10 @@ keywords = ["lvgl", "controls", "apps", "micropython"]
 # `apps` extra, not by default. The libraries import modules of the omnipython
 # core, a small pure-Python wheel, so its floor is required always.
 # BEGIN generated dependency requirements
-dependencies = ["omnipython>=0.11.1.dev2"]
+dependencies = ["omnipython>=0.11.1.dev2,<0.12"]
 
 [project.optional-dependencies]
-apps = ["omnipython-desktop>=0.11.1.dev2", "omnipython-lvgl"]
+apps = ["omnipython-desktop>=0.11.1.dev2,<0.12", "omnipython-lvgl"]
 # END generated dependency requirements
 
 [project.urls]
