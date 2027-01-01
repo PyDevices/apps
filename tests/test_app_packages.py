@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
@@ -161,6 +162,18 @@ class ReleasePackages(unittest.TestCase):
                 )
                 # httpserver first ships in 0.11.0.
                 self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.0"))
+
+    def test_applibs_requires_the_omnipython_core_it_imports_from(self):
+        # applibs.setup.web imports httpserver, which omnipython ships from 0.11.0.
+        with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
+            project = tomllib.load(f)["project"]
+        self.assertEqual(project["dependencies"], ["omnipython>=" + app_packages.MINIMUMS["omnipython"]])
+        self.assertGreaterEqual(version_key(app_packages.MINIMUMS["omnipython"]), version_key("0.11.0"))
+        # The large packages stay optional.
+        self.assertEqual(
+            project["optional-dependencies"]["apps"],
+            [app_packages.pip_floor(app_packages.DESKTOP), app_packages.LVGL],
+        )
 
     def test_setup_requires_the_wifi_manager_that_serves_a_captive_hotspot(self):
         # start_hotspot(captive=True) came in 0.10.0rc35.

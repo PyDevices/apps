@@ -1042,6 +1042,9 @@ def dependency_copies():
     """Render the floor used by older scripts and the requirements for CI and docs."""
     yield os.path.join(ROOT, "APPLIBS_FLOOR"), APPLIBS_FLOOR + "\n"
     yield generated_block("pyproject.toml", [
+        "dependencies = " + json.dumps([pip_floor(OMNIPYTHON)]),
+        "",
+        "[project.optional-dependencies]",
         "apps = " + json.dumps([pip_floor(DESKTOP), LVGL]),
     ])
     yield generated_block(".github/workflows/tests.yml", ci_requirements(

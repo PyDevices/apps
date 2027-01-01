@@ -19,11 +19,12 @@ classifiers = [
 keywords = ["lvgl", "controls", "apps", "micropython"]
 # Most of the libraries draw with LVGL, and applibs.app also needs omnipython-desktop.
 # Both are large and a board has them in its firmware, so they come with the
-# `apps` extra, not by default.
-dependencies = []
+# `apps` extra, not by default. The libraries import modules of the omnipython
+# core, a small pure-Python wheel, so its floor is required always.
+# BEGIN generated dependency requirements
+dependencies = ["omnipython>=0.11.0"]
 
 [project.optional-dependencies]
-# BEGIN generated dependency requirements
 apps = ["omnipython-desktop>=0.11.0", "omnipython-lvgl"]
 # END generated dependency requirements
 
