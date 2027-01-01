@@ -8,6 +8,7 @@ fetches it once.
 """
 
 import importlib.util
+import io
 import json
 import os
 import re
@@ -210,6 +211,13 @@ class ReleasePackages(unittest.TestCase):
         self.assertIn(["applibs", ">=0.3.1rc2"], clock["deps"])
         legacy = dict(app_packages.dependency_copies())[os.path.join(ROOT, "APPLIBS_FLOOR")]
         self.assertEqual(legacy, "0.3.1rc2\n")
+
+    def test_prepare_release_inputs_left_unset_ask_for_no_floor(self):
+        self.assertEqual(app_packages.release_floor_inputs(io.StringIO('null\n"0.3.1"\n')),
+                         ["omnipython-applibs=0.3.1"])
+        self.assertEqual(app_packages.release_floor_inputs(io.StringIO('"a=1 b=2"\nnull\n')),
+                         ["a=1", "b=2"])
+        self.assertEqual(app_packages.release_floor_inputs(io.StringIO('""\n""\n')), [])
 
     def test_floor_at_capped_release_is_rejected_even_for_a_candidate(self):
         with mock.patch.object(app_packages, "packages") as render:
