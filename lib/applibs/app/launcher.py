@@ -727,15 +727,14 @@ def _app_done(app):
 
 
 def _bring_inputs():
-    # A Bluetooth keyboard or mouse chosen in Home types and points in the
-    # script too: its App reads them once they're registered here. A USB one
-    # it finds itself.
+    # Keep Home's input choices for the script. Register Bluetooth here;
+    # the script's App finds USB inputs when it starts.
     try:
         from . import connections
 
         connections.inputs()
     except Exception as exc:  # noqa: BLE001 - the script runs without them
-        _say("no Bluetooth keyboards or mice for the script: %s" % (exc,))
+        _say("couldn't restore input devices for the script: %s" % (exc,))
 
 
 def run_pending_script(data_root=None):

@@ -224,6 +224,7 @@ class Shell:
         if bar:
             self.bar = self.make_bar()
             self.bar._on_change = self._bar_moved
+            self._watch_auto_devices()
         elif launcher.home is not None:
             self.home_button = self.make_home_button()
         #: True once keyboards and mice on the board's USB host port or over
@@ -269,6 +270,78 @@ class Shell:
 
         return Bar(on_home=on_home, on_picker=self.open_picker, on_ringing=self.open_ringing,
                    on_quick=self.open_quick, has_quick=quick.available, on_link=self.open_link)
+
+    def _watch_auto_devices(self):
+        try:
+            import endpointkit
+        except ImportError:
+            return
+        event_auto = getattr(endpointkit, "AUTO", None)
+        registry = self.bar.registry
+        last_auto = getattr(registry, "last_auto", None)
+        if event_auto is None or last_auto is None:
+            return
+
+        from . import scope
+        from applibs.ui import look as ui, notice
+
+        words = {"audio.out": "Sound now on %s", "audio.in": "Mic now on %s", "midi.in": "MIDI in now on %s"}
+        toast = None
+        changes = {}
+        device = None
+
+        def undo():
+            toast.hide()
+            with registry.batch():
+                for kind, (chosen, previous, _) in changes.items():
+                    if registry.chosen(kind) == chosen:
+                        registry.select(kind, previous)
+            changes.clear()
+
+        def changed(event, kind):
+            nonlocal toast, device
+            if event != event_auto or kind not in words or registry.pinned(kind) is not None:
+                return
+            moved = last_auto(kind)
+            if moved is None:
+                return
+            endpoint_id, previous = moved
+            endpoint = registry.find(endpoint_id)
+            if endpoint is None:
+                return
+            if toast is None:
+                top = layer_top()
+                top.update_layout()
+                toast = notice.Toast(top)
+                scope.keep(toast.box)
+                width = top.get_width()
+                round_panel = is_round()
+                toast.label.set_style_max_width(width * 3 // 5 - 28 if round_panel else width - 44, 0)
+                toast.label.set_long_mode(lv.label.LONG_MODE.WRAP)
+                toast.box.set_flex_align(lv.FLEX_ALIGN.START, lv.FLEX_ALIGN.CENTER, lv.FLEX_ALIGN.CENTER)
+                if round_panel:
+                    toast.box.align(lv.ALIGN.BOTTOM_MID, 0, -36)
+                ui.button(toast.box, "Undo", undo, h=36, font=ui.small, color=ui.ACCENT)
+            # A headset can move sound and mic together. Keep both choices
+            # on the same Undo while that device's toast is still showing.
+            if (toast.box.has_flag(lv.obj.FLAG.HIDDEN) or not endpoint.device or endpoint.device != device
+                    or kind == "midi.in" or "midi.in" in changes):
+                changes.clear()
+            device = endpoint.device
+            original = changes[kind][1] if kind in changes else previous
+            changes[kind] = (registry.chosen(kind), original, endpoint.label)
+            shown = "audio.out" if "audio.out" in changes else kind
+            toast.show(words[shown] % changes[shown][2], ms=5000)
+
+        listening = registry.subscribe(None, changed)
+
+        def close(event):
+            registry.unsubscribe(listening)
+            if toast is not None:
+                scope.unkeep(toast.box)
+                toast.box.delete()
+
+        self.bar.root.add_event_cb(close, lv.EVENT.DELETE, None)
 
     def open_ringing(self):
         """What the bar's ringing item does when tapped: bring back a ringing

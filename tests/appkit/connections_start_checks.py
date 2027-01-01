@@ -198,6 +198,35 @@ connections.register(eager)
 check([p.name for p in eager.providers()] == [p.name for p in reg.providers()], "one register lists the same providers: %r" % [p.name for p in eager.providers()])
 check(listing(eager) == listing(reg), "and the same kinds and endpoints: %r" % (listing(eager),))
 
+class AutoRegistry(endpointkit.Registry):
+    def set_store(self, saved, *, on_save=None):
+        self.policy = saved.get("auto", {})
+        endpointkit.Registry.set_store(self, saved, on_save=on_save)
+
+    def auto(self, kind):
+        return getattr(self, "policy", {}).get(kind, True)
+
+
+def boot_headset(registry):
+    registry.register(Listed("audio.out", "usb-sound", [("headset", "Headset")]))
+    chosen = registry.chosen("audio.out")
+    if registry.auto("audio.out") and "usb-sound:headset" not in chosen:
+        registry.select("audio.out", ["usb-sound:headset"] + chosen)
+
+
+connections.BOARD_PROVIDERS = [("headset", boot_headset), ("speakers", speakers)]
+for selection, prefs, expected in (
+    (["spk:desk", "usb-sound:headset"], {}, ["spk:desk", "usb-sound:headset"]),
+    (["spk:desk"], {"audio.out": False}, ["spk:desk"]),
+):
+    del connections._done[:]
+    endpointkit.registry = AutoRegistry()
+    with open(kept_path, "w") as f:
+        json.dump({"selection": {"audio.out": selection}, "auto": prefs}, f)
+    connections.register()
+    chosen = endpointkit.registry.chosen("audio.out")
+    check(chosen == expected, "boot discovery preserves the saved sound order and switch: %r" % (chosen,))
+
 os.remove(kept_path)
 if FAILS:
     print("%d checks failed" % len(FAILS))

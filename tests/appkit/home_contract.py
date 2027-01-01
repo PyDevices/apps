@@ -125,6 +125,30 @@ from appdev import App  # noqa: E402
 from applibs.app import boardshell as touch  # noqa: E402
 from applibs.ui import look as ui  # noqa: E402
 
+class _AutoRegistry(endpointkit.Registry):
+    policy = None
+    recent = None
+
+    def auto(self, kind):
+        return self.policy.get(kind, True)
+
+    def set_auto(self, kind, on):
+        self.policy[kind] = on
+
+    def last_auto(self, kind):
+        return self.recent.get(kind)
+
+    def arrived(self, kind, endpoint_id):
+        previous = self.chosen(kind)
+        self.recent[kind] = (endpoint_id, previous)
+        self.select(kind, [endpoint_id] + (previous if kind != "audio.in" else []))
+        self._notify(endpointkit.AUTO, kind)
+
+
+reg = endpointkit.registry = _AutoRegistry()
+reg.policy, reg.recent = {}, {}
+endpointkit.AUTO = "auto"
+
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
 fake.bench(endpointkit.registry, delay=1)
@@ -578,7 +602,7 @@ la.switch("settings")
 settle()
 check(la.current == "settings", "Settings opens: %r" % (la.current,))
 listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants", "Link")]
-check(listed == ["Device", "Network", "Sound", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
+check(listed == ["Device", "Network", "Sound", "USB", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
 shot("settings_pages")
 
 
@@ -723,14 +747,65 @@ settle()
 settings_app = sys.modules.get("apps.settings")
 check(la.current == "settings" and settings_app is not None and settings_app.view is not None and settings_app.view.page == "Sound",
       "an app opens Settings at a page: %r" % (settings_app.view and settings_app.view.page,))
-del settings_app
 check(find(la.scope.root, "Board synth") is not None and find(la.scope.root, "SoundFont") is not None,
       "the Sound page has the synth's card: %r" % (texts(la.scope.root),))
 said = texts(la.scope.root)
 check("Audio out" in said and "Synth" in said and said.index("Audio out") < said.index("Synth"),
       "and Audio out, at the top: %r" % (said,))
+sound_auto = find(la.scope.root, "Use new sound devices automatically")
+check(sound_auto is not None, "Sound has a switch for automatic devices")
 shot("settings_sound")
+if sound_auto is not None:
+    switch = sound_auto.get_parent().get_child(1)
+    check(switch.has_state(lv.STATE.CHECKED), "Sound starts with both automatic choices on")
+    tap(switch)
+    check(not reg.auto("audio.out") and not reg.auto("audio.in"), "Sound switches both directions off")
+    tap(switch)
+    check(reg.auto("audio.out") and reg.auto("audio.in"), "Sound switches both directions back on")
 check(bar.title.get_text() == "Settings" and bar.title_icon is None, "an app's title is words again: %r" % (bar.title.get_text(),))
+
+reg.auto = None
+settings_app.view.open("Sound")
+check(find(la.scope.root, "Use new sound devices automatically") is None, "Sound omits the switch without registry.auto")
+del reg.auto
+settings_app.view.open("USB")
+settle()
+for label, kinds in (
+    ("Use new gamepads", ("gamepad",)),
+    ("Use new keyboards and mice", ("keys", "pointer")),
+    ("Use new MIDI devices", ("midi.in",)),
+):
+    said = find(la.scope.root, label)
+    check(said is not None, "USB has a switch labelled " + label)
+    if said is not None:
+        tap(said.get_parent().get_child(1))
+        check(all(not reg.auto(kind) for kind in kinds), label + " changes every kind in the row")
+
+del settings_app
+la.switch("home")
+settle()
+top = lv.layer_top()
+previous = {kind: reg.chosen(kind) for kind in ("audio.out", "audio.in")}
+for kind, name in (("audio.out", "pnpout"), ("audio.in", "pnpin")):
+    reg.register(fake.FakeProvider(kind, name, [("headset", "KM-K4")]))
+    endpoint_id = name + ":headset"
+    reg.find(endpoint_id).device = "usb:headset"
+    reg.arrived(kind, endpoint_id)
+settle()
+said, undo = find(top, "Sound now on KM-K4"), find(top, "Undo")
+check(said is not None and undo is not None, "Home shows a named toast with Undo for a USB headset")
+shot("home_sound_undo")
+if undo is not None:
+    tap(undo.get_parent())
+    check(all(reg.chosen(kind) == ids for kind, ids in previous.items()), "Undo restores both previous sound choices")
+    check(said.get_parent().has_flag(lv.obj.FLAG.HIDDEN), "Undo dismisses the toast")
+reg.arrived("audio.out", "pnpout:headset")
+_headless.advance(6000)
+settle()
+if said is not None:
+    check(said.get_parent().has_flag(lv.obj.FLAG.HIDDEN), "the toast expires")
+for kind, ids in previous.items():
+    reg.select(kind, ids)
 
 # -- Show apps and Info open --------------------------------------------------------
 

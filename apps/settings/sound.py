@@ -36,6 +36,13 @@ from applibs.ui.setting import SettingRow
 
 from . import pages, services
 
+@pages.card("Sound", pages._has_auto, first=True)
+def _auto_sound(scope, parent):
+    box = pages.box(parent, "New devices")
+    pages._auto_switch(box, pages._registry(), "Use new sound devices automatically", ("audio.out", "audio.in"))
+    return box
+
+
 pages.connections("Sound", "Audio out", ("audio.out",), first=True)
 
 MB = 1048576

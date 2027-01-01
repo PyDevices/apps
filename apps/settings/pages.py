@@ -28,6 +28,7 @@ import lvgl as lv
 
 from applibs.ui import symbols
 from applibs.ui import look as ui
+from applibs.ui.setting import SettingRow
 
 #: Every page, in the order the list shows them: its title and its icon, a
 #: Material Symbols name.
@@ -84,6 +85,23 @@ def _registry():
 
     found.register()  # once per device; the Shell's bar has usually done it
     return endpointkit.registry
+
+
+def _has_auto():
+    return getattr(_registry(), "auto", None) is not None
+
+
+def _auto_switch(parent, registry, text, kinds):
+    def enabled():
+        return all(registry.auto(kind) for kind in kinds)
+
+    def change(on):
+        with registry.batch():
+            for kind in kinds:
+                registry.set_auto(kind, on)
+        switch.set(enabled())
+
+    switch = SettingRow(parent, "", "switch", enabled(), on_change=change, subtitle=text)
 
 
 def connections(page, title, kinds, transports=None, first=False):

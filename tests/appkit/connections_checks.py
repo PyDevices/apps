@@ -1237,21 +1237,26 @@ for remember, read, replace in (
     check(after_forget.find_device(desk, include_saved=True) is None, "a forgotten device is gone after restart")
 
 for stored_inputs in (
-    {"keys": ["keyboard:desk"], "audio.out": ["speaker:main"],
+    {"keys": ["keyboard:desk"], "gamepad": ["pad:desk"], "audio.out": ["speaker:main"],
      "_enabled": {"pointer": ["mouse:remote"], "audio.out": ["speaker:other"]}},
-    {"selection": {"keys": ["keyboard:desk"], "audio.out": ["speaker:main"]},
-     "enabled": {"pointer": ["mouse:remote"], "audio.out": ["speaker:other"]}},
+    {"selection": {"keys": ["keyboard:desk"], "gamepad": ["pad:desk"], "audio.out": ["speaker:main"]},
+     "enabled": {"pointer": ["mouse:remote"], "audio.out": ["speaker:other"]},
+     "auto": {"gamepad": False}},
 ):
     _write_file(kept_path, json.dumps(stored_inputs))
     script = endpointkit.Registry()
     writes = []
     script.set_store({}, on_save=writes.append)
     _bluetooth_hid = connections.bluetooth_hid
-    connections.bluetooth_hid = lambda registry: True
-    check(connections.inputs(script, kept_path), "a script restores Bluetooth inputs")
+    has_bluetooth = "selection" not in stored_inputs
+    connections.bluetooth_hid = lambda registry: has_bluetooth
+    check(connections.inputs(script, kept_path) == has_bluetooth, "a script reports whether Bluetooth inputs are available")
     connections.bluetooth_hid = _bluetooth_hid
     check(script.chosen("keys") == ["keyboard:desk"] and script.enabled("pointer") == ["mouse:remote"],
           "a script brings back input choices and absent ticks")
+    check(script.chosen("gamepad") == ["pad:desk"], "a script brings back the chosen gamepads")
+    if "auto" in stored_inputs and getattr(script, "auto", None) is not None:
+        check(not script.auto("gamepad"), "a script brings back the automatic gamepad preference")
     check(not script.chosen("audio.out") and not script.enabled("audio.out") and not writes,
           "a script imports only input lists, without saving")
     script.select("keys", None)
