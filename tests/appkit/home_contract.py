@@ -125,29 +125,17 @@ from appdev import App  # noqa: E402
 from applibs.app import boardshell as touch  # noqa: E402
 from applibs.ui import look as ui  # noqa: E402
 
-class _AutoRegistry(endpointkit.Registry):
-    policy = None
-    recent = None
 
-    def auto(self, kind):
-        return self.policy.get(kind, True)
+class _UsbSound(fake.FakeProvider):
+    """A USB sound endpoint reported by a provider without a host port."""
 
-    def set_auto(self, kind, on):
-        self.policy[kind] = on
+    transport = "usb"
 
-    def last_auto(self, kind):
-        return self.recent.get(kind)
-
-    def arrived(self, kind, endpoint_id):
-        previous = self.chosen(kind)
-        self.recent[kind] = (endpoint_id, previous)
-        self.select(kind, [endpoint_id] + (previous if kind != "audio.in" else []))
-        self._notify(endpointkit.AUTO, kind)
+    def endpoint(self, local_id, label, state, asks=None):
+        return endpointkit.Provider.endpoint(self, local_id, label, state, asks=asks, device="usb:headset")
 
 
-reg = endpointkit.registry = _AutoRegistry()
-reg.policy, reg.recent = {}, {}
-endpointkit.AUTO = "auto"
+reg = endpointkit.registry = endpointkit.Registry()
 
 # The fakes are this device: the Shell registers no real provider beside them.
 connections.register = lambda registry=None: []
@@ -822,11 +810,10 @@ la.switch("home")
 settle()
 top = lv.layer_top()
 previous = {kind: reg.chosen(kind) for kind in ("audio.out", "audio.in")}
-for kind, name in (("audio.out", "pnpout"), ("audio.in", "pnpin")):
-    reg.register(fake.FakeProvider(kind, name, [("headset", "KM-K4")]))
-    endpoint_id = name + ":headset"
-    reg.find(endpoint_id).device = "usb:headset"
-    reg.arrived(kind, endpoint_id)
+output = reg.register(_UsbSound("audio.out", "pnpout", [("headset", "KM-K4")]))
+reg.register(_UsbSound("audio.in", "pnpin", [("headset", "KM-K4")]))
+check(reg.last_auto("audio.out") == ("pnpout:headset", previous["audio.out"]),
+      "the registry records the headset and its previous sound choice")
 settle()
 said, undo = find(top, "Sound now on KM-K4"), find(top, "Undo")
 check(said is not None and undo is not None, "Home shows a named toast with Undo for a USB headset")
@@ -835,7 +822,11 @@ if undo is not None:
     tap(undo.get_parent())
     check(all(reg.chosen(kind) == ids for kind, ids in previous.items()), "Undo restores both previous sound choices")
     check(said.get_parent().has_flag(lv.obj.FLAG.HIDDEN), "Undo dismisses the toast")
-reg.arrived("audio.out", "pnpout:headset")
+output.remove("headset")
+reg.poll()
+output.add("headset", "KM-K4")
+reg.poll()
+check(said is not None and not said.get_parent().has_flag(lv.obj.FLAG.HIDDEN), "the toast shows again on replug")
 _headless.advance(6000)
 settle()
 if said is not None:
