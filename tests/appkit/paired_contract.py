@@ -519,6 +519,41 @@ def role_cards_hide_without_their_providers():
     expect(bt is None, "a board with only USB HID shows the Bluetooth role card")
 
 
+@check
+def settings_opens_bluetooth_pairing_directly():
+    class Keyboard(endpointkit.Provider):
+        pairs = True
+        transport = "ble"
+        role = endpointkit.USE
+
+        def discover(self, on):
+            looking.append(on)
+
+    looking = []
+    reg = offers()
+    reg.register(Keyboard("keys", "ble-keys"))
+    panel = picker.Picker(reg, poll_ms=0)
+    scope = Scope()
+    scope.launcher = _Module()
+    scope.launcher.shell = _Module()
+
+    def open_picker():
+        panel.open()
+        return panel
+
+    scope.launcher.shell.open_picker = open_picker
+    col = lv.obj(scope.root)
+    for card in pages.cards("Bluetooth"):
+        card(scope, col)
+    pair = button(col, "Pair new device")
+    expect(pair is not None, "Settings > Bluetooth needs a pairing button")
+    click(pair)
+    expect(panel.said.startswith("Searching...") and looking == [True], "the tap starts discovery")
+    click(panel.back)
+    expect(not panel.is_open() and looking == [True, False], "Back stops discovery and returns to Settings")
+    col.delete()
+
+
 # -- plants ----------------------------------------------------------------------
 
 

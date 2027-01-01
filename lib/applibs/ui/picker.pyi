@@ -14,6 +14,8 @@ NOTHING: str
 IN_SETTINGS: str
 POLL_MS: int
 
+def can_pair_bluetooth(registry: Any) -> bool: ...
+
 def title(kind: str) -> str:
     """What the picker calls `kind`: "Audio out" for `audio.out`."""
 def icon(kind: str) -> str:
@@ -58,6 +60,7 @@ class Picker:
     def is_open(self) -> bool: ...
     def open(self, kind: str | None = None, only: Collection[str] | None = None, device: str | None = None) -> None:
         """Show Devices and groups, a kind's page, or the page for a device id."""
+    def open_pairing(self) -> None: ...
     def show_device(self, id: str) -> None:
         """Draw the service ticks for the device with this id."""
     def close(self) -> None:

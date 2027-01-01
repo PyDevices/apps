@@ -11,8 +11,7 @@ Bluetooth speaker shows by its name, the rest by their address. Bluetooth LE
 pairings show their address with a Bluetooth LE label.
 
 Keyboards, mice and gamepads each open the picker's list of choices, including
-a computer's own. To pair a new Bluetooth input, open Connections and tap
-Pair new device.
+a computer's own. Pair new device looks for Bluetooth input and audio devices.
 
 What this board is to a phone or computer shows its Bluetooth keyboard,
 mouse and gamepad choices and opens This board to change them. A board
@@ -163,6 +162,18 @@ class PairedCard:
     def _gone(self, e):
         self.timer.deinit()
         self.dismiss()
+
+
+def _can_pair():
+    from applibs.ui.picker import can_pair_bluetooth
+
+    return can_pair_bluetooth(pages._registry())
+
+
+@pages.card("Bluetooth", has=_can_pair, first=True)
+def _pair_card(scope, parent):
+    return pages._connection_row(parent, "bluetooth", "Pair new device",
+                                 lambda e: scope.launcher.shell.open_picker().open_pairing())
 
 
 @pages.card("Bluetooth", has=_has)
