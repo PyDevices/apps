@@ -662,11 +662,10 @@ def _saved_state(registry, kept, kinds):
     selection = _saved_lists(kept.get("selection", kept), kinds)
     # A choice made by the user stays in force. An arrival can race the
     # read at startup, so its automatic choice gives way to the saved one.
-    last_auto = getattr(registry, "last_auto", None)
     return {
         "selection": {kind: ids for kind, ids in selection.items()
                       if kind not in endpointkit.KINDS or not registry.chosen(kind)
-                      or (last_auto is not None and last_auto(kind) is not None)},
+                      or registry.last_auto(kind) is not None},
         "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
@@ -681,11 +680,10 @@ def _remember(registry, read, write, skip=()):
 def _import_kept(registry, kept, write, skip):
     kept = kept if isinstance(kept, dict) else {}
     waiting = {}
-    if getattr(registry, "auto", None) is not None:
-        # Some providers declare their kinds when they register.
-        for group in (kept.get("selection", kept), kept.get("enabled", kept.get("_enabled"))):
-            if isinstance(group, dict):
-                waiting.update({kind: None for kind, ids in group.items() if isinstance(ids, list)})
+    # Some providers declare their kinds when they register.
+    for group in (kept.get("selection", kept), kept.get("enabled", kept.get("_enabled"))):
+        if isinstance(group, dict):
+            waiting.update({kind: None for kind, ids in group.items() if isinstance(ids, list)})
 
     def kinds():
         known = tuple(kind for kind in endpointkit.KINDS if kind not in skip)
@@ -723,6 +721,7 @@ def _legacy_device_settings(kept):
 
 
 def _kept_lists(registry, groups, kinds, *, keep_empty=False):
+    # EndpointKit keeps a selection entry empty only for an explicit choice.
     out = {}
     for kind in kinds:
         ids = [endpoint_id for endpoint_id in groups.get(kind, ()) if _kept(registry, endpoint_id)]

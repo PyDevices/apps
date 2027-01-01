@@ -1151,6 +1151,24 @@ check(json.loads(_read_file(kept_path))["selection"].get("audio.out") == [],
       "choosing no audio output is saved explicitly")
 
 
+# A resource conflict clears the outgoing route without choosing silence.
+_write_file(kept_path, "{}")
+conflict = endpointkit.Registry()
+conflict.register(FakeProvider("audio.out", "speaker", [("jack", "Speaker")], resources=("codec",)))
+conflict.register(FakeProvider("audio.in", "microphone", [("jack", "Mic")], resources=("codec",)))
+connections.remember_in_data(conflict, kept_path)
+conflict.select("audio.out", "speaker:jack")
+conflict.select("audio.in", "microphone:jack", confirm=True)
+check(conflict.chosen("audio.out") == [], "the microphone takes the speaker's codec")
+check("audio.out" not in json.loads(_read_file(kept_path))["selection"],
+      "the conflict does not save an explicit empty output")
+restart = endpointkit.Registry()
+connections.remember_in_data(restart, kept_path)
+restart.register(_BootHeadset("audio.out", "usb-audio-out"))
+check(restart.chosen("audio.out") == ["usb-audio-out:peer"],
+      "a headset plugged in at boot can replace the output cleared by a conflict")
+
+
 class _Keyboard(FakeProvider):
     transport = "bt"
     role = endpointkit.USE
