@@ -43,6 +43,7 @@ can. The functions above the class (`groups`, `kinds`, `summary`,
 
 import endpointkit
 import lvgl as lv
+from multimer import ticks_diff, ticks_ms
 from applibs.ui import symbols
 
 from applibs.app import connections, keys, scope, shell
@@ -67,12 +68,37 @@ IN_SETTINGS = "Nothing to connect to here. The network, keyboards and storage ar
 #: How often, in milliseconds, the open picker asks endpointkit for news.
 POLL_MS = 250
 
+# Give both the 10-second HID scans and Classic audio inquiry time to finish.
+_SEARCH_MS = 12000
+_BT = ("bt", "ble")
+_HID = ("keys", "pointer", "gamepad")
+_PAIR_HELP = "Put your device in pairing mode."
+
 _STATES = {
     endpointkit.AVAILABLE: "",
     endpointkit.CONNECTED: "Connected",
     endpointkit.NEEDS_PAIRING: "Needs pairing",
     endpointkit.UNAVAILABLE: "Unavailable",
 }
+
+
+def _audio_pair_provider(registry):
+    # Both profiles share the same inquiry. Prefer stereo output when present.
+    providers = registry.providers("audio.out")
+    for name in ("bt-out", "bt-headset-out"):
+        for provider in providers:
+            if provider.name == name and provider.transport == "bt":
+                return provider
+
+
+def _bluetooth_pair_provider(provider):
+    return provider.pairs and provider.transport in _BT and provider.kind in _HID
+
+
+def can_pair_bluetooth(registry):
+    """Return whether *registry* can find Bluetooth input or audio devices."""
+    return _audio_pair_provider(registry) is not None or any(
+        _bluetooth_pair_provider(p) for p in registry.providers())
 
 
 def title(kind):
@@ -243,6 +269,13 @@ class Picker:
         self._device = None
         self._direct_device = False
         self._pairing = False
+        self._pair_from_settings = False
+        self._pair_providers = ()
+        self._search_at = None
+        self._audio_provider = None
+        self._audio_radio = None
+        self._audio_started = False
+        self._pair_error = ""
         self._batch = None
         self._dirty = False
         self._timer = None
@@ -357,6 +390,8 @@ class Picker:
                 if look is not None:
                     look()
         self.registry.poll()
+        if self._search_at is not None:
+            self._advance_search()
         self._connection_note()
         if self._dirty and self.asking is None:
             self._draw()
@@ -378,7 +413,7 @@ class Picker:
         groups, when the group has only that kind), and from a group to the
         groups. Back closes the picker from a Settings kind or a device
         opened directly."""
-        if self._direct_device:
+        if self._direct_device or self._pair_from_settings:
             self.close()
             return
         if self.kind is None:
@@ -441,17 +476,141 @@ class Picker:
         self.kind = kind
         self._draw()
 
-    def _show_pairing(self):
+    def open_pairing(self):
+        """Open Bluetooth pairing from Settings. Back returns to Settings."""
+        if not self.is_open():
+            self.open()
+        else:
+            self._leave_pairing()
+            self._leave_device()
+            self.kind = self.section = self.only = None
+        self._show_pairing(from_settings=True)
+
+    def _show_pairing(self, from_settings=False):
         self._pairing = True
+        self._pair_from_settings = from_settings
+        self._start_search()
+
+    def _start_search(self):
+        self._pair_error = ""
+        self._pair_providers = tuple(p for p in self.registry.providers()
+                                     if p.pairs and (not self._pair_from_settings or _bluetooth_pair_provider(p)))
+        self._audio_provider = _audio_pair_provider(self.registry)
+        if self._audio_provider is not None:
+            import btclassic
+
+            self._audio_radio = btclassic.Bluetooth()
+        self._audio_started = False
+        if self._audio_radio is not None or any(_bluetooth_pair_provider(p) for p in self._pair_providers):
+            self._search_at = ticks_ms()
         # Start discovery in the tap so a browser provider can open its chooser.
-        self.registry.discover(True)
+        self._discover(True)
+        if self._search_at is not None:
+            self._advance_search()
         self._draw()
+
+    def _discover(self, on):
+        for provider in self._pair_providers:
+            try:
+                provider.discover(on)
+            except (OSError, ValueError) as error:
+                action = "start" if on else "stop"
+                detail = str(error) or type(error).__name__
+                self._pair_error = "Can't %s searching: %s" % (action, detail)
+
+    def _advance_search(self):
+        now = ticks_ms()
+        expired = ticks_diff(now, self._search_at) >= _SEARCH_MS
+        radio = self._audio_radio
+        if radio is not None and not self._audio_started:
+            # Audio and Classic HID share one inquiry. Wait until HID is done.
+            if not radio.active() or not radio.inquiring():
+                self._audio_started = True
+                self.registry.refresh(self._audio_provider.kind)
+                self._search_at = now
+                return
+            if expired:
+                self._pair_error = "Bluetooth is busy. Try searching again."
+        if expired:
+            self._stop_search()
+            self._dirty = True
+
+    def _stop_audio_scan(self):
+        radio = self._audio_radio
+        if self._audio_started and radio.active() and radio.inquiring():
+            radio.inquiry(0)
+
+    def _stop_search(self):
+        if self._search_at is not None:
+            self._stop_audio_scan()
+        self._search_at = None
+        self._discover(False)
+        self._pair_providers = ()
 
     def _leave_pairing(self):
         if self._pairing:
             self._pairing = False
+            self._pair_from_settings = False
             self._dismiss()
-            self.registry.discover(False)
+            self._stop_search()
+            self._audio_provider = self._audio_radio = None
+            self._audio_started = False
+
+    def _draw_pairing(self):
+        self.heading.set_text("Pair new device")
+        self.back.remove_flag(lv.obj.FLAG.HIDDEN)
+        self.scan.add_flag(lv.obj.FLAG.HIDDEN)
+        transports = _devices._pairing_transports(self.registry)
+        if self._pair_from_settings:
+            transports &= set(_BT)
+        peers = _devices._pairing_devices(self.registry, transports)
+        if self._pair_from_settings:
+            peers = [d for d in peers if any(item.kind in _HID for item in d.services)]
+        searching = self._search_at is not None
+        bluetooth = self._audio_provider is not None or any(
+            _bluetooth_pair_provider(p) for p in self.registry.providers())
+        if bluetooth:
+            self._say(("Searching... " if searching else "") + _PAIR_HELP)
+            if searching:
+                self._row(None, "Stop searching", None, lambda e: self.go_back())
+            else:
+                self._row(None, "Search again", None, lambda e: self._start_search())
+        elif not peers:
+            self._say(_PAIR_HELP)
+        if self._pair_error:
+            self.list.add_text(self._pair_error)
+        for device in peers:
+            self._row(None, device.name, _devices._pairing_detail(self.registry, device),
+                      lambda e, id=device.id: self._choose_peer(id))
+        if self._audio_started and self._audio_radio.active():
+            paired = {bytes(addr) for addr in self._audio_radio.paired()}
+            seen = {bytes(addr) for addr, _, _, _ in self._audio_radio.found()} - paired
+            for ep in self.registry.endpoints(self._audio_provider.kind):
+                if (ep.provider is self._audio_provider and ep.state == endpointkit.AVAILABLE
+                        and bytes.fromhex(ep.local_id) in seen):
+                    label = ep.caps.get("device_name", ep.label)
+                    self._row(None, label, "Bluetooth audio", lambda e, id=ep.id: self._connect_audio(id))
+
+    def _connect_audio(self, endpoint_id, confirm=False):
+        # The audio provider authenticates when it connects the chosen output.
+        ep = self.registry.find(endpoint_id)
+        self._stop_search()
+        if ep is None:
+            self._draw()
+            return
+        try:
+            self.registry.select(ep.kind, ep.id, confirm=confirm)
+        except endpointkit.Conflict as conflict:
+            self._draw()
+            self._ask(conflict, ep.id, lambda: self._connect_audio(ep.id, confirm=True))
+            return
+        if ep.error:
+            self._pair_error = ep.error
+            self._draw()
+        else:
+            direct = self._pair_from_settings
+            self.show_device(ep.device)
+            self._direct_device = direct
 
     def _draw(self):
         kind = self.kind
@@ -460,15 +619,7 @@ class Picker:
         self.list.clean()
         self.group.remove_all_objs()
         if self._pairing:
-            self.heading.set_text("Pair new device")
-            self.back.remove_flag(lv.obj.FLAG.HIDDEN)
-            self.scan.add_flag(lv.obj.FLAG.HIDDEN)
-            peers = _devices._pairing_devices(self.registry, _devices._pairing_transports(self.registry))
-            for device in peers:
-                self._row(None, device.name, _devices._pairing_detail(self.registry, device),
-                          lambda e, id=device.id: self._choose_peer(id))
-            if not peers:
-                self._say("Put your device in pairing mode.")
+            self._draw_pairing()
         elif self._device is not None:
             _devices._page(self, self._device, _endpoint_detail)
         elif kind is None:
@@ -477,11 +628,13 @@ class Picker:
                 self.heading.set_text("Connections")
                 self.back.add_flag(lv.obj.FLAG.HIDDEN)
                 paired = _devices._device_rows(self.registry)
-                can_pair = bool(_devices._pairing_transports(self.registry))
+                bluetooth = can_pair_bluetooth(self.registry)
+                can_pair = bluetooth or bool(_devices._pairing_transports(self.registry))
                 if paired or can_pair:
                     self.list.add_text("Devices")
                 if can_pair:
-                    self._row(None, "Pair new device", None, lambda e: self._show_pairing())
+                    self._row("bluetooth" if bluetooth else None,
+                              "Pair new device", None, lambda e: self._show_pairing())
                 for device, detail in paired:
                     row = self._row(None, device.name, detail, lambda e, id=device.id: self.show_device(id))
                     if device.state == endpointkit.UNAVAILABLE:
@@ -656,6 +809,8 @@ class Picker:
     def _pair_peer(self, device_id, field):
         secret = field.get_text() if field is not None else None
         self._dismiss()
+        if device_id.startswith("bt:"):
+            self._stop_audio_scan()
         try:
             self.registry.pair_device(device_id, secret)
         except ValueError as error:
@@ -671,7 +826,9 @@ class Picker:
                 # the next tap: either way the new devices are on the list.
                 self.show(None)
             else:
+                direct = self._pair_from_settings
                 self.show_device(device_id)
+                self._direct_device = direct
 
     def _ask_pair(self, ep, error=None, submit=None):
         """The pairing question: a password or PIN field when *ep* asks for

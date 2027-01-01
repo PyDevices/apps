@@ -8,11 +8,11 @@ Paired devices lists every phone, computer, speaker or keyboard the board
 holds a Bluetooth pairing for, with Forget beside each. A forgotten device
 has to pair again before it can connect. A phone playing through the
 Bluetooth speaker shows by its name, the rest by their address. Bluetooth LE
-pairings show their address with a Bluetooth LE label.
+pairings show their address with a Bluetooth LE label. Bluetooth LE input
+devices are also listed when the HID connection needed no security bond.
 
 Keyboards, mice and gamepads each open the picker's list of choices, including
-a computer's own. To pair a new Bluetooth input, open Connections and tap
-Pair new device.
+a computer's own. Pair new device looks for Bluetooth input and audio devices.
 
 What this board is to a phone or computer shows its Bluetooth keyboard,
 mouse and gamepad choices and opens This board to change them. A board
@@ -67,6 +67,15 @@ def _names():
     return {bytes(sink.peer): sink.peer_name}
 
 
+def _hid_peers():
+    try:
+        from endpointkit.providers import bthid
+    except ImportError:
+        return {}
+    return {(link.prefix, bytes.fromhex(key)): dev.label()
+            for link in bthid.links() for key, dev in link.devices.items() if dev.paired}
+
+
 def paired():
     """Return ``(stack, address, title)`` for each paired device."""
     rows = []
@@ -81,6 +90,10 @@ def paired():
     if sec is not None:
         for addr in sec.bond_addresses():
             rows.append((LE, addr, "%s (Bluetooth LE)" % address(addr)))
+    listed = {key for stack, key, _ in rows if stack == LE}
+    for (transport, key), name in _hid_peers().items():
+        if transport == "ble" and key not in listed:
+            rows.append((LE, key, "%s (Bluetooth LE)" % name))
     return rows
 
 
@@ -89,19 +102,32 @@ def forget(stack, key):
 
     Raises:
         ValueError: a missing address or an unknown Bluetooth stack.
+        OSError: no Bluetooth LE pairing store can forget this device.
     """
     if key is None:
         raise ValueError("forget one Bluetooth device at a time")
+    transport = {CLASSIC: "bt", LE: "ble"}.get(stack)
+    if transport is None:
+        raise ValueError("no Bluetooth stack %r" % (stack,))
+    remembered = (transport, key) in _hid_peers()
     if stack == CLASSIC:
         _classic().unpair(key)
-    elif stack == LE:
-        _le().forget(key)
     else:
-        raise ValueError("no Bluetooth stack %r" % (stack,))
+        sec = _le()
+        if sec is None:
+            if not remembered:
+                raise OSError("Bluetooth LE pairings are unavailable")
+        elif not remembered or key in sec.bond_addresses():
+            sec.forget(key)
+    if remembered:
+        # Registry.forget calls each input provider so its remembered peer
+        # and any service choices are removed together.
+        local = "".join("%02x" % b for b in key)
+        pages._registry().forget("%s:%s" % (transport, local))
 
 
 def _has():
-    return _classic() is not None or _le() is not None
+    return _classic() is not None or _le() is not None or bool(_hid_peers())
 
 
 class PairedCard:
@@ -113,19 +139,33 @@ class PairedCard:
         self.card = pages.box(parent, "Paired devices")
         self.shown = None
         self.asking = None  # the question, while it's open
+        self.read_error = None
         self.fill()
         self.timer = scope.every(LOOK_MS, self.look)
         self.card.add_event_cb(self._gone, lv.EVENT.DELETE, None)
 
     def look(self, t=None):
         """Show what's paired now, when it changed."""
-        self.fill()
+        try:
+            self.fill()
+        except OSError as error:
+            detail = str(error) or type(error).__name__
+            message = "Can't read Bluetooth pairings: %s" % detail
+            if self.read_error is None:
+                self.read_error = pages.note(self.card, message)
+            else:
+                self.read_error.set_text(message)
+        else:
+            if self.read_error is not None:
+                self.read_error.delete()
+                self.read_error = None
 
     def fill(self):
         rows = paired()
         if rows == self.shown:
             return
         self.shown = rows
+        self.read_error = None
         card = self.card
         while card.get_child_count() > 1:  # the title stays
             card.get_child(1).delete()
@@ -163,6 +203,18 @@ class PairedCard:
     def _gone(self, e):
         self.timer.deinit()
         self.dismiss()
+
+
+def _can_pair():
+    from applibs.ui.picker import can_pair_bluetooth
+
+    return can_pair_bluetooth(pages._registry())
+
+
+@pages.card("Bluetooth", has=_can_pair, first=True)
+def _pair_card(scope, parent):
+    return pages._connection_row(parent, "bluetooth", "Pair new device",
+                                 lambda e: scope.launcher.shell.open_picker().open_pairing())
 
 
 @pages.card("Bluetooth", has=_has)

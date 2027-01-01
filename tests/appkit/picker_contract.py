@@ -1370,10 +1370,21 @@ def _check_pairing():
         picker.close()
         return
     tap(row(picker, label)[0])
+    check(picker.said == "Searching... Put your device in pairing mode.",
+          "the pairing page says what it is doing and how to make a device appear")
+    stop = row(picker, "Stop searching")
+    check(stop is not None, "the pairing page offers Stop searching")
+    if stop is not None:
+        tap(stop[0])
+        check(classic.discovery == ble.discovery == [True, False] and label in texts(picker),
+              "Stop searching stops both scans and returns to Connections")
+        classic.discovery.clear()
+        ble.discovery.clear()
+        tap(row(picker, label)[0])
     picker.tick()
     check(classic.discovery == ble.discovery == [True] and not local.discovery,
           "Pair new device starts discovery on both radios")
-    check([(r[1], r[2]) for r in rows(picker)] == [(classic.label, "BT"), (ble.label, "BLE")],
+    check([(r[1], r[2]) for r in rows(picker) if r[1] != "Stop searching"] == [(classic.label, "BT"), (ble.label, "BLE")],
           "one pairing list shows only unpaired devices with BT and BLE tags")
     tap(picker.back)
     check(classic.discovery == ble.discovery == [True, False] and label in texts(picker),
@@ -1412,6 +1423,66 @@ def _check_pairing():
         tap(row(picker, ble.label)[0])
         check(ble.secrets == [None] and picker.asking is None and picker.heading.get_text() == ble.label,
               "a device that asks for no secret pairs at the tap")
+    picker.close()
+
+
+def _check_audio_pairing():
+    class Radio:
+        running = False
+        seen = False
+        calls = []
+
+        def active(self):
+            return True
+
+        def inquiring(self):
+            return self.running
+
+        def inquiry(self, ms):
+            self.calls.append(ms)
+            self.running = ms > 0
+
+        def paired(self):
+            return [b"\x00\x00\x00\x00\x00\x01"]
+
+        def found(self):
+            return [(addr, "", 0, 0) for addr in self.paired() + [b"\x00\x00\x00\x00\x00\x02"]] if self.seen else []
+
+    class Speaker(endpointkit.Provider):
+        transport = "bt"
+        role = endpointkit.USE
+        scans = 0
+
+        def scan(self):
+            self.scans += 1
+            if self.scans > 1:
+                radio.inquiry(10240)
+            return self.poll()
+
+        def poll(self):
+            return [self.endpoint(local, label, device="bt:" + local) for local, label in
+                    [("000000000001", "Paired headphones"), ("000000000002", "Desk speaker")]] if radio.seen else []
+
+    radio = Radio()
+    sys.modules["btclassic"] = type("BluetoothModule", (), {"Bluetooth": staticmethod(lambda: radio)})
+    registry = endpointkit.Registry()
+    registry.register(Speaker("audio.out", "bt-out"))
+    picker = P.Picker(registry, poll_ms=0)
+    picker.open()
+    pair_button = row(picker, "Pair new device")
+    check(pair_button is not None, "an audio-only board offers pairing")
+    if pair_button is not None:
+        tap(pair_button[0])
+        check(radio.calls == [10240] and row(picker, "Desk speaker") is None, "the audio scan starts at the tap")
+        radio.seen = True
+        picker.tick()
+        speaker = row(picker, "Desk speaker")
+        check(speaker is not None and row(picker, "Paired headphones") is None,
+              "the unpaired audio result appears as it is found")
+        if speaker is not None:
+            tap(speaker[0])
+            check(radio.calls == [10240, 0] and registry.chosen("audio.out") == ["bt-out:000000000002"],
+                  "tapping audio stops inquiry and connects the chosen speaker")
     picker.close()
 
 
@@ -1497,6 +1568,7 @@ def _check_grants():
 
 
 _check_pairing()
+_check_audio_pairing()
 _check_grants()
 print("%d checks, %d failed" % (checks[0], len(failures)))
 sys.exit(1 if failures else 0)
