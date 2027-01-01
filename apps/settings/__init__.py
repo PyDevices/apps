@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Settings: what you can change about this device, a page for each part of it.
 
-The pages are Device, Setup, Network, Bluetooth, Sound, Second screen, Storage, USB,
-Assistants and Link, and only the ones this device has a setting on are listed.
+The pages are Device, Setup, Network, Bluetooth, Sound, Input devices,
+Second screen, Storage, USB, Assistants and Link. Only the ones this device
+has a setting on are listed.
 On a narrow screen the list comes first and a page opens over it, with a
 back button; on a wide one the list stays on the left and the page is on the
 right. A device with one page opens on it. Another app can open Settings at
@@ -12,8 +13,8 @@ a page by its title: ``scope.switch("settings", at="Bluetooth")``.
 
 Each page is a column of cards, and each card is a function registered on
 its page in `pages`, in the module for that page (`device`, `network`,
-`bluetooth`, `sound`, `storage`, `usb`, `assistants`, `link`). Another setting is
-another card function there, or a new module imported below. A
+`bluetooth`, `sound`, `inputdevices`, `storage`, `usb`, `assistants`, `link`).
+Another setting is another card function there, or a new module imported below. A
 `pages.connections` card opens the picker's kind pages for settings such as
 network, keyboards, storage and the assistant. The board's Bluetooth and
 USB role cards open This board and USB port.
@@ -28,7 +29,7 @@ from applibs.ui import symbols
 from applibs.ui import look as ui
 
 from . import pages
-from . import device, network, bluetooth, services, sound, screen, storage, usb, assistants, link  # noqa: F401  each registers its cards
+from . import device, network, bluetooth, services, sound, inputdevices, screen, storage, usb, assistants, link  # noqa: F401  each registers its cards
 from . import hotspot  # noqa: F401  after services, so its card follows the Network page's own
 
 #: A screen at least this wide shows the list and the page side by side.

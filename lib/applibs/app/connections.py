@@ -128,7 +128,7 @@ _USB_HOST_KINDS = ("audio.out", "audio.in", "midi.in", "midi.out", "keys", "poin
                    "camera", "storage", "serial", "net")
 
 _done = []
-_todo = []  # while `start` waits: [registry, keep choices in data?, names, providers left]
+_todo = []  # while `start` waits: [registry, store setup still due, names, providers left]
 _usb = []
 _usb_busy = False
 _EBUSY = getattr(errno, "EBUSY", 16)
@@ -531,7 +531,9 @@ def register(registry=None):
         return []  # the picker and the bar have nothing to show either
     if not _todo:
         _begin(registry)
-    registry, own, names, providers = _todo
+    if _done:
+        return _done[0]
+    registry, store_later, names, providers = _todo
     # One at a time off the list, so a provider that asks for the rest while
     # it registers doesn't register any of them twice.
     while providers:
@@ -547,10 +549,8 @@ def register(registry=None):
         names.append(name)
     if _done:
         return _done[0]
-    if sys.platform in BROWSERS:
-        remember_in_page(registry)
-    elif own:
-        remember_in_data(registry)
+    if store_later is not None:
+        store_later(registry)
     del _todo[:]
     _done.append(names)
     return names
@@ -564,9 +564,9 @@ def start(registry=None):
     On a board with Wi-Fi that's `wifinet`; elsewhere nothing registers
     until `register`. `register` then registers the rest in *registry*, in
     the order it would have all along, and brings back the kept choices
-    after them, so the picker lists the same endpoints in the same order
-    and a kept choice resolves as it did. Once everything is registered,
-    calling it does nothing.
+    for them. With plug and play, restore choices before providers scan,
+    so devices already plugged in use the saved order and preferences.
+    Once everything is registered, calling it does nothing.
     """
     if _done:
         return _done[0]
@@ -574,7 +574,7 @@ def start(registry=None):
         return []
     if not _todo:
         _begin(registry)
-    return list(_todo[2])
+    return _done[0] if _done else list(_todo[2])
 
 
 def pending():
@@ -598,7 +598,13 @@ def _begin(registry):
         providers = WEB_PROVIDERS
     elif sys.platform == "android":
         providers = ANDROID_PROVIDERS
-    _todo[:] = [registry, own, names, list(providers)]
+    store = remember_in_page if sys.platform in BROWSERS else remember_in_data if own else None
+    early = store is not None and getattr(registry, "auto", None) is not None
+    _todo[:] = [registry, None if early else store, names, list(providers)]
+    if early:
+        # Restore before a provider scans, including USB started by appdev
+        # while the remaining providers wait for the Shell's first frame.
+        store(registry)
 
 
 #: Where a browser page keeps its choices: the page's localStorage, by this key.
@@ -653,16 +659,25 @@ def _saved_state(registry, kept, kinds):
         kept = {}
     selection = _saved_lists(kept.get("selection", kept), kinds)
     return {
-        "selection": {kind: ids for kind, ids in selection.items() if ids and not registry.chosen(kind)},
+        "selection": {kind: ids for kind, ids in selection.items()
+                      if ids and (kind not in endpointkit.KINDS or not registry.chosen(kind))},
         "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
 
 def _remember(registry, kept, write, skip=()):
-    def kinds():
-        return tuple(kind for kind in endpointkit.KINDS if kind not in skip)
-
     kept = kept if isinstance(kept, dict) else {}
+    waiting = {}
+    if getattr(registry, "auto", None) is not None:
+        # Some providers declare their kinds when they register.
+        for group in (kept.get("selection", kept), kept.get("enabled", kept.get("_enabled"))):
+            if isinstance(group, dict):
+                waiting.update({kind: None for kind, ids in group.items() if isinstance(ids, list)})
+
+    def kinds():
+        known = tuple(kind for kind in endpointkit.KINDS if kind not in skip)
+        return known + tuple(kind for kind in waiting if kind not in endpointkit.KINDS and kind not in skip)
+
     state = dict(kept)
     state.update(_saved_state(registry, kept, kinds()))
     if "devices" not in state:
@@ -789,8 +804,21 @@ def _usb_host_start():
         return None
     if usb.core.stats() is None:
         return None
+    # A board config's usb_host_port overrides the chip list, as in appdev.hid.
+    board_config = sys.modules.get("board_config")
+    try:
+        port = board_config.usb_host_port
+    except AttributeError:
+        port = None
+    else:
+        if not (isinstance(port, bool) or (isinstance(port, str) and port == "full_speed")):
+            raise ValueError('usb_host_port must be True, False or "full_speed"')
     if usb.core.running():
         return {}
+    if port is False:
+        return None
+    if port is not None:
+        return {"full_speed": port == "full_speed"}
     machine = _machine()
     for chip, full_speed in USB_HOST_APART.items():
         if chip in machine:
@@ -922,23 +950,20 @@ def bluetooth_hid(registry=None):
 
 
 #: The kinds whose kept choices a script brings back (`inputs`).
-INPUT_KINDS = ("keys", "pointer")
+INPUT_KINDS = ("keys", "pointer", "gamepad")
 
 
 def inputs(registry=None, path=None):
-    """Bring the keyboards and mice chosen on the device into a script that
-    runs on its own (`applibs.app.launcher.run_pending_script`): register the
+    """Bring the input devices chosen on the device into a script that runs
+    on its own (`applibs.app.launcher.run_pending_script`): register the
     Bluetooth ones (`bluetooth_hid`) and restore the choices and ticks for
-    ``keys`` and ``pointer``. The script's ``appdev.App`` then reads them,
-    as it reads the ones on the USB host port. Returns True when Bluetooth
-    keyboards and mice are registered.
+    keyboards, mice and gamepads. The script's ``appdev.App`` then reads them,
+    including ones on the USB host port. Returns True when Bluetooth input
+    devices are registered.
 
     Nothing is saved back: the device's choices stay as they were.
     """
     if endpointkit is None:
-        return False
-    ok = bluetooth_hid(registry)
-    if not ok:
         return False
     import json
 
@@ -951,9 +976,13 @@ def inputs(registry=None, path=None):
         with open(path) as f:
             kept = json.load(f)
     except (OSError, ValueError):
-        return ok  # nothing kept, or a file Home will report itself
-    reg.set_store(_saved_state(reg, kept, INPUT_KINDS))
-    return ok
+        return bluetooth_hid(registry)  # nothing kept, or a file Home will report itself
+    state = _saved_state(reg, kept, INPUT_KINDS)
+    auto = kept.get("auto") if isinstance(kept, dict) else None
+    if isinstance(auto, dict):
+        state["auto"] = {kind: auto[kind] for kind in INPUT_KINDS if kind in auto}
+    reg.set_store(state)
+    return bluetooth_hid(registry)
 
 
 def device(endpoints):

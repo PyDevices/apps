@@ -4,7 +4,8 @@
 """A board's Home is drawn before its slower connections and its services.
 
 On a board (`applibs.app.shell.DEFER`), a Shell with the bar registers the
-network alone (`applibs.app.connections.start`) and leaves the rest of the
+network (`applibs.app.connections.start`), loads saved choices early where
+plug and play needs them, and leaves the rest of the
 connections, the host keyboard, Bluetooth input and the services for
 `Shell.connect`: at the loop's turn after the first frame, in the order
 they've always come in, then what waits on them (`Shell.when_connected`).
@@ -187,6 +188,9 @@ def fresh():
 app = App.current() or App()
 APPS = {"home": "sample_screen.home", "drawn": "sample_screen.drawn"}
 rebased = []
+EARLY_STORE = getattr(endpointkit.registry, "auto", None) is not None
+FIRST = ["services:synth", "net"] + (["kept"] if EARLY_STORE else [])
+REST = ["register"] + ([] if EARLY_STORE else ["kept"]) + ["inputs", "services", "rebase"]
 _rebase = L.Launcher.rebase
 
 
@@ -204,7 +208,7 @@ if PLANT != "no_rebase":
 fresh()
 la = L.Launcher(app, APPS, home="home")
 la.shell = sh = Shell(la, bar=True)
-check(log == ["services:synth", "net"], "the shell starts the synth, then registers the network alone: %r" % (log,))
+check(log == FIRST, "the shell starts the synth and registers only the network provider: %r" % (log,))
 check(connections.pending() and sh.services == [] and not sh.inputs, "the rest waits")
 waited = []
 sh.when_connected(lambda: waited.append(list(log)))
@@ -212,19 +216,18 @@ check(waited == [], "what waits for it isn't called yet")
 check(la.boot() == "home", "Home is booted")
 settle()
 check(la.current == "home", "Home is running: %r" % (la.current,))
-check(log == ["services:synth", "net"], "and nothing more is set up while the program is still booting: %r" % (log,))
+check(log == FIRST, "and nothing more is set up while the program is still booting: %r" % (log,))
 
 base = la.baseline
 foreground._serving = True  # what `serve` sets as its loop starts
 settle()
-check(log == ["services:synth", "net"], "the first frame is drawn before anything more: %r" % (log,))
+check(log == FIRST, "the first frame is drawn before anything more: %r" % (log,))
 foreground._run_turns()  # the loop's next turn
 foreground._serving = False
-REST = ["register", "kept", "inputs", "services", "rebase"]
-check(log == ["services:synth", "net"] + REST,
-      "then the rest of the connections and their kept choices, the host keys, Bluetooth input and the services, in that order: %r" % (log,))
+check(log == FIRST + REST,
+      "the remaining providers, host keys, Bluetooth input and services start in order: %r" % (log,))
 check(sh.services == ["stand-in"] and not connections.pending(), "the services the shell started are kept: %r" % (sh.services,))
-check(waited == [["services:synth", "net"] + REST], "and what waited is called once it's all up: %r" % (waited,))
+check(waited == [FIRST + REST], "and what waited is called once it's all up: %r" % (waited,))
 check(len(rebased) == 1 and rebased[0] >= 0, "the launcher's heap baseline counts what it took: %r" % (rebased,))
 if base is not None and base[0] is not None:  # a heap that can be read: MicroPython
     check(la.baseline[0] == base[0] - rebased[0] and la.min_free == la.baseline[0] // 2,
@@ -241,7 +244,7 @@ fresh()
 la = L.Launcher(app, APPS, home="home")
 la.shell = sh = Shell(la, bar=True)
 sh.wait_for("drawn", lambda: None)
-check(log[2:] == REST[:-1], "an app a restart starts gets the rest before it's started: %r" % (log,))
+check(log[len(FIRST):] == REST[:-1], "an app a restart starts gets the rest before it's started: %r" % (log,))
 
 # -- switched to before the first frame: connected before the app is prepared --
 
@@ -250,7 +253,7 @@ la = L.Launcher(app, APPS, home="home")
 la.shell = sh = Shell(la, bar=True)
 la.switch("drawn")
 settle()
-check(la.current == "drawn" and log[2:] == REST, "an app switched to first gets the rest before it's prepared: %r" % (log,))
+check(la.current == "drawn" and log[len(FIRST):] == REST, "an app switched to first gets the rest before it's prepared: %r" % (log,))
 
 # -- the picker opened before the first frame ---------------------------------
 
@@ -259,11 +262,11 @@ la = L.Launcher(app, APPS, home="home")
 la.shell = sh = Shell(la, bar=True)
 la.switch("home")
 settle()
-check(log[2:] == [], "Home alone sets up nothing more: %r" % (log,))
-del log[2:]
+check(log[len(FIRST):] == [], "Home alone sets up nothing more: %r" % (log,))
+del log[len(FIRST):]
 sh.open_picker()
 settle()
-check(log[2:] == REST, "the picker gets the rest before it lists anything: %r" % (log,))
+check(log[len(FIRST):] == REST, "the picker gets the rest before it lists anything: %r" % (log,))
 
 if failures:
     print("%d checks failed" % len(failures))
