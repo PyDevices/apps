@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.2 (2027-01-01)
+
+- applibs: require omnipython 0.11.0 or newer (#917)
+- Gate: decide from events and never hold a runner while other checks wait (#916)
+
 ## v0.3.1 (2027-01-01)
 
 - Prepare release: an unset floors input asks for no floor (#913)
