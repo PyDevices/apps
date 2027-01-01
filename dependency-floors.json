@@ -1,11 +1,11 @@
 {
   "floors": {
-    "omnipython": "0.11.0",
-    "omnipython-applibs": "0.3.1",
+    "omnipython": "0.11.1.dev2",
+    "omnipython-applibs": "0.3.2",
     "omnipython-audiodsp": "0.7.0",
     "omnipython-audioeffects": "0.6.0",
     "omnipython-audioinstruments": "0.6.0",
-    "omnipython-desktop": "0.11.0",
+    "omnipython-desktop": "0.11.1.dev2",
     "omnipython-lvgl": "9.6.1",
     "omnipython-palettes": "0.1.0",
     "omnipython-pygraphics": "0.4.0"

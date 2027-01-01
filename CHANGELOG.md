@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.3.dev1 (2027-01-01)
+
+- CI: exercise plug and play with the real registry (#923)
+- releases: verify published Home packages (#922)
+- Bluetooth: pair devices from Settings and Connections (#921)
+- Connections: automatic device switches and Undo in Home (#920)
+- Gate: count other jobs named gate or evaluate (#919)
+
 ## v0.3.2 (2027-01-01)
 
 - applibs: require omnipython 0.11.0 or newer (#917)

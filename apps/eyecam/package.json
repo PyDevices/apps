@@ -206,47 +206,47 @@
   "deps": [
     [
       "applibs",
-      ">=0.3.1"
+      ">=0.3.2"
     ],
     [
       "appdev",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "audiodev",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "bledev",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "boarddev",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "displaydev",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "endpointkit",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "hmilink",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "medialink",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "multimer",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "omnipython",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "pygraphics",
@@ -254,7 +254,7 @@
     ],
     [
       "wifi_manager",
-      ">=0.11.0"
+      ">=0.11.1.dev2"
     ],
     [
       "github:PyDevices/apps/apps/apps-init.json",
