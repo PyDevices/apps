@@ -38,6 +38,7 @@ PAGES = (
     ("Network", "wifi"),
     ("Bluetooth", "bluetooth"),
     ("Sound", "volume_up"),
+    ("Input devices", "keyboard"),
     ("Second screen", "cast"),
     ("Storage", "sd_card"),
     ("USB", "usb"),

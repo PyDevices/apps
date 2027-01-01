@@ -27,6 +27,10 @@
       "hotspot.py"
     ],
     [
+      "inputdevices.py",
+      "inputdevices.py"
+    ],
+    [
       "link.py",
       "link.py"
     ],

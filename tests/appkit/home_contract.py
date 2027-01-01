@@ -602,7 +602,7 @@ la.switch("settings")
 settle()
 check(la.current == "settings", "Settings opens: %r" % (la.current,))
 listed = [t for t in texts(la.scope.root) if t in ("Device", "Network", "Bluetooth", "Sound", "Storage", "USB", "Assistants", "Link")]
-check(listed == ["Device", "Network", "Sound", "USB", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
+check(listed == ["Device", "Network", "Sound", "Link"], "a narrow screen opens on the list of the pages it has: %r" % (listed,))
 shot("settings_pages")
 
 
@@ -768,18 +768,54 @@ reg.auto = None
 settings_app.view.open("Sound")
 check(find(la.scope.root, "Use new sound devices automatically") is None, "Sound omits the switch without registry.auto")
 del reg.auto
-settings_app.view.open("USB")
+from apps.settings import inputdevices, pages  # noqa: E402
+
+check(not pages.cards("USB"), "automatic input settings do not add the USB page to a desktop")
+
+# The desktop render can stand in for a board without opening any host ports.
+real_register, real_sys = connections.register, inputdevices.sys
+
+
+class _InputPlatform:
+    platform = "emscripten"
+
+
+connections.register = lambda registry=None: ["midiports"]
+check(not pages.cards("Input devices"), "desktop MIDI does not add an Input devices page")
+inputdevices.sys = _InputPlatform
+check(not pages.cards("Input devices"), "browser MIDI does not add an Input devices page")
+
+_InputPlatform.platform = "esp32"
+connections.register = real_register
+check(not pages.cards("Input devices"), "a board without input providers leaves out Input devices")
+for provider in ("usb.host", "bthid", "midiports"):
+    connections.register = lambda registry=None: [provider]
+    check(bool(pages.cards("Input devices")), "a board with %s has Input devices" % provider)
+reg.auto = None
+check(not pages.cards("Input devices"), "a registry without auto leaves out Input devices")
+del reg.auto
+
+connections.register = lambda registry=None: ["usb.host"]
+check(not pages.cards("USB"), "a USB host does not add the board's USB device page")
+pages.on_look()
+settings_app.view.back()
 settle()
+settings_page("Input devices")
+check(settings_app.view.page == "Input devices", "Input devices opens from the Settings list")
+shot("settings_input_devices")
 for label, kinds in (
     ("Use new gamepads", ("gamepad",)),
     ("Use new keyboards and mice", ("keys", "pointer")),
     ("Use new MIDI devices", ("midi.in",)),
 ):
     said = find(la.scope.root, label)
-    check(said is not None, "USB has a switch labelled " + label)
+    check(said is not None, "Input devices has a switch labelled " + label)
     if said is not None:
         tap(said.get_parent().get_child(1))
         check(all(not reg.auto(kind) for kind in kinds), label + " changes every kind in the row")
+
+connections.register, inputdevices.sys = real_register, real_sys
+del inputdevices, pages
 
 del settings_app
 la.switch("home")
