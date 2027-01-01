@@ -69,7 +69,8 @@ env:
   # mice and keyboards (appdev.hid), which applibs.app's keyboards and mice come through.
   # The audio apps use the public pump features in audiodev.
   # Source for the 0.11.0 cutover and the candidate wheels below.
-  OMNIPYTHON_REF: 07afd24fa555e6375f1295726b7aaaebe0b2b25b
+  # EndpointKit keeps saved choices over arrivals during the AppKit store read.
+  OMNIPYTHON_REF: f40083021e104b2924d0876ec50d1ba70ff1706e
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on. Advance this to v0.11.0 once its interpreter is published.

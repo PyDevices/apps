@@ -632,11 +632,13 @@ def remember_in_page(registry, storage=None):
     storage = storage if storage is not None else _page_storage()
     if storage is None:
         return False
-    try:
-        kept = json.loads(storage.getItem(PAGE_KEY) or "{}")
-    except Exception as exc:  # noqa: BLE001 - nothing kept, or not ours to read
-        print("applibs.app.connections: the page's kept choices can't be read: %s" % exc)
-        kept = {}
+
+    def read():
+        try:
+            return json.loads(storage.getItem(PAGE_KEY) or "{}")
+        except Exception as exc:  # noqa: BLE001 - nothing kept, or not ours to read
+            print("applibs.app.connections: the page's kept choices can't be read: %s" % exc)
+            return {}
 
     def write(out):
         try:
@@ -644,7 +646,7 @@ def remember_in_page(registry, storage=None):
         except Exception as exc:  # noqa: BLE001 - storage full or refused
             print("applibs.app.connections: the page's choices can't be kept: %s" % exc)
 
-    _remember(registry, kept, write)
+    _remember(registry, read, write)
     return True
 
 
@@ -658,14 +660,25 @@ def _saved_state(registry, kept, kinds):
     if not isinstance(kept, dict):
         kept = {}
     selection = _saved_lists(kept.get("selection", kept), kinds)
+    # A choice made by the user stays in force. An arrival can race the
+    # read at startup, so its automatic choice gives way to the saved one.
+    last_auto = getattr(registry, "last_auto", None)
     return {
         "selection": {kind: ids for kind, ids in selection.items()
-                      if ids and (kind not in endpointkit.KINDS or not registry.chosen(kind))},
+                      if kind not in endpointkit.KINDS or not registry.chosen(kind)
+                      or (last_auto is not None and last_auto(kind) is not None)},
         "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
 
-def _remember(registry, kept, write, skip=()):
+def _remember(registry, read, write, skip=()):
+    # Commit only the final route if a polling timer reports a device during
+    # the read. The import replaces any automatic choice for a saved kind.
+    with registry.batch():
+        _import_kept(registry, read(), write, skip)
+
+
+def _import_kept(registry, kept, write, skip):
     kept = kept if isinstance(kept, dict) else {}
     waiting = {}
     if getattr(registry, "auto", None) is not None:
@@ -685,7 +698,7 @@ def _remember(registry, kept, write, skip=()):
 
     def save(snapshot):
         for key in ("selection", "enabled"):
-            snapshot[key] = _kept_lists(registry, snapshot[key], kinds())
+            snapshot[key] = _kept_lists(registry, snapshot[key], kinds(), keep_empty=(key == "selection"))
         write(snapshot)
 
     registry.set_store(state, on_save=save)
@@ -709,11 +722,11 @@ def _legacy_device_settings(kept):
     return devices
 
 
-def _kept_lists(registry, groups, kinds):
+def _kept_lists(registry, groups, kinds, *, keep_empty=False):
     out = {}
     for kind in kinds:
         ids = [endpoint_id for endpoint_id in groups.get(kind, ()) if _kept(registry, endpoint_id)]
-        if ids:
+        if ids or (keep_empty and kind in groups and not groups[kind]):
             out[kind] = ids
     return out
 
@@ -760,14 +773,16 @@ def remember_in_data(registry, path=None):
             print("applibs.app.connections: no place to keep choices: %s" % exc)
             return False
         path = data.join(root, DATA_FILE)
-    try:
-        with open(path) as f:
-            kept = json.load(f)
-    except OSError:
-        kept = {}
-    except ValueError:
-        print("applibs.app.connections: %s isn't JSON; starting with no kept choices" % path)
-        kept = {}
+
+    def read():
+        try:
+            with open(path) as f:
+                return json.load(f)
+        except OSError:
+            return {}
+        except ValueError:
+            print("applibs.app.connections: %s isn't JSON; starting with no kept choices" % path)
+            return {}
 
     def write(out):
         try:
@@ -776,7 +791,7 @@ def remember_in_data(registry, path=None):
         except OSError as exc:  # no room or a read-only root
             print("applibs.app.connections: the choices can't be kept: %s" % exc)
 
-    _remember(registry, kept, write, skip=NOT_KEPT)
+    _remember(registry, read, write, skip=NOT_KEPT)
     return True
 
 

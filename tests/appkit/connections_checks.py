@@ -1105,6 +1105,52 @@ def _write_file(path, raw):
         f.write(raw)
 
 
+
+class _BootHeadset(FakeProvider):
+    transport = "usb"
+    role = endpointkit.USE
+
+    def scan(self):
+        return [self.endpoint("peer", "KM-K4", device="usb:km-k4")]
+
+
+for saved in (["board:out"], ["usb-audio-out:peer", "board:out"], []):
+    for timing in ("before", "during"):
+        _write_file(kept_path, json.dumps({"selection": {"audio.out": saved}}))
+        boot = endpointkit.Registry()
+        headset = _BootHeadset("audio.out", "usb-audio-out", [])
+        events = []
+        boot.subscribe("audio.out", lambda event, kind: events.append(event))
+
+        def _arrive_while_reading(*args):
+            connections.open = open
+            boot.register(headset)
+            return open(*args)
+
+        try:
+            if timing == "before":
+                boot.register(headset)
+                events[:] = []
+            else:
+                connections.open = _arrive_while_reading
+            connections.remember_in_data(boot, kept_path)
+        finally:
+            connections.open = open
+        check(boot.chosen("audio.out") == saved, "%s: boot restores %r over a USB arrival" % (timing, saved))
+        check(boot.last_auto("audio.out") is None and endpointkit.AUTO not in events,
+              "%s: the restored choice has no automatic switch to Undo" % timing)
+        check(boot.enabled("audio.out") == saved, "%s: boot keeps the saved ticks" % timing)
+        if timing == "during" and "usb-audio-out:peer" not in saved:
+            check(not headset.log, "the read finishes before any unwanted route starts")
+        kept = json.loads(_read_file(kept_path))["selection"]
+        check(kept.get("audio.out") == saved, "%s: restore keeps the audio choice on disk" % timing)
+
+
+boot.select("audio.out", [])
+check(json.loads(_read_file(kept_path))["selection"].get("audio.out") == [],
+      "choosing no audio output is saved explicitly")
+
+
 class _Keyboard(FakeProvider):
     transport = "bt"
     role = endpointkit.USE
