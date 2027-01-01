@@ -35,7 +35,7 @@ jobs:
   omnipython-candidate:
     uses: ./.github/workflows/omnipython-candidate.yml
     with:
-      source-ref: 07afd24fa555e6375f1295726b7aaaebe0b2b25b
+      source-ref: c82423601a757a3b8cf54e2f5caea00be67a20db
       version: '0.11.1.dev2'
 
   stubs:
