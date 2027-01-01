@@ -806,6 +806,10 @@ def _usb_host_start():
         return None
     if usb.core.running():
         return {}
+    # A board config's usb_host_port overrides the chip list, as in appdev.hid.
+    port = getattr(sys.modules.get("board_config"), "usb_host_port", None)
+    if port is not None:
+        return {"full_speed": port == "full_speed"} if port else None
     machine = _machine()
     for chip, full_speed in USB_HOST_APART.items():
         if chip in machine:

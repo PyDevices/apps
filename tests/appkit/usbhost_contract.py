@@ -256,6 +256,19 @@ check(usb_host_on("ESP32S31") == (True, [False]), "an ESP32-S31: the same")
 check(usb_host_on("STM32H747") == (True, [True]), "the GIGA: started at full speed, all its port does")
 check(usb_host_on("ESP32S3") == (False, []), "an ESP32-S3, whose host would take the REPL's port: left alone")
 check(usb_host_on("ESP32S3", running=True) == (True, []), "unless something started it: registered, not restarted")
+
+
+class _BoardConfig:
+    usb_host_port = True
+
+
+sys.modules["board_config"] = _BoardConfig
+check(usb_host_on("ESP32S3") == (True, [False]), "an S3 whose board config frees its host port: started")
+_BoardConfig.usb_host_port = "full_speed"
+check(usb_host_on("ESP32S3") == (True, [True]), "usb_host_port full_speed: started at full speed")
+_BoardConfig.usb_host_port = False
+check(usb_host_on("ESP32P4") == (False, []), "a P4 whose board config keeps its host port: left alone")
+del sys.modules["board_config"]
 fake.no_host = True
 check(usb_host_on("ESP32P4") == (False, []), "firmware without a USB host: nothing")
 fake.no_host = False
