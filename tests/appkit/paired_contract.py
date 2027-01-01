@@ -317,6 +317,17 @@ def bluetooth_le_forgets_only_the_selected_peer():
 
 
 @check
+def bluetooth_le_forget_reports_a_missing_pairing_store():
+    board(classic=None)
+    try:
+        page.forget(page.LE, PC)
+    except OSError as error:
+        expect(str(error) == "Bluetooth LE pairings are unavailable", "it said %r" % (error,))
+    else:
+        raise AssertionError("Forget reported success without a Bluetooth LE pairing store")
+
+
+@check
 def a_device_paired_elsewhere_shows_while_you_look():
     radio, _ = board(classic=[PC])
     scope = Scope()

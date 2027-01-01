@@ -102,6 +102,7 @@ def forget(stack, key):
 
     Raises:
         ValueError: a missing address or an unknown Bluetooth stack.
+        OSError: no Bluetooth LE pairing store can forget this device.
     """
     if key is None:
         raise ValueError("forget one Bluetooth device at a time")
@@ -113,7 +114,10 @@ def forget(stack, key):
         _classic().unpair(key)
     else:
         sec = _le()
-        if sec is not None and (not remembered or key in sec.bond_addresses()):
+        if sec is None:
+            if not remembered:
+                raise OSError("Bluetooth LE pairings are unavailable")
+        elif not remembered or key in sec.bond_addresses():
             sec.forget(key)
     if remembered:
         # Registry.forget calls each input provider so its remembered peer
