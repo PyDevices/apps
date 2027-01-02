@@ -1038,17 +1038,18 @@ def generated_block(path, lines):
     return path, result
 
 
-def ci_requirements(names, ceiling_only=()):
-    for dist in names:
+def ci_requirements():
+    """Render GitHub Actions environment entries for the test installs."""
+    for dist, ceiling in CI_CEILINGS.items():
         name = dist.removeprefix("omnipython-").replace("-", "_").upper()
-        yield '  %s_REQUIREMENT: "%s,<%s"' % (name, pip_floor(dist), CI_CEILINGS[dist])
-    for dist in ceiling_only:
+        yield "%s_REQUIREMENT=%s,<%s" % (name, pip_floor(dist), ceiling)
+    for dist in (LVGL, "omnipython-palettes"):
         name = dist.removeprefix("omnipython-").upper()
-        yield '  %s_CEILING: "%s<%s"' % (name, dist, CI_CEILINGS[dist])
+        yield "%s_CEILING=%s<%s" % (name, dist, CI_CEILINGS[dist])
 
 
 def dependency_copies():
-    """Render the floor used by older scripts and the requirements for CI and docs."""
+    """Render the floor used by older scripts and the packaging requirements."""
     yield os.path.join(ROOT, "APPLIBS_FLOOR"), APPLIBS_FLOOR + "\n"
     yield generated_block("pyproject.toml", [
         "dependencies = " + json.dumps([wheel_requirement(OMNIPYTHON)]),
@@ -1056,12 +1057,6 @@ def dependency_copies():
         "[project.optional-dependencies]",
         "apps = " + json.dumps([wheel_requirement(DESKTOP), LVGL]),
     ])
-    yield generated_block(".github/workflows/tests.yml", ci_requirements(
-        CI_CEILINGS, (LVGL, "omnipython-palettes"),
-    ))
-    yield generated_block(".github/workflows/stubs.yml", ci_requirements(
-        (OMNIPYTHON, AUDIODSP, DESKTOP, LVGL, "omnipython-pygraphics"),
-    ))
     ostinato = [
         OMNIPYTHON, DESKTOP, LVGL, "numpy", pip_floor(AUDIODSP),
         pip_floor("omnipython-audioinstruments"), pip_floor("omnipython-audioeffects"),
@@ -1113,15 +1108,20 @@ def release_floor_inputs(stream):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Regenerate Apps package and dependency files.", allow_abbrev=False)
-    parser.add_argument("--check", action="store_true", help="report stale generated files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="report stale generated files")
+    mode.add_argument("--ci-env", action="store_true", help="print requirements for GitHub Actions")
     parser.add_argument("--omnipython", help="check desktop package coverage against this checkout")
     parser.add_argument("--floor", action="append", default=[], metavar="PACKAGE=VERSION",
                         help="change a distribution floor (repeatable)")
     parser.add_argument("--applibs-floor", help="alias for --floor omnipython-applibs=VERSION")
     parser.add_argument("--release-floor-inputs", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if args.check and (args.floor or args.applibs_floor is not None or args.release_floor_inputs):
-        parser.error("--check can't be combined with floor overrides")
+    if (args.check or args.ci_env) and (args.floor or args.applibs_floor is not None or args.release_floor_inputs):
+        parser.error("%s can't be combined with floor overrides" % ("--check" if args.check else "--ci-env"))
+    if args.ci_env:
+        print("\n".join(ci_requirements()))
+        return
     if args.release_floor_inputs:
         args.floor.extend(release_floor_inputs(sys.stdin))
     updates = floor_overrides(args.floor, args.applibs_floor)

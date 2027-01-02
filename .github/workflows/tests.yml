@@ -3,7 +3,7 @@ name: Tests
 # Documentation-only changes can't change these results, so they don't run them.
 # Past that, the scope job reads the diff and each job runs only for the paths it
 # checks: ostinato for programs/ostinato and lib/ (its page loads studio's lib/), and
-# engines for lib/, tests/, apps/synthstation/ and this workflow (which holds its pins). A push to
+# engines for lib/, tests/, apps/synthstation/ and this workflow. A push to
 # main is scoped to what that push changed. A manual run, or a push with no
 # earlier commit to compare with, runs both. A pull request that touches only
 # lib/applibs/ui or lib/applibs/setup runs just the appkit job. A Release pull
@@ -36,18 +36,6 @@ permissions:
   contents: read
 
 env:
-  # BEGIN generated dependency requirements
-  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.1.dev3,<0.12"
-  AUDIODSP_REQUIREMENT: "omnipython-audiodsp>=0.7.0,<0.8"
-  AUDIOEFFECTS_REQUIREMENT: "omnipython-audioeffects>=0.6.0,<0.7"
-  AUDIOINSTRUMENTS_REQUIREMENT: "omnipython-audioinstruments>=0.6.0,<0.7"
-  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.1.dev3,<0.12"
-  LVGL_REQUIREMENT: "omnipython-lvgl>=9.6.1,<9.7"
-  PALETTES_REQUIREMENT: "omnipython-palettes>=0.1.0,<0.2"
-  PYGRAPHICS_REQUIREMENT: "omnipython-pygraphics>=0.4.0,<0.5"
-  LVGL_CEILING: "omnipython-lvgl<9.7"
-  PALETTES_CEILING: "omnipython-palettes<0.2"
-  # END generated dependency requirements
   # What the sound module and the apps are checked against, each a commit so a
   # change upstream can't redden this repository with nothing here moved.
   # audioinstruments v0.5.6rc5 and audioeffects v0.5.4rc4 use audiodsp's
@@ -153,6 +141,9 @@ jobs:
           files=$(git diff --name-only --no-renames "$BASE...$GITHUB_SHA") || run_all "the changed files couldn't be listed"
           [ -n "$files" ] || run_all "the change lists no files"
           echo "$files"
+          if grep -qx 'dependency-floors\.json' <<< "$files"; then
+            run_all "the dependency floors or ceilings changed"
+          fi
           # A pull request that touches only the shared UI or setup libraries runs the
           # appkit job, which holds the picker and every other UI contract; setup.yml
           # runs the setup tests for lib/applibs/setup. Anything else, and every push
@@ -237,6 +228,10 @@ jobs:
         with:
           python-version: "3.x"
 
+      - &dependency-requirements
+        name: Load dependency requirements
+        run: python tools/app_packages.py --ci-env >> "$GITHUB_ENV"
+
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
@@ -284,6 +279,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - &studio-dependency-requirements
+        name: Load dependency requirements
+        working-directory: studio
+        run: python tools/app_packages.py --ci-env >> "$GITHUB_ENV"
 
       - &ubuntu-sources
         name: Restore Ubuntu's package sources if the runner left them empty
@@ -338,6 +338,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *dependency-requirements
+
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
@@ -382,6 +384,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *dependency-requirements
+
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
@@ -419,6 +423,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -464,6 +470,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *studio-dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -539,6 +547,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *studio-dependency-requirements
+
       - *ubuntu-sources
 
       # The displays draw into pygraphics' FrameBuffer on CPython. The unix
@@ -579,6 +589,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -641,6 +653,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -710,6 +724,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *dependency-requirements
+
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
@@ -749,6 +765,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -795,6 +813,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *dependency-requirements
+
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
@@ -840,6 +860,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -900,6 +922,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *studio-dependency-requirements
+
       - *ubuntu-sources
 
       - name: Install LVGL and FreeType for CPython
@@ -930,6 +954,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - *ubuntu-sources
 
@@ -976,6 +1002,8 @@ jobs:
         with:
           python-version: "3.12"
 
+      - *studio-dependency-requirements
+
       - *ubuntu-sources
 
       - name: Install LVGL and FreeType for CPython
@@ -1008,6 +1036,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -1064,6 +1094,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - *dependency-requirements
 
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
@@ -1165,6 +1197,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+
+      - *studio-dependency-requirements
 
       - *ubuntu-sources
 

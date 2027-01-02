@@ -8,12 +8,16 @@ on:
     branches: [main]
     paths:
       - 'lib/**'
+      - 'dependency-floors.json'
+      - 'tools/app_packages.py'
       - 'tools/check_stubs.py'
       - 'tools/stubs/**'
       - '.github/workflows/stubs.yml'
   pull_request:
     paths:
       - 'lib/**'
+      - 'dependency-floors.json'
+      - 'tools/app_packages.py'
       - 'tools/check_stubs.py'
       - 'tools/stubs/**'
       - '.github/workflows/stubs.yml'
@@ -21,15 +25,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  # BEGIN generated dependency requirements
-  OMNIPYTHON_REQUIREMENT: "omnipython>=0.11.1.dev3,<0.12"
-  AUDIODSP_REQUIREMENT: "omnipython-audiodsp>=0.7.0,<0.8"
-  DESKTOP_REQUIREMENT: "omnipython-desktop>=0.11.1.dev3,<0.12"
-  LVGL_REQUIREMENT: "omnipython-lvgl>=9.6.1,<9.7"
-  PYGRAPHICS_REQUIREMENT: "omnipython-pygraphics>=0.4.0,<0.5"
-  # END generated dependency requirements
 
 jobs:
   omnipython-candidate:
@@ -49,6 +44,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Load dependency requirements
+        run: python tools/app_packages.py --ci-env >> "$GITHUB_ENV"
       - name: Download the 0.11.0 candidate wheels
         uses: actions/download-artifact@v8
         with:
