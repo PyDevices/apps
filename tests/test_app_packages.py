@@ -251,14 +251,26 @@ class ReleasePackages(unittest.TestCase):
                 app_packages.main(["--floor", "omnipython-desktop=0.12.0rc1"])
             render.assert_not_called()
 
-    def test_check_rejects_stale_ci_floor(self):
+    def test_ci_reads_raised_floors_without_generating_workflows(self):
+        original = app_packages.FLOORS
+        self.addCleanup(app_packages.use_floors, original)
+        app_packages.use_floors(original | {"omnipython": "0.11.1.dev4", "omnipython-desktop": "0.11.1.dev4"})
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            app_packages.main(["--ci-env"])
+        requirements = dict(line.split("=", 1) for line in output.getvalue().splitlines())
+        self.assertEqual(requirements["OMNIPYTHON_REQUIREMENT"], "omnipython>=0.11.1.dev4,<0.12")
+        self.assertEqual(requirements["DESKTOP_REQUIREMENT"], "omnipython-desktop>=0.11.1.dev4,<0.12")
+        for path, _ in app_packages.dependency_copies():
+            self.assertFalse(os.path.relpath(path, ROOT).startswith(".github/workflows/"), path)
+
+    def test_check_rejects_stale_pyproject_floor(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "stubs.yml")
-            expected = dict(app_packages.dependency_copies())[os.path.join(ROOT, ".github/workflows/stubs.yml")]
+            path = os.path.join(folder, "pyproject.toml")
+            expected = dict(app_packages.dependency_copies())[os.path.join(ROOT, "pyproject.toml")]
             with open(path, "w", encoding="utf-8") as f:
                 f.write(expected.replace("omnipython-desktop>=", "omnipython-desktop=="))
             with mock.patch.object(app_packages, "packages", return_value=[(path, expected)]):
-                with self.assertRaisesRegex(SystemExit, "out of date: .*stubs.yml"):
+                with self.assertRaisesRegex(SystemExit, "out of date: .*pyproject.toml"):
                     app_packages.main(["--check"])
 
     def test_check_rejects_an_app_planted_with_a_latest_applibs_dependency(self):
