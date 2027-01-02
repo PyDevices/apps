@@ -116,8 +116,10 @@ board never runs two releases at once. It leaves alone any app in `/apps` that
 isn't from this repository.
 
 A board with less than 16 MB of flash gets a smaller set instead: every app
-under 100 KB, and Chess and Spotify.
-[`apps-small.json`](../../apps/apps-small.json) lists them.
+under 100 KB, and Chess. It fits the 1,984 KB filesystem of the QT Py ESP32
+Pico and Feather ESP32 V2 with about 70 KB to spare.
+[`apps-small.json`](../../apps/apps-small.json) lists them. Spotify isn't in
+it; install it on its own if you have the room.
 
 ```python
 import omip

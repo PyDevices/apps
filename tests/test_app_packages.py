@@ -326,7 +326,7 @@ class AppsFolderInit(unittest.TestCase):
 
 class Small(unittest.TestCase):
     """apps-small, for a board with less than 16 MB of flash, holds every app
-    under 100 KB and the two named anyway, and its list says so."""
+    under 100 KB and the one named anyway, and its list says so."""
 
     def test_the_list_follows_the_rule(self):
         for name in app_packages.apps():

@@ -40,9 +40,10 @@ the room.
 
 A board with less than 16 MB of flash installs ``apps/apps-small.json`` in
 place of the bundle (``omip.install("apps-small")``). It holds every app whose
-folder is under 100 KB, and Chess and Spotify, all listed in ``SMALL`` below.
-The list doesn't change by itself: when an app crosses the line, the tests say
-so, and ``SMALL`` is edited to follow.
+folder is under 100 KB, and Chess, all listed in ``SMALL`` below. It has to
+fit the 496-block filesystem of an 8 MB ESP32 board. The list doesn't change
+by itself: when an app crosses the line, the tests say so, and ``SMALL`` is
+edited to follow.
 
 The OmniPython index publishes each release's apps as ``app-<name>`` and
 ``apps``, with the libraries they use at that release's version. A GitHub
@@ -604,14 +605,14 @@ SMALL_PACKAGE = "apps-small"
 #: An app whose folder holds less than this, in bytes, goes in apps-small.
 SMALL_LIMIT = 100 * 1024
 #: Apps in apps-small though their folders are bigger.
-SMALL_ANYWAY = ("chess", "spotify")
+SMALL_ANYWAY = ("chess",)
 #: The apps in apps-small: every app under SMALL_LIMIT, and SMALL_ANYWAY.
 SMALL = (
     "alarms", "battery", "calculator", "camera", "card", "chess", "clock", "files",
     "gamepad", "home", "homeassistant", "info", "lora",
     "link", "mediaplayer", "midicontroller",
     "photos", "roku", "rokucam", "settings", "setup", "showapps", "snake",
-    "spectrumanalyzer", "spotify", "steps", "terminal", "texteditor", "touchcal", "update", "wake",
+    "spectrumanalyzer", "steps", "terminal", "texteditor", "touchcal", "update", "wake",
     "weather",
 )
 
