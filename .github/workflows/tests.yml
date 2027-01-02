@@ -74,7 +74,7 @@ jobs:
 
   # A Release pull request gets this check in place of the tests below.
   release:
-    uses: PyDevices/.github/.github/workflows/reusable-release-pr-check.yml@publishing-v43
+    uses: PyDevices/.github/.github/workflows/reusable-release-pr-check.yml@publishing-v44
     with:
       release-files: |
         apps/pyproject.toml
