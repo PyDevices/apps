@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: PyDevices/omnipython
-          ref: 842e3f4ac93a39478d9f8d0ae002aa8171daf6e1
+          ref: 2f50cb8934d8fd7b21e00f62ab0b1c5e2371cd30
           path: omnipython
       - name: Install the Unix interpreter's SDL runtime
         run: sudo apt-get update && sudo apt-get install -y libsdl2-2.0-0
