@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.3.dev2 (2027-01-01)
+
+- Connections: restore saved choices before applying new devices (#931)
+- packaging: build the apps wheel without setuptools warnings (#929)
+- packaging: keep the apps wheels on OmniPython 0.11 (#930)
+- tests: the midi_not_chosen plant fails loudly without set_auto (#928)
+
 ## v0.3.3.dev1 (2027-01-01)
 
 - CI: exercise plug and play with the real registry (#923)
