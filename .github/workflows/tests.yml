@@ -58,7 +58,7 @@ env:
   # The audio apps use the public pump features in audiodev.
   # Source for the 0.11.0 cutover and the candidate wheels below.
   # EndpointKit keeps saved choices over arrivals during the AppKit store read.
-  OMNIPYTHON_REF: c82423601a757a3b8cf54e2f5caea00be67a20db
+  OMNIPYTHON_REF: 842e3f4ac93a39478d9f8d0ae002aa8171daf6e1
   MICROPYTHON_REF: v1.29.0
   # The omnipython release whose unix MicroPython the apps' MicroPython halves
   # run on. Advance this to v0.11.0 once its interpreter is published.
@@ -69,7 +69,7 @@ jobs:
     needs: scope
     uses: ./.github/workflows/omnipython-candidate.yml
     with:
-      source-ref: c82423601a757a3b8cf54e2f5caea00be67a20db
+      source-ref: 842e3f4ac93a39478d9f8d0ae002aa8171daf6e1
       version: '0.11.1.dev2'
 
   # A Release pull request gets this check in place of the tests below.

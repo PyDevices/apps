@@ -42,7 +42,10 @@ sys.path[:0] = [_join(_ROOT, "lib"), _HERE, _TESTS, _join(_OMNI, "packages", "en
 import json  # noqa: E402
 
 import endpointkit  # noqa: E402
+from endpointkit.fake import FakeProvider  # noqa: E402
 from applibs.app import connections, data  # noqa: E402
+
+print("connections start:", connections.__file__, "with", endpointkit.__file__)
 
 FAILS = []
 PLANT = os.getenv("CONNECTIONS_START_PLANT")
@@ -115,21 +118,21 @@ if PLANT == "rest_reversed":
 elif PLANT == "kept_at_start":
     # The kept choices brought back before the rest's kinds are known.
     _start = connections.start
-    _remember = connections.remember_in_data
+    _remember = connections._remember_at_boot
     _once = []
 
-    def _remember_once(registry, path=None):
+    def _remember_once(registry):
         if _once:
             return True
         _once.append(True)
-        return _remember(registry, path)
+        return _remember(registry)
 
     def _start_and_remember(registry=None):
         names = _start(registry)
-        connections.remember_in_data(endpointkit.registry)
+        connections._remember_at_boot(endpointkit.registry)
         return names
 
-    connections.remember_in_data = _remember_once
+    connections._remember_at_boot = _remember_once
     connections.start = _start_and_remember
 elif PLANT == "start_finishes":
     _start = connections.start
@@ -226,6 +229,89 @@ for selection, prefs, expected in (
     connections.register()
     chosen = endpointkit.registry.chosen("audio.out")
     check(chosen == expected, "boot discovery preserves the saved sound order and switch: %r" % (chosen,))
+
+
+class Headset(FakeProvider):
+    transport = "usb"
+    role = endpointkit.USE
+    present = False
+
+    def scan(self):
+        return [self.endpoint("peer", "KM-K4", device="usb:km-k4")] if self.present else []
+
+    poll = scan
+
+
+class BootRegistry(endpointkit.Registry):
+    before_select = None
+    after_select = None
+    after_undo = None
+
+    def _select(self, kind, ids, confirm, *, explicit):
+        if not explicit and kind == "audio.out" and self.before_select is not None:
+            callback, self.before_select = self.before_select, None
+            callback()
+        super()._select(kind, ids, confirm, explicit=explicit)
+        if not explicit and kind == "audio.out" and self.after_select is not None:
+            callback, self.after_select = self.after_select, None
+            callback()
+
+    def _notify(self, event, kind):
+        super()._notify(event, kind)
+        if event == endpointkit.AUTO and kind == "audio.out" and self.after_undo is not None:
+            callback, self.after_undo = self.after_undo, None
+            callback()
+
+
+# A USB poll can finish before Home starts, or can be suspended on either
+# side of writing the choice or immediately after queuing the Undo event.
+connections.BOARD_PROVIDERS = []
+kind = "audio.out"
+headset_id = "usb-audio-out:peer"
+speaker_id = "board:out"
+for timing in ("completed", "before_select", "after_select", "after_undo"):
+    for saved_choice in ([headset_id, speaker_id], [speaker_id]):
+        desc = "%s: %r" % (timing, saved_choice)
+        saved = {"selection": {kind: saved_choice}}
+        if headset_id not in saved_choice:
+            saved["declined"] = {kind: headset_id}
+        contents = " " + json.dumps(saved)
+        with open(kept_path, "w") as f:
+            f.write(contents)
+        del connections._done[:]
+        boot = endpointkit.registry = BootRegistry()
+        boot.register(Listed(kind, "board", [("out", "Board speaker")]))
+        headset = boot.register(Headset(kind, "usb-audio-out"))
+        events = []
+        boot.subscribe(kind, lambda event, _kind: events.append(event))
+
+        def start_mid_pick():
+            expected = [] if timing == "before_select" else [headset_id]
+            undo = (headset_id, []) if timing == "after_undo" else None
+            check(boot.chosen(kind) == expected and boot.last_auto(kind) == undo,
+                  desc + ": Home starts at the intended point in the poll")
+            connections.start()
+
+        if timing == "before_select":
+            boot.before_select = start_mid_pick
+        elif timing == "after_select":
+            boot.after_select = start_mid_pick
+        elif timing == "after_undo":
+            boot.after_undo = start_mid_pick
+        headset.present = True
+        boot.poll()
+        if timing == "completed":
+            check(boot.last_auto(kind) == (headset_id, []), desc + ": poll has already picked the headset")
+            events[:] = []
+            connections.start()
+        connections.register()
+
+        check(boot.chosen(kind) == saved_choice, desc + ": Home restores the saved choice")
+        check(boot.last_auto(kind) is None and endpointkit.AUTO not in events,
+              desc + ": the displaced auto-pick can't be undone")
+        check(boot.enabled(kind) == saved_choice, desc + ": Home restores the saved ticks")
+        with open(kept_path) as f:
+            check(f.read() == contents, desc + ": loading the store leaves the file alone")
 
 os.remove(kept_path)
 if FAILS:
