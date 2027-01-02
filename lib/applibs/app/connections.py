@@ -598,7 +598,7 @@ def _begin(registry):
         providers = WEB_PROVIDERS
     elif sys.platform == "android":
         providers = ANDROID_PROVIDERS
-    store = remember_in_page if sys.platform in BROWSERS else remember_in_data if own else None
+    store = remember_in_page if sys.platform in BROWSERS else _remember_at_boot if own else None
     early = store is not None and getattr(registry, "auto", None) is not None
     _todo[:] = [registry, None if early else store, names, list(providers)]
     if early:
@@ -656,28 +656,28 @@ def _saved_lists(source, kinds):
     return {kind: source[kind] for kind in kinds if isinstance(source.get(kind), list)}
 
 
-def _saved_state(registry, kept, kinds):
+def _saved_state(registry, kept, kinds, *, startup=False):
     if not isinstance(kept, dict):
         kept = {}
     selection = _saved_lists(kept.get("selection", kept), kinds)
-    # A choice made by the user stays in force. An arrival can race the
-    # read at startup, so its automatic choice gives way to the saved one.
+    # Home can start while an automatic pick is still being recorded.
+    # Later imports preserve choices the user has already made.
     return {
         "selection": {kind: ids for kind, ids in selection.items()
-                      if kind not in endpointkit.KINDS or not registry.chosen(kind)
+                      if startup or kind not in endpointkit.KINDS or not registry.chosen(kind)
                       or registry.last_auto(kind) is not None},
         "enabled": _saved_lists(kept.get("enabled", kept.get("_enabled")), kinds),
     }
 
 
-def _remember(registry, read, write, skip=()):
+def _remember(registry, read, write, skip=(), *, startup=False):
     # Commit only the final route if a polling timer reports a device during
     # the read. The import replaces any automatic choice for a saved kind.
     with registry.batch():
-        _import_kept(registry, read(), write, skip)
+        _import_kept(registry, read(), write, skip, startup=startup)
 
 
-def _import_kept(registry, kept, write, skip):
+def _import_kept(registry, kept, write, skip, *, startup=False):
     kept = kept if isinstance(kept, dict) else {}
     waiting = {}
     # Some providers declare their kinds when they register.
@@ -690,7 +690,7 @@ def _import_kept(registry, kept, write, skip):
         return known + tuple(kind for kind in waiting if kind not in endpointkit.KINDS and kind not in skip)
 
     state = dict(kept)
-    state.update(_saved_state(registry, kept, kinds()))
+    state.update(_saved_state(registry, kept, kinds(), startup=startup))
     if "devices" not in state:
         state["devices"] = _legacy_device_settings(kept)
 
@@ -753,6 +753,10 @@ DATA_FILE = ".connections.json"
 NOT_KEPT = ("net",)
 
 
+def _remember_at_boot(registry):
+    return _remember_in_data(registry, None, startup=True)
+
+
 def remember_in_data(registry, path=None):
     """Keep *registry*'s choices and device ticks in the data root (``.connections.json``,
     beside the hidden-apps list) and bring back the ones kept before, so
@@ -760,6 +764,10 @@ def remember_in_data(registry, path=None):
     a restart. A choice whose endpoint isn't found yet stays chosen and
     starts when it shows up (a USB speaker the host finds a second after
     boot). Returns True when the choices are kept."""
+    return _remember_in_data(registry, path)
+
+
+def _remember_in_data(registry, path, *, startup=False):
     import json
 
     from . import data
@@ -790,7 +798,7 @@ def remember_in_data(registry, path=None):
         except OSError as exc:  # no room or a read-only root
             print("applibs.app.connections: the choices can't be kept: %s" % exc)
 
-    _remember(registry, read, write, skip=NOT_KEPT)
+    _remember(registry, read, write, skip=NOT_KEPT, startup=startup)
     return True
 
 

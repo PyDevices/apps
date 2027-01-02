@@ -117,11 +117,12 @@ elif PLANT == "page_forgets":
     connections.remember_in_page = lambda registry, storage=None: True
 elif PLANT == "data_forgets":
     connections.remember_in_data = lambda registry, path=None: True
+    connections._remember_at_boot = lambda registry: True
 elif PLANT == "ticks_forgotten":
     _state = connections._saved_state
 
-    def _without_ticks(registry, kept, kinds):
-        state = _state(registry, kept, kinds)
+    def _without_ticks(registry, kept, kinds, **options):
+        state = _state(registry, kept, kinds, **options)
         state.pop("enabled")
         return state
 
