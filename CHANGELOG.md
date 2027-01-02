@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.3.dev3 (2027-01-02)
+
+- Connections: restore saved routes before a boot auto-pick takes over (#939)
+- Release workflows: verification waits for PyPI's file list (#937)
+- Prepare release: raise dependency floors without editing workflows (#936)
+- Release workflows: verification waits for PyPI's index (#934)
+
 ## v0.3.3.dev2 (2027-01-01)
 
 - Connections: restore saved choices before applying new devices (#931)
